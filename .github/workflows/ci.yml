@@ -366,7 +366,10 @@ jobs:
   e2e:
     name: E2E Tests (Shard ${{ matrix.shard }}/3)
     needs: [quality, build-e2e]
-    runs-on: ubuntu-latest
+    # A named image, not ubuntu-latest: Playwright refuses to install
+    # Chromium on an Ubuntu release it does not list yet (26.04 with 1.60).
+    # scripts/ci/e2e-runner-image.spec.ts pins this and build-e2e together.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     strategy:
@@ -468,7 +471,8 @@ jobs:
   build-e2e:
     name: Build Next.js (E2E)
     needs: [quality]
-    runs-on: ubuntu-latest
+    # Same image as the e2e shards, which run this build's standalone server.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v6

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.492.0] - 2026-12-09
+
+### Changed
+
+- ci: 👷 pin the E2E jobs to ubuntu-24.04 (#956)
+
 ## [4.491.0] - 2026-11-15
 
 ### Added
