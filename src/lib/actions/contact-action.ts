@@ -18,11 +18,7 @@ import { loggers } from '@/lib/utils/logger';
 import { checkPublicFormGuards } from '@/lib/utils/public-form-guards';
 import { rateLimit } from '@/lib/utils/rate-limit';
 import { sesClient } from '@/lib/utils/ses-client';
-import {
-  contactSchema,
-  CONTACT_REASONS,
-  type ContactFormSchemaType,
-} from '@/lib/validation/contact-schema';
+import { contactSchema, type ContactFormSchemaType } from '@/lib/validation/contact-schema';
 
 // Rate limiter: 3 contact submissions per minute per IP
 const limiter = rateLimit({
@@ -41,9 +37,8 @@ const dispatchContactEmail = async (
   formState: FormState
 ): Promise<FormState> => {
   try {
-    const { reason, firstName, lastName, email, phone, message } = data;
+    const { firstName, lastName, email, phone, message } = data;
 
-    const reasonLabel = CONTACT_REASONS.find((r) => r.value === reason)?.label || reason;
     const timestamp = new Date().toLocaleString('en-US', {
       dateStyle: 'full',
       timeStyle: 'short',
@@ -51,7 +46,6 @@ const dispatchContactEmail = async (
     });
 
     const emailData = {
-      reason: reasonLabel,
       firstName,
       lastName,
       email,
@@ -77,7 +71,7 @@ const dispatchContactEmail = async (
       ReplyToAddresses: [email],
       Message: {
         Subject: {
-          Data: `Contact Form: ${reasonLabel} — ${firstName} ${lastName}`,
+          Data: `Contact Form: ${firstName} ${lastName}`,
           Charset: 'UTF-8',
         },
         Body: {
@@ -116,14 +110,7 @@ export const contactAction = async (
   });
   if (guardError) return guardError;
 
-  const permittedFieldNames = [
-    'reason',
-    'firstName',
-    'lastName',
-    'email',
-    'phone',
-    'message',
-  ] as const;
+  const permittedFieldNames = ['firstName', 'lastName', 'email', 'phone', 'message'] as const;
   const { formState, parsed } = getActionState(payload, permittedFieldNames, contactSchema);
 
   if (!parsed.success) {

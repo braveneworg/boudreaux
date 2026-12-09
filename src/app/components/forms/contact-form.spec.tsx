@@ -29,15 +29,6 @@ vi.mock('@/app/components/ui/status-indicator', () => ({
   },
 }));
 
-// Mock ComboboxField
-const mockComboboxField = vi.fn();
-vi.mock('@/app/components/forms/fields/combobox-field', () => ({
-  ComboboxField: (props: Record<string, unknown>) => {
-    mockComboboxField(props);
-    return <div data-testid="combobox-field">{String(props.label)}</div>;
-  },
-}));
-
 // Mock TextField
 const mockTextField = vi.fn();
 vi.mock('@/app/components/forms/fields/text-field', () => ({
@@ -77,7 +68,6 @@ const renderContactForm = (overrides?: Partial<React.ComponentProps<typeof Conta
   const TestHarness = () => {
     const methods = useForm<ContactFormSchemaType>({
       defaultValues: {
-        reason: '',
         firstName: '',
         lastName: '',
         email: '',
@@ -99,15 +89,10 @@ const renderContactForm = (overrides?: Partial<React.ComponentProps<typeof Conta
 
 describe('ContactForm', () => {
   describe('rendering', () => {
-    it('should render the reason combobox', () => {
+    it('should not render a reason combobox', () => {
       renderContactForm();
-      expect(screen.getByTestId('combobox-field')).toBeInTheDocument();
-      expect(mockComboboxField).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: 'reason',
-          label: 'Reason',
-        })
-      );
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+      expect(screen.queryByText('Reason')).not.toBeInTheDocument();
     });
 
     it('should render first name and last name text fields', () => {

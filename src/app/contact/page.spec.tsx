@@ -18,7 +18,6 @@ const mockToast = vi.hoisted(() => ({
 
 // Resolved data returned by the zodResolver mock on every submission
 const resolvedFormData = vi.hoisted(() => ({
-  reason: 'question',
   firstName: 'Jane',
   lastName: 'Doe',
   email: 'jane@example.com',
@@ -58,19 +57,6 @@ vi.mock('@/app/components/ui/turnstile-widget', () => ({
     capturedOnToken = props.onToken;
     return <div data-testid="turnstile-widget" />;
   },
-}));
-
-// Mock ComboboxField
-vi.mock('@/app/components/forms/fields/combobox-field', () => ({
-  ComboboxField: (props: { name: string; setValue: (name: string, value: string) => void }) => (
-    <select
-      data-testid="reason-combobox"
-      onChange={(e) => props.setValue(props.name, e.target.value)}
-    >
-      <option value="">Select a reason...</option>
-      <option value="question">Question</option>
-    </select>
-  ),
 }));
 
 // Mock TextField
@@ -151,16 +137,26 @@ describe('ContactPage', () => {
 
     it('should render the intro paragraph', async () => {
       await importAndRender();
-      expect(screen.getByText(/have a question, demo, or business inquiry/i)).toBeInTheDocument();
+      expect(screen.getByText(/we love hearing from the community/i)).toBeInTheDocument();
+    });
+
+    it('should say that demos are not being accepted', async () => {
+      await importAndRender();
+      expect(screen.getByText(/not accepting demos/i)).toBeInTheDocument();
+      expect(screen.queryByText(/have a question, demo, or business inquiry/i)).toBeNull();
     });
 
     it('should render form fields', async () => {
       await importAndRender();
-      expect(screen.getByTestId('reason-combobox')).toBeInTheDocument();
       expect(screen.getByTestId('field-firstName')).toBeInTheDocument();
       expect(screen.getByTestId('field-lastName')).toBeInTheDocument();
       expect(screen.getByTestId('field-email')).toBeInTheDocument();
       expect(screen.getByTestId('field-phone')).toBeInTheDocument();
+    });
+
+    it('should not render a reason combobox', async () => {
+      await importAndRender();
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     });
 
     it('should render TurnstileWidget', async () => {
@@ -412,7 +408,7 @@ describe('ContactPage', () => {
       });
 
       const formDataArg = mockContactAction.mock.calls[0][1] as FormData;
-      expect(formDataArg.get('reason')).toBe('question');
+      expect(formDataArg.has('reason')).toBe(false);
       expect(formDataArg.get('firstName')).toBe('Jane');
       expect(formDataArg.get('lastName')).toBe('Doe');
       expect(formDataArg.get('email')).toBe('jane@example.com');
@@ -497,7 +493,6 @@ describe('ContactPage', () => {
       mockContactAction.mockResolvedValue({
         success: false,
         errors: {
-          reason: ['Please select a reason'],
           firstName: ['First name is required'],
           lastName: ['Last name is required'],
           email: ['Invalid email'],

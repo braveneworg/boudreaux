@@ -6,7 +6,6 @@ import { buildContactEmailText } from '@/lib/email/contact-email-text';
 
 describe('buildContactEmailText', () => {
   const baseData = {
-    reason: 'New opportunity',
     firstName: 'Jane',
     lastName: 'Doe',
     email: 'jane@example.com',
@@ -20,9 +19,11 @@ describe('buildContactEmailText', () => {
     expect(result).toContain('=======================');
   });
 
-  it('should include the reason', () => {
-    const result = buildContactEmailText(baseData);
-    expect(result).toContain('Reason: New opportunity');
+  it('should not include a reason, even when one is passed', () => {
+    const dataWithReason = { ...baseData, reason: 'New opportunity' };
+    const result = buildContactEmailText(dataWithReason);
+    expect(result).not.toContain('Reason');
+    expect(result).not.toContain('New opportunity');
   });
 
   it('should include sender name', () => {
