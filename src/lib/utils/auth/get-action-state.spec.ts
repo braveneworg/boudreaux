@@ -433,14 +433,13 @@ describe('get-action-state', () => {
     it('contact: accepts an all-digit phone number', () => {
       const { parsed } = getActionState(
         toFormData({
-          reason: 'question',
           firstName: 'Ann',
           lastName: 'Lee',
           email: 'ann@example.com',
           phone: '5551234567',
           message: 'A question about the 1999 reissue.',
         }),
-        ['reason', 'firstName', 'lastName', 'email', 'phone', 'message'] as const,
+        ['firstName', 'lastName', 'email', 'phone', 'message'] as const,
         contactSchema
       );
 

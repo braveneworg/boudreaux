@@ -95,7 +95,6 @@ describe('contactAction', () => {
 
   const validFormData = () => {
     const fd = new FormData();
-    fd.set('reason', 'question');
     fd.set('firstName', 'Jane');
     fd.set('lastName', 'Doe');
     fd.set('email', 'jane@example.com');
@@ -106,7 +105,6 @@ describe('contactAction', () => {
   };
 
   const validParsedData = {
-    reason: 'question',
     firstName: 'Jane',
     lastName: 'Doe',
     email: 'jane@example.com',
@@ -231,7 +229,7 @@ describe('contactAction', () => {
   describe('validation', () => {
     it('should return form state with errors when validation fails', async () => {
       const mockFormState = {
-        fields: { reason: '', firstName: '' },
+        fields: { message: '', firstName: '' },
         success: false,
         errors: {},
       };
@@ -242,7 +240,7 @@ describe('contactAction', () => {
           success: false,
           error: {
             issues: [
-              { path: ['reason'], message: 'Please select a reason for contacting us' },
+              { path: ['message'], message: 'Please provide more detail' },
               { path: ['firstName'], message: 'First name is required' },
             ],
           },
@@ -252,7 +250,7 @@ describe('contactAction', () => {
       const result = await contactAction(mockInitialState, validFormData());
 
       expect(result.success).toBe(false);
-      expect(result.errors?.reason).toContain('Please select a reason for contacting us');
+      expect(result.errors?.message).toContain('Please provide more detail');
       expect(result.errors?.firstName).toContain('First name is required');
       expect(mockSend).not.toHaveBeenCalled();
     });
@@ -263,14 +261,14 @@ describe('contactAction', () => {
         parsed: {
           success: false,
           error: {
-            issues: [{ path: ['reason'], message: 'Required' }],
+            issues: [{ path: ['message'], message: 'Required' }],
           },
         },
       });
 
       const result = await contactAction(mockInitialState, validFormData());
 
-      expect(result.errors?.reason).toContain('Required');
+      expect(result.errors?.message).toContain('Required');
     });
 
     it('should append to existing field error array', async () => {
@@ -278,20 +276,20 @@ describe('contactAction', () => {
         formState: {
           fields: {},
           success: false,
-          errors: { reason: ['First error'] },
+          errors: { message: ['First error'] },
         },
         parsed: {
           success: false,
           error: {
-            issues: [{ path: ['reason'], message: 'Second error' }],
+            issues: [{ path: ['message'], message: 'Second error' }],
           },
         },
       });
 
       const result = await contactAction(mockInitialState, validFormData());
 
-      expect(result.errors?.reason).toContain('First error');
-      expect(result.errors?.reason).toContain('Second error');
+      expect(result.errors?.message).toContain('First error');
+      expect(result.errors?.message).toContain('Second error');
     });
 
     it('should return formState when parsed fails without error object', async () => {
@@ -345,7 +343,7 @@ describe('contactAction', () => {
 
       expect(mockGetActionState).toHaveBeenCalledWith(
         fd,
-        ['reason', 'firstName', 'lastName', 'email', 'phone', 'message'],
+        ['firstName', 'lastName', 'email', 'phone', 'message'],
         expect.objectContaining({})
       );
     });
@@ -371,7 +369,6 @@ describe('contactAction', () => {
 
       expect(mockBuildHtml).toHaveBeenCalledWith(
         expect.objectContaining({
-          reason: 'Question',
           firstName: 'Jane',
           lastName: 'Doe',
           email: 'jane@example.com',
@@ -380,11 +377,17 @@ describe('contactAction', () => {
       );
       expect(mockBuildText).toHaveBeenCalledWith(
         expect.objectContaining({
-          reason: 'Question',
           firstName: 'Jane',
           lastName: 'Doe',
         })
       );
+    });
+
+    it('should not hand a reason to either email body', async () => {
+      await contactAction(mockInitialState, validFormData());
+
+      expect(mockBuildHtml.mock.lastCall?.[0]).not.toHaveProperty('reason');
+      expect(mockBuildText.mock.lastCall?.[0]).not.toHaveProperty('reason');
     });
 
     it('should use CONTACT_EMAIL as destination when set', async () => {
@@ -419,36 +422,14 @@ describe('contactAction', () => {
       );
     });
 
-    it('should use the reason label in the subject line', async () => {
+    it('should name the sender in the subject line', async () => {
       await contactAction(mockInitialState, validFormData());
 
       expect(mockSendEmailParams).toHaveBeenCalledWith(
         expect.objectContaining({
           Message: expect.objectContaining({
             Subject: expect.objectContaining({
-              Data: expect.stringContaining('Question'),
-            }),
-          }),
-        })
-      );
-    });
-
-    it('should use raw reason value when no matching label exists', async () => {
-      mockGetActionState.mockReturnValue({
-        formState: { fields: {}, success: false, errors: {} },
-        parsed: {
-          success: true,
-          data: { ...validParsedData, reason: 'custom-reason' },
-        },
-      });
-
-      await contactAction(mockInitialState, validFormData());
-
-      expect(mockSendEmailParams).toHaveBeenCalledWith(
-        expect.objectContaining({
-          Message: expect.objectContaining({
-            Subject: expect.objectContaining({
-              Data: expect.stringContaining('custom-reason'),
+              Data: 'Contact Form: Jane Doe',
             }),
           }),
         })

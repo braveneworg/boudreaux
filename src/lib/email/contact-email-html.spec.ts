@@ -6,7 +6,6 @@ import { buildContactEmailHtml } from '@/lib/email/contact-email-html';
 
 describe('buildContactEmailHtml', () => {
   const baseData = {
-    reason: 'New opportunity',
     firstName: 'Jane',
     lastName: 'Doe',
     email: 'jane@example.com',
@@ -33,9 +32,10 @@ describe('buildContactEmailHtml', () => {
     expect(result).toContain('Contact Form Submission');
   });
 
-  it('should include the reason as a badge', () => {
-    const result = buildContactEmailHtml(baseData);
-    expect(result).toContain('New opportunity');
+  it('should not render a reason, even when one is passed', () => {
+    const dataWithReason = { ...baseData, reason: 'New opportunity' };
+    const result = buildContactEmailHtml(dataWithReason);
+    expect(result).not.toContain('New opportunity');
   });
 
   it('should include sender name', () => {
@@ -77,15 +77,6 @@ describe('buildContactEmailHtml', () => {
   });
 
   describe('HTML escaping', () => {
-    it('should escape HTML entities in the reason', () => {
-      const result = buildContactEmailHtml({
-        ...baseData,
-        reason: '<script>alert("xss")</script>',
-      });
-      expect(result).not.toContain('<script>');
-      expect(result).toContain('&lt;script&gt;');
-    });
-
     it('should escape HTML entities in name fields', () => {
       const result = buildContactEmailHtml({
         ...baseData,

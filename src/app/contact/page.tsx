@@ -37,7 +37,6 @@ const CONTACTS: readonly ContactEntry[] = [
 
 /** Builds the contact form's default values, prefilling from the session user when present. */
 const buildContactDefaults = (user: SessionUser | undefined): ContactFormSchemaType => ({
-  reason: '',
   firstName: user?.firstName || '',
   lastName: user?.lastName || '',
   email: user?.email || '',
@@ -110,7 +109,6 @@ const ContactPage = () => {
 
           const errorFields = [
             'general',
-            'reason',
             'firstName',
             'lastName',
             'email',
@@ -180,8 +178,8 @@ const ContactPage = () => {
             ))}
           </div>
           <p className="mb-6 text-zinc-950">
-            Have a question, demo, or business inquiry? Fill out the form below and we&apos;ll get
-            back to you.
+            We love hearing from the community and hope that you'll reach out! We are currently not
+            accepting demos at this time. Fill out the form below and we&apos;ll get back to you.
           </p>
           <FormProvider {...form}>
             <form noValidate onSubmit={form.handleSubmit(handleSubmit)}>

@@ -8,8 +8,8 @@ test.describe('Contact Page', () => {
   test.beforeEach(async ({ page }) => {
     await mockTurnstile(page);
     await page.goto('/contact');
-    // Wait for the form to load - the combobox is the first interactive field
-    await page.getByRole('combobox').waitFor({ state: 'visible', timeout: 10_000 });
+    // Wait for the form to load - first name is the first interactive field
+    await page.locator('input[name="firstName"]').waitFor({ state: 'visible', timeout: 10_000 });
   });
 
   test.describe('static content', () => {
@@ -26,7 +26,11 @@ test.describe('Contact Page', () => {
     });
 
     test('should display the intro paragraph', async ({ page }) => {
-      await expect(page.getByText(/have a question, demo, or business inquiry/i)).toBeVisible();
+      await expect(page.getByText(/we love hearing from the community/i)).toBeVisible();
+    });
+
+    test('should say that demos are not being accepted', async ({ page }) => {
+      await expect(page.getByText(/not accepting demos/i)).toBeVisible();
     });
 
     test('should display co-founders info', async ({ page }) => {
@@ -61,9 +65,9 @@ test.describe('Contact Page', () => {
   });
 
   test.describe('form fields', () => {
-    test('should display the reason combobox', async ({ page }) => {
-      await expect(page.getByRole('combobox')).toBeVisible();
-      await expect(page.getByText('Select a reason...')).toBeVisible();
+    test('should not display a reason combobox', async ({ page }) => {
+      await expect(page.getByRole('combobox')).toHaveCount(0);
+      await expect(page.getByText('Select a reason...')).toHaveCount(0);
     });
 
     test('should display first name and last name fields', async ({ page }) => {
@@ -88,45 +92,6 @@ test.describe('Contact Page', () => {
     });
   });
 
-  test.describe('reason combobox interaction', () => {
-    test('should open combobox and show reason options', async ({ page }) => {
-      await page.getByRole('combobox').click();
-      // Wait for popover content to be visible after click
-      await page.locator('role=option').first().waitFor({ state: 'visible', timeout: 5_000 });
-
-      await expect(page.getByRole('option', { name: 'Question' })).toBeVisible();
-      await expect(page.getByRole('option', { name: 'New opportunity' })).toBeVisible();
-      await expect(page.getByRole('option', { name: 'Demo submission' })).toBeVisible();
-      await expect(page.getByRole('option', { name: 'Other' })).toBeVisible();
-    });
-
-    test('should select a reason from the combobox', async ({ page }) => {
-      const comboboxButton = page.getByRole('combobox', { name: 'Reason' });
-      await comboboxButton.click();
-      // Click on the Question option
-      await page.locator('role=option').filter({ hasText: 'Question' }).click();
-
-      // The combobox button should now display the selected reason
-      await expect(comboboxButton).toContainText('Question');
-    });
-
-    test('should render the search field without a box border', async ({ page }) => {
-      // The zine border rule in globals.css must not box the cmdk search
-      // input — it wears only the wrapper's bottom divider.
-      await page.getByRole('combobox', { name: 'Reason' }).click();
-      const searchInput = page.getByPlaceholder('Search reasons...');
-      await searchInput.waitFor({ state: 'visible', timeout: 5_000 });
-
-      const borderWidths = await searchInput.evaluate((element) => {
-        const { borderTopWidth, borderRightWidth, borderBottomWidth, borderLeftWidth } =
-          getComputedStyle(element);
-        return [borderTopWidth, borderRightWidth, borderBottomWidth, borderLeftWidth];
-      });
-
-      expect(borderWidths).toEqual(['0px', '0px', '0px', '0px']);
-    });
-  });
-
   test.describe('form validation', () => {
     test('should show validation errors when submitting empty form', async ({ page }) => {
       await page.getByRole('button', { name: /send message/i }).click();
@@ -136,26 +101,7 @@ test.describe('Contact Page', () => {
       });
     });
 
-    test('should show reason validation error', async ({ page }) => {
-      // Fill everything except reason
-      await page.locator('input[name="firstName"]').fill('Jane');
-      await page.locator('input[name="lastName"]').fill('Doe');
-      await page.locator('input[name="email"]').fill('jane@example.com');
-      await page
-        .getByPlaceholder('How can we help?')
-        .fill('I have a question about your label releases.');
-
-      await page.getByRole('button', { name: /send message/i }).click();
-
-      await expect(page.getByText('Please select a reason for contacting us')).toBeVisible({
-        timeout: 5_000,
-      });
-    });
-
     test('should show email validation error for invalid email', async ({ page }) => {
-      await page.getByRole('combobox').click();
-      await page.locator('role=option').filter({ hasText: 'Question' }).click();
-
       await page.locator('input[name="firstName"]').fill('Jane');
       await page.locator('input[name="lastName"]').fill('Doe');
       await page.locator('input[name="email"]').fill('not-an-email');
@@ -171,9 +117,6 @@ test.describe('Contact Page', () => {
     });
 
     test('should show message length validation error', async ({ page }) => {
-      await page.getByRole('combobox').click();
-      await page.locator('role=option').filter({ hasText: 'Question' }).click();
-
       await page.locator('input[name="firstName"]').fill('Jane');
       await page.locator('input[name="lastName"]').fill('Doe');
       await page.locator('input[name="email"]').fill('jane@example.com');
@@ -191,11 +134,6 @@ test.describe('Contact Page', () => {
 
   test.describe('form interaction', () => {
     test('should allow filling all form fields', async ({ page }) => {
-      // Select reason
-      const comboboxButton = page.getByRole('combobox', { name: 'Reason' });
-      await comboboxButton.click();
-      await page.locator('role=option').filter({ hasText: 'Question' }).click();
-
       // Fill text fields
       await page.locator('input[name="firstName"]').fill('Jane');
       await page.locator('input[name="lastName"]').fill('Doe');
@@ -206,7 +144,6 @@ test.describe('Contact Page', () => {
         .fill('I have a question about your label releases.');
 
       // Verify fields are populated
-      await expect(comboboxButton).toContainText('Question');
       await expect(page.locator('input[name="firstName"]')).toHaveValue('Jane');
       await expect(page.locator('input[name="lastName"]')).toHaveValue('Doe');
       await expect(page.locator('input[name="email"]')).toHaveValue('jane@example.com');

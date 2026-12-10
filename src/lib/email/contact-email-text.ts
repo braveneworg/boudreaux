@@ -3,7 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 interface ContactEmailData {
-  reason: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -14,8 +13,6 @@ interface ContactEmailData {
 
 export const buildContactEmailText = (data: ContactEmailData): string => `CONTACT FORM SUBMISSION
 =======================
-
-Reason: ${data.reason}
 
 From: ${data.firstName} ${data.lastName}
 Email: ${data.email}

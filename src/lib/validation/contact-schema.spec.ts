@@ -2,15 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import {
-  contactSchema,
-  CONTACT_REASONS,
-  type ContactFormSchemaType,
-} from '@/lib/validation/contact-schema';
+import { contactSchema, type ContactFormSchemaType } from '@/lib/validation/contact-schema';
 
 describe('contact-schema', () => {
   const validData: ContactFormSchemaType = {
-    reason: 'question',
     firstName: 'Jane',
     lastName: 'Doe',
     email: 'jane@example.com',
@@ -18,46 +13,15 @@ describe('contact-schema', () => {
     message: 'I have a question about your label.',
   };
 
-  describe('CONTACT_REASONS', () => {
-    it('should export a non-empty array of reason options', () => {
-      expect(CONTACT_REASONS.length).toBeGreaterThan(0);
-    });
-
-    it('should have value and label for each reason', () => {
-      for (const reason of CONTACT_REASONS) {
-        expect(reason).toHaveProperty('value');
-        expect(reason).toHaveProperty('label');
-        expect(reason.value.length).toBeGreaterThan(0);
-        expect(reason.label.length).toBeGreaterThan(0);
-      }
-    });
-
-    it('should have unique values', () => {
-      const values = CONTACT_REASONS.map((r) => r.value);
-      expect(new Set(values).size).toBe(values.length);
-    });
-
-    it('should include expected reason values', () => {
-      const values = CONTACT_REASONS.map((r) => r.value);
-      expect(values).toContain('question');
-      expect(values).toContain('new-opportunity');
-      expect(values).toContain('other');
-      expect(values).toContain('concern');
-    });
-  });
-
   describe('reason field', () => {
-    it('should accept a valid reason string', () => {
+    it('should accept data without a reason', () => {
       const result = contactSchema.safeParse(validData);
       expect(result.success).toBe(true);
     });
 
-    it('should reject an empty reason', () => {
-      const result = contactSchema.safeParse({ ...validData, reason: '' });
-      expect(result.success).toBe(false);
-      const reasonErrors = result.error?.issues.filter((i) => i.path[0] === 'reason');
-      expect(reasonErrors?.length).toBeGreaterThan(0);
-      expect(reasonErrors?.[0].message).toBe('Please select a reason for contacting us');
+    it('should drop a submitted reason from the parsed data', () => {
+      const result = contactSchema.safeParse({ ...validData, reason: 'question' });
+      expect(result.data).not.toHaveProperty('reason');
     });
   });
 
@@ -208,7 +172,6 @@ describe('contact-schema', () => {
       const result = contactSchema.safeParse(validData);
       expect(result.success).toBe(true);
       expect(result.data).toMatchObject({
-        reason: validData.reason,
         firstName: validData.firstName,
         lastName: validData.lastName,
         email: validData.email,
@@ -218,7 +181,6 @@ describe('contact-schema', () => {
 
     it('should accept minimal valid data (without optional fields)', () => {
       const minimalData = {
-        reason: 'other',
         firstName: 'A',
         lastName: 'B',
         email: 'a@b.com',
@@ -232,7 +194,7 @@ describe('contact-schema', () => {
       const result = contactSchema.safeParse({});
       expect(result.success).toBe(false);
       const fieldNames = result.error?.issues.map((i) => i.path[0]);
-      expect(fieldNames).toContain('reason');
+      expect(fieldNames).not.toContain('reason');
       expect(fieldNames).toContain('firstName');
       expect(fieldNames).toContain('lastName');
       expect(fieldNames).toContain('email');
@@ -245,7 +207,6 @@ describe('contact-schema', () => {
       const result = contactSchema.safeParse(validData);
       expect(result.success).toBe(true);
       const data = result.data as ContactFormSchemaType;
-      expect(typeof data.reason).toBe('string');
       expect(typeof data.firstName).toBe('string');
       expect(typeof data.lastName).toBe('string');
       expect(typeof data.email).toBe('string');
