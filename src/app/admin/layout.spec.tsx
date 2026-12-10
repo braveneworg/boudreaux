@@ -11,7 +11,7 @@ vi.mock('server-only', () => ({}));
 
 vi.mock('@/lib/auth/action-gate');
 
-vi.mock('./components/admin-nav', () => ({
+vi.mock('@/components/admin/admin-nav', () => ({
   AdminNav: () => <nav data-testid="admin-nav">AdminNav</nav>,
 }));
 

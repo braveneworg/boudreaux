@@ -5,13 +5,13 @@ import Link from 'next/link';
 
 import { AlertTriangle, LayoutDashboard } from 'lucide-react';
 
+import { ADMIN_NAV_ITEMS } from '@/components/admin/admin-nav-items';
 import { Card, CardContent } from '@/components/ui/card';
 import { SectionHeader } from '@/components/ui/section-header';
 import { ZinePanel } from '@/components/ui/zine-panel';
 import { AdminStatsService } from '@/lib/services/admin-stats-service';
 import type { AdminStats } from '@/lib/services/admin-stats-service';
 
-import { ADMIN_NAV_ITEMS } from './components/admin-nav-items';
 import { DashboardCharts } from './components/dashboard-charts';
 
 export const dynamic = 'force-dynamic';

@@ -13,12 +13,11 @@ import { ContentContainer } from '@/components/ui/content-container';
 import { PageContainer } from '@/components/ui/page-container';
 import { ZineHeading } from '@/components/ui/zine-heading';
 import { ZinePanel } from '@/components/ui/zine-panel';
+import { getPublicArtist } from '@/lib/services/get-public-artist';
 import { getArtistDisplayName } from '@/lib/utils/get-artist-display-name';
 import { sanitizeBioText } from '@/lib/utils/sanitize-bio-html';
 import { splitList } from '@/lib/utils/split-list';
 import { formatVocabularyTerm } from '@/utils/vocabulary-term';
-
-import { getPublicArtist } from './get-public-artist';
 
 import type { Metadata } from 'next';
 

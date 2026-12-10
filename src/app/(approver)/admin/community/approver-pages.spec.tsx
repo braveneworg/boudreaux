@@ -45,7 +45,7 @@ vi.mock('@/lib/services/manager-service', () => ({ ManagerService: { list: vi.fn
 vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: () => <nav data-testid="breadcrumb" />,
 }));
-vi.mock('@/app/admin/components/admin-nav', () => ({
+vi.mock('@/components/admin/admin-nav', () => ({
   AdminNav: ({ hrefs }: { hrefs?: readonly string[] }) => (
     <nav data-testid="admin-nav" data-hrefs={hrefs ? hrefs.join(',') : 'all'} />
   ),

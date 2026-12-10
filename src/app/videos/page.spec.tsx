@@ -27,7 +27,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const getPublicArtist = vi.hoisted(() => vi.fn());
-vi.mock('@/app/artists/[slug]/get-public-artist', () => ({
+vi.mock('@/lib/services/get-public-artist', () => ({
   getPublicArtist: (slug: string) => getPublicArtist(slug),
 }));
 

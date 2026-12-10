@@ -13,7 +13,7 @@
  * admin layout for this section, nothing would stop them at the next admin
  * page. Each page here also asks for its own access, for the same reason.
  */
-import { AdminNav } from '@/app/admin/components/admin-nav';
+import { AdminNav } from '@/components/admin/admin-nav';
 import { ContentContainer } from '@/components/ui/content-container';
 import { PageContainer } from '@/components/ui/page-container';
 import { requireApprover } from '@/lib/community/community-session';
