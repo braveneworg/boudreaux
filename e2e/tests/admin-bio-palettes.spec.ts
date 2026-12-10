@@ -21,7 +21,7 @@ import type { Page } from '@playwright/test';
  * Tile → editor drag-and-drop is intentionally NOT covered here: synthetic
  * DataTransfer drags over ProseMirror drop coordinates are not reliably
  * reproducible in Playwright, and the drop handler is fully unit-covered in
- * `src/app/components/ui/bio-editor-drop.spec.ts`.
+ * `src/components/ui/bio-editor-drop.spec.ts`.
  */
 
 const gotoArtistEdit = async (adminPage: Page): Promise<void> => {

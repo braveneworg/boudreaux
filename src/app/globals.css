@@ -12,7 +12,7 @@
    custom-font text. Both rule sets are unlayered, so they still override
    Tailwind's layered utilities exactly as they did as separate sheets. */
 @import 'video.js/dist/video-js.css';
-@import './components/ui/audio/media-player/videojs-audio.css';
+@import '../components/ui/audio/media-player/videojs-audio.css';
 
 @font-face {
   font-family: 'FakeFourCutout';
