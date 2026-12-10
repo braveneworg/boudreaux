@@ -5,11 +5,11 @@
 
 import type { ReactElement } from 'react';
 
-import { EmailStep } from '@/app/components/email-step';
-import { FreeFormatSelectStep } from '@/app/components/free-format-select-step';
-import { PurchaseCheckoutStep } from '@/app/components/purchase-checkout-step';
-import { PurchaseSuccessStep } from '@/app/components/purchase-success-step';
-import { Button } from '@/app/components/ui/button';
+import { EmailStep } from '@/components/email-step';
+import { FreeFormatSelectStep } from '@/components/free-format-select-step';
+import { PurchaseCheckoutStep } from '@/components/purchase-checkout-step';
+import { PurchaseSuccessStep } from '@/components/purchase-success-step';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/app/components/ui/dialog';
+} from '@/components/ui/dialog';
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { cn } from '@/lib/utils/tailwind-utils';
 

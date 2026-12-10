@@ -16,7 +16,7 @@ import {
   type FieldValues,
 } from 'react-hook-form';
 
-import { Label } from '@/app/components/ui/label';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
 import type * as LabelPrimitive from '@radix-ui/react-label';

@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { Form } from '@/app/components/ui/form';
+import { Form } from '@/components/ui/form';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 import type { VideoLevelSuggestionField } from '@/lib/validation/video-enrichment-schema';
 import { CLIENT_POLL_DEADLINE_MS, STALE_JOB_TIMEOUT_MESSAGE } from '@/utils/async-job-lifecycle';

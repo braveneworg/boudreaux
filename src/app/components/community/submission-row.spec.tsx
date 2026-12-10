@@ -33,7 +33,7 @@ vi.mock('embla-carousel-react', () => ({
   },
 }));
 
-vi.mock('@/app/components/gravatar-avatar', () => ({
+vi.mock('@/components/gravatar-avatar', () => ({
   GravatarAvatar: () => <span data-testid="avatar" />,
 }));
 

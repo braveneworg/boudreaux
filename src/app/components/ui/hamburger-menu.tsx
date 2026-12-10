@@ -5,9 +5,9 @@
 
 import { useState } from 'react';
 
-import { Button } from '@/app/components/ui/button';
-import { HamburgerMenuSheet } from '@/app/components/ui/hamburger-menu-sheet';
-import { HamburgerPatty } from '@/app/components/ui/hamburger-patty';
+import { Button } from '@/components/ui/button';
+import { HamburgerMenuSheet } from '@/components/ui/hamburger-menu-sheet';
+import { HamburgerPatty } from '@/components/ui/hamburger-patty';
 import { useNavMenuGroups } from '@/hooks/use-nav-menu-groups';
 
 import { SheetTrigger } from './sheet';

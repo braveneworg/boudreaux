@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 
-import { Form } from '@/app/components/ui/form';
+import { Form } from '@/components/ui/form';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 
 import { VideoDescriptionEditor } from './video-description-editor';

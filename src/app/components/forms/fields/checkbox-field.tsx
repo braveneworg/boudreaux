@@ -5,8 +5,8 @@
 
 import React from 'react';
 
-import { Checkbox } from '@/app/components/ui/checkbox';
-import { FormField, FormItem, FormLabel, FormControl } from '@/app/components/ui/form';
+import { Checkbox } from '@/components/ui/checkbox';
+import { FormField, FormItem, FormLabel, FormControl } from '@/components/ui/form';
 
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 

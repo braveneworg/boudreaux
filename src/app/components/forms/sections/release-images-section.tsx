@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { ImageUploader, type ImageItem } from '@/app/components/ui/image-uploader';
+import { ImageUploader, type ImageItem } from '@/components/ui/image-uploader';
 
 interface ReleaseImagesSectionProps {
   images: ImageItem[];

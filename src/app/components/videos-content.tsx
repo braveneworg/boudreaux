@@ -9,10 +9,10 @@ import Link from 'next/link';
 
 import { Eye, Loader2 } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { Skeleton } from '@/app/components/ui/skeleton';
-import { ZineToggleGroup, ZineToggleGroupItem } from '@/app/components/ui/zine-toggle-group';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { VideoPlayDialog } from '@/components/ui/video/video-play-dialog';
+import { ZineToggleGroup, ZineToggleGroupItem } from '@/components/ui/zine-toggle-group';
 import {
   type PublishedVideosPaginatedResponse,
   useInfinitePublishedVideosQuery,

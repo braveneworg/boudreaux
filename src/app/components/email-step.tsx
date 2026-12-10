@@ -11,13 +11,8 @@ import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
-import { Button } from '@/app/components/ui/button';
-import {
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/app/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   Form,
   FormControl,
@@ -25,10 +20,10 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
-import { Input } from '@/app/components/ui/input';
-import { Switch } from '@/app/components/ui/switch';
-import { TurnstileWidget } from '@/app/components/ui/turnstile-widget';
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { TurnstileWidget } from '@/components/ui/turnstile-widget';
 import { verifyTurnstile } from '@/lib/utils/verify-turnstile';
 import { emailStepSchema } from '@/lib/validation/email-step-schema';
 import type { EmailStepFormSchemaType } from '@/lib/validation/email-step-schema';

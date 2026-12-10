@@ -11,17 +11,18 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { ArtistBioSection } from '@/app/components/forms/sections/artist-bio-section';
-import { ArtistDatesSection } from '@/app/components/forms/sections/artist-dates-section';
-import { ArtistDetailsSection } from '@/app/components/forms/sections/artist-details-section';
-import { ArtistFormFooter } from '@/app/components/forms/sections/artist-form-footer';
-import { ArtistFormHeader } from '@/app/components/forms/sections/artist-form-header';
-import { ArtistFormSkeleton } from '@/app/components/forms/sections/artist-form-skeleton';
-import { ArtistLinksSection } from '@/app/components/forms/sections/artist-links-section';
-import { HidingWarningDialog } from '@/app/components/hiding-warning-dialog';
-import { Form } from '@/app/components/ui/form';
-import type { RichTextEditorUploadHandler } from '@/app/components/ui/rich-text-editor';
-import { Separator } from '@/app/components/ui/separator';
+import { ArtistBioSection } from '@/components/forms/sections/artist-bio-section';
+import { ArtistDatesSection } from '@/components/forms/sections/artist-dates-section';
+import { ArtistDetailsSection } from '@/components/forms/sections/artist-details-section';
+import { ArtistFormFooter } from '@/components/forms/sections/artist-form-footer';
+import { ArtistFormHeader } from '@/components/forms/sections/artist-form-header';
+import { ArtistFormSkeleton } from '@/components/forms/sections/artist-form-skeleton';
+import { ArtistLinksSection } from '@/components/forms/sections/artist-links-section';
+import { HidingWarningDialog } from '@/components/hiding-warning-dialog';
+import { Form } from '@/components/ui/form';
+import type { RichTextEditorUploadHandler } from '@/components/ui/rich-text-editor';
+import { Separator } from '@/components/ui/separator';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import {
   useCreateArtistMutation,
   useUpdateArtistMutation,
@@ -38,7 +39,6 @@ import { type GeneratedBioContent } from '@/lib/validation/bio-generation-schema
 import { createArtistSchema } from '@/lib/validation/create-artist-schema';
 import type { ArtistFormData } from '@/lib/validation/create-artist-schema';
 import { isSlug } from '@/lib/validation/primitives';
-import { ZinePanel } from '@/ui/zine-panel';
 
 import { useApplyGeneratedBio } from './_hooks/use-apply-generated-bio';
 import { useArtistPool } from './_hooks/use-artist-pool';

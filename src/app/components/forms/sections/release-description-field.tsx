@@ -9,7 +9,7 @@ import { Sparkles } from 'lucide-react';
 import { useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   FormControl,
   FormDescription,
@@ -17,8 +17,8 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
-import { Textarea } from '@/app/components/ui/textarea';
+} from '@/components/ui/form';
+import { Textarea } from '@/components/ui/textarea';
 import { ISO_DATE_PATTERN } from '@/lib/utils/validation/iso-date';
 import type { ReleaseFormData } from '@/lib/validation/create-release-schema';
 

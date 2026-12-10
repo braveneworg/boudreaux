@@ -3,12 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { TextField } from '@/app/components/forms/fields';
-import { Button } from '@/app/components/ui/button';
-import { Form } from '@/app/components/ui/form';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { TextField } from '@/components/forms/fields';
+import { Button } from '@/components/ui/button';
+import { Form } from '@/components/ui/form';
+import { Separator } from '@/components/ui/separator';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import type { ChangeEmailFormData } from '@/lib/types/form-data';
-import { Separator } from '@/ui/separator';
 
 import type { UseFormReturn } from 'react-hook-form';
 

@@ -7,9 +7,9 @@ import { useId, useState } from 'react';
 
 import { Plus } from 'lucide-react';
 
-import { Badge } from '@/app/components/ui/badge';
-import { Button } from '@/app/components/ui/button';
-import { Input } from '@/app/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { type DisplayImageTier, orderBioImagesForPicker } from '@/lib/utils/display-images';
 import type { BioStatusImage } from '@/lib/validation/bio-generation-schema';
 

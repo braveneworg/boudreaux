@@ -4,7 +4,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
-import { VerticalSeparator } from '@/ui/vertical-separator';
+import { VerticalSeparator } from '@/components/ui/vertical-separator';
 
 /**
  * The particle texture behind the footer below `xl` — the same file the

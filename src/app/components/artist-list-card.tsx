@@ -6,8 +6,8 @@ import Link from 'next/link';
 
 import { ArrowRight, Eye, User } from 'lucide-react';
 
-import { Badge } from '@/app/components/ui/badge';
-import { Card, CardContent } from '@/app/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import type { ArtistListingRow } from '@/lib/types/domain/artist';
 import { cn } from '@/lib/utils';
 import { getArtistDisplayName } from '@/lib/utils/get-artist-display-name';

@@ -8,7 +8,7 @@ import {
   TourImageUpload,
   type StoredTourImage,
 } from '@/app/admin/tours/components/tour-image-upload';
-import { Separator } from '@/app/components/ui/separator';
+import { Separator } from '@/components/ui/separator';
 
 interface TourEditSectionsProps {
   isEditMode: boolean;

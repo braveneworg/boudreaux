@@ -34,7 +34,7 @@ vi.mock('./custom-link-editor', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/hover-card', () => ({
+vi.mock('@/components/ui/hover-card', () => ({
   HoverCard: ({ children }: { children: ReactNode }) => (
     <div data-testid="mock-hover-card">{children}</div>
   ),
@@ -42,7 +42,7 @@ vi.mock('@/app/components/ui/hover-card', () => ({
   HoverCardContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 
-vi.mock('@/app/components/ui/popover', () => ({
+vi.mock('@/components/ui/popover', () => ({
   Popover: ({ children }: { children: ReactNode }) => (
     <div data-testid="mock-popover">{children}</div>
   ),

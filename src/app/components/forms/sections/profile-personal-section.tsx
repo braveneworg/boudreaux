@@ -5,14 +5,14 @@
 
 import { Controller } from 'react-hook-form';
 
-import { StateField, TextField, CountryField } from '@/app/components/forms/fields';
-import { Button } from '@/app/components/ui/button';
-import { Form } from '@/app/components/ui/form';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { StateField, TextField, CountryField } from '@/components/forms/fields';
+import { Button } from '@/components/ui/button';
+import { Form } from '@/components/ui/form';
 import { ImageHeading } from '@/components/ui/image-heading';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import type { ProfileFormData } from '@/lib/types/form-data';
-import { Separator } from '@/ui/separator';
-import { Switch } from '@/ui/switch';
 
 import type { UseFormReturn } from 'react-hook-form';
 

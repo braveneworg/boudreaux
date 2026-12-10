@@ -7,7 +7,7 @@ import { useId } from 'react';
 
 import { Film, UploadCloud } from 'lucide-react';
 
-import { useUploaderDrag } from '@/app/components/ui/use-uploader-drag';
+import { useUploaderDrag } from '@/components/ui/use-uploader-drag';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { VIDEO_ALLOWED_MIME_TYPES } from '@/lib/constants/video-uploads';
 import { cn } from '@/lib/utils';

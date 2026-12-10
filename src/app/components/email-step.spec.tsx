@@ -4,13 +4,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { Dialog } from '@/app/components/ui/dialog';
+import { Dialog } from '@/components/ui/dialog';
 
 import { EmailStep } from './email-step';
 
 const mockVerifyTurnstile = vi.fn();
 
-vi.mock('@/app/components/ui/turnstile-widget', () => ({
+vi.mock('@/components/ui/turnstile-widget', () => ({
   TurnstileWidget: ({
     setIsVerified,
     onToken,

@@ -7,8 +7,8 @@ import Link from 'next/link';
 
 import { DownloadIcon, LogInIcon } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { DialogDescription, DialogHeader, DialogTitle } from '@/app/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   Form,
   FormControl,
@@ -16,9 +16,9 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
-import { Input } from '@/app/components/ui/input';
-import { RadioGroup, RadioGroupItem } from '@/app/components/ui/radio-group';
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { MAX_RELEASE_DOWNLOAD_COUNT } from '@/lib/constants';
 import { cn } from '@/lib/utils/tailwind-utils';
 import { DOWNLOAD_OPTIONS, type DownloadFormSchemaType } from '@/lib/validation/download-schema';

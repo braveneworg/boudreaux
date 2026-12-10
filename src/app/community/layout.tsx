@@ -13,7 +13,7 @@
  */
 import type { ReactNode } from 'react';
 
-import { SubmissionModalProvider } from '@/app/components/community/submission-modal-provider';
+import { SubmissionModalProvider } from '@/components/community/submission-modal-provider';
 
 interface CommunityLayoutProps {
   children: ReactNode;

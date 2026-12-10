@@ -51,7 +51,7 @@ vi.mock('./health-status-message', () => {
 });
 
 // Mock api base url helper
-vi.mock('../../lib/utils/api-base-url', () => ({
+vi.mock('@/lib/utils/api-base-url', () => ({
   getApiBaseUrl: () => 'http://localhost:3000',
 }));
 

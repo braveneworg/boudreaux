@@ -12,8 +12,8 @@ import {
   CarouselItem,
   CarouselNext,
   CarouselPrevious,
-} from '@/app/components/ui/carousel';
-import { ZineHeading } from '@/app/components/ui/zine-heading';
+} from '@/components/ui/carousel';
+import { ZineHeading } from '@/components/ui/zine-heading';
 import type { SubmissionCard } from '@/lib/types/domain/submission';
 
 import { CommunityCard } from './community-card';

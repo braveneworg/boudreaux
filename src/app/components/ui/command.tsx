@@ -14,7 +14,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/app/components/ui/dialog';
+} from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
 const Command = ({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) => (

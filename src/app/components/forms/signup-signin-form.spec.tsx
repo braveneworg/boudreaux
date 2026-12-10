@@ -6,7 +6,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { SignupSigninForm } from '@/app/components/forms/signup-signin-form';
+import { SignupSigninForm } from '@/components/forms/signup-signin-form';
 import type { FormState } from '@/lib/types/form-state';
 
 import type { Control } from 'react-hook-form';
@@ -23,7 +23,7 @@ type BaseFormSchema = {
 // Mock all dependencies
 let lastFormInputProps: FormInputProps | null = null;
 
-vi.mock('@/app/components/ui/form-input', () => ({
+vi.mock('@/components/ui/form-input', () => ({
   FormInput: (props: FormInputProps) => {
     const { id, placeholder, type, autoFocusOnMount, ...rest } = props;
     lastFormInputProps = props; // Store props for testing
@@ -44,7 +44,7 @@ vi.mock('@/app/components/ui/form-input', () => ({
   },
 }));
 
-vi.mock('@/app/components/ui/form', () => ({
+vi.mock('@/components/ui/form', () => ({
   FormField: ({
     name,
     render,
@@ -87,7 +87,7 @@ vi.mock('@/app/components/ui/form', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/switch', () => ({
+vi.mock('@/components/ui/switch', () => ({
   Switch: ({ id, checked, onCheckedChange, required, ...props }: SwitchProps) => (
     <input
       type="checkbox"
@@ -101,7 +101,7 @@ vi.mock('@/app/components/ui/switch', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/button', () => ({
+vi.mock('@/components/ui/button', () => ({
   Button: ({ children, disabled, size, type, ...props }: ButtonProps) => (
     <button disabled={disabled} data-testid="submit-button" data-size={size} type={type} {...props}>
       {children}
@@ -109,7 +109,7 @@ vi.mock('@/app/components/ui/button', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/turnstile-widget', () => ({
+vi.mock('@/components/ui/turnstile-widget', () => ({
   TurnstileWidget: ({ setIsVerified, ...props }: TurnstileWidgetProps) => (
     <div
       data-testid="turnstile-widget"
@@ -124,7 +124,7 @@ vi.mock('@/app/components/ui/turnstile-widget', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/status-indicator', () => ({
+vi.mock('@/components/ui/status-indicator', () => ({
   StatusIndicator: ({ isSuccess, hasError, hasTimeout, isPending }: StatusIndicatorProps) => (
     <div
       data-testid="status-indicator"
@@ -138,7 +138,7 @@ vi.mock('@/app/components/ui/status-indicator', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/separator', () => ({
+vi.mock('@/components/ui/separator', () => ({
   Separator: ({ className }: { className?: string }) => (
     <hr data-testid="separator" className={className} />
   ),
@@ -149,7 +149,7 @@ const mockSignInSocial = vi.fn();
 type SocialProvider = 'apple' | 'google' | 'facebook' | 'twitter';
 let capturedSocialOnError: ((provider: SocialProvider, error: unknown) => void) | undefined;
 let capturedSocialBeforeSignIn: ((provider: SocialProvider) => Promise<boolean>) | undefined;
-vi.mock('@/app/components/auth/social-provider-buttons', () => ({
+vi.mock('@/components/auth/social-provider-buttons', () => ({
   SocialProviderButtons: ({
     providers,
     callbackURL,
@@ -208,7 +208,7 @@ vi.mock('@/app/components/auth/social-provider-buttons', () => ({
   },
 }));
 
-vi.mock('@/app/components/ui/alert', () => ({
+vi.mock('@/components/ui/alert', () => ({
   Alert: ({ children, className }: { children: React.ReactNode; className?: string }) => (
     <div data-testid="alert" className={className}>
       {children}

@@ -5,7 +5,7 @@
 
 import * as React from 'react';
 
-import { ToggleGroup, ToggleGroupItem } from '@/app/components/ui/toggle-group';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 
 /**

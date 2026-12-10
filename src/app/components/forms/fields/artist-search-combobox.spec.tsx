@@ -28,7 +28,7 @@ vi.mock('@/hooks/use-debounce', () => ({
 // ---------------------------------------------------------------------------
 let mockPopoverOpen = false;
 
-vi.mock('@/app/components/ui/popover', () => ({
+vi.mock('@/components/ui/popover', () => ({
   Popover: ({
     children,
     open,
@@ -96,7 +96,7 @@ vi.mock('@/app/components/ui/popover', () => ({
     ) : null,
 }));
 
-vi.mock('@/app/components/ui/button', () => ({
+vi.mock('@/components/ui/button', () => ({
   Button: ({
     children,
     role,
@@ -121,7 +121,7 @@ vi.mock('@/app/components/ui/button', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/command', () => ({
+vi.mock('@/components/ui/command', () => ({
   Command: ({ children, shouldFilter }: { children: React.ReactNode; shouldFilter?: boolean }) => (
     <div data-testid="command" data-should-filter={shouldFilter}>
       {children}

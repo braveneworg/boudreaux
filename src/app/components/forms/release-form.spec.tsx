@@ -8,7 +8,7 @@ import { render as rtlRender, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
-import { ReleaseForm } from '@/app/components/forms/release-form';
+import { ReleaseForm } from '@/components/forms/release-form';
 import { useReleaseDetailQuery } from '@/hooks/queries/use-release-query';
 import { createReleaseAction } from '@/lib/actions/create-release-action';
 import { deleteReleaseAction } from '@/lib/actions/delete-release-action';
@@ -108,11 +108,11 @@ vi.mock('@/hooks/queries/use-release-query', () => ({
 }));
 
 // Mock complex sub-components to keep tests focused
-vi.mock('@/app/components/forms/digital-formats-accordion', () => ({
+vi.mock('@/components/forms/digital-formats-accordion', () => ({
   DigitalFormatsAccordion: () => <div data-testid="digital-formats-accordion" />,
 }));
 // A stand-in picker: one click credits an artist, which the schema requires.
-vi.mock('@/app/components/forms/fields/artist-multi-select', async () => {
+vi.mock('@/components/forms/fields/artist-multi-select', async () => {
   const { useController } = await vi.importActual<typeof ReactHookForm>('react-hook-form');
   const ArtistMultiSelect = ({ control, name }: { control: never; name: string }) => {
     const { field } = useController({ control, name });
@@ -128,7 +128,7 @@ vi.mock('@/app/components/forms/fields/artist-multi-select', async () => {
 });
 // A stand-in upload: one click sets the cover art, so a create-mode form can
 // pass validation and reach the action.
-vi.mock('@/app/components/forms/fields/cover-art-field', () => ({
+vi.mock('@/components/forms/fields/cover-art-field', () => ({
   CoverArtField: ({
     name,
     setValue,
@@ -146,7 +146,7 @@ vi.mock('@/app/components/forms/fields/cover-art-field', () => ({
     </div>
   ),
 }));
-vi.mock('@/app/components/ui/image-uploader', () => ({
+vi.mock('@/components/ui/image-uploader', () => ({
   ImageUploader: () => <div data-testid="image-uploader" />,
 }));
 vi.mock('../ui/breadcrumb-menu', () => ({

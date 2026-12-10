@@ -9,7 +9,7 @@ import {
   EventbriteIcon,
   StubhubIcon,
   TicketmasterIcon,
-} from '@/app/components/icons/ticket-providers';
+} from '@/components/icons/ticket-providers';
 import { getTicketProvider, type TicketProvider } from '@/lib/utils/ticket-provider';
 
 interface TicketProviderIconProps {

@@ -13,8 +13,8 @@ import { Plus, X } from 'lucide-react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { SwitchField } from '@/app/components/forms/fields/switch-field';
-import { TextField } from '@/app/components/forms/fields/text-field';
+import { SwitchField } from '@/components/forms/fields/switch-field';
+import { TextField } from '@/components/forms/fields/text-field';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -23,8 +23,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/app/components/ui/alert-dialog';
-import { Button } from '@/app/components/ui/button';
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
@@ -32,16 +32,16 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
-import { Input } from '@/app/components/ui/input';
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/app/components/ui/select';
-import { TurnstileWidget } from '@/app/components/ui/turnstile-widget';
+} from '@/components/ui/select';
+import { TurnstileWidget } from '@/components/ui/turnstile-widget';
 import {
   publishSubmissionAction,
   saveSubmissionDraftAction,

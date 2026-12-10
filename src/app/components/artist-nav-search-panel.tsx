@@ -9,14 +9,14 @@ import Image from 'next/image';
 
 import { Disc3, Film, User } from 'lucide-react';
 
-import { SEARCH_RESULT_ITEM_CLASS, SearchResultRow } from '@/app/components/search-result-row';
+import { SEARCH_RESULT_ITEM_CLASS, SearchResultRow } from '@/components/search-result-row';
 import {
   Command,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/app/components/ui/command';
+} from '@/components/ui/command';
 import type {
   ArtistNavSearchRelease,
   ArtistNavSearchResult,

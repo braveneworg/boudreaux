@@ -7,13 +7,13 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useForm, FormProvider } from 'react-hook-form';
 
-import { ContactForm } from '@/app/components/forms/contact-form';
+import { ContactForm } from '@/components/forms/contact-form';
 import type { FormState } from '@/lib/types/form-state';
 import type { ContactFormSchemaType } from '@/lib/validation/contact-schema';
 
 // Mock TurnstileWidget
 const mockTurnstileWidget = vi.fn();
-vi.mock('@/app/components/ui/turnstile-widget', () => ({
+vi.mock('@/components/ui/turnstile-widget', () => ({
   TurnstileWidget: (props: Record<string, unknown>) => {
     mockTurnstileWidget(props);
     return <div data-testid="turnstile-widget" />;
@@ -22,7 +22,7 @@ vi.mock('@/app/components/ui/turnstile-widget', () => ({
 
 // Mock StatusIndicator
 const mockStatusIndicator = vi.fn();
-vi.mock('@/app/components/ui/status-indicator', () => ({
+vi.mock('@/components/ui/status-indicator', () => ({
   StatusIndicator: (props: Record<string, unknown>) => {
     mockStatusIndicator(props);
     return <div data-testid="status-indicator" />;
@@ -31,7 +31,7 @@ vi.mock('@/app/components/ui/status-indicator', () => ({
 
 // Mock TextField
 const mockTextField = vi.fn();
-vi.mock('@/app/components/forms/fields/text-field', () => ({
+vi.mock('@/components/forms/fields/text-field', () => ({
   TextField: (props: Record<string, unknown>) => {
     mockTextField(props);
     return (

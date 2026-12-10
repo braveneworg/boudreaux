@@ -9,12 +9,12 @@
  */
 import { notFound } from 'next/navigation';
 
-import { SubmissionForm } from '@/app/components/community/submission-form';
-import { SubmissionStatusStrip } from '@/app/components/community/submission-status-strip';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { ZineHeading } from '@/app/components/ui/zine-heading';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { SubmissionForm } from '@/components/community/submission-form';
+import { SubmissionStatusStrip } from '@/components/community/submission-status-strip';
+import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
+import { ZineHeading } from '@/components/ui/zine-heading';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { COMMUNITY_CRUMB } from '@/lib/community/community-paths';
 import { requireCommunityUser } from '@/lib/community/community-session';
 import { UPLOAD_AGREEMENT_VERSION } from '@/lib/constants/submissions';

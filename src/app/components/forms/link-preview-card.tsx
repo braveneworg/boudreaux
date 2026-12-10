@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { Skeleton } from '@/app/components/ui/skeleton';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { LinkPreview } from '@/lib/validation/link-preview-schema';
 
 import { useLinkPreviewQuery } from './_hooks/use-link-preview-query';

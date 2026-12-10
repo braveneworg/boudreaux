@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { Form } from '@/app/components/ui/form';
+import { Form } from '@/components/ui/form';
 import type { ReleaseFormData } from '@/lib/validation/create-release-schema';
 
 import { ReleaseDescriptionField } from './release-description-field';

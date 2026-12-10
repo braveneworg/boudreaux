@@ -650,6 +650,12 @@
                 "group": ["@prisma/client", "@prisma/client/*"],
                 "allowTypeImports": false,
                 "message": "Prisma may only be imported in src/lib/repositories/**. Use @/lib/types/domain types and DataError instead."
+              },
+              // One spelling for shared components (ADR-0031): the long path and
+              // the old `@/ui` shortcut are banned in favour of `@/components/…`.
+              {
+                "group": ["@/app/components", "@/app/components/**", "@/ui", "@/ui/**"],
+                "message": "Shared components are imported as @/components/… (ADR-0031)."
               }
             ]
           }

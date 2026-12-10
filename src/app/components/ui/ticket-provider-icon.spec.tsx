@@ -6,7 +6,7 @@ import { createElement } from 'react';
 
 import { render, screen } from '@testing-library/react';
 
-import { BandsintownIcon } from '@/app/components/icons/ticket-providers';
+import { BandsintownIcon } from '@/components/icons/ticket-providers';
 import { getTicketProvider } from '@/lib/utils/ticket-provider';
 
 import { TicketProviderIcon } from './ticket-provider-icon';
@@ -21,7 +21,7 @@ vi.mock('@/lib/utils/ticket-provider', () => ({
   getTicketProvider: vi.fn(),
 }));
 
-vi.mock('@/app/components/icons/ticket-providers', () => ({
+vi.mock('@/components/icons/ticket-providers', () => ({
   BandsintownIcon: vi.fn(({ className }: { className?: string }) => (
     <div data-testid="bandsintown-icon" className={className} />
   )),

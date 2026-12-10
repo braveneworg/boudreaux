@@ -7,17 +7,17 @@ import { useEffect } from 'react';
 
 import dynamic from 'next/dynamic';
 
-import { ArtistBioGenerationSection } from '@/app/components/forms/artist-bio-generation-section';
+import { ArtistBioGenerationSection } from '@/components/forms/artist-bio-generation-section';
 import {
   BioEditorRegistryProvider,
   useBioEditorRegistry,
-} from '@/app/components/forms/bio-editor-registry';
-import { BioMediaPalettes } from '@/app/components/forms/bio-media-palettes';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/app/components/ui/form';
+} from '@/components/forms/bio-editor-registry';
+import { BioMediaPalettes } from '@/components/forms/bio-media-palettes';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import type {
   RichTextEditorImage,
   RichTextEditorUploadHandler,
-} from '@/app/components/ui/rich-text-editor';
+} from '@/components/ui/rich-text-editor';
 import type { GeneratedBioContent } from '@/lib/validation/bio-generation-schema';
 import type { ArtistFormData } from '@/lib/validation/create-artist-schema';
 
@@ -27,7 +27,7 @@ import type { Control, FieldPath } from 'react-hook-form';
 // Admin-only rich-text editor for the bio fields. Lazy + `ssr: false` so the
 // Tiptap/ProseMirror bundle never ships to (or runs on) public pages.
 const RichTextEditor = dynamic(
-  () => import('@/app/components/ui/rich-text-editor').then((mod) => mod.RichTextEditor),
+  () => import('@/components/ui/rich-text-editor').then((mod) => mod.RichTextEditor),
   {
     ssr: false,
     loading: () => <div className="border-input min-h-40 border" aria-busy="true" />,

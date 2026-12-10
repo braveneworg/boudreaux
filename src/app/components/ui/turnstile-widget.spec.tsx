@@ -7,7 +7,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useTurnstile } from 'react-turnstile';
 
-import { TurnstileWidget } from '@/app/components/ui/turnstile-widget';
+import { TurnstileWidget } from '@/components/ui/turnstile-widget';
 
 // Store callbacks for testing
 let mockCallbacks: {

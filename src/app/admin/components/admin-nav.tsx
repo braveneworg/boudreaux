@@ -10,7 +10,7 @@ import { usePathname } from 'next/navigation';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-import { Separator } from '@/app/components/ui/separator';
+import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { isActiveHref } from '@/lib/utils/is-active-href';
 

@@ -17,10 +17,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/app/components/ui/alert-dialog';
-import { Button } from '@/app/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
-import { TimePicker } from '@/app/components/ui/timepicker';
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { TimePicker } from '@/components/ui/timepicker';
 import { cn } from '@/lib/utils';
 import { getDisplayName } from '@/lib/utils/get-display-name';
 

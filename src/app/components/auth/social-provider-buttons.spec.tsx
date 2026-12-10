@@ -26,14 +26,14 @@ vi.mock('@/lib/utils/report-client-error', () => ({
 }));
 
 // Mock brand icons so SVG rendering doesn't interfere with queries
-vi.mock('@/app/components/ui/brand-icons', () => ({
+vi.mock('@/components/ui/brand-icons', () => ({
   AppleIcon: () => <svg data-testid="apple-icon" aria-hidden="true" />,
   GoogleIcon: () => <svg data-testid="google-icon" aria-hidden="true" />,
   FacebookIcon: () => <svg data-testid="facebook-icon" aria-hidden="true" />,
   XIcon: () => <svg data-testid="x-icon" aria-hidden="true" />,
 }));
 
-vi.mock('@/app/components/ui/button', () => ({
+vi.mock('@/components/ui/button', () => ({
   Button: ({
     children,
     disabled,

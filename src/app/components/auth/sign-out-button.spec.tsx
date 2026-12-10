@@ -21,7 +21,7 @@ vi.mock('lucide-react', () => ({
   LogOutIcon: () => <div data-testid="logout-icon">LogOutIcon</div>,
 }));
 
-vi.mock('@/app/components/ui/button', () => ({
+vi.mock('@/components/ui/button', () => ({
   Button: ({
     children,
     onClick,

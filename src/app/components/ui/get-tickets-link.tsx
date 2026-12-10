@@ -4,8 +4,8 @@
 
 import { ExternalLink } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { TicketProviderIcon } from '@/app/components/ui/ticket-provider-icon';
+import { Button } from '@/components/ui/button';
+import { TicketProviderIcon } from '@/components/ui/ticket-provider-icon';
 import { cn } from '@/lib/utils';
 
 interface GetTicketsLinkProps {

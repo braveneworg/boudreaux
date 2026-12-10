@@ -7,8 +7,8 @@ import { useImperativeHandle, useState, type Ref, type RefObject } from 'react';
 
 import Link from 'next/link';
 
-import { pickLoudZineAccent, type ZineAccent } from '@/app/components/ui/zine-panel';
 import { VideoPlayDialog } from '@/components/ui/video/video-play-dialog';
+import { pickLoudZineAccent, type ZineAccent } from '@/components/ui/zine-panel';
 import type {
   ArtistNavSearchRelease,
   ArtistNavSearchVideo,

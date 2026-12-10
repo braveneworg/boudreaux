@@ -2,12 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { GravatarAvatar } from '@/components/gravatar-avatar';
+import { VerticalSeparator } from '@/components/ui/vertical-separator';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useSession } from '@/hooks/use-session';
 import type { ClientSessionData } from '@/hooks/use-session';
 import { CONSTANTS } from '@/lib/constants';
 import { cn } from '@/lib/utils/tailwind-utils';
-import { VerticalSeparator } from '@/ui/vertical-separator';
 
 import { AdminLink } from './admin-link';
 import { EditProfileButton } from './edit-profile-button';

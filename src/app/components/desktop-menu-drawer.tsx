@@ -7,16 +7,16 @@ import * as React from 'react';
 
 import Link from 'next/link';
 
-import type { NavMenuGroup } from '@/hooks/use-nav-menu-groups';
-import { cn } from '@/lib/utils';
-import { isActiveHref } from '@/lib/utils/is-active-href';
-import { getNavLinkProps } from '@/lib/utils/nav-link-props';
 import {
   NavigationMenuContent,
   NavigationMenuItem,
   NavigationMenuLink,
   NavigationMenuTrigger,
-} from '@/ui/navigation-menu';
+} from '@/components/ui/navigation-menu';
+import type { NavMenuGroup } from '@/hooks/use-nav-menu-groups';
+import { cn } from '@/lib/utils';
+import { isActiveHref } from '@/lib/utils/is-active-href';
+import { getNavLinkProps } from '@/lib/utils/nav-link-props';
 
 /**
  * Per-drawer paper-scrap accent + tilt. Literal map — Tailwind only emits

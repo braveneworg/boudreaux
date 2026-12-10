@@ -65,7 +65,7 @@ vi.mock('./submission-attachments', () => ({
 }));
 
 // A widget the test passes by hand, so "not verified yet" can be observed.
-vi.mock('@/app/components/ui/turnstile-widget', () => ({
+vi.mock('@/components/ui/turnstile-widget', () => ({
   TurnstileWidget: ({
     setIsVerified,
     onToken,

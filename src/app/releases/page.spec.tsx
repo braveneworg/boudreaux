@@ -43,19 +43,19 @@ vi.mock('@/lib/services/release-service', () => ({
 }));
 
 // Mock child components
-vi.mock('@/app/components/ui/page-container', () => ({
+vi.mock('@/components/ui/page-container', () => ({
   PageContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="page-container">{children}</div>
   ),
 }));
 
-vi.mock('@/app/components/ui/content-container', () => ({
+vi.mock('@/components/ui/content-container', () => ({
   ContentContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="content-container">{children}</div>
   ),
 }));
 
-vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: ({
     items,
   }: {
@@ -67,7 +67,7 @@ vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/heading', () => ({
+vi.mock('@/components/ui/heading', () => ({
   Heading: ({ children, level }: { children: React.ReactNode; level?: number }) => (
     <div data-testid="heading" data-level={level}>
       {children}
@@ -75,7 +75,7 @@ vi.mock('@/app/components/ui/heading', () => ({
   ),
 }));
 
-vi.mock('@/app/components/releases-content', () => ({
+vi.mock('@/components/releases-content', () => ({
   ReleasesContent: ({
     artist,
     artistName,

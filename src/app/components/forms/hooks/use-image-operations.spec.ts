@@ -5,7 +5,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { toast } from 'sonner';
 
-import { type ImageItem } from '@/app/components/ui/image-uploader';
+import { type ImageItem } from '@/components/ui/image-uploader';
 import type { RegisterImageResult } from '@/lib/actions/register-image-actions';
 
 import { useImageOperations } from './use-image-operations';

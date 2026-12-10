@@ -8,8 +8,8 @@ import type { KeyboardEvent } from 'react';
 
 import { Check, X } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { Input } from '@/app/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 /** The longest value any bio image text field accepts (mirrors the Zod caps). */
 const MAX_LENGTH = 500;

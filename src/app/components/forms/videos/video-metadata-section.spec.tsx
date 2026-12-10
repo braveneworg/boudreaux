@@ -7,8 +7,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { act, render, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 
-import { VideoMetadataSection } from '@/app/components/forms/videos/video-metadata-section';
-import { Form } from '@/app/components/ui/form';
+import { VideoMetadataSection } from '@/components/forms/videos/video-metadata-section';
+import { Form } from '@/components/ui/form';
 import { createVideoSchema } from '@/lib/validation/create-video-schema';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 
@@ -33,7 +33,7 @@ vi.mock('@/hooks/use-debounce', () => ({
 // ---------------------------------------------------------------------------
 // Mock: ArtistSearchCombobox — labelled text input; onChange fires on change
 // ---------------------------------------------------------------------------
-vi.mock('@/app/components/forms/fields/artist-search-combobox', () => ({
+vi.mock('@/components/forms/fields/artist-search-combobox', () => ({
   ArtistSearchCombobox: ({
     label,
     value,
@@ -61,7 +61,7 @@ vi.mock('@/app/components/forms/fields/artist-search-combobox', () => ({
 // Mock: FeaturedArtistsCombobox — faithfully reflects disabled prop in DOM so
 // VideoMetadataSection's `disabled={primary.trim() === ''}` is verifiable.
 // ---------------------------------------------------------------------------
-vi.mock('@/app/components/forms/fields/featured-artists-combobox', () => ({
+vi.mock('@/components/forms/fields/featured-artists-combobox', () => ({
   FeaturedArtistsCombobox: ({
     label,
     disabled,
@@ -91,7 +91,7 @@ vi.mock('@/app/components/forms/fields/featured-artists-combobox', () => ({
 // ---------------------------------------------------------------------------
 // Mock: DatePicker — plain input; onSelect receives the value + fieldName
 // ---------------------------------------------------------------------------
-vi.mock('@/ui/datepicker', () => ({
+vi.mock('@/components/ui/datepicker', () => ({
   DatePicker: ({
     onSelect,
     fieldName,

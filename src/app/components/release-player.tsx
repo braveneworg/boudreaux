@@ -14,10 +14,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Download } from 'lucide-react';
 
-import { DeferredDownloadDialog } from '@/app/components/deferred-download-dialog';
-import { MediaActionLink } from '@/app/components/media-action-link';
-import { MediaPlayer } from '@/app/components/ui/audio/media-player';
-import type { MediaPlayerControls } from '@/app/components/ui/audio/media-player';
+import { DeferredDownloadDialog } from '@/components/deferred-download-dialog';
+import { MediaActionLink } from '@/components/media-action-link';
+import { MediaPlayer } from '@/components/ui/audio/media-player';
+import type { MediaPlayerControls } from '@/components/ui/audio/media-player';
 import type { PublishedReleaseDetail } from '@/lib/types/media-models';
 import { resolveStreamUrl } from '@/lib/utils/cdn-url';
 import { getArtistDisplayName } from '@/lib/utils/get-artist-display-name';

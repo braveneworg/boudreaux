@@ -132,7 +132,7 @@ vi.mock('./_hooks/use-release-digital-format-query', () => ({
 
 // Mock form field subcomponents as simple stubs that show the field's error,
 // so a spec can see what the server marked.
-vi.mock('@/app/components/forms/fields', async () => {
+vi.mock('@/components/forms/fields', async () => {
   const { useFormContext } = await vi.importActual<typeof ReactHookFormTypes>('react-hook-form');
   const TextField = ({ name, label }: { name: string; label: string }) => {
     const { getFieldState, formState } = useFormContext();
@@ -147,7 +147,7 @@ vi.mock('@/app/components/forms/fields', async () => {
   return { TextField };
 });
 
-vi.mock('@/app/components/forms/fields/cover-art-field', () => ({
+vi.mock('@/components/forms/fields/cover-art-field', () => ({
   CoverArtField: ({ name }: { name: string }) => (
     <div data-testid={`cover-art-field-${name}`}>CoverArtField</div>
   ),
@@ -156,7 +156,7 @@ vi.mock('@/app/components/forms/fields/cover-art-field', () => ({
 // The real ReleaseSelect writes the picked release through `field.onChange`.
 // This stub reaches the same form via context and hands its setter to the
 // tests, so they can drive a selection without rendering the combobox.
-vi.mock('@/app/components/forms/fields/release-select', () => ({
+vi.mock('@/components/forms/fields/release-select', () => ({
   ReleaseSelect: ({ name }: { name: string }) => {
     const { setValue } = useFormContext();
     capturedReleaseSelectSetValue = setValue as typeof capturedReleaseSelectSetValue;
@@ -174,7 +174,7 @@ vi.mock('../ui/datepicker', () => ({
 
 let _capturedSelectOnValueChange: ((val: string) => void) | undefined;
 
-vi.mock('@/app/components/ui/select', () => ({
+vi.mock('@/components/ui/select', () => ({
   Select: ({
     children,
     value,

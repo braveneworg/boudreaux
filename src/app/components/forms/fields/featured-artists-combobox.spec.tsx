@@ -50,7 +50,7 @@ vi.mock('lucide-react', () => ({
 // --------------------------------------------------------------------------
 // Mock: shadcn/ui — Button
 // --------------------------------------------------------------------------
-vi.mock('@/app/components/ui/button', () => ({
+vi.mock('@/components/ui/button', () => ({
   Button: ({
     children,
     role,
@@ -72,7 +72,7 @@ vi.mock('@/app/components/ui/button', () => ({
 // --------------------------------------------------------------------------
 // Mock: shadcn/ui — Badge
 // --------------------------------------------------------------------------
-vi.mock('@/app/components/ui/badge', () => ({
+vi.mock('@/components/ui/badge', () => ({
   Badge: ({
     children,
     variant,
@@ -93,7 +93,7 @@ vi.mock('@/app/components/ui/badge', () => ({
 // --------------------------------------------------------------------------
 let mockPopoverOpen = false;
 
-vi.mock('@/app/components/ui/popover', () => ({
+vi.mock('@/components/ui/popover', () => ({
   Popover: ({
     children,
     open,
@@ -147,7 +147,7 @@ vi.mock('@/app/components/ui/popover', () => ({
 // --------------------------------------------------------------------------
 // Mock: shadcn/ui — Command
 // --------------------------------------------------------------------------
-vi.mock('@/app/components/ui/command', () => ({
+vi.mock('@/components/ui/command', () => ({
   Command: ({ children, shouldFilter }: { children: React.ReactNode; shouldFilter?: boolean }) => (
     <div data-testid="command" data-should-filter={shouldFilter}>
       {children}

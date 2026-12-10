@@ -3,10 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { TextField } from '@/app/components/forms/fields';
-import { ArtistMultiSelect } from '@/app/components/forms/fields/artist-multi-select';
-import { CoverArtField } from '@/app/components/forms/fields/cover-art-field';
-import { ReleaseDescriptionField } from '@/app/components/forms/sections/release-description-field';
+import { TextField } from '@/components/forms/fields';
+import { ArtistMultiSelect } from '@/components/forms/fields/artist-multi-select';
+import { CoverArtField } from '@/components/forms/fields/cover-art-field';
+import { ReleaseDescriptionField } from '@/components/forms/sections/release-description-field';
+import { DatePicker } from '@/components/ui/datepicker';
 import {
   FormControl,
   FormDescription,
@@ -14,10 +15,9 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
-import { Input } from '@/app/components/ui/input';
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 import type { ReleaseFormData } from '@/lib/validation/create-release-schema';
-import { DatePicker } from '@/ui/datepicker';
 
 import type { Control, UseFormSetValue } from 'react-hook-form';
 

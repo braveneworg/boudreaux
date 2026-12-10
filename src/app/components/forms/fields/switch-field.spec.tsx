@@ -10,7 +10,7 @@ import { SwitchField } from './switch-field';
 
 import type { Control, FieldValues } from 'react-hook-form';
 
-vi.mock('@/app/components/ui/form', () => {
+vi.mock('@/components/ui/form', () => {
   const mockOnChange = vi.fn();
   const mockOnBlur = vi.fn();
   const mockRef = vi.fn();
@@ -56,7 +56,7 @@ vi.mock('@/app/components/ui/form', () => {
   };
 });
 
-vi.mock('@/app/components/ui/switch', () => ({
+vi.mock('@/components/ui/switch', () => ({
   Switch: ({
     checked,
     onCheckedChange,

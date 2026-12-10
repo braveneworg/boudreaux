@@ -7,8 +7,8 @@ import Link from 'next/link';
 
 import { DownloadIcon, LogInIcon } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { DialogDescription, DialogHeader, DialogTitle } from '@/app/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface ReturningDownloadStepProps {
   releaseTitle: string;

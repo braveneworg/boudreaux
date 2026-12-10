@@ -4,7 +4,7 @@
 import { render, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 
-import { Form } from '@/app/components/ui/form';
+import { Form } from '@/components/ui/form';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 
 import { type UseVideoUploadResult } from './use-video-upload';

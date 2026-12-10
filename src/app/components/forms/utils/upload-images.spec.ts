@@ -1,8 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { notifyIfStaleServerAction } from '@/app/components/stale-page-toast';
-import { type ImageItem } from '@/app/components/ui/image-uploader';
+import { notifyIfStaleServerAction } from '@/components/stale-page-toast';
+import { type ImageItem } from '@/components/ui/image-uploader';
 import { getPresignedUploadUrlsAction } from '@/lib/actions/presigned-upload-actions';
 import type { PresignedUrlResult } from '@/lib/actions/presigned-upload-actions';
 import type { RegisterImageResult } from '@/lib/actions/register-image-actions';
@@ -21,7 +21,7 @@ import {
 vi.mock('@/lib/actions/presigned-upload-actions', () => ({
   getPresignedUploadUrlsAction: vi.fn(),
 }));
-vi.mock('@/app/components/stale-page-toast', () => ({
+vi.mock('@/components/stale-page-toast', () => ({
   notifyIfStaleServerAction: vi.fn(),
 }));
 vi.mock('@/lib/utils/direct-upload', () => ({

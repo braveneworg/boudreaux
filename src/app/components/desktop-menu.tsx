@@ -7,15 +7,15 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-import { useNavMenuGroups } from '@/hooks/use-nav-menu-groups';
-import { cn } from '@/lib/utils';
-import { getNavLinkProps } from '@/lib/utils/nav-link-props';
 import {
   NavigationMenu,
   NavigationMenuItem,
   NavigationMenuLink,
   NavigationMenuList,
-} from '@/ui/navigation-menu';
+} from '@/components/ui/navigation-menu';
+import { useNavMenuGroups } from '@/hooks/use-nav-menu-groups';
+import { cn } from '@/lib/utils';
+import { getNavLinkProps } from '@/lib/utils/nav-link-props';
 
 import { DesktopMenuDrawer } from './desktop-menu-drawer';
 

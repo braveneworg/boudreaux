@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
+import { DatePicker } from '@/components/ui/datepicker';
 import {
   FormControl,
   FormDescription,
@@ -10,9 +11,8 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
+} from '@/components/ui/form';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
-import { DatePicker } from '@/ui/datepicker';
 
 import type { Control } from 'react-hook-form';
 

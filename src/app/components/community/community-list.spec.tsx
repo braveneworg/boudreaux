@@ -13,7 +13,7 @@ vi.mock('@/hooks/queries/use-infinite-listed-submissions-query', () => ({
   useInfiniteListedSubmissionsQuery: vi.fn(),
 }));
 
-vi.mock('@/app/components/gravatar-avatar', () => ({
+vi.mock('@/components/gravatar-avatar', () => ({
   GravatarAvatar: () => <span data-testid="avatar" />,
 }));
 

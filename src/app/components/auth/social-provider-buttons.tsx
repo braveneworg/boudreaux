@@ -5,8 +5,8 @@
 
 import { useState } from 'react';
 
-import { AppleIcon, FacebookIcon, GoogleIcon, XIcon } from '@/app/components/ui/brand-icons';
-import { Button } from '@/app/components/ui/button';
+import { AppleIcon, FacebookIcon, GoogleIcon, XIcon } from '@/components/ui/brand-icons';
+import { Button } from '@/components/ui/button';
 import { authClient } from '@/lib/auth-client';
 import type { SocialProviderId } from '@/lib/config/social-providers';
 import { reportClientError } from '@/lib/utils/report-client-error';

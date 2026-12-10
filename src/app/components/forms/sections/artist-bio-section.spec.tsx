@@ -12,11 +12,11 @@ import { ArtistBioSection } from './artist-bio-section';
 import type { Control } from 'react-hook-form';
 
 // Stub heavy child components — this spec exercises layout structure only.
-vi.mock('@/app/components/forms/artist-bio-generation-section', () => ({
+vi.mock('@/components/forms/artist-bio-generation-section', () => ({
   ArtistBioGenerationSection: () => <div data-testid="bio-gen-stub" />,
 }));
 
-vi.mock('@/app/components/forms/bio-media-palettes', () => ({
+vi.mock('@/components/forms/bio-media-palettes', () => ({
   BioMediaPalettes: ({ artistId }: { artistId: string }) => (
     <div data-testid={`bio-media-palettes-${artistId}`} />
   ),
@@ -25,7 +25,7 @@ vi.mock('@/app/components/forms/bio-media-palettes', () => ({
 // next/dynamic resolves this lazily; mock the underlying module so the
 // dynamic wrapper gets the stub regardless of pool.
 // Expose onUploadImage presence via a data attribute so tests can assert prop pass-through.
-vi.mock('@/app/components/ui/rich-text-editor', () => ({
+vi.mock('@/components/ui/rich-text-editor', () => ({
   RichTextEditor: ({ onUploadImage }: { onUploadImage?: (...args: unknown[]) => unknown }) => (
     <div
       data-testid="rich-text-editor-stub"
@@ -37,7 +37,7 @@ vi.mock('@/app/components/ui/rich-text-editor', () => ({
 // FormLabel/FormControl call useFormField() which requires a live FormProvider
 // context. Stub all shadcn form primitives so BioEditorField renders in tests
 // without a real react-hook-form provider in scope.
-vi.mock('@/app/components/ui/form', () => ({
+vi.mock('@/components/ui/form', () => ({
   FormField: ({
     render: renderFn,
   }: {

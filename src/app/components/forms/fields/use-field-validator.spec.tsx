@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { Form } from '@/app/components/ui/form';
+import { Form } from '@/components/ui/form';
 
 import { TextField } from './text-field';
 

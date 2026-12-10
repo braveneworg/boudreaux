@@ -8,10 +8,10 @@ import type { ChangeEvent } from 'react';
 
 import { ImageIcon } from 'lucide-react';
 
-import { Input } from '@/app/components/ui/input';
-import { Label } from '@/app/components/ui/label';
-import { UploaderDropZone } from '@/app/components/ui/uploader-drop-zone';
-import { useUploaderDrag } from '@/app/components/ui/use-uploader-drag';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { UploaderDropZone } from '@/components/ui/uploader-drop-zone';
+import { useUploaderDrag } from '@/components/ui/use-uploader-drag';
 
 import {
   type ArtistPool,

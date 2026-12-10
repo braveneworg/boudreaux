@@ -5,7 +5,7 @@
 
 import { toast } from 'sonner';
 
-import { buildBioFigureContent, buildBioLinkContent } from '@/app/components/ui/bio-editor-insert';
+import { buildBioFigureContent, buildBioLinkContent } from '@/components/ui/bio-editor-insert';
 import { isInternalBioUrl } from '@/lib/utils/is-internal-url';
 import type { BioStatusImage, BioStatusLink } from '@/lib/validation/bio-generation-schema';
 

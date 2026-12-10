@@ -7,14 +7,14 @@ import { useState } from 'react';
 
 import { BarChart3, Download, Users } from 'lucide-react';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/app/components/ui/select';
+} from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -22,7 +22,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/app/components/ui/table';
+} from '@/components/ui/table';
 import { useDownloadAnalyticsQuery } from '@/hooks/queries/use-download-analytics-query';
 
 interface DownloadAnalyticsDashboardProps {

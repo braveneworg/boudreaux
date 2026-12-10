@@ -6,7 +6,7 @@ import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render as rtlRender, screen, waitFor } from '@testing-library/react';
 
-import { ReleaseForm } from '@/app/components/forms/release-form';
+import { ReleaseForm } from '@/components/forms/release-form';
 import { type ReleaseDetail, useReleaseDetailQuery } from '@/hooks/queries/use-release-query';
 
 /**
@@ -66,13 +66,13 @@ vi.mock('@/lib/utils/direct-upload', () => ({ uploadFilesToS3: vi.fn() }));
 vi.mock('@/lib/utils/console-logger', () => ({ error: vi.fn() }));
 
 // Keep unrelated heavy fields out of the render — the accordion is the subject.
-vi.mock('@/app/components/forms/fields/artist-multi-select', () => ({
+vi.mock('@/components/forms/fields/artist-multi-select', () => ({
   ArtistMultiSelect: () => <div data-testid="artist-multi-select" />,
 }));
-vi.mock('@/app/components/forms/fields/cover-art-field', () => ({
+vi.mock('@/components/forms/fields/cover-art-field', () => ({
   CoverArtField: () => <div data-testid="cover-art-field" />,
 }));
-vi.mock('@/app/components/ui/image-uploader', () => ({
+vi.mock('@/components/ui/image-uploader', () => ({
   ImageUploader: () => <div data-testid="image-uploader" />,
 }));
 

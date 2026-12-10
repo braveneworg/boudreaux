@@ -21,7 +21,7 @@ vi.mock('@/hooks/queries/use-submission-search-query', () => ({
 const debounced = vi.hoisted(() => vi.fn((value: string): string => value));
 vi.mock('@/hooks/use-debounce', () => ({ useDebounce: (value: string) => debounced(value) }));
 
-vi.mock('@/app/components/gravatar-avatar', () => ({
+vi.mock('@/components/gravatar-avatar', () => ({
   GravatarAvatar: ({ hash }: { hash: string }) => <span data-testid="avatar" data-hash={hash} />,
 }));
 

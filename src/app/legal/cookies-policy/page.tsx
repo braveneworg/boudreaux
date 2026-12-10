@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import Link from 'next/link';
 
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { PageSection } from '@/app/components/ui/page-section';
-import { PageSectionParagraph } from '@/app/components/ui/page-section-paragraph';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
+import { PageSection } from '@/components/ui/page-section';
+import { PageSectionParagraph } from '@/components/ui/page-section-paragraph';
+import { ZinePanel } from '@/components/ui/zine-panel';
 
 export default function CookiesPolicyPage() {
   return (

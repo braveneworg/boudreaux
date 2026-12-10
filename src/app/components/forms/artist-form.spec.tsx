@@ -68,7 +68,7 @@ vi.mock('sonner', () => ({
 
 // A stand-in field: a registered input plus the field's error, so a spec can
 // type into the form and see what the server marked.
-vi.mock('@/app/components/forms/fields', async () => {
+vi.mock('@/components/forms/fields', async () => {
   const { useFormContext } = await vi.importActual<typeof ReactHookForm>('react-hook-form');
   const TextField = ({ name, label }: { name: string; label: string }) => {
     const { register, getFieldState, formState } = useFormContext();
@@ -86,15 +86,15 @@ vi.mock('@/app/components/forms/fields', async () => {
 
 // Mock BioHtml (pulled in transitively via the bio-generation section) so this
 // spec stays on the fast vmThreads pool; the real BioHtml needs the forks pool.
-vi.mock('@/app/components/bio-html', () => ({
+vi.mock('@/components/bio-html', () => ({
   BioHtml: ({ html }: { html: string }) => <div dangerouslySetInnerHTML={{ __html: html }} />,
 }));
 
-vi.mock('@/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: () => <div data-testid="breadcrumb-menu">BreadcrumbMenu</div>,
 }));
 
-vi.mock('@/ui/datepicker', () => ({
+vi.mock('@/components/ui/datepicker', () => ({
   DatePicker: () => <div data-testid="date-picker">DatePicker</div>,
 }));
 
@@ -106,7 +106,7 @@ vi.mock('@/lib/actions/archive-artist-action', () => ({ archiveArtistAction: vi.
 vi.mock('@/lib/utils/console-logger', () => ({ error: vi.fn(), warn: vi.fn(), log: vi.fn() }));
 
 // uploadBioImage pulls in server-only actions transitively; stub it here.
-vi.mock('@/app/components/forms/utils/upload-bio-image', () => ({
+vi.mock('@/components/forms/utils/upload-bio-image', () => ({
   uploadBioImage: vi.fn(),
 }));
 
@@ -115,11 +115,11 @@ vi.mock('@/app/components/forms/utils/upload-bio-image', () => ({
 // can assert which images the picker is seeded with, and a trigger button that
 // fires `onBioGenerated` so the generated-image source can be exercised.
 // The link editors have their own specs; here only their presence per mode matters.
-vi.mock('@/app/components/forms/sections/artist-links-section', () => ({
+vi.mock('@/components/forms/sections/artist-links-section', () => ({
   ArtistLinksSection: () => <div data-testid="artist-links-section-stub" />,
 }));
 
-vi.mock('@/app/components/forms/sections/artist-bio-section', () => ({
+vi.mock('@/components/forms/sections/artist-bio-section', () => ({
   ArtistBioSection: ({
     onUploadImage,
     bioEditorImages,

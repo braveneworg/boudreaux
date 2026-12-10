@@ -7,9 +7,9 @@ import { useRef, useState } from 'react';
 
 import { useRouter } from 'next/navigation';
 
-import { GravatarAvatar } from '@/app/components/gravatar-avatar';
-import { SearchComboboxTrigger } from '@/app/components/search-combobox-trigger';
-import { SEARCH_RESULT_ITEM_CLASS, SearchResultRow } from '@/app/components/search-result-row';
+import { GravatarAvatar } from '@/components/gravatar-avatar';
+import { SearchComboboxTrigger } from '@/components/search-combobox-trigger';
+import { SEARCH_RESULT_ITEM_CLASS, SearchResultRow } from '@/components/search-result-row';
 import {
   Command,
   CommandEmpty,
@@ -17,8 +17,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/app/components/ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+} from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useSubmissionSearchQuery } from '@/hooks/queries/use-submission-search-query';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useHydrated } from '@/hooks/use-hydrated';

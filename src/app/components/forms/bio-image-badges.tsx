@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { Badge } from '@/app/components/ui/badge';
+import { Badge } from '@/components/ui/badge';
 
 interface LicenseBadgeProps {
   license: string | null | undefined;

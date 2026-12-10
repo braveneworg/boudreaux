@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { ImageUploader, type ImageItem } from '@/app/components/ui/image-uploader';
+import { ImageUploader, type ImageItem } from '@/components/ui/image-uploader';
 import {
   confirmTourDateUploadAction,
   confirmUploadAction,

@@ -4,8 +4,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { NavigationMenu, NavigationMenuList } from '@/components/ui/navigation-menu';
 import type { NavMenuGroup } from '@/hooks/use-nav-menu-groups';
-import { NavigationMenu, NavigationMenuList } from '@/ui/navigation-menu';
 
 import { DesktopMenuDrawer } from './desktop-menu-drawer';
 

@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import Link from 'next/link';
 
-import { Button } from '@/app/components/ui/button';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { ImageHeading } from '@/app/components/ui/image-heading';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { Button } from '@/components/ui/button';
+import { ContentContainer } from '@/components/ui/content-container';
+import { ImageHeading } from '@/components/ui/image-heading';
+import { PageContainer } from '@/components/ui/page-container';
+import { ZinePanel } from '@/components/ui/zine-panel';
 
 /**
  * Root 404 page — rendered inside the root layout for any unmatched route.

@@ -7,7 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 
 import { Check, ChevronsUpDown } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   Command,
   CommandEmpty,
@@ -15,9 +15,9 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/app/components/ui/command';
-import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/app/components/ui/form';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+} from '@/components/ui/command';
+import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 import { useFieldValidator } from './use-field-validator';
 

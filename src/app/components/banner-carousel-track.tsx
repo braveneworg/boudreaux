@@ -5,7 +5,7 @@
 
 import { type CSSProperties, type PointerEvent, type RefObject } from 'react';
 
-import { BreakpointImage } from '@/app/components/ui/breakpoint-image';
+import { BreakpointImage } from '@/components/ui/breakpoint-image';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { BANNER_ASPECT_PADDING, BANNER_STRIP_MEDIA } from '@/lib/constants/banner-slots';
 

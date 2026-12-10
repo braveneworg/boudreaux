@@ -5,8 +5,8 @@
 
 import React from 'react';
 
-import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/app/components/ui/form';
-import { Input } from '@/app/components/ui/input';
+import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 
 import { useFieldValidator } from './use-field-validator';
 

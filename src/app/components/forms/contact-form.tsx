@@ -5,12 +5,12 @@
 
 import React from 'react';
 
-import { TextField } from '@/app/components/forms/fields/text-field';
-import { Button } from '@/app/components/ui/button';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/app/components/ui/form';
-import { StatusIndicator } from '@/app/components/ui/status-indicator';
-import { Textarea } from '@/app/components/ui/textarea';
-import { TurnstileWidget } from '@/app/components/ui/turnstile-widget';
+import { TextField } from '@/components/forms/fields/text-field';
+import { Button } from '@/components/ui/button';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { StatusIndicator } from '@/components/ui/status-indicator';
+import { Textarea } from '@/components/ui/textarea';
+import { TurnstileWidget } from '@/components/ui/turnstile-widget';
 import type { FormState } from '@/lib/types/form-state';
 import { type ContactFormSchemaType } from '@/lib/validation/contact-schema';
 

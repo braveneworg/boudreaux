@@ -3,7 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { CoverArtField } from '@/app/components/forms/fields/cover-art-field';
+import { CoverArtField } from '@/components/forms/fields/cover-art-field';
+import { DatePicker } from '@/components/ui/datepicker';
 import {
   FormControl,
   FormDescription,
@@ -11,10 +12,9 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
-import { Input } from '@/app/components/ui/input';
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 import type { FeaturedArtistFormData } from '@/lib/validation/create-featured-artist-schema';
-import { DatePicker } from '@/ui/datepicker';
 
 import type { Control, UseFormReturn, UseFormSetValue } from 'react-hook-form';
 

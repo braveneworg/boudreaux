@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import type { ImageItem } from '@/app/components/ui/image-uploader';
+import type { ImageItem } from '@/components/ui/image-uploader';
 
 /** Presigned-URL payload returned by a `generate*UploadUrlAction`. */
 export interface PresignedUploadTarget {

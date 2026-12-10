@@ -5,7 +5,7 @@
 
 import Link from 'next/link';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import type { VideoEnrichmentStatusResult } from '@/lib/validation/video-enrichment-schema';
 
 import { SuggestionFieldRow } from './suggestion-field-row';

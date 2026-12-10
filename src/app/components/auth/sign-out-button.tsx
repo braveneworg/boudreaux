@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 
 import { LogOutIcon } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { signOut } from '@/lib/auth-client';
 
 interface SignOutButtonProps {

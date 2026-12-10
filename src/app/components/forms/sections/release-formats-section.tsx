@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { FormDescription } from '@/app/components/ui/form';
-import { Switch } from '@/app/components/ui/switch';
+import { FormDescription } from '@/components/ui/form';
+import { Switch } from '@/components/ui/switch';
 import { VALID_FORMAT_TYPES } from '@/lib/constants/digital-formats';
 import { FORMATS, type Format } from '@/lib/types/media-models';
 

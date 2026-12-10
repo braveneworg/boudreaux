@@ -8,15 +8,15 @@ import type { KeyboardEvent } from 'react';
 
 import { Plus } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { Input } from '@/app/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/app/components/ui/select';
+} from '@/components/ui/select';
 import { isHttpUrl } from '@/lib/utils/is-http-url';
 import { BIO_LINK_KINDS, type BioLinkKind } from '@/lib/validation/bio-link-input-schema';
 

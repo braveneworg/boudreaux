@@ -5,8 +5,8 @@
 
 import { useId } from 'react';
 
-import { ArtistLinkGroupsEditor } from '@/app/components/forms/artist-link-groups-editor';
-import { ArtistLinkListEditor } from '@/app/components/forms/artist-link-list-editor';
+import { ArtistLinkGroupsEditor } from '@/components/forms/artist-link-groups-editor';
+import { ArtistLinkListEditor } from '@/components/forms/artist-link-list-editor';
 import type { ArtistFormData } from '@/lib/validation/create-artist-schema';
 
 import type { Control } from 'react-hook-form';

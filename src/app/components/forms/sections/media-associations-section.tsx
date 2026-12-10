@@ -5,8 +5,8 @@
 
 import { CheckCircle2, XCircle } from 'lucide-react';
 
-import { TextField } from '@/app/components/forms/fields';
-import { ReleaseSelect, type ReleaseOption } from '@/app/components/forms/fields/release-select';
+import { TextField } from '@/components/forms/fields';
+import { ReleaseSelect, type ReleaseOption } from '@/components/forms/fields/release-select';
 import {
   FormControl,
   FormDescription,
@@ -14,16 +14,16 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
+} from '@/components/ui/form';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/app/components/ui/select';
-import { Separator } from '@/app/components/ui/separator';
-import { Textarea } from '@/app/components/ui/textarea';
+} from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Textarea } from '@/components/ui/textarea';
 import { getTrackDisplayTitle } from '@/lib/utils/get-track-display-title';
 import type { FeaturedArtistFormData } from '@/lib/validation/create-featured-artist-schema';
 

@@ -10,8 +10,8 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
 import { Link2Off } from 'lucide-react';
 
-import { BIO_PROSE_CLASS, BioHtml } from '@/app/components/bio-html';
-import { Button } from '@/app/components/ui/button';
+import { BIO_PROSE_CLASS, BioHtml } from '@/components/bio-html';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -19,9 +19,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/app/components/ui/dialog';
-import { Label } from '@/app/components/ui/label';
-import { Switch } from '@/app/components/ui/switch';
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { isInternalBioUrl } from '@/lib/utils/is-internal-url';
 import { isValidBioLinkUrl } from '@/lib/utils/is-valid-bio-link-url';

@@ -39,7 +39,7 @@ vi.mock('lucide-react', () => ({
 }));
 
 // Mock Button component
-vi.mock('@/app/components/ui/button', () => ({
+vi.mock('@/components/ui/button', () => ({
   Button: ({
     children,
     onClick,

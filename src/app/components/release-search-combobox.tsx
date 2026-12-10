@@ -17,8 +17,8 @@ import * as React from 'react';
 
 import Image from 'next/image';
 
-import { SearchComboboxTrigger } from '@/app/components/search-combobox-trigger';
-import { SEARCH_RESULT_ITEM_CLASS, SearchResultRow } from '@/app/components/search-result-row';
+import { SearchComboboxTrigger } from '@/components/search-combobox-trigger';
+import { SEARCH_RESULT_ITEM_CLASS, SearchResultRow } from '@/components/search-result-row';
 import {
   Command,
   CommandEmpty,
@@ -26,8 +26,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/app/components/ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+} from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   useInfinitePublishedReleasesQuery,
   usePublishedReleaseSearchQuery,

@@ -9,9 +9,9 @@ import Link from 'next/link';
 
 import { Eye, Loader2 } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { ImageHeading } from '@/app/components/ui/image-heading';
-import { Skeleton } from '@/app/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { ImageHeading } from '@/components/ui/image-heading';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useInfinitePublishedReleasesQuery } from '@/hooks/queries/use-infinite-published-releases-query';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
 import {

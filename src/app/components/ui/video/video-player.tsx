@@ -9,7 +9,7 @@ import Image from 'next/image';
 
 import { Film, Play } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { usePrimedMediaHandoff } from '@/hooks/use-primed-media-handoff';
 import { cn } from '@/lib/utils';
 

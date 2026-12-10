@@ -11,23 +11,24 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { CreditConfirmationDialog } from '@/app/components/credit-confirmation-dialog';
-import { useAlbumArtistName } from '@/app/components/forms/_hooks/use-album-artist-name';
-import { useEntitySubmit } from '@/app/components/forms/_hooks/use-entity-submit';
-import { useReleaseCreditGate } from '@/app/components/forms/_hooks/use-release-credit-gate';
+import { CreditConfirmationDialog } from '@/components/credit-confirmation-dialog';
+import { useAlbumArtistName } from '@/components/forms/_hooks/use-album-artist-name';
+import { useEntitySubmit } from '@/components/forms/_hooks/use-entity-submit';
+import { useReleaseCreditGate } from '@/components/forms/_hooks/use-release-credit-gate';
 import type {
   ExistingFormat,
   ExtractedAudioMetadata,
   ReleaseAutoCreatedPayload,
-} from '@/app/components/forms/digital-formats/types';
-import { useImageOperations } from '@/app/components/forms/hooks/use-image-operations';
-import { ReleaseFormContent } from '@/app/components/forms/sections/release-form-content';
-import { ReleaseFormFooter } from '@/app/components/forms/sections/release-form-footer';
-import { ReleaseCardHeader } from '@/app/components/forms/sections/release-form-header';
-import { ReleaseFormSkeleton } from '@/app/components/forms/sections/release-form-skeleton';
-import { Card } from '@/app/components/ui/card';
-import { Form } from '@/app/components/ui/form';
-import { type ImageItem } from '@/app/components/ui/image-uploader';
+} from '@/components/forms/digital-formats/types';
+import { useImageOperations } from '@/components/forms/hooks/use-image-operations';
+import { ReleaseFormContent } from '@/components/forms/sections/release-form-content';
+import { ReleaseFormFooter } from '@/components/forms/sections/release-form-footer';
+import { ReleaseCardHeader } from '@/components/forms/sections/release-form-header';
+import { ReleaseFormSkeleton } from '@/components/forms/sections/release-form-skeleton';
+import { Card } from '@/components/ui/card';
+import { Form } from '@/components/ui/form';
+import { type ImageItem } from '@/components/ui/image-uploader';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import {
   useCreateReleaseMutation,
   useDeleteReleaseMutation,
@@ -49,7 +50,6 @@ import { formatValidationErrors } from '@/lib/utils/forms/format-validation-erro
 import { generateObjectId } from '@/lib/utils/generate-object-id';
 import { createReleaseSchema } from '@/lib/validation/create-release-schema';
 import type { ReleaseFormData } from '@/lib/validation/create-release-schema';
-import { ZinePanel } from '@/ui/zine-panel';
 
 import type { UseFormReturn, UseFormSetValue } from 'react-hook-form';
 

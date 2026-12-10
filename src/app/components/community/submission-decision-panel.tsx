@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 
 import { toast } from 'sonner';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -17,9 +17,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/app/components/ui/dialog';
-import { Label } from '@/app/components/ui/label';
-import { Textarea } from '@/app/components/ui/textarea';
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { approveSubmissionAction, rejectSubmissionAction } from '@/lib/actions/submission-actions';
 import { REJECTION_REASON_MAX, REJECTION_REASON_MIN } from '@/lib/constants/submissions';
 import type { SubmissionStatus } from '@/lib/constants/submissions';

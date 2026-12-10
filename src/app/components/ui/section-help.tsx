@@ -7,7 +7,7 @@ import * as React from 'react';
 
 import { HelpCircle } from 'lucide-react';
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 export interface SectionHelpProps {
   /** Accessible label for the help trigger button. */

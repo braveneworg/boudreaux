@@ -16,7 +16,7 @@ vi.mock('./_hooks/use-artist-pool', () => ({
 }));
 
 // Mock Radix Select with a native control so jsdom can drive value changes.
-vi.mock('@/app/components/ui/select', () => {
+vi.mock('@/components/ui/select', () => {
   let onValueChangeFn: ((value: string) => void) | undefined;
   return {
     Select: ({

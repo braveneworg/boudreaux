@@ -11,12 +11,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { EntityDeleteButton } from '@/app/components/forms/entity-delete-button';
-import type { ReleaseOption } from '@/app/components/forms/fields/release-select';
-import { Button } from '@/app/components/ui/button';
-import { Form } from '@/app/components/ui/form';
-import { Separator } from '@/app/components/ui/separator';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { EntityDeleteButton } from '@/components/forms/entity-delete-button';
+import type { ReleaseOption } from '@/components/forms/fields/release-select';
+import { Button } from '@/components/ui/button';
+import { Form } from '@/components/ui/form';
+import { Separator } from '@/components/ui/separator';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import {
   useCreateFeaturedArtistMutation,
   useDeleteFeaturedArtistMutation,

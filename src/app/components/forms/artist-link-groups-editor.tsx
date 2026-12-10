@@ -9,9 +9,9 @@ import type { KeyboardEvent } from 'react';
 import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { useFieldArray, useWatch } from 'react-hook-form';
 
-import { Button } from '@/app/components/ui/button';
-import { FormControl, FormField, FormItem, FormMessage } from '@/app/components/ui/form';
-import { Input } from '@/app/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
 import { moveByOne } from '@/lib/utils/move-by-one';
 import type { ArtistFormData } from '@/lib/validation/create-artist-schema';
 

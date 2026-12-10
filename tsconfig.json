@@ -25,7 +25,6 @@
       "@/lib/*": ["./src/lib/*"],
       "@/app/lib/*": ["./src/lib/*"],
       "@/utils/*": ["./src/lib/utils/*"],
-      "@/ui/*": ["./src/app/components/ui/*"],
       "@/hooks/*": ["./src/hooks/*"]
     },
     "types": ["vitest/globals", "node"]

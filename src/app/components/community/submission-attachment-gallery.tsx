@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import Image from 'next/image';
 
-import { VideoPlayer } from '@/app/components/ui/video/video-player';
+import { VideoPlayer } from '@/components/ui/video/video-player';
 import type { AttachmentView } from '@/lib/types/domain/submission-attachment';
 import { resolveCdnImageSource } from '@/lib/utils/build-cdn-image-variant-url';
 

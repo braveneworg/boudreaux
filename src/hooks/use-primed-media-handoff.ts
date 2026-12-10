@@ -5,7 +5,7 @@
 
 import { useEffect, useId, useRef } from 'react';
 
-import { claimPlayback, releasePlayback } from '@/app/components/ui/playback-session';
+import { claimPlayback, releasePlayback } from '@/components/ui/playback-session';
 
 import { usePlayerPrefs } from './use-player-prefs';
 

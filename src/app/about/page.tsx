@@ -4,13 +4,13 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { ContentContainer } from '@/components/ui/content-container';
+import { Heading } from '@/components/ui/heading';
 import { ImageHeading } from '@/components/ui/image-heading';
-import { ContentContainer } from '@/ui/content-container';
-import { Heading } from '@/ui/heading';
-import { PageContainer } from '@/ui/page-container';
-import { PageSection } from '@/ui/page-section';
-import { PageSectionParagraph } from '@/ui/page-section-paragraph';
-import { ZinePanel } from '@/ui/zine-panel';
+import { PageContainer } from '@/components/ui/page-container';
+import { PageSection } from '@/components/ui/page-section';
+import { PageSectionParagraph } from '@/components/ui/page-section-paragraph';
+import { ZinePanel } from '@/components/ui/zine-panel';
 
 export default function AboutPage() {
   return (

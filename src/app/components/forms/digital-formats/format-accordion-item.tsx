@@ -8,8 +8,8 @@ import type { MutableRefObject } from 'react';
 
 import { AlertCircle, FileAudio, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
 import { AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import type { FormatConfig } from '@/lib/constants/format-configs';
 import { cn } from '@/lib/utils';

@@ -9,8 +9,8 @@ import type { ChangeEvent, KeyboardEvent, PointerEvent } from 'react';
 import { NodeViewWrapper } from '@tiptap/react';
 import { AlignCenterVertical, AlignEndVertical, AlignStartVertical, Pencil, X } from 'lucide-react';
 
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { Input } from '@/ui/input';
 
 import {
   BIO_FIGURE_MAX_WIDTH,

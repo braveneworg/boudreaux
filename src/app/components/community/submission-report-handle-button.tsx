@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 
 import { toast } from 'sonner';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { markSubmissionReportHandledAction } from '@/lib/actions/submission-report-actions';
 

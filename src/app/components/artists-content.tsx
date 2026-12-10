@@ -7,9 +7,9 @@ import { useRef, useState } from 'react';
 
 import { Loader2, Users } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { Skeleton } from '@/app/components/ui/skeleton';
-import { ZineToggleGroup, ZineToggleGroupItem } from '@/app/components/ui/zine-toggle-group';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ZineToggleGroup, ZineToggleGroupItem } from '@/components/ui/zine-toggle-group';
 import { useInfinitePublishedArtistsQuery } from '@/hooks/queries/use-infinite-published-artists-query';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';

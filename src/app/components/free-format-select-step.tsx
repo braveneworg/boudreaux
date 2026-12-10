@@ -5,9 +5,9 @@
 
 import { Loader2 } from 'lucide-react';
 
-import { FormatBundleDownload } from '@/app/components/format-bundle-download';
-import { TimeRemaining } from '@/app/components/time-remaining';
-import { Button } from '@/app/components/ui/button';
+import { FormatBundleDownload } from '@/components/format-bundle-download';
+import { TimeRemaining } from '@/components/time-remaining';
+import { Button } from '@/components/ui/button';
 import {
   FORMAT_LABELS,
   FREE_FORMAT_TYPES,

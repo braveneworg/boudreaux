@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { TextField } from '@/app/components/forms/fields';
-import { useVocabularyField } from '@/app/components/forms/fields/use-vocabulary-field';
-import { VocabularyMultiCombobox } from '@/app/components/forms/fields/vocabulary-multi-combobox';
+import { TextField } from '@/components/forms/fields';
+import { useVocabularyField } from '@/components/forms/fields/use-vocabulary-field';
+import { VocabularyMultiCombobox } from '@/components/forms/fields/vocabulary-multi-combobox';
 import type { ArtistFormData } from '@/lib/validation/create-artist-schema';
 
 import type { Control } from 'react-hook-form';

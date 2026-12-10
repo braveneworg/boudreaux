@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 
-import { useApplyGeneratedBio } from '@/app/components/forms/_hooks/use-apply-generated-bio';
+import { useApplyGeneratedBio } from '@/components/forms/_hooks/use-apply-generated-bio';
 import type { GeneratedBioContent } from '@/lib/validation/bio-generation-schema';
 import type { ArtistFormData } from '@/lib/validation/create-artist-schema';
 

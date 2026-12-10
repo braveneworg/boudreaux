@@ -9,20 +9,20 @@ import { usePathname } from 'next/navigation';
 import {
   SocialProviderButtons,
   type SocialProvider,
-} from '@/app/components/auth/social-provider-buttons';
-import { Alert, AlertDescription } from '@/app/components/ui/alert';
-import type { BreadcrumbItemData } from '@/app/components/ui/breadcrumb-menu';
-import { Button } from '@/app/components/ui/button';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/app/components/ui/form';
-import { FormInput } from '@/app/components/ui/form-input';
-import { Separator } from '@/app/components/ui/separator';
-import { StatusIndicator } from '@/app/components/ui/status-indicator';
-import { Switch } from '@/app/components/ui/switch';
-import { TurnstileWidget } from '@/app/components/ui/turnstile-widget';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+} from '@/components/auth/social-provider-buttons';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import type { BreadcrumbItemData } from '@/components/ui/breadcrumb-menu';
+import { Button } from '@/components/ui/button';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { FormInput } from '@/components/ui/form-input';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { StatusIndicator } from '@/components/ui/status-indicator';
+import { Switch } from '@/components/ui/switch';
+import { TurnstileWidget } from '@/components/ui/turnstile-widget';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import type { FormState } from '@/lib/types/form-state';
 import { cn } from '@/lib/utils/tailwind-utils';
-import { Skeleton } from '@/ui/skeleton';
 
 import { useSignupStatusQuery } from './_hooks/use-signup-status-query';
 

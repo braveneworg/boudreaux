@@ -8,14 +8,14 @@ import nextDynamic from 'next/dynamic';
 import { Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { submissionDeepLink } from '@/lib/community/community-paths';
 
 // Interaction-only, so it is never server-rendered; the fallback reserves its
 // footprint so the row does not jump when the chunk lands.
 const SocialShareWidget = nextDynamic(
   () =>
-    import('@/app/components/social-share-widget').then((mod) => ({
+    import('@/components/social-share-widget').then((mod) => ({
       default: mod.SocialShareWidget,
     })),
   {

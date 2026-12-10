@@ -6,17 +6,11 @@
 
 import { FileAudio, Music } from 'lucide-react';
 
-import { Badge } from '@/app/components/ui/badge';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/app/components/ui/card';
-import { Progress } from '@/app/components/ui/progress';
-import { Separator } from '@/app/components/ui/separator';
 import { Accordion, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { Separator } from '@/components/ui/separator';
 import { FORMAT_CONFIGS } from '@/lib/constants/format-configs';
 import type { UploadState } from '@/types/digital-format';
 

@@ -3,13 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { TextField } from '@/app/components/forms/fields';
-import { ArtistSearchCombobox } from '@/app/components/forms/fields/artist-search-combobox';
-import { FeaturedArtistsCombobox } from '@/app/components/forms/fields/featured-artists-combobox';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/app/components/ui/form';
-import { Input } from '@/app/components/ui/input';
-import { Label } from '@/app/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/app/components/ui/radio-group';
+import { TextField } from '@/components/forms/fields';
+import { ArtistSearchCombobox } from '@/components/forms/fields/artist-search-combobox';
+import { FeaturedArtistsCombobox } from '@/components/forms/fields/featured-artists-combobox';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 
 import { ReleaseDateField } from './release-date-field';

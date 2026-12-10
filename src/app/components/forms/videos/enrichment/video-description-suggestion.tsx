@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { Badge } from '@/app/components/ui/badge';
-import { Button } from '@/app/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import type { VideoEnrichmentStatusResult } from '@/lib/validation/video-enrichment-schema';
 
 type EnrichmentSuggestion = VideoEnrichmentStatusResult['suggestions'][number];

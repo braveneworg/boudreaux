@@ -11,7 +11,7 @@ import {
   getSkipPreviousButton,
   getSkipNextButton,
   resetClasses,
-} from '@/app/components/ui/audio/audio-controls';
+} from '@/components/ui/audio/audio-controls';
 import { bindPlayerVolumePersistence } from '@/hooks/use-player-prefs';
 
 import { claimPlayback } from '../../playback-session';

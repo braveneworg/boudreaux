@@ -4,7 +4,7 @@
 
 import Image from 'next/image';
 
-import { HamburgerMenu } from '@/ui/hamburger-menu';
+import { HamburgerMenu } from '@/components/ui/hamburger-menu';
 
 import { Logo } from './logo';
 

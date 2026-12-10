@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/app/components/ui/form';
+import { DatePicker } from '@/components/ui/datepicker';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
-import { DatePicker } from '@/ui/datepicker';
 
 import type { ReleaseDateLookupStatus } from './use-release-date-auto-lookup';
 import type { Control } from 'react-hook-form';

@@ -11,7 +11,7 @@ import { TextField } from './text-field';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
 // Mock the UI components
-vi.mock('@/app/components/ui/form', () => ({
+vi.mock('@/components/ui/form', () => ({
   FormField: ({
     name,
     render,
@@ -41,7 +41,7 @@ vi.mock('@/app/components/ui/form', () => ({
   FormMessage: () => <div data-testid="form-message" />,
 }));
 
-vi.mock('@/app/components/ui/input', () => ({
+vi.mock('@/components/ui/input', () => ({
   Input: (props: Record<string, unknown>) => <input data-testid="text-input" {...props} />,
 }));
 

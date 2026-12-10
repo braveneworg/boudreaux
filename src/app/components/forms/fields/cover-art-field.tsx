@@ -7,7 +7,7 @@ import Image from 'next/image';
 
 import { ImagePlus, Loader2, X } from 'lucide-react';
 
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/app/components/ui/form';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 
 import { CoverArtImageCombobox } from './cover-art-image-combobox';

@@ -5,8 +5,8 @@
 
 import { AlertCircle, CheckCircle2, Clock, RefreshCw } from 'lucide-react';
 
-import { Alert, AlertDescription, AlertTitle } from '@/app/components/ui/alert';
-import { Progress } from '@/app/components/ui/progress';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Progress } from '@/components/ui/progress';
 import { useCdnStatusQuery } from '@/hooks/queries/use-cdn-status-query';
 
 export const CDNStatusBanner = () => {

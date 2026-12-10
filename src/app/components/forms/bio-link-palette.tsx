@@ -8,10 +8,10 @@ import type { DragEvent } from 'react';
 
 import { ExternalLink, Eye, Plus, X } from 'lucide-react';
 
-import { Badge } from '@/app/components/ui/badge';
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/app/components/ui/hover-card';
-import { Input } from '@/app/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+import { Badge } from '@/components/ui/badge';
+import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { isInternalBioUrl } from '@/lib/utils/is-internal-url';
 import { BIO_LINK_DRAG_MIME } from '@/lib/validation/bio-dnd-schema';

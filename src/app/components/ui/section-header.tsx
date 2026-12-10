@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import * as React from 'react';
 
-import { Heading } from '@/app/components/ui/heading';
-import { SectionHelp } from '@/app/components/ui/section-help';
+import { Heading } from '@/components/ui/heading';
+import { SectionHelp } from '@/components/ui/section-help';
 import { cn } from '@/lib/utils';
 
 import type { LucideIcon } from 'lucide-react';

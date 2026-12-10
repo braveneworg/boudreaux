@@ -7,7 +7,7 @@ import { type Dispatch, type SetStateAction, useCallback, useState } from 'react
 
 import { toast } from 'sonner';
 
-import { type ImageItem } from '@/app/components/ui/image-uploader';
+import { type ImageItem } from '@/components/ui/image-uploader';
 import { type RegisterImageResult } from '@/lib/actions/register-image-actions';
 import { error } from '@/lib/utils/console-logger';
 

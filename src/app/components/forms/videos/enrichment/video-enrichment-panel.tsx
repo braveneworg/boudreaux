@@ -10,6 +10,11 @@ import { useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import {
+  useApplyVideoSuggestionMutation,
+  useRunVideoEnrichmentMutation,
+} from '@/components/forms/_hooks/mutations/use-video-enrichment-mutations';
+import { useVideoEnrichmentStatusQuery } from '@/components/forms/_hooks/use-video-enrichment-status-query';
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -19,14 +24,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/app/components/ui/alert-dialog';
-import { Button } from '@/app/components/ui/button';
-import { Skeleton } from '@/app/components/ui/skeleton';
-import {
-  useApplyVideoSuggestionMutation,
-  useRunVideoEnrichmentMutation,
-} from '@/components/forms/_hooks/mutations/use-video-enrichment-mutations';
-import { useVideoEnrichmentStatusQuery } from '@/components/forms/_hooks/use-video-enrichment-status-query';
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { splitFeaturedArtists } from '@/lib/utils/artist-name-split';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 import {

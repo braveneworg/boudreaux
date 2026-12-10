@@ -55,7 +55,7 @@ vi.mock('./_hooks/use-artist-bio-generation-status-query', () => ({
 
 // Mock BioHtml so this spec stays on the fast vmThreads pool (the real BioHtml
 // pulls in html-react-parser, which requires the forks pool).
-vi.mock('@/app/components/bio-html', () => ({
+vi.mock('@/components/bio-html', () => ({
   BioHtml: ({ html }: { html: string }) => <div dangerouslySetInnerHTML={{ __html: html }} />,
 }));
 

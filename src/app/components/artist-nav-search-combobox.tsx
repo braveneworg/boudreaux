@@ -8,8 +8,8 @@ import { useRef, useState } from 'react';
 import nextDynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 
-import { SearchComboboxTrigger } from '@/app/components/search-combobox-trigger';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+import { SearchComboboxTrigger } from '@/components/search-combobox-trigger';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   useArtistNavSearchQuery,
   type ArtistNavSearchResult,

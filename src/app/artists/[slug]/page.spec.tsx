@@ -34,7 +34,7 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/zine-panel', () => ({
+vi.mock('@/components/ui/zine-panel', () => ({
   ZinePanel: ({
     children,
     breadcrumbs,
@@ -52,7 +52,7 @@ vi.mock('@/app/components/ui/zine-panel', () => ({
 }));
 
 // The two client islands have their own specs; here only what they receive matters.
-vi.mock('@/app/components/display-image-collage', () => ({
+vi.mock('@/components/display-image-collage', () => ({
   DisplayImageCollage: ({
     images,
     displayName,
@@ -68,7 +68,7 @@ vi.mock('@/app/components/display-image-collage', () => ({
   ),
 }));
 
-vi.mock('@/app/components/latest-release-play-link', () => ({
+vi.mock('@/components/latest-release-play-link', () => ({
   LatestReleasePlayLink: ({
     release,
     slug,

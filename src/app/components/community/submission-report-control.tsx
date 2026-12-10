@@ -9,7 +9,7 @@ import nextDynamic from 'next/dynamic';
 
 import { Flag } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { useHydrated } from '@/hooks/use-hydrated';
 
 // Interaction-only: the form library, the schema and the verification script

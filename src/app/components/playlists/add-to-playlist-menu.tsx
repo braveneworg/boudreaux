@@ -8,8 +8,8 @@ import { useEffect, useState } from 'react';
 
 import dynamic from 'next/dynamic';
 
-import { MediaPlayer } from '@/app/components/ui/audio/media-player';
-import { Skeleton } from '@/app/components/ui/skeleton';
+import { MediaPlayer } from '@/components/ui/audio/media-player';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/hooks/use-session';
 import type { PlaylistSearchItem } from '@/lib/types/domain/playlist';
 import { cn } from '@/lib/utils';

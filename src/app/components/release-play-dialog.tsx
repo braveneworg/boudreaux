@@ -5,10 +5,10 @@
 
 import type { ReactNode } from 'react';
 
-import { Dialog, DialogContent } from '@/app/components/ui/dialog';
-import { PlayDialogHeading } from '@/app/components/ui/play-dialog-heading';
-import { Skeleton } from '@/app/components/ui/skeleton';
-import { getZineAccentClass, type ZineAccent } from '@/app/components/ui/zine-panel';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { PlayDialogHeading } from '@/components/ui/play-dialog-heading';
+import { Skeleton } from '@/components/ui/skeleton';
+import { getZineAccentClass, type ZineAccent } from '@/components/ui/zine-panel';
 import { useReleaseQuery } from '@/hooks/queries/use-release-query';
 import type { PublishedReleaseDetail } from '@/hooks/queries/use-release-query';
 import { cn } from '@/lib/utils';

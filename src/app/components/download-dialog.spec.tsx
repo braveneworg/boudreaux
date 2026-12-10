@@ -37,7 +37,7 @@ vi.mock('@/hooks/use-session', () => ({
   useSession: () => mockUseSession(),
 }));
 
-vi.mock('@/app/components/email-step', () => ({
+vi.mock('@/components/email-step', () => ({
   EmailStep: ({
     onCancel,
     onConfirm,
@@ -52,7 +52,7 @@ vi.mock('@/app/components/email-step', () => ({
   ),
 }));
 
-vi.mock('@/app/components/purchase-checkout-step', () => ({
+vi.mock('@/components/purchase-checkout-step', () => ({
   PurchaseCheckoutStep: ({
     onConfirmed,
     onCancel,
@@ -73,7 +73,7 @@ vi.mock('@/app/components/purchase-checkout-step', () => ({
   ),
 }));
 
-vi.mock('@/app/components/purchase-success-step', () => ({
+vi.mock('@/components/purchase-success-step', () => ({
   PurchaseSuccessStep: ({
     releaseTitle,
     availableFormats,
@@ -106,7 +106,7 @@ vi.mock('@/lib/actions/check-guest-purchase-action', () => ({
   checkGuestPurchaseAction: (...args: unknown[]) => mockCheckGuestPurchaseAction(...args),
 }));
 
-vi.mock('@/app/components/format-bundle-download', () => ({
+vi.mock('@/components/format-bundle-download', () => ({
   FormatBundleDownload: ({
     releaseId,
     availableFormats,
@@ -160,7 +160,7 @@ vi.mock('@/hooks/queries/use-free-download-status-query', () => ({
   useFreeDownloadStatusQuery: () => mockUseFreeDownloadStatusQuery(),
 }));
 
-vi.mock('@/app/components/free-format-select-step', () => ({
+vi.mock('@/components/free-format-select-step', () => ({
   FreeFormatSelectStep: ({
     releaseId,
     availableFreeFormats,

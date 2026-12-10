@@ -8,7 +8,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useForm } from 'react-hook-form';
 
-import { Form } from '@/app/components/ui/form';
+import { Form } from '@/components/ui/form';
 import { createVideoSchema } from '@/lib/validation/create-video-schema';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 
@@ -16,7 +16,7 @@ import { ReleaseDateField } from './release-date-field';
 
 import type { ReleaseDateLookupStatus } from './use-release-date-auto-lookup';
 
-vi.mock('@/ui/datepicker', () => ({
+vi.mock('@/components/ui/datepicker', () => ({
   DatePicker: ({
     onSelect,
     fieldName,

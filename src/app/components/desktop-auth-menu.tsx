@@ -10,11 +10,11 @@ import { useRouter } from 'next/navigation';
 
 import { LogOutIcon } from 'lucide-react';
 
+import { VerticalSeparator } from '@/components/ui/vertical-separator';
 import { useSession } from '@/hooks/use-session';
 import { signOut } from '@/lib/auth-client';
 import { CONSTANTS } from '@/lib/constants';
 import { cn } from '@/lib/utils/tailwind-utils';
-import { VerticalSeparator } from '@/ui/vertical-separator';
 
 // `h-4!` forces a visible height over the Radix primitive's
 // `data-[orientation=vertical]:h-full` (which collapses to 0 in an auto-height

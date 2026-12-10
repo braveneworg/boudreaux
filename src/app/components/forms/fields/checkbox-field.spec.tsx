@@ -11,7 +11,7 @@ import { CheckboxField } from './checkbox-field';
 import type { Control, FieldValues } from 'react-hook-form';
 
 // Mock the UI components - use inline JSX to avoid issues with React hoisting in mocks
-vi.mock('@/app/components/ui/form', () => {
+vi.mock('@/components/ui/form', () => {
   // Create stable mock functions outside the component definitions
   const mockOnChange = vi.fn();
   const mockOnBlur = vi.fn();
@@ -58,7 +58,7 @@ vi.mock('@/app/components/ui/form', () => {
   };
 });
 
-vi.mock('@/app/components/ui/checkbox', () => ({
+vi.mock('@/components/ui/checkbox', () => ({
   Checkbox: ({
     checked,
     onCheckedChange,

@@ -3,15 +3,15 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { DownloadAnalyticsDashboard } from '@/app/components/download-analytics-dashboard';
-import { DigitalFormatsAccordion } from '@/app/components/forms/digital-formats-accordion';
-import { ReleaseBasicInfoSection } from '@/app/components/forms/sections/release-basic-info-section';
-import { ReleaseCreditsSection } from '@/app/components/forms/sections/release-credits-section';
-import { ReleaseFormatsSection } from '@/app/components/forms/sections/release-formats-section';
-import { ReleaseImagesSection } from '@/app/components/forms/sections/release-images-section';
-import { CardContent } from '@/app/components/ui/card';
-import { type ImageItem } from '@/app/components/ui/image-uploader';
-import { Separator } from '@/app/components/ui/separator';
+import { DownloadAnalyticsDashboard } from '@/components/download-analytics-dashboard';
+import { DigitalFormatsAccordion } from '@/components/forms/digital-formats-accordion';
+import { ReleaseBasicInfoSection } from '@/components/forms/sections/release-basic-info-section';
+import { ReleaseCreditsSection } from '@/components/forms/sections/release-credits-section';
+import { ReleaseFormatsSection } from '@/components/forms/sections/release-formats-section';
+import { ReleaseImagesSection } from '@/components/forms/sections/release-images-section';
+import { CardContent } from '@/components/ui/card';
+import { type ImageItem } from '@/components/ui/image-uploader';
+import { Separator } from '@/components/ui/separator';
 import type { Format } from '@/lib/types/media-models';
 import type { ReleaseFormData } from '@/lib/validation/create-release-schema';
 

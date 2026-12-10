@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import Link from 'next/link';
 
-import { ArtistLinkIcon } from '@/app/components/artist-link-icon';
-import { GravatarAvatar } from '@/app/components/gravatar-avatar';
-import { ZineHeading } from '@/app/components/ui/zine-heading';
+import { ArtistLinkIcon } from '@/components/artist-link-icon';
+import { GravatarAvatar } from '@/components/gravatar-avatar';
+import { ZineHeading } from '@/components/ui/zine-heading';
 import { userSubmissionsPath } from '@/lib/community/community-paths';
 import { NAMELESS_OWNER, submissionCategoryLabel } from '@/lib/constants/submissions';
 import type { SubmissionViewPayload } from '@/lib/types/domain/submission';

@@ -16,7 +16,7 @@ import {
   DialogDescription,
   DialogTitle,
   DialogTrigger,
-} from '@/app/components/ui/dialog';
+} from '@/components/ui/dialog';
 import {
   Drawer,
   DrawerClose,
@@ -24,7 +24,7 @@ import {
   DrawerDescription,
   DrawerTitle,
   DrawerTrigger,
-} from '@/app/components/ui/drawer';
+} from '@/components/ui/drawer';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { usePointerHover } from '@/hooks/use-pointer-hover';
 import { cn } from '@/lib/utils';

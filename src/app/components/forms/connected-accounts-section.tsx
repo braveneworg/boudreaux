@@ -5,18 +5,8 @@
 
 import { toast } from 'sonner';
 
-import { type SocialProvider } from '@/app/components/auth/social-provider-buttons';
-import {
-  AppleIcon,
-  FacebookIcon,
-  GoogleIcon,
-  XIcon,
-  type BrandIconProps,
-} from '@/app/components/ui/brand-icons';
-import { authClient } from '@/lib/auth-client';
-import { log } from '@/lib/utils/console-logger';
-import { reportClientError } from '@/lib/utils/report-client-error';
-import { Alert, AlertDescription } from '@/ui/alert';
+import { type SocialProvider } from '@/components/auth/social-provider-buttons';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,12 +17,22 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/ui/alert-dialog';
-import { Badge } from '@/ui/badge';
-import { Button } from '@/ui/button';
-import { Separator } from '@/ui/separator';
-import { Skeleton } from '@/ui/skeleton';
-import { ZinePanel } from '@/ui/zine-panel';
+} from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
+import {
+  AppleIcon,
+  FacebookIcon,
+  GoogleIcon,
+  XIcon,
+  type BrandIconProps,
+} from '@/components/ui/brand-icons';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ZinePanel } from '@/components/ui/zine-panel';
+import { authClient } from '@/lib/auth-client';
+import { log } from '@/lib/utils/console-logger';
+import { reportClientError } from '@/lib/utils/report-client-error';
 
 import { useConnectedAccounts, type ConnectedAccount } from './_hooks/use-connected-accounts';
 

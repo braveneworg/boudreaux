@@ -10,7 +10,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/app/components/ui/table';
+} from '@/components/ui/table';
 import type { SubmissionStatus } from '@/lib/constants/submissions';
 import type { ReportedSubmissionRow } from '@/lib/types/domain/submission-report';
 

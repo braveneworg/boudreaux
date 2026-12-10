@@ -16,13 +16,13 @@ import userEvent from '@testing-library/user-event';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { VideoForm, useVideoProducersPrefill } from '@/app/components/forms/video-form';
-import type * as videoDescriptionEditor from '@/app/components/forms/videos/enrichment/video-description-editor';
-import { RELEASE_DATE_LOOKUP_DEBOUNCE_MS } from '@/app/components/forms/videos/use-release-date-auto-lookup';
-import { RELEASE_DATE_AUTOSAVE_DEBOUNCE_MS } from '@/app/components/forms/videos/use-release-date-autosave';
-import type { DraftPosterFields } from '@/app/components/forms/videos/use-video-draft';
-import type * as videoPosterStrip from '@/app/components/forms/videos/use-video-poster-strip';
-import type * as videoMetadata from '@/app/components/forms/videos/video-metadata';
+import { VideoForm, useVideoProducersPrefill } from '@/components/forms/video-form';
+import type * as videoDescriptionEditor from '@/components/forms/videos/enrichment/video-description-editor';
+import { RELEASE_DATE_LOOKUP_DEBOUNCE_MS } from '@/components/forms/videos/use-release-date-auto-lookup';
+import { RELEASE_DATE_AUTOSAVE_DEBOUNCE_MS } from '@/components/forms/videos/use-release-date-autosave';
+import type { DraftPosterFields } from '@/components/forms/videos/use-video-draft';
+import type * as videoPosterStrip from '@/components/forms/videos/use-video-poster-strip';
+import type * as videoMetadata from '@/components/forms/videos/video-metadata';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 
 import type { Control, UseFormSetValue } from 'react-hook-form';
@@ -145,7 +145,7 @@ vi.mock('@/lib/utils/multipart-upload', () => ({
   uploadVideoMultipart: mocks.uploadVideoMultipart,
 }));
 
-vi.mock('@/app/components/forms/videos/video-metadata', async (importOriginal) => ({
+vi.mock('@/components/forms/videos/video-metadata', async (importOriginal) => ({
   // Keep the real pure helpers (bestPosterCandidateIndex) — only the file/DOM
   // touching extractors are faked.
   ...(await importOriginal<typeof videoMetadata>()),
@@ -168,7 +168,7 @@ vi.mock('@/lib/utils/direct-upload', () => ({
 // drives the presign + S3 mocks and writes `posterUrl` via setValue) — so the
 // existing "Use this frame" / manual-pick assertions keep exercising those
 // action mocks, while failure cases can override `posterUploadImpl`.
-vi.mock('@/app/components/forms/videos/use-video-poster-upload', () => ({
+vi.mock('@/components/forms/videos/use-video-poster-upload', () => ({
   useVideoPosterUpload: ({ setValue }: { setValue: UseFormSetValue<VideoFormData> }) => {
     const [uploadedPosterUrl, setUploadedPosterUrl] = useState<string | null>(null);
     const [isUploading, setIsUploading] = useState(false);
@@ -191,11 +191,11 @@ vi.mock('@/app/components/forms/videos/use-video-poster-upload', () => ({
   },
 }));
 
-vi.mock('@/app/components/forms/videos/use-video-artist-review', () => ({
+vi.mock('@/components/forms/videos/use-video-artist-review', () => ({
   useVideoArtistReview: (...args: unknown[]) => mocks.useVideoArtistReview(...args),
 }));
 
-vi.mock('@/app/components/forms/videos/use-video-draft', () => ({
+vi.mock('@/components/forms/videos/use-video-draft', () => ({
   useVideoDraft: (...args: unknown[]) => mocks.useVideoDraft(...args),
 }));
 
@@ -203,7 +203,7 @@ vi.mock('@/app/components/forms/videos/use-video-draft', () => ({
 // — and swap only `getPosterDraftFields` for a sentinel-returning spy, so the
 // `getPosterFields` seam handed to the (wholesale-mocked) draft hook can be
 // asserted end to end.
-vi.mock('@/app/components/forms/videos/use-video-poster-strip', async (importOriginal) => {
+vi.mock('@/components/forms/videos/use-video-poster-strip', async (importOriginal) => {
   const actual = await importOriginal<typeof videoPosterStrip>();
   const useStubbedDraftFieldsStrip = (
     args: Parameters<typeof actual.useVideoPosterStrip>[0]
@@ -214,7 +214,7 @@ vi.mock('@/app/components/forms/videos/use-video-poster-strip', async (importOri
   return { ...actual, useVideoPosterStrip: useStubbedDraftFieldsStrip };
 });
 
-vi.mock('@/app/components/forms/videos/video-artist-review-section', () => ({
+vi.mock('@/components/forms/videos/video-artist-review-section', () => ({
   VideoArtistReviewSection: ({
     entries,
     primarySplitParts,
@@ -238,16 +238,16 @@ vi.mock('@/app/components/forms/videos/video-artist-review-section', () => ({
     ) : null,
 }));
 
-vi.mock('@/app/components/forms/videos/video-producers-section', () => ({
+vi.mock('@/components/forms/videos/video-producers-section', () => ({
   VideoProducersSection: () => <div data-testid="video-producers-section" />,
 }));
 
 // The panel mock renders the REAL bound description editor: the form's only
 // Description field lives inside the panel, so the load/apply specs that read
 // `getByLabelText('Description')` exercise the genuine RHF binding.
-vi.mock('@/app/components/forms/videos/enrichment/video-enrichment-panel', async () => {
+vi.mock('@/components/forms/videos/enrichment/video-enrichment-panel', async () => {
   const { VideoDescriptionEditor } = await vi.importActual<typeof videoDescriptionEditor>(
-    '@/app/components/forms/videos/enrichment/video-description-editor'
+    '@/components/forms/videos/enrichment/video-description-editor'
   );
   const VideoEnrichmentPanel = ({
     videoId,
@@ -282,7 +282,7 @@ vi.mock('@/app/components/forms/videos/enrichment/video-enrichment-panel', async
 
 // A minimal controllable DatePicker so date fields are plain inputs associated
 // with their FormLabel (accessible name comes from the label, not aria-label).
-vi.mock('@/ui/datepicker', () => ({
+vi.mock('@/components/ui/datepicker', () => ({
   DatePicker: ({
     onSelect,
     fieldName,
@@ -300,7 +300,7 @@ vi.mock('@/ui/datepicker', () => ({
 // ArtistSearchCombobox: renders a labelled text input so existing tests that
 // use getByLabelText('Artist / Creator') / toHaveValue / user.type continue
 // to work. onChange is called on every keystroke (simulating free-text entry).
-vi.mock('@/app/components/forms/fields/artist-search-combobox', () => ({
+vi.mock('@/components/forms/fields/artist-search-combobox', () => ({
   ArtistSearchCombobox: ({
     label,
     value,
@@ -326,7 +326,7 @@ vi.mock('@/app/components/forms/fields/artist-search-combobox', () => ({
 
 // FeaturedArtistsCombobox: minimal stub — video-form tests don't exercise
 // featured artists directly; the stub keeps the form render free of query deps.
-vi.mock('@/app/components/forms/fields/featured-artists-combobox', () => ({
+vi.mock('@/components/forms/fields/featured-artists-combobox', () => ({
   FeaturedArtistsCombobox: ({
     label,
     value,

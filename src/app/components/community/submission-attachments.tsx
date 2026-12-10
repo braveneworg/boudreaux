@@ -20,11 +20,11 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/app/components/ui/alert-dialog';
-import { Button } from '@/app/components/ui/button';
-import { Progress } from '@/app/components/ui/progress';
-import { UploaderDropZone } from '@/app/components/ui/uploader-drop-zone';
-import { useUploaderDrag } from '@/app/components/ui/use-uploader-drag';
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
+import { UploaderDropZone } from '@/components/ui/uploader-drop-zone';
+import { useUploaderDrag } from '@/components/ui/use-uploader-drag';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { removeAttachmentAction } from '@/lib/actions/submission-attachment-actions';
 import { MAX_SUBMISSION_ATTACHMENTS } from '@/lib/constants/submissions';

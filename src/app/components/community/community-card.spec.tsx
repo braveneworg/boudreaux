@@ -10,7 +10,7 @@ import { SubmissionModalContext } from './use-submission-modal';
 
 // Radix's avatar shows its image only once it has loaded, which jsdom never
 // does; the stand-in shows what the card handed it.
-vi.mock('@/app/components/gravatar-avatar', () => ({
+vi.mock('@/components/gravatar-avatar', () => ({
   GravatarAvatar: ({ hash, alt }: { hash: string; alt: string }) => (
     <span data-testid="avatar" data-hash={hash} data-alt={alt} />
   ),

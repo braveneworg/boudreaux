@@ -5,13 +5,13 @@
 
 import { usePathname } from 'next/navigation';
 
+import { MessageSpinner } from '@/components/ui/spinners/message-spinner';
+import { VerticalSeparator } from '@/components/ui/vertical-separator';
 import { useSession } from '@/hooks/use-session';
 import type { ClientSessionData } from '@/hooks/use-session';
 import { CONSTANTS } from '@/lib/constants';
 import { log } from '@/lib/utils/console-logger';
 import { cn } from '@/lib/utils/tailwind-utils';
-import { MessageSpinner } from '@/ui/spinners/message-spinner';
-import { VerticalSeparator } from '@/ui/vertical-separator';
 
 import { SignInLink } from './signin-link';
 import { SignedInToolbar } from './signout-button';

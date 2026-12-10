@@ -6,14 +6,14 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 
-import { Form } from '@/app/components/ui/form';
+import { Form } from '@/components/ui/form';
 import type { ArtistFormData } from '@/lib/validation/create-artist-schema';
 
 import { ArtistDetailsSection } from './artist-details-section';
 
 // The pill editor has its own spec; here we only prove it is wired in with the
 // right field, label and highlight cutoff.
-vi.mock('@/app/components/forms/fields/vocabulary-multi-combobox', () => ({
+vi.mock('@/components/forms/fields/vocabulary-multi-combobox', () => ({
   VocabularyMultiCombobox: ({
     field,
     label,

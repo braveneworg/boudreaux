@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { render, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 
-import type { ProducerPill } from '@/app/components/forms/fields/producer-multi-combobox';
+import type { ProducerPill } from '@/components/forms/fields/producer-multi-combobox';
 import { createVideoSchema, type VideoFormData } from '@/lib/validation/create-video-schema';
 
 import { VideoProducersSection } from './video-producers-section';
@@ -13,7 +13,7 @@ import { VideoProducersSection } from './video-producers-section';
 // --------------------------------------------------------------------------
 // Mock: ProducerMultiCombobox — renders pills for value entries
 // --------------------------------------------------------------------------
-vi.mock('@/app/components/forms/fields/producer-multi-combobox', () => ({
+vi.mock('@/components/forms/fields/producer-multi-combobox', () => ({
   ProducerMultiCombobox: ({ value }: { value: ProducerPill[] }) => (
     <ul aria-label="Selected producers">
       {value.map((p) => (

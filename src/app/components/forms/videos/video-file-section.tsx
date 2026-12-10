@@ -6,9 +6,9 @@
 import { CheckCircle2, Loader2, X } from 'lucide-react';
 import { useWatch } from 'react-hook-form';
 
-import { formatFileSize } from '@/app/components/forms/digital-formats/file-helpers';
-import { Button } from '@/app/components/ui/button';
-import { Progress } from '@/app/components/ui/progress';
+import { formatFileSize } from '@/components/forms/digital-formats/file-helpers';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 
 import { isUploadPreparing, type UseVideoUploadResult } from './use-video-upload';

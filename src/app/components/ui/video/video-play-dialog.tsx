@@ -7,9 +7,9 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 
 import { createPortal } from 'react-dom';
 
-import { Dialog, DialogContent } from '@/app/components/ui/dialog';
-import { PlayDialogHeading } from '@/app/components/ui/play-dialog-heading';
-import { getZineAccentClass, type ZineAccent } from '@/app/components/ui/zine-panel';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { PlayDialogHeading } from '@/components/ui/play-dialog-heading';
+import { getZineAccentClass, type ZineAccent } from '@/components/ui/zine-panel';
 import { cn } from '@/lib/utils';
 
 import { LazyVideoSurface } from './lazy-video-surface';

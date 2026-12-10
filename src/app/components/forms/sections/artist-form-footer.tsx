@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { EntityDeleteButton } from '@/app/components/forms/entity-delete-button';
-import { Button } from '@/app/components/ui/button';
+import { EntityDeleteButton } from '@/components/forms/entity-delete-button';
+import { Button } from '@/components/ui/button';
 
 interface ArtistFormFooterProps {
   isEditMode: boolean;

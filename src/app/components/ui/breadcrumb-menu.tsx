@@ -12,7 +12,7 @@ import {
   BreadcrumbLink,
   BreadcrumbSeparator,
   BreadcrumbPage,
-} from '@/app/components/ui/breadcrumb';
+} from '@/components/ui/breadcrumb';
 import { cn } from '@/lib/utils/tailwind-utils';
 
 export type BreadcrumbItemData = {

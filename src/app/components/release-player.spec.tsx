@@ -49,7 +49,7 @@ vi.mock('@/lib/utils/cdn-url', () => ({
 }));
 
 // Mock the MediaPlayer compound component
-vi.mock('@/app/components/ui/audio/media-player', () => {
+vi.mock('@/components/ui/audio/media-player', () => {
   const MockMediaPlayer = ({ children }: { children: ReactNode }) => (
     <div data-testid="media-player">{children}</div>
   );
@@ -204,7 +204,7 @@ vi.mock('@/app/components/ui/audio/media-player', () => {
   return { MediaPlayer: MockMediaPlayer };
 });
 
-vi.mock('@/app/components/media-action-link', () => ({
+vi.mock('@/components/media-action-link', () => ({
   MediaActionLink: ({ label }: { label: string }) => <span>{label}</span>,
 }));
 

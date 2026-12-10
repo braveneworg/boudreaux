@@ -15,7 +15,7 @@ vi.mock('@/lib/actions/file-submission-report-action', () => ({
 // A widget the test passes by hand, so "not verified yet" can be observed.
 // It says which round it is on: a new round is a new widget.
 let widgetsMounted = 0;
-vi.mock('@/app/components/ui/turnstile-widget', async () => {
+vi.mock('@/components/ui/turnstile-widget', async () => {
   const { useState } = await import('react');
 
   return {

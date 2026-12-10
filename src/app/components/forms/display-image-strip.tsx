@@ -10,7 +10,7 @@ import Image from 'next/image';
 
 import { ChevronLeft, ChevronRight, ImagePlus, X } from 'lucide-react';
 
-import { Badge } from '@/app/components/ui/badge';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { moveByOne } from '@/lib/utils/move-by-one';
 import { BIO_IMAGE_DRAG_MIME, bioImageDragPayloadSchema } from '@/lib/validation/bio-dnd-schema';

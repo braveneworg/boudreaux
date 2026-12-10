@@ -5,8 +5,8 @@
 
 import { useMemo } from 'react';
 
-import { Badge } from '@/app/components/ui/badge';
 import { HidingWarningDialog } from '@/components/hiding-warning-dialog';
+import { Badge } from '@/components/ui/badge';
 import {
   useDeleteArtistMutation,
   usePublishArtistMutation,

@@ -9,10 +9,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ImagePlus, Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Button } from '@/app/components/ui/button';
-import { Input } from '@/app/components/ui/input';
-import { Label } from '@/app/components/ui/label';
-import { RemovablePill } from '@/app/components/ui/removable-pill';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { RemovablePill } from '@/components/ui/removable-pill';
 import { isHttpUrl } from '@/lib/utils/is-http-url';
 import type {
   ImageLinksStatusResponse,

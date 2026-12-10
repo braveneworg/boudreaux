@@ -4,7 +4,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
-import { GravatarAvatar } from '@/app/components/gravatar-avatar';
+import { GravatarAvatar } from '@/components/gravatar-avatar';
 import { userSubmissionsPath } from '@/lib/community/community-paths';
 import { NAMELESS_OWNER, submissionCategoryShortLabel } from '@/lib/constants/submissions';
 import type { SubmissionCard } from '@/lib/types/domain/submission';

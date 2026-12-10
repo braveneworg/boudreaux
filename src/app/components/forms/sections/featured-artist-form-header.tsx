@@ -5,7 +5,7 @@
 
 import { Star } from 'lucide-react';
 
-import { SectionHeader } from '@/app/components/ui/section-header';
+import { SectionHeader } from '@/components/ui/section-header';
 
 interface FeaturedArtistFormHeaderProps {
   isEditMode: boolean;

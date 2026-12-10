@@ -7,8 +7,8 @@ import { useRef, type RefObject } from 'react';
 
 import { Loader2 } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { Skeleton } from '@/app/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useInfiniteListedSubmissionsQuery } from '@/hooks/queries/use-infinite-listed-submissions-query';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
 import type { SubmissionCard } from '@/lib/types/domain/submission';

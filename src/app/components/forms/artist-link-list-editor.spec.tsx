@@ -7,7 +7,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useForm } from 'react-hook-form';
 
-import { Form } from '@/app/components/ui/form';
+import { Form } from '@/components/ui/form';
 import { MAX_ARTIST_LINK_DESCRIPTION_LENGTH } from '@/lib/validation/artist-links-schema';
 import { createArtistSchema } from '@/lib/validation/create-artist-schema';
 import type { ArtistFormData } from '@/lib/validation/create-artist-schema';

@@ -10,10 +10,10 @@ import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { EntityDeleteButton } from '@/app/components/forms/entity-delete-button';
-import { Button } from '@/app/components/ui/button';
-import { Label } from '@/app/components/ui/label';
-import { Switch } from '@/app/components/ui/switch';
+import { EntityDeleteButton } from '@/components/forms/entity-delete-button';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import {
   deleteSubmissionAction,
   setSubmissionListedAction,

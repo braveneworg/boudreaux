@@ -14,8 +14,8 @@ import { loadStripe } from '@stripe/stripe-js';
 import { CheckCircle2Icon, Loader2Icon } from 'lucide-react';
 import { preconnect } from 'react-dom';
 
-import { Button } from '@/app/components/ui/button';
-import { DialogDescription, DialogHeader, DialogTitle } from '@/app/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { usePurchaseStatusQuery } from '@/hooks/queries/use-purchase-status-query';
 import { createPurchaseCheckoutSessionAction } from '@/lib/actions/create-purchase-checkout-session-action';
 import { createPurchaseSessionAction } from '@/lib/actions/create-purchase-session-action';

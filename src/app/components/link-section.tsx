@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { useId } from 'react';
 
-import { ArtistLinkIcon } from '@/app/components/artist-link-icon';
+import { ArtistLinkIcon } from '@/components/artist-link-icon';
 import type { ArtistContactLink, ArtistLink, ArtistLinkGroup } from '@/lib/types/domain/artist';
 import { cn } from '@/lib/utils';
 import { isRenderableArtistLinkHref, type ArtistLinkSection } from '@/lib/utils/artist-links';

@@ -42,7 +42,7 @@ vi.mock('@/lib/services/submission-report-service', () => ({
   },
 }));
 vi.mock('@/lib/services/manager-service', () => ({ ManagerService: { list: vi.fn() } }));
-vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: () => <nav data-testid="breadcrumb" />,
 }));
 vi.mock('@/app/admin/components/admin-nav', () => ({
@@ -50,17 +50,17 @@ vi.mock('@/app/admin/components/admin-nav', () => ({
     <nav data-testid="admin-nav" data-hrefs={hrefs ? hrefs.join(',') : 'all'} />
   ),
 }));
-vi.mock('@/app/components/community/submission-view', () => ({
+vi.mock('@/components/community/submission-view', () => ({
   SubmissionViewContent: ({ view, reportable }: { view: SubmissionView; reportable?: boolean }) => (
     <div data-testid="view" data-title={view.title} data-reportable={String(reportable === true)} />
   ),
 }));
-vi.mock('@/app/components/community/submission-report-list', () => ({
+vi.mock('@/components/community/submission-report-list', () => ({
   SubmissionReportList: ({ reports }: { reports: SubmissionReportView[] }) => (
     <div data-testid="reports" data-notes={reports.map(({ note }) => note).join('|')} />
   ),
 }));
-vi.mock('@/app/components/community/submission-decision-panel', () => ({
+vi.mock('@/components/community/submission-decision-panel', () => ({
   SubmissionDecisionPanel: ({
     submissionId,
     status,
@@ -78,7 +78,7 @@ vi.mock('@/app/components/community/submission-decision-panel', () => ({
     />
   ),
 }));
-vi.mock('@/app/components/community/manager-controls', () => ({
+vi.mock('@/components/community/manager-controls', () => ({
   ManagerControls: ({ managers }: { managers: Array<{ username: string | null }> }) => (
     <div data-testid="managers" data-names={managers.map(({ username }) => username).join(',')} />
   ),

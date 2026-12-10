@@ -8,7 +8,7 @@ import { Controller, type Control } from 'react-hook-form';
 import {
   ProducerMultiCombobox,
   type ProducerPill,
-} from '@/app/components/forms/fields/producer-multi-combobox';
+} from '@/components/forms/fields/producer-multi-combobox';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 
 interface VideoProducersSectionProps {

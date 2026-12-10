@@ -11,7 +11,7 @@ import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 import { DownloadAnalyticsDashboard } from './download-analytics-dashboard';
 
 // Mock Radix Select with a native <select> so jsdom can handle value changes
-vi.mock('@/app/components/ui/select', () => {
+vi.mock('@/components/ui/select', () => {
   let onValueChangeFn: ((value: string) => void) | undefined;
   return {
     Select: ({

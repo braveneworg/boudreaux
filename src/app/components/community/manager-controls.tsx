@@ -9,9 +9,9 @@ import { useRouter } from 'next/navigation';
 
 import { toast } from 'sonner';
 
-import { Button } from '@/app/components/ui/button';
-import { Input } from '@/app/components/ui/input';
-import { Label } from '@/app/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { grantManagerAction, removeManagerAction } from '@/lib/actions/submission-actions';
 
 export interface ManagerControlsProps {

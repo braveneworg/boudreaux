@@ -13,9 +13,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@/app/components/ui/alert-dialog';
-import { Button } from '@/app/components/ui/button';
-import { CardFooter } from '@/app/components/ui/card';
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { CardFooter } from '@/components/ui/card';
 
 export interface VideoFormFooterProps {
   /** Controls which secondary action button renders (Publish vs Unpublish). */

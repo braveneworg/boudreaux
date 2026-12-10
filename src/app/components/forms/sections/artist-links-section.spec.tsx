@@ -4,7 +4,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 
-import { Form } from '@/app/components/ui/form';
+import { Form } from '@/components/ui/form';
 import { toArtistLinksFormValues } from '@/lib/utils/artist-links';
 import type { ArtistFormData } from '@/lib/validation/create-artist-schema';
 

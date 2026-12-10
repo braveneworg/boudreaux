@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { RefreshCwIcon } from 'lucide-react';
 import { generateUsername } from 'unique-username-generator';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 import type { UseFormReturn, FieldValues, Path } from 'react-hook-form';

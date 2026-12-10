@@ -79,11 +79,11 @@ vi.mock('next/image', () => ({
   default: (props: Record<string, unknown>) => createElement('img', props),
 }));
 
-vi.mock('@/app/components/ui/form', () => ({
+vi.mock('@/components/ui/form', () => ({
   Form: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/app/components/forms/fields', () => ({
+vi.mock('@/components/forms/fields', () => ({
   TextField: ({ name, label, disabled }: { name: string; label: string; disabled?: boolean }) => (
     <div>
       <label htmlFor={name}>{label}</label>
@@ -94,11 +94,11 @@ vi.mock('@/app/components/forms/fields', () => ({
   CountryField: () => <div data-testid="country-field" />,
 }));
 
-vi.mock('@/app/components/auth/generate-username-button', () => ({
+vi.mock('@/components/auth/generate-username-button', () => ({
   GenerateUsernameButton: () => <button type="button">Generate username</button>,
 }));
 
-vi.mock('@/ui/switch', () => ({
+vi.mock('@/components/ui/switch', () => ({
   Switch: (props: { id: string }) => <button type="button" id={props.id} aria-pressed={false} />,
 }));
 

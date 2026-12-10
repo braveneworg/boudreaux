@@ -11,8 +11,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { Card, CardHeader, CardTitle } from '@/app/components/ui/card';
-import { Form } from '@/app/components/ui/form';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
+import { Form } from '@/components/ui/form';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import {
   useCreateVideoMutation,
   useUnpublishVideoMutation,
@@ -25,7 +26,6 @@ import { releaseDayFromForm } from '@/lib/utils/validation/iso-date';
 import { createVideoSchema, type VideoFormData } from '@/lib/validation/create-video-schema';
 import type { VideoLevelSuggestionField } from '@/lib/validation/video-enrichment-schema';
 import type { VideoRow } from '@/lib/validation/video-schema';
-import { ZinePanel } from '@/ui/zine-panel';
 
 import { type SubmitMode, useEntitySubmit } from './_hooks/use-entity-submit';
 import { useVideoProbePrefillQuery } from './_hooks/use-video-probe-prefill-query';

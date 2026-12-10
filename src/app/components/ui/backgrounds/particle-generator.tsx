@@ -5,7 +5,7 @@
 
 import React, { useState, useSyncExternalStore } from 'react';
 
-import { ContentContainer } from '@/app/components/ui/content-container';
+import { ContentContainer } from '@/components/ui/content-container';
 
 type ParticleCounts = {
   dot: number;

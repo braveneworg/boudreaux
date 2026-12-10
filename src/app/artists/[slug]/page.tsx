@@ -3,16 +3,16 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { notFound } from 'next/navigation';
 
-import { AllReleasesLink } from '@/app/components/all-releases-link';
-import { ArtistBio } from '@/app/components/artist-bio';
-import { DisplayImageCollage } from '@/app/components/display-image-collage';
-import { LatestReleasePlayLink } from '@/app/components/latest-release-play-link';
-import { ContactLinkSection, LinkSection } from '@/app/components/link-section';
-import { Badge } from '@/app/components/ui/badge';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { ZineHeading } from '@/app/components/ui/zine-heading';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { AllReleasesLink } from '@/components/all-releases-link';
+import { ArtistBio } from '@/components/artist-bio';
+import { DisplayImageCollage } from '@/components/display-image-collage';
+import { LatestReleasePlayLink } from '@/components/latest-release-play-link';
+import { ContactLinkSection, LinkSection } from '@/components/link-section';
+import { Badge } from '@/components/ui/badge';
+import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
+import { ZineHeading } from '@/components/ui/zine-heading';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { getArtistDisplayName } from '@/lib/utils/get-artist-display-name';
 import { sanitizeBioText } from '@/lib/utils/sanitize-bio-html';
 import { splitList } from '@/lib/utils/split-list';

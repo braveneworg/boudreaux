@@ -34,7 +34,7 @@ interface TickerStubProps {
   artistName?: string | null;
 }
 
-vi.mock('@/ui/audio/media-player', async () => {
+vi.mock('@/components/ui/audio/media-player', async () => {
   const { useEffect } = await import('react');
 
   const ControlsStub = ({ audioSrc, onPlay, onPause, onEnded, controlsRef }: ControlsStubProps) => {
@@ -94,7 +94,7 @@ interface VideoSurfaceStubProps {
   onEnded?: () => void;
 }
 
-vi.mock('@/ui/video/lazy-video-surface', () => ({
+vi.mock('@/components/ui/video/lazy-video-surface', () => ({
   LazyVideoSurface: ({ title, src, posterUrl, onEnded }: VideoSurfaceStubProps) => (
     <div
       data-testid="video-surface"

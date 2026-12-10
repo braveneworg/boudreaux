@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { notifyIfStaleServerAction } from '@/app/components/stale-page-toast';
+import { notifyIfStaleServerAction } from '@/components/stale-page-toast';
 import { createArtistBioImageAction } from '@/lib/actions/create-artist-bio-image-action';
 import { generateImageVariantsAction } from '@/lib/actions/generate-image-variants-action';
 import { getPresignedUploadUrlsAction } from '@/lib/actions/presigned-upload-actions';
@@ -28,7 +28,7 @@ vi.mock('@/lib/utils/console-logger', () => ({
   warn: vi.fn(),
   error: vi.fn(),
 }));
-vi.mock('@/app/components/stale-page-toast', () => ({
+vi.mock('@/components/stale-page-toast', () => ({
   notifyIfStaleServerAction: vi.fn(),
 }));
 

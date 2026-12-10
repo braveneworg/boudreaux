@@ -14,7 +14,7 @@ import type { Control, FieldValues } from 'react-hook-form';
 let comboboxFieldInitialValue = '';
 
 // Mock the UI components
-vi.mock('@/app/components/ui/form', () => ({
+vi.mock('@/components/ui/form', () => ({
   FormField: ({
     name,
     render,
@@ -43,7 +43,7 @@ vi.mock('@/app/components/ui/form', () => ({
   FormMessage: () => <div data-testid="form-message" />,
 }));
 
-vi.mock('@/app/components/ui/button', () => ({
+vi.mock('@/components/ui/button', () => ({
   Button: ({
     children,
     role,
@@ -55,7 +55,7 @@ vi.mock('@/app/components/ui/button', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/popover', () => ({
+vi.mock('@/components/ui/popover', () => ({
   Popover: ({
     children,
     open,
@@ -94,7 +94,7 @@ vi.mock('@/app/components/ui/popover', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/command', () => {
+vi.mock('@/components/ui/command', () => {
   const CommandInputMock = ({
     ref,
     placeholder,

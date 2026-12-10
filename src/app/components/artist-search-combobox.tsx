@@ -9,8 +9,8 @@ import Image from 'next/image';
 
 import { User } from 'lucide-react';
 
-import { SearchComboboxTrigger } from '@/app/components/search-combobox-trigger';
-import { SEARCH_RESULT_ITEM_CLASS, SearchResultRow } from '@/app/components/search-result-row';
+import { SearchComboboxTrigger } from '@/components/search-combobox-trigger';
+import { SEARCH_RESULT_ITEM_CLASS, SearchResultRow } from '@/components/search-result-row';
 import {
   Command,
   CommandEmpty,
@@ -18,8 +18,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/app/components/ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+} from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { ArtistListingRow } from '@/lib/types/domain/artist';
 import { resolveCdnImageSource } from '@/lib/utils/build-cdn-image-variant-url';
 import { getArtistDisplayName } from '@/lib/utils/get-artist-display-name';

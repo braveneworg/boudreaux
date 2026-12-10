@@ -6,8 +6,8 @@ import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { claimPlayback, releasePlayback } from '@/app/components/ui/playback-session';
-import { zineAccentForRelease } from '@/app/components/ui/zine-panel';
+import { claimPlayback, releasePlayback } from '@/components/ui/playback-session';
+import { zineAccentForRelease } from '@/components/ui/zine-panel';
 
 import {
   useListeningModal,
@@ -30,9 +30,9 @@ const player = vi.hoisted(() => ({
   /** Every `autoPlay` the stand-in rendered with, closing renders included. */
   autoPlays: [] as boolean[],
 }));
-vi.mock('@/app/components/release-player', async () => {
+vi.mock('@/components/release-player', async () => {
   const { useEffect, useState: useStandInState } = await import('react');
-  const session = await import('@/app/components/ui/playback-session');
+  const session = await import('@/components/ui/playback-session');
   return {
     // Adopts the primed element and claims the playback session, as the real
     // player does once the element it adopted is playing.
@@ -63,7 +63,7 @@ vi.mock('@/app/components/release-player', async () => {
   };
 });
 
-vi.mock('@/app/components/social-share-widget', () => ({
+vi.mock('@/components/social-share-widget', () => ({
   SocialShareWidget: ({ url }: { url: string }) => (
     <div data-testid="social-share-widget" data-url={url} />
   ),

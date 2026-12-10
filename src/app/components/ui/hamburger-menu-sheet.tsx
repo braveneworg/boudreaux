@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/app/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import type { NavMenuEntry } from '@/hooks/use-nav-menu-groups';
 
 import { MobileMenu } from './mobile-menu';

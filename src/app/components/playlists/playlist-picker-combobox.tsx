@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Plus } from 'lucide-react';
 
-import { ZINE_SEARCH_FIELD_CLASS } from '@/app/components/search-combobox-trigger';
-import { SEARCH_RESULT_ITEM_CLASS, SearchResultRow } from '@/app/components/search-result-row';
+import { ZINE_SEARCH_FIELD_CLASS } from '@/components/search-combobox-trigger';
+import { SEARCH_RESULT_ITEM_CLASS, SearchResultRow } from '@/components/search-result-row';
 import {
   Command,
   CommandEmpty,
@@ -17,7 +17,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/app/components/ui/command';
+} from '@/components/ui/command';
 import type { PlaylistListRow } from '@/lib/types/domain/playlist';
 
 import { usePlaylistsQuery } from './_hooks/use-playlists-query';

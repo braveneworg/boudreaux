@@ -4,7 +4,7 @@
 
 import { act, render, screen } from '@testing-library/react';
 
-import { TimeRemaining } from '@/app/components/time-remaining';
+import { TimeRemaining } from '@/components/time-remaining';
 
 describe('TimeRemaining', () => {
   beforeEach(() => {

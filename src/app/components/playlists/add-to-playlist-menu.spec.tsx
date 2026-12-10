@@ -22,7 +22,7 @@ interface DotNavStubProps {
   label?: string;
   className?: string;
 }
-vi.mock('@/app/components/ui/audio/media-player', () => ({
+vi.mock('@/components/ui/audio/media-player', () => ({
   MediaPlayer: {
     DotNavMenu: ({ children, open, onOpenChange, label, className }: DotNavStubProps) => (
       <div>

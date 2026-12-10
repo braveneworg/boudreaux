@@ -6,15 +6,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { MediaPlayer } from '@/components/ui/audio/media-player';
+import type { MediaPlayerControls } from '@/components/ui/audio/media-player';
 import { Badge } from '@/components/ui/badge';
+import { LazyVideoSurface } from '@/components/ui/video/lazy-video-surface';
 import { useTrackNavigation } from '@/components/use-track-navigation';
 import type { PlaylistItemPayload } from '@/lib/types/domain/playlist';
 import { cn } from '@/lib/utils';
 import { resolveStreamUrl } from '@/lib/utils/cdn-url';
 import { formatDuration } from '@/lib/utils/format-duration';
-import { MediaPlayer } from '@/ui/audio/media-player';
-import type { MediaPlayerControls } from '@/ui/audio/media-player';
-import { LazyVideoSurface } from '@/ui/video/lazy-video-surface';
 
 import { PlaylistCoverTiles } from './playlist-cover-tiles';
 

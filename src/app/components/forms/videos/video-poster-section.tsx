@@ -11,7 +11,7 @@ import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 import { ImageIcon, RefreshCw } from 'lucide-react';
 import { useWatch } from 'react-hook-form';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { VIDEO_POSTER_CANDIDATE_CAP } from '@/lib/constants/video-uploads';
 import { cn } from '@/lib/utils';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';

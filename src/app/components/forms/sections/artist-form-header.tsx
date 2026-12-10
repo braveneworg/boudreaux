@@ -5,7 +5,7 @@
 
 import { Users } from 'lucide-react';
 
-import { SectionHeader } from '@/app/components/ui/section-header';
+import { SectionHeader } from '@/components/ui/section-header';
 
 interface ArtistFormHeaderProps {
   isEditMode: boolean;

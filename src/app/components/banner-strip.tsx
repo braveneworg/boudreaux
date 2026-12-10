@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { BreakpointImage } from '@/app/components/ui/breakpoint-image';
+import { BreakpointImage } from '@/components/ui/breakpoint-image';
 import { BANNER_CAROUSEL_MEDIA } from '@/lib/constants/banner-slots';
 
 import { buildBannerSrc, type BannerSlotData } from './banner-carousel';

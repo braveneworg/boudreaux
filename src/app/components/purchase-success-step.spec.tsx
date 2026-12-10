@@ -21,13 +21,13 @@ vi.mock('lucide-react', () => ({
   Loader2Icon: () => <div data-testid="loader-icon" />,
 }));
 
-vi.mock('@/app/components/ui/dialog', () => ({
+vi.mock('@/components/ui/dialog', () => ({
   DialogHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DialogTitle: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
   DialogDescription: ({ children }: { children: React.ReactNode }) => <p>{children}</p>,
 }));
 
-vi.mock('@/app/components/format-bundle-download', () => ({
+vi.mock('@/components/format-bundle-download', () => ({
   FormatBundleDownload: ({
     releaseId,
     availableFormats,

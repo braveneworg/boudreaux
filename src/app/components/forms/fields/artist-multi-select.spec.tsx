@@ -14,7 +14,7 @@ import type { Control, UseFormSetValue } from 'react-hook-form';
 
 // Mock the UI components
 let formFieldInitialValue: string[] = [];
-vi.mock('@/app/components/ui/form', () => ({
+vi.mock('@/components/ui/form', () => ({
   FormField: ({
     name,
     render,
@@ -46,7 +46,7 @@ vi.mock('@/app/components/ui/form', () => ({
   FormMessage: () => <div data-testid="form-message" />,
 }));
 
-vi.mock('@/app/components/ui/button', () => ({
+vi.mock('@/components/ui/button', () => ({
   Button: ({
     children,
     role,
@@ -71,7 +71,7 @@ vi.mock('@/app/components/ui/button', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/badge', () => ({
+vi.mock('@/components/ui/badge', () => ({
   Badge: ({ children, className }: { children?: React.ReactNode; className?: string }) => (
     <span data-testid="badge" className={className}>
       {children}
@@ -80,7 +80,7 @@ vi.mock('@/app/components/ui/badge', () => ({
 }));
 
 let mockPopoverOpen = false;
-vi.mock('@/app/components/ui/popover', () => ({
+vi.mock('@/components/ui/popover', () => ({
   Popover: ({
     children,
     open,
@@ -156,7 +156,7 @@ vi.mock('@/app/components/ui/popover', () => ({
     ) : null,
 }));
 
-vi.mock('@/app/components/ui/command', () => ({
+vi.mock('@/components/ui/command', () => ({
   Command: ({ children, shouldFilter }: { children: React.ReactNode; shouldFilter?: boolean }) => (
     <div data-testid="command" data-should-filter={shouldFilter}>
       {children}

@@ -8,7 +8,7 @@ import type { AttachmentView } from '@/lib/types/domain/submission-attachment';
 import { SubmissionAttachmentGallery } from './submission-attachment-gallery';
 
 // The player is a poster facade over video.js, covered by its own spec.
-vi.mock('@/app/components/ui/video/video-player', () => ({
+vi.mock('@/components/ui/video/video-player', () => ({
   VideoPlayer: ({
     title,
     src,

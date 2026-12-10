@@ -5,8 +5,8 @@
 
 import React from 'react';
 
-import { FormField, FormItem, FormLabel, FormControl } from '@/app/components/ui/form';
-import { Switch } from '@/app/components/ui/switch';
+import { FormField, FormItem, FormLabel, FormControl } from '@/components/ui/form';
+import { Switch } from '@/components/ui/switch';
 
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 

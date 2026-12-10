@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { ResponsiveLightbox } from '@/app/components/responsive-lightbox';
-import { Button } from '@/app/components/ui/button';
-import { Skeleton } from '@/app/components/ui/skeleton';
+import { ResponsiveLightbox } from '@/components/responsive-lightbox';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useSubmissionQuery } from '@/hooks/queries/use-submission-query';
 import { NAMELESS_OWNER, submissionCategoryLabel } from '@/lib/constants/submissions';
 import type { SubmissionViewPayload } from '@/lib/types/domain/submission';
