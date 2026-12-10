@@ -44,17 +44,17 @@ interface Crumb {
   isActive: boolean;
 }
 
-vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: ({ items }: { items: Crumb[] }) => (
     <nav data-testid="breadcrumb">
       {items.map(({ anchorText, url }) => `${anchorText}=${url}`).join('|')}
     </nav>
   ),
 }));
-vi.mock('@/app/components/community/community-search', () => ({
+vi.mock('@/components/community/community-search', () => ({
   CommunitySearch: () => <div data-testid="search" />,
 }));
-vi.mock('@/app/components/community/submission-row', () => ({
+vi.mock('@/components/community/submission-row', () => ({
   SubmissionRow: ({ heading, cards }: { heading: string; cards: SubmissionCard[] }) => (
     <div
       data-testid="row"
@@ -63,10 +63,10 @@ vi.mock('@/app/components/community/submission-row', () => ({
     />
   ),
 }));
-vi.mock('@/app/components/community/view-all-link', () => ({
+vi.mock('@/components/community/view-all-link', () => ({
   ViewAllLink: () => <a href="#all-submissions">View all user submitted content</a>,
 }));
-vi.mock('@/app/components/community/community-list', () => ({
+vi.mock('@/components/community/community-list', () => ({
   CommunityList: ({ user, emptyMessage }: { user?: string; emptyMessage: string }) => (
     <div data-testid="list" data-user={user ?? ''} data-empty={emptyMessage} />
   ),

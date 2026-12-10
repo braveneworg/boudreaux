@@ -17,14 +17,14 @@ import { notFound } from 'next/navigation';
 
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
-import { getPublicArtist } from '@/app/artists/[slug]/get-public-artist';
-import type { DeepLinkRelease } from '@/app/components/deep-link-play-dialog';
-import { ReleasesContent } from '@/app/components/releases-content';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import type { DeepLinkRelease } from '@/components/deep-link-play-dialog';
+import { ReleasesContent } from '@/components/releases-content';
+import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { PUBLISHED_RELEASES_PAGE_SIZE } from '@/hooks/queries/use-infinite-published-releases-query';
 import { queryKeys } from '@/lib/query-keys';
+import { getPublicArtist } from '@/lib/services/get-public-artist';
 import { ReleaseService } from '@/lib/services/release-service';
 import { computeNextSkip } from '@/lib/types/pagination';
 import { getArtistDisplayName } from '@/lib/utils/get-artist-display-name';

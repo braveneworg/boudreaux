@@ -344,7 +344,10 @@
       // intentionally omitted to avoid fighting Prettier. Tailwind v4 is
       // CSS-first: `entryPoint` is the stylesheet that `@import`s tailwindcss so
       // the plugin can resolve the full set of valid utility classes.
-      "files": ["src/app/**/*.{js,jsx,cjs,mjs,ts,tsx}"],
+      "files": [
+        "src/app/**/*.{js,jsx,cjs,mjs,ts,tsx}",
+        "src/components/**/*.{js,jsx,cjs,mjs,ts,tsx}"
+      ],
       "rules": {
         "better-tailwindcss/no-conflicting-classes": [
           "error",
@@ -436,7 +439,7 @@
     },
     {
       // shadcn chart primitive: Recharts formatter callbacks take 5 positional args.
-      "files": ["src/app/components/ui/chart.tsx"],
+      "files": ["src/components/ui/chart.tsx"],
       "rules": {
         "max-params": "off"
       }
@@ -450,9 +453,9 @@
       // link-preview-card renders a bounded, self-generated `data:` webp
       // thumbnail (no remote host to enumerate), so `next/image` adds nothing.
       "files": [
-        "src/app/components/ui/bio-figure-node-view.tsx",
+        "src/components/ui/bio-figure-node-view.tsx",
         "src/app/global-error.tsx",
-        "src/app/components/forms/link-preview-card.tsx"
+        "src/components/forms/link-preview-card.tsx"
       ],
       "rules": {
         "nextjs/no-img-element": "off"
@@ -520,17 +523,17 @@
       "files": [
         "src/app/admin/notifications/notification-search.tsx",
         "src/app/admin/tours/components/venue-select.tsx",
-        "src/app/components/forms/fields/artist-multi-select.tsx",
-        "src/app/components/forms/fields/artist-search-combobox.tsx",
-        "src/app/components/forms/fields/combobox-field.tsx",
-        "src/app/components/forms/fields/combobox.tsx",
-        "src/app/components/forms/fields/cover-art-image-combobox.tsx",
-        "src/app/components/forms/fields/featured-artists-combobox.tsx",
-        "src/app/components/forms/fields/multi-combobox.tsx",
-        "src/app/components/forms/fields/producer-multi-combobox.tsx",
-        "src/app/components/forms/fields/release-select.tsx",
-        "src/app/components/forms/fields/vocabulary-multi-combobox.tsx",
-        "src/app/components/ui/timezone-select.tsx"
+        "src/components/forms/fields/artist-multi-select.tsx",
+        "src/components/forms/fields/artist-search-combobox.tsx",
+        "src/components/forms/fields/combobox-field.tsx",
+        "src/components/forms/fields/combobox.tsx",
+        "src/components/forms/fields/cover-art-image-combobox.tsx",
+        "src/components/forms/fields/featured-artists-combobox.tsx",
+        "src/components/forms/fields/multi-combobox.tsx",
+        "src/components/forms/fields/producer-multi-combobox.tsx",
+        "src/components/forms/fields/release-select.tsx",
+        "src/components/forms/fields/vocabulary-multi-combobox.tsx",
+        "src/components/ui/timezone-select.tsx"
       ],
       "rules": {
         "jsx-a11y/role-has-required-aria-props": "off"
@@ -542,7 +545,7 @@
       // oxlint's rules-of-hooks counts a try block as conditional; ESLint's did
       // not. The call is unconditional on every render, so the rule is
       // inapplicable to this one harness.
-      "files": ["src/app/components/ui/form.spec.tsx"],
+      "files": ["src/components/ui/form.spec.tsx"],
       "rules": {
         "react/rules-of-hooks": "off"
       }
@@ -552,7 +555,7 @@
       // track exists for it, and an empty `<track>` would claim one. The rule
       // cannot be met truthfully for this one player, so it is off for this
       // file alone. Every other player on the site is built by video.js.
-      "files": ["src/app/components/community/submission-attachment-gallery.tsx"],
+      "files": ["src/components/community/submission-attachment-gallery.tsx"],
       "rules": {
         "jsx-a11y/media-has-caption": "off"
       }
@@ -650,6 +653,12 @@
                 "group": ["@prisma/client", "@prisma/client/*"],
                 "allowTypeImports": false,
                 "message": "Prisma may only be imported in src/lib/repositories/**. Use @/lib/types/domain types and DataError instead."
+              },
+              // One spelling for shared components (ADR-0031): the long path and
+              // the old `@/ui` shortcut are banned in favour of `@/components/…`.
+              {
+                "group": ["@/app/components", "@/app/components/**", "@/ui", "@/ui/**"],
+                "message": "Shared components are imported as @/components/… (ADR-0031)."
               }
             ]
           }

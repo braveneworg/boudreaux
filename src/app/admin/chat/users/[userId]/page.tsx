@@ -3,8 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import { notFound } from 'next/navigation';
 
-import { Heading } from '@/app/components/ui/heading';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { Heading } from '@/components/ui/heading';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { ChatUserRepository } from '@/lib/repositories/chat-user-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 

@@ -1,6 +1,6 @@
 # boudreaux — Agent & Contributor Guidelines
 
-Last updated: 2026-09-19
+Last updated: 2026-12-09
 
 Single source of truth for how to work in this repository — for humans and for
 every AI coding agent. Tool-specific files (e.g. `CLAUDE.md`) defer to this
@@ -75,13 +75,14 @@ never preload everything.
 
 Before working under a directory, read its `AGENTS.md`:
 
-| File                                     | Covers                                                              |
-| ---------------------------------------- | ------------------------------------------------------------------- |
-| [`src/AGENTS.md`](src/AGENTS.md)         | Architecture, TypeScript rules, data fetching, unit testing, naming |
-| [`src/app/AGENTS.md`](src/app/AGENTS.md) | Components, forms, styling, accessibility, performance              |
-| [`src/lib/AGENTS.md`](src/lib/AGENTS.md) | Server Actions, repositories, services, validation, decorators      |
-| [`e2e/AGENTS.md`](e2e/AGENTS.md)         | E2E DB isolation (mandatory), Playwright practices                  |
-| [`prisma/AGENTS.md`](prisma/AGENTS.md)   | Schema, seed, MongoDB safety                                        |
+| File                                                   | Covers                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------- |
+| [`src/AGENTS.md`](src/AGENTS.md)                       | Architecture, TypeScript rules, data fetching, unit testing, naming |
+| [`src/app/AGENTS.md`](src/app/AGENTS.md)               | Components, forms, styling, accessibility, performance              |
+| [`src/components/AGENTS.md`](src/components/AGENTS.md) | Shared components: what lives here, the one import spelling         |
+| [`src/lib/AGENTS.md`](src/lib/AGENTS.md)               | Server Actions, repositories, services, validation, decorators      |
+| [`e2e/AGENTS.md`](e2e/AGENTS.md)                       | E2E DB isolation (mandatory), Playwright practices                  |
+| [`prisma/AGENTS.md`](prisma/AGENTS.md)                 | Schema, seed, MongoDB safety                                        |
 
 ## Lessons (load on demand)
 

@@ -7,7 +7,7 @@ import type {
   ArtistFields,
   TourDateWithHeadliners,
 } from '@/app/admin/tours/components/use-tour-date-form';
-import { ArtistMultiSelect } from '@/app/components/forms/fields/artist-multi-select';
+import { ArtistMultiSelect } from '@/components/forms/fields/artist-multi-select';
 
 import type { Control } from 'react-hook-form';
 

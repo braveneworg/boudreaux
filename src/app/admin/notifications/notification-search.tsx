@@ -7,7 +7,7 @@ import { useState } from 'react';
 
 import { ChevronsUpDown } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   Command,
   CommandEmpty,
@@ -15,8 +15,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '@/app/components/ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+} from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDebounce } from '@/hooks/use-debounce';
 
 import { useNotificationBannerSearchQuery } from './_hooks/use-notification-banner-search-query';

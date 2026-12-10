@@ -4,6 +4,7 @@
 import Image from 'next/image';
 
 import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
 import { ZinePanel } from '@/components/ui/zine-panel';
 import { BANNER_ASPECT_PADDING, BANNER_SLOTS } from '@/lib/constants/banner-slots';
 import { cn } from '@/lib/utils';
@@ -13,7 +14,6 @@ import {
   SPOTLIGHT_COVER_SPAN_CLASS,
   SPOTLIGHT_GRID_CLASS,
 } from '@/lib/utils/spotlight-card';
-import { PageContainer } from '@/ui/page-container';
 
 /** Cover skeletons in the grid fallback: one row of the three-up desktop grid. */
 const SKELETON_CARD_COUNT = 3;

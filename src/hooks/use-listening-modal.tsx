@@ -5,16 +5,13 @@
 
 import { useState, type ReactElement, type ReactNode } from 'react';
 
-import {
-  ReleasePlayDialog,
-  type ReleasePlayDialogLayout,
-} from '@/app/components/release-play-dialog';
-import { ReleaseShareWidget } from '@/app/components/release-share-widget';
+import { ReleasePlayDialog, type ReleasePlayDialogLayout } from '@/components/release-play-dialog';
+import { ReleaseShareWidget } from '@/components/release-share-widget';
 import {
   pickLoudZineAccent,
   zineAccentForRelease,
   type ZineAccent,
-} from '@/app/components/ui/zine-panel';
+} from '@/components/ui/zine-panel';
 import { releaseDeepLinkUrl } from '@/lib/utils/release-deep-link';
 
 import { usePrimedMediaHandoff } from './use-primed-media-handoff';

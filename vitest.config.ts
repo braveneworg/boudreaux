@@ -444,9 +444,7 @@ export default defineConfig((): ViteUserConfig => {
       alias: [
         { find: /^html-react-parser$/, replacement: htmlReactParserCjs },
         { find: /^html-dom-parser$/, replacement: htmlDomParserClient },
-        { find: '@/components', replacement: path.resolve(process.cwd(), './src/app/components') },
         { find: '@/lib', replacement: path.resolve(process.cwd(), './src/lib') },
-        { find: '@/ui', replacement: path.resolve(process.cwd(), './src/app/components/ui') },
         { find: '@/hooks', replacement: path.resolve(process.cwd(), './src/hooks') },
         { find: '@/utils', replacement: path.resolve(process.cwd(), './src/lib/utils') },
         { find: '@/test-utils', replacement: path.resolve(process.cwd(), './src/test-utils') },

@@ -9,8 +9,8 @@ import Image from 'next/image';
 
 import { Loader2, Save, Trash2 } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { DatePicker } from '@/app/components/ui/datepicker';
+import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/datepicker';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { BANNER_CDN_PATH } from '@/lib/constants/banner-slots';

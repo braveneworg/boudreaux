@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { TextField } from '@/app/components/forms/fields';
+import { TextField } from '@/components/forms/fields';
 import {
   FormControl,
   FormDescription,
@@ -11,7 +11,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
+} from '@/components/ui/form';
 
 import type { Control } from 'react-hook-form';
 

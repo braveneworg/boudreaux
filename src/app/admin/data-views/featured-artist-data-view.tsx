@@ -8,8 +8,8 @@ import { useCallback, useMemo } from 'react';
 import { Globe } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Button } from '@/app/components/ui/button';
-import { Spinner } from '@/app/components/ui/spinner/spinner';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner/spinner';
 import {
   useDeleteFeaturedArtistMutation,
   usePublishFeaturedArtistMutation,

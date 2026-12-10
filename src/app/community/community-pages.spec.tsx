@@ -29,14 +29,14 @@ vi.mock('@/lib/services/submission-service', () => ({
     cardPictures: vi.fn(async () => new Map<string, string>()),
   },
 }));
-vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: ({ items }: { items: Array<{ anchorText: string; url: string }> }) => (
     <nav data-testid="breadcrumb">
       {items.map(({ anchorText, url }) => `${anchorText}=${url}`).join('|')}
     </nav>
   ),
 }));
-vi.mock('@/app/components/community/submission-form', () => ({
+vi.mock('@/components/community/submission-form', () => ({
   SubmissionForm: ({
     needsAgreement,
     submission,

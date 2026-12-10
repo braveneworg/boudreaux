@@ -11,12 +11,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, FormProvider } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import type { SocialProvider } from '@/app/components/auth/social-provider-buttons';
-import { SignupSigninForm } from '@/app/components/forms/signup-signin-form';
-import { Alert, AlertDescription } from '@/app/components/ui/alert';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { ImageHeading } from '@/app/components/ui/image-heading';
-import { PageContainer } from '@/app/components/ui/page-container';
+import type { SocialProvider } from '@/components/auth/social-provider-buttons';
+import { SignupSigninForm } from '@/components/forms/signup-signin-form';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { ContentContainer } from '@/components/ui/content-container';
+import { ImageHeading } from '@/components/ui/image-heading';
+import { PageContainer } from '@/components/ui/page-container';
 import { useSession } from '@/hooks/use-session';
 import { confirmTurnstile } from '@/lib/actions/confirm-turnstile-action';
 import { signinAction } from '@/lib/actions/signin-action';

@@ -38,7 +38,7 @@ Next.js 16 app with TypeScript 6 (strict), React 19, Tailwind v4, shadcn/ui, Rea
 ### Forms
 
 - Always use React Hook Form + Zod validation
-- First, try to use components defined in src/app/components/forms/fields, and use shadcn/ui components
+- First, try to use components defined in src/components/forms/fields, and use shadcn/ui components
 - Define Zod schemas for form validation
 - Schemas in src/lib/validation/
 - Pattern:
@@ -72,9 +72,9 @@ const res = await fetch(url, { cache: 'no-store' }); // for fresh data
 ### File Structure
 
 - src/app/ - pages, layouts, API routes (App Router)
-- src/app/components/ - shared feature components
-- src/app/components/ui/ - shadcn/ui primitives (alias `@/ui/*` or `@/components/ui/*`)
-- src/app/components/forms/fields/ - reusable RHF/Zod field components
+- src/components/ - shared feature components
+- src/components/ui/ - shadcn/ui primitives (import as `@/components/ui/*`)
+- src/components/forms/fields/ - reusable RHF/Zod field components
 - src/hooks/ - global client-side React hooks (mutations/ subfolder); feature-scoped hooks live in _hooks/ folders beside their consumers
 - src/lib/actions/ - Server Actions ('use server')
 - src/lib/repositories/ - Prisma data-access layer

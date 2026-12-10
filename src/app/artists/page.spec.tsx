@@ -49,19 +49,19 @@ vi.mock('@/lib/services/artist-service', () => ({
 }));
 
 // Mock the shell containers + the client content island.
-vi.mock('@/app/components/ui/page-container', () => ({
+vi.mock('@/components/ui/page-container', () => ({
   PageContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="page-container">{children}</div>
   ),
 }));
 
-vi.mock('@/app/components/ui/content-container', () => ({
+vi.mock('@/components/ui/content-container', () => ({
   ContentContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="content-container">{children}</div>
   ),
 }));
 
-vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: ({
     items,
   }: {
@@ -73,7 +73,7 @@ vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
   ),
 }));
 
-vi.mock('@/app/components/artists-content', () => ({
+vi.mock('@/components/artists-content', () => ({
   ArtistsContent: () => <div data-testid="artists-content">Artists Content</div>,
 }));
 

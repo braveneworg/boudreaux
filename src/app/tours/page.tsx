@@ -3,10 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { ContentContainer } from '@/components/ui/content-container';
 import { ImageHeading } from '@/components/ui/image-heading';
+import { PageContainer } from '@/components/ui/page-container';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { queryKeys } from '@/lib/query-keys';
 import { TourService } from '@/lib/services/tours/tour-service';
 import { computeNextSkip } from '@/lib/types/pagination';

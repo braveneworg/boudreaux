@@ -33,7 +33,7 @@ echo ""
 echo "🧪 Running tests before push..."
 
 # Run tests excluding the unrelated failing SSR test
-npm run test:run -- --exclude src/app/components/ui/sticky-breadcrumb-wrapper.spec.tsx
+npm run test:run -- --exclude src/components/ui/sticky-breadcrumb-wrapper.spec.tsx
 
 if [ $? -ne 0 ]; then
   echo ""

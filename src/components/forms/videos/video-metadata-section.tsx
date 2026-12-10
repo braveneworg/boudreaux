@@ -1,0 +1,139 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+'use client';
+
+import { TextField } from '@/components/forms/fields';
+import { ArtistSearchCombobox } from '@/components/forms/fields/artist-search-combobox';
+import { FeaturedArtistsCombobox } from '@/components/forms/fields/featured-artists-combobox';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import type { VideoFormData } from '@/lib/validation/create-video-schema';
+
+import { ReleaseDateField } from './release-date-field';
+import { useVideoArtistFields } from './use-video-artist-fields';
+
+import type { ReleaseDateLookupStatus } from './use-release-date-auto-lookup';
+import type { Control, UseFormSetValue } from 'react-hook-form';
+
+interface VideoMetadataSectionProps {
+  control: Control<VideoFormData>;
+  setValue: UseFormSetValue<VideoFormData>;
+  onSelectDate: (dateString: string, fieldName: string) => void;
+  /** The automatic release-date lookup's state, shown as a hint under the field. */
+  releaseDateLookupStatus?: ReleaseDateLookupStatus;
+}
+
+const CategoryField = ({ control }: { control: Control<VideoFormData> }) => (
+  <FormField
+    control={control}
+    name="category"
+    render={({ field }) => (
+      <FormItem>
+        <FormLabel>Category</FormLabel>
+        <FormControl>
+          <RadioGroup
+            className="flex gap-6"
+            value={field.value ?? ''}
+            onValueChange={field.onChange}
+          >
+            <div className="flex items-center gap-2">
+              <RadioGroupItem value="MUSIC" id="video-category-music" />
+              <Label htmlFor="video-category-music">Music</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <RadioGroupItem value="INFORMATIONAL" id="video-category-informational" />
+              <Label htmlFor="video-category-informational">Informational</Label>
+            </div>
+          </RadioGroup>
+        </FormControl>
+        <FormMessage />
+      </FormItem>
+    )}
+  />
+);
+
+export const VideoMetadataSection = ({
+  control,
+  setValue,
+  onSelectDate,
+  releaseDateLookupStatus,
+}: VideoMetadataSectionProps) => {
+  const { primary, featured, setPrimary, setFeatured } = useVideoArtistFields({
+    control,
+    setValue,
+  });
+
+  return (
+    <section className="space-y-4">
+      <h2 className="font-semibold">Details</h2>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <TextField control={control} name="title" label="Title" placeholder="Video title" />
+        {/* A11Y: the label text "Artist / Creator" is rendered by ArtistSearchCombobox
+            as a <label> with htmlFor linked to the trigger button's id (via useId),
+            so screen readers announce the label as the combobox's accessible name.
+            The FormMessage below surfaces RHF validation errors for the hidden
+            `artist` field. */}
+        <div className="space-y-1">
+          <ArtistSearchCombobox
+            label="Artist / Creator"
+            placeholder="Search or type an artist"
+            value={primary}
+            onChange={setPrimary}
+          />
+          <FormField
+            control={control}
+            name="artist"
+            render={({ fieldState }) =>
+              fieldState.error ? (
+                <p className="text-destructive text-sm font-medium">{fieldState.error.message}</p>
+              ) : (
+                <span />
+              )
+            }
+          />
+        </div>
+      </div>
+
+      <FeaturedArtistsCombobox
+        label="Featured artists"
+        value={featured}
+        onChange={setFeatured}
+        disabled={primary.trim() === ''}
+      />
+
+      <CategoryField control={control} />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ReleaseDateField
+          control={control}
+          onSelectDate={onSelectDate}
+          lookupStatus={releaseDateLookupStatus}
+        />
+        <FormField
+          control={control}
+          name="durationSeconds"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Duration (seconds)</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  placeholder="e.g., 180"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
+      {/* No Description field here: the enrichment panel hosts the only editor
+          (ADR-0005), so it exists only once a draft/edit row does. */}
+    </section>
+  );
+};

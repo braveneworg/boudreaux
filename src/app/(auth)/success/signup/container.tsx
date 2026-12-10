@@ -5,10 +5,10 @@
 
 import { usePathname } from 'next/navigation';
 
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { PageSectionParagraph } from '@/app/components/ui/page-section-paragraph';
+import { ContentContainer } from '@/components/ui/content-container';
 import { ImageHeading } from '@/components/ui/image-heading';
+import { PageContainer } from '@/components/ui/page-container';
+import { PageSectionParagraph } from '@/components/ui/page-section-paragraph';
 import { ZinePanel } from '@/components/ui/zine-panel';
 
 export const SuccessContainer = ({ email }: { email: string }) => {

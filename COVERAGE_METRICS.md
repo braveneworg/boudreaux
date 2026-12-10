@@ -84,10 +84,10 @@ The following are excluded from coverage as per project guidelines:
 
 ### Below 100% Coverage
 
-| File/Area                        | Statements | Branches | Notes                      |
-| -------------------------------- | ---------- | -------- | -------------------------- |
-| `src/app/api/tracks/metadata`    | 100%       | 90%      | Line 19 branch uncovered   |
-| `src/app/components` (aggregate) | 97.49%     | 87.31%   | Various component branches |
+| File/Area                     | Statements | Branches | Notes                      |
+| ----------------------------- | ---------- | -------- | -------------------------- |
+| `src/app/api/tracks/metadata` | 100%       | 90%      | Line 19 branch uncovered   |
+| `src/components` (aggregate)  | 97.49%     | 87.31%   | Various component branches |
 
 ### Component-Level Details
 

@@ -10,13 +10,13 @@
  */
 import Link from 'next/link';
 
-import { SubmissionCardPicture } from '@/app/components/community/submission-card-picture';
-import { SubmissionLink } from '@/app/components/community/submission-link';
-import { Button } from '@/app/components/ui/button';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { ZineHeading } from '@/app/components/ui/zine-heading';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { SubmissionCardPicture } from '@/components/community/submission-card-picture';
+import { SubmissionLink } from '@/components/community/submission-link';
+import { Button } from '@/components/ui/button';
+import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
+import { ZineHeading } from '@/components/ui/zine-heading';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { COMMUNITY_CRUMB } from '@/lib/community/community-paths';
 import { requireCommunityUser } from '@/lib/community/community-session';
 import { SubmissionService } from '@/lib/services/submission-service';

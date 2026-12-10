@@ -32,15 +32,15 @@ const classesOf = (element: React.JSX.Element): string[] =>
 vi.mock('./globals.css', () => ({}));
 
 // Mock child components
-vi.mock('./components/header/header', () => ({
+vi.mock('@/components/header/header', () => ({
   Header: () => <div data-testid="header">Header</div>,
 }));
 
-vi.mock('./components/footer/footer', () => ({
+vi.mock('@/components/footer/footer', () => ({
   Footer: () => <div data-testid="footer">Footer</div>,
 }));
 
-vi.mock('./components/providers', () => ({
+vi.mock('@/components/providers', () => ({
   Providers: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="providers">{children}</div>
   ),
@@ -54,7 +54,7 @@ vi.mock('@/components/ui/sonner', () => ({
   ),
 }));
 
-vi.mock('./components/chat/chat-launcher', () => ({
+vi.mock('@/components/chat/chat-launcher', () => ({
   ChatLauncher: () => <div data-testid="chat-launcher">ChatLauncher</div>,
 }));
 

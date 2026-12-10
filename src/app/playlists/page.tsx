@@ -14,20 +14,19 @@ import { redirect } from 'next/navigation';
 
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
-import { PlaylistsContent } from '@/app/components/playlists/playlists-content';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { Skeleton } from '@/app/components/ui/skeleton';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
 import { auth } from '@/auth';
+import { PlaylistsContent } from '@/components/playlists/playlists-content';
+import { ContentContainer } from '@/components/ui/content-container';
+import { ImageHeading } from '@/components/ui/image-heading';
+import { PageContainer } from '@/components/ui/page-container';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { PLAYLISTS_PAGE_SIZE } from '@/lib/constants/playlists';
 import { queryKeys } from '@/lib/query-keys';
 import { PlaylistService } from '@/lib/services/playlist-service';
 import type { PlaylistsResponse } from '@/lib/types/domain/playlist';
 import { getQueryClient } from '@/lib/utils/get-query-client';
 import { loggers } from '@/lib/utils/logger';
-
-import { ImageHeading } from '../components/ui/image-heading';
 
 import type { Metadata } from 'next';
 

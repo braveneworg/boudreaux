@@ -9,9 +9,9 @@
  */
 import { UserCog } from 'lucide-react';
 
-import { ManagerControls } from '@/app/components/community/manager-controls';
-import { SectionHeader } from '@/app/components/ui/section-header';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { ManagerControls } from '@/components/community/manager-controls';
+import { SectionHeader } from '@/components/ui/section-header';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { requireApprover } from '@/lib/community/community-session';
 import { ManagerService } from '@/lib/services/manager-service';
 

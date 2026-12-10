@@ -5,7 +5,7 @@
 
 import { BookCheck, Send } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogClose,
@@ -14,8 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/app/components/ui/dialog';
-import { Spinner } from '@/app/components/ui/spinner/spinner';
+} from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner/spinner';
 
 interface PublishEntityDialogProps {
   /** Display name shown in the confirmation copy. */

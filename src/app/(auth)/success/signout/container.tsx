@@ -5,10 +5,10 @@ import Link from 'next/link';
 
 import { LogOut } from 'lucide-react';
 
+import { Button } from '@/components/ui/button';
 import { ImageHeading } from '@/components/ui/image-heading';
+import { Separator } from '@/components/ui/separator';
 import { ZinePanel } from '@/components/ui/zine-panel';
-import { Button } from '@/ui/button';
-import { Separator } from '@/ui/separator';
 
 export const SuccessContainer = () => (
   <ZinePanel accent="kraft">
