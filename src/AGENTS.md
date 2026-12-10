@@ -1,6 +1,7 @@
 # src/ — Architecture & TypeScript
 
-Deeper rules: [`src/app/AGENTS.md`](app/AGENTS.md) (UI, forms, styling),
+Deeper rules: [`src/app/AGENTS.md`](app/AGENTS.md) (UI, forms, styling; it
+also governs `src/components/`),
 [`src/lib/AGENTS.md`](lib/AGENTS.md) (server layer). Lessons: load
 `docs/lessons/react-nextjs/` before UI/bundling work and
 `docs/lessons/prisma-mongo/` before data work.
@@ -23,6 +24,11 @@ Deeper rules: [`src/app/AGENTS.md`](app/AGENTS.md) (UI, forms, styling),
   with Zod (`src/lib/validation/`) before use.
 - Every API route and Server Action handles errors with `try`/`catch` and
   returns appropriate HTTP status codes.
+- `src/app` holds only routes and the files a single route uses; anything
+  shared between routes lives outside it — components in `src/components`,
+  the rest in `src/hooks` or `src/lib` (ADR-0031). A file beside a route may
+  be imported by production code only from inside that route's folder;
+  `scripts/check-app-directory.spec.ts` enforces it.
 
 ## Client data fetching
 
@@ -62,9 +68,11 @@ Deeper rules: [`src/app/AGENTS.md`](app/AGENTS.md) (UI, forms, styling),
 - Prefer destructuring everywhere, including function parameters. Implicit
   return for single-expression bodies; no parens around single params.
 - Imports use path aliases — never `../../` traversal except adjacent files:
-  `@/*`→`src/*`, `@/components/*`→`src/app/components/*`,
-  `@/ui/*`→`src/app/components/ui/*`, `@/hooks/*`→`src/hooks/*`,
-  `@/lib/*`→`src/lib/*`, `@/utils/*`→`src/lib/utils/*`.
+  `@/*`→`src/*` (so `@/components/*`→`src/components/*`),
+  `@/hooks/*`→`src/hooks/*`, `@/lib/*`→`src/lib/*`,
+  `@/utils/*`→`src/lib/utils/*`. Shared components are imported as
+  `@/components/…` and no other way; `@/app/components` and `@/ui` are
+  rejected by lint.
 
 ## Unit testing (Vitest)
 

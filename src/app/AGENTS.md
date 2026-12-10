@@ -1,7 +1,17 @@
 # src/app/ — UI: components, forms, styling
 
 Read with [`src/AGENTS.md`](../AGENTS.md). Load `docs/lessons/react-nextjs/`
-before UI or bundling work.
+before UI or bundling work. These rules also govern the shared components in
+`src/components/`.
+
+## What belongs here
+
+- Routes, and the files a single route uses. A component, hook or helper
+  that a second route imports moves out: components to `src/components/`,
+  the rest to `src/hooks/` or `src/lib/` (ADR-0031;
+  `scripts/check-app-directory.spec.ts` fails the gate otherwise).
+- Every top-level folder leads to a page or a route handler. `fonts/` is the
+  one exception.
 
 ## Components
 
@@ -21,7 +31,7 @@ before UI or bundling work.
 ## Forms
 
 - React Hook Form + Zod via `zodResolver`. Check
-  `src/app/components/forms/fields/` for an existing field before building one.
+  `src/components/forms/fields/` for an existing field before building one.
 
 ## Styling & accessibility
 

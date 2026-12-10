@@ -467,7 +467,7 @@ tracking, so a terminal state cached from a previous run is never this run's
 result, and resumes a run found in flight after a reload.
 _Defined in_ `src/lib/utils/async-job-lifecycle.ts`,
 `src/lib/services/job-runner/` and
-`src/app/components/forms/_hooks/use-job-run.ts`.
+`src/components/forms/_hooks/use-job-run.ts`.
 
 **job runner** — the server half of the **async job lifecycle**: one module
 every background job plugs into through an adapter, which supplies the job's
@@ -531,7 +531,7 @@ item** question and its forced retry, and the toasts. It branches only on the
 failure's code (`PlaylistActionCode`) and shows the action's **error copy**
 as written. A playlist Server Action's failure carries both
 (`PlaylistActionResult`), the same split ADR-0001 gives `ServiceResponse`.
-_Defined in_ `src/app/components/playlists/use-add-to-playlist.ts`.
+_Defined in_ `src/components/playlists/use-add-to-playlist.ts`.
 
 **Tour** — a run of shows an admin files under one title (with subtitles, a
 description and notes): its **tour dates** and up to ten **tour images**. The
