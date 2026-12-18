@@ -25,7 +25,7 @@ export interface BoardTakePartRefusal {
 export const boardTakePartRefusal = (viewer: BoardViewer | null): BoardTakePartRefusal | null => {
   if (viewer === null) {
     return {
-      message: 'Sign in to post on the board.',
+      message: 'Sign in to take part on the board.',
       href: `/signin?callbackUrl=${encodeURIComponent(BOARD_PATH)}`,
       linkLabel: 'Sign in',
     };
@@ -37,7 +37,7 @@ export const boardTakePartRefusal = (viewer: BoardViewer | null): BoardTakePartR
 
   return viewer.username === null
     ? {
-        message: 'Choose a username on your profile before you post.',
+        message: 'Choose a username on your profile to take part.',
         href: '/profile',
         linkLabel: 'Open your profile',
       }

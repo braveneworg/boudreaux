@@ -115,7 +115,7 @@ describe('BoardCreateTopicDialog', () => {
   it('shows a guest the way to sign in instead of the form', () => {
     renderDialog(null);
 
-    expect(screen.getByText('Sign in to post on the board.')).toBeInTheDocument();
+    expect(screen.getByText('Sign in to take part on the board.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
       'href',
       '/signin?callbackUrl=%2Fcommunity'

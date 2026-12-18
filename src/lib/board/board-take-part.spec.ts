@@ -12,7 +12,7 @@ describe('boardTakePartRefusal', () => {
 
   it('sends a guest to sign in, and back to the board after', () => {
     expect(boardTakePartRefusal(null)).toEqual({
-      message: 'Sign in to post on the board.',
+      message: 'Sign in to take part on the board.',
       href: '/signin?callbackUrl=%2Fcommunity',
       linkLabel: 'Sign in',
     });
@@ -20,7 +20,7 @@ describe('boardTakePartRefusal', () => {
 
   it('sends a member with no username to their profile', () => {
     expect(boardTakePartRefusal({ ...member, username: null })).toEqual({
-      message: 'Choose a username on your profile before you post.',
+      message: 'Choose a username on your profile to take part.',
       href: '/profile',
       linkLabel: 'Open your profile',
     });

@@ -1,0 +1,60 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type {
+  BoardAuthor,
+  BoardMessageView,
+  BoardTopicView,
+  BoardViewer,
+} from '@/lib/types/domain/board';
+
+/** Fixtures the board's component specs share. Not for production code. */
+
+export const ANN: BoardAuthor = { id: 'a'.repeat(24), username: 'ann', avatarHash: 'f'.repeat(64) };
+export const BO: BoardAuthor = { id: 'b'.repeat(24), username: 'bo', avatarHash: 'e'.repeat(64) };
+
+export const TOPIC_ID = 'c'.repeat(24);
+export const MESSAGE_ID = 'd'.repeat(24);
+
+export const boardViewerFixture = (overrides: Partial<BoardViewer> = {}): BoardViewer => ({
+  id: BO.id,
+  username: 'bo',
+  isAdmin: false,
+  isModerator: false,
+  isRemoved: false,
+  ...overrides,
+});
+
+export const boardMessageFixture = (
+  overrides: Partial<BoardMessageView> = {}
+): BoardMessageView => ({
+  id: MESSAGE_ID,
+  topicId: TOPIC_ID,
+  parentId: null,
+  author: ANN,
+  hidden: false,
+  bodyHtml: '<p>Rain damage is just provenance.</p>',
+  status: 'APPROVED',
+  hasLink: false,
+  upCount: 0,
+  downCount: 0,
+  myVote: 0,
+  replyCount: 0,
+  createdAt: '2026-12-17T15:33:00.000Z',
+  ...overrides,
+});
+
+export const boardTopicFixture = (overrides: Partial<BoardTopicView> = {}): BoardTopicView => ({
+  id: TOPIC_ID,
+  title: 'Flexi discs',
+  category: 'RECORDS',
+  accent: 'cyan',
+  creator: ANN,
+  replyCount: 3,
+  createdAt: '2026-12-12T21:14:00.000Z',
+  description: 'Thin, bendy, loud.',
+  tags: ['flexi', '7-inch'],
+  participants: [ANN, BO],
+  participantCount: 2,
+  ...overrides,
+});
