@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { ReactNode } from 'react';
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
@@ -120,6 +120,15 @@ describe('BoardMessageItem', () => {
     await open('Reply');
 
     expect(await screen.findByRole('textbox', { name: 'Reply to @ann' })).toBeInTheDocument();
+  });
+
+  it('names the open thread, so its Reply button is told from the one that opened it', async () => {
+    renderItem();
+
+    await open('Reply');
+
+    const thread = screen.getByRole('group', { name: 'Replies to @ann' });
+    expect(await within(thread).findByRole('button', { name: 'Reply' })).toBeDisabled();
   });
 
   it('posts a reply under the message', async () => {

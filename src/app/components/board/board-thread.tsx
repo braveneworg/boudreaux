@@ -24,11 +24,14 @@ interface BoardThreadProps {
 
 type ReplyFieldProps = BoardThreadProps & { replyCount: number };
 
+/** Who a thread answers, as its labels name them. */
+const answered = ({ author }: BoardMessageView): string => `@${author?.username ?? 'member'}`;
+
 /** Where a reply is written, or the reason one cannot be. */
 const ReplyField = ({ parent, viewer, mentionNames, replyCount }: ReplyFieldProps) => {
   const send = useBoardPost({ topicId: parent.topicId, parentId: parent.id });
   const refusal = boardTakePartRefusal(viewer);
-  const to = `Reply to @${parent.author?.username ?? 'member'}`;
+  const to = `Reply to ${answered(parent)}`;
 
   if (replyCount >= BOARD_REPLY_LIMIT) {
     return (
@@ -65,7 +68,12 @@ export const BoardThread = ({ parent, viewer, mentionNames }: BoardThreadProps) 
   const takesReplies = parent.status === 'APPROVED' && !parent.hidden;
 
   return (
-    <div className="mt-2.5 space-y-3 border-l-4 border-black pl-3.5">
+    // Named: its Reply button sends, the one above it opened the thread.
+    <div
+      role="group"
+      aria-label={`Replies to ${answered(parent)}`}
+      className="mt-2.5 space-y-3 border-l-4 border-black pl-3.5"
+    >
       {isPending && <BoardLoadingRows label="Loading replies" rows={1} className="p-0" />}
       {isError && data === undefined && (
         <BoardErrorState
