@@ -154,11 +154,14 @@ const randomUUID = vi.fn(
   (): `${string}-${string}-${string}-${string}-${string}` => '11111111-1111-1111-1111-111111111111'
 );
 let consoleWarn: ReturnType<typeof vi.spyOn>;
+let uuidSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   globalThis.URL.createObjectURL = createObjectURL;
   globalThis.URL.revokeObjectURL = revokeObjectURL;
-  globalThis.crypto.randomUUID = randomUUID;
+  // A spy, put back after each test: `crypto` is one object under every spec
+  // file the worker runs, and an assignment to it would outlive this file.
+  uuidSpy = vi.spyOn(globalThis.crypto, 'randomUUID').mockImplementation(randomUUID);
 
   consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -170,6 +173,7 @@ beforeEach(() => {
 
 afterEach(() => {
   consoleWarn.mockRestore();
+  uuidSpy.mockRestore();
 });
 
 // ---------------------------------------------------------------------------

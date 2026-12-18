@@ -22,9 +22,17 @@ const randomUUID = vi.fn(
     `00000000-0000-4000-8000-${String((uuidCounter += 1)).padStart(12, '0')}`
 );
 
+let uuidSpy: ReturnType<typeof vi.spyOn>;
+
 beforeEach(() => {
   uuidCounter = 0;
-  globalThis.crypto.randomUUID = randomUUID;
+  // A spy, put back after each test: `crypto` is one object under every spec
+  // file the worker runs, and an assignment to it would outlive this file.
+  uuidSpy = vi.spyOn(globalThis.crypto, 'randomUUID').mockImplementation(randomUUID);
+});
+
+afterEach(() => {
+  uuidSpy.mockRestore();
 });
 
 /** Deterministic track draft item; `n` seeds all ids and display fields. */
