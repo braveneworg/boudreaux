@@ -78,10 +78,35 @@ const optionsFor = (known: ReadonlySet<string>): sanitizeHtml.IOptions => ({
   textFilter: (text, tagName) => (tagName === 'a' ? text : markMentions(text, known)),
 });
 
-/** A paragraph with nothing in it but whitespace or line breaks. */
-const EMPTY_PARAGRAPH = String.raw`<p>(?:\s|<br />)*</p>`;
-const LEADING_EMPTY = new RegExp(`^(?:\\s*${EMPTY_PARAGRAPH})+`);
-const TRAILING_EMPTY = new RegExp(`(?:${EMPTY_PARAGRAPH}\\s*)+$`);
+/** A paragraph with nothing in it but whitespace or line breaks, and the whitespace after it. */
+const EMPTY_PARAGRAPH = /<p>(?:\s|<br \/>)*<\/p>\s*/g;
+
+/**
+ * Drops the empty paragraphs an editor leaves at either end of a body, and
+ * keeps the ones between written paragraphs. It reads the body once: a run
+ * of empty paragraphs is a series of matches that touch, the leading run
+ * starts at the first character and the trailing run ends at the last.
+ */
+const trimEmptyParagraphs = (body: string): string => {
+  let leadEnd = 0;
+  let runStart = 0;
+  let runEnd = 0;
+
+  for (const { index, 0: paragraph } of body.matchAll(EMPTY_PARAGRAPH)) {
+    if (index !== runEnd) {
+      runStart = index;
+    }
+
+    runEnd = index + paragraph.length;
+    if (runStart === 0) {
+      leadEnd = runEnd;
+    }
+  }
+
+  const tailStart = runEnd === body.length ? runStart : body.length;
+
+  return body.slice(leadEnd, Math.max(leadEnd, tailStart));
+};
 
 /**
  * Sanitizes a message body and sets each mention of a known username in
@@ -95,11 +120,7 @@ const TRAILING_EMPTY = new RegExp(`(?:${EMPTY_PARAGRAPH}\\s*)+$`);
  * @returns The HTML to store.
  */
 export const sanitizeBoardBody = (html: string, knownUsernames: ReadonlySet<string>): string =>
-  sanitizeHtml(html, optionsFor(knownUsernames))
-    .trim()
-    .replace(LEADING_EMPTY, '')
-    .replace(TRAILING_EMPTY, '')
-    .trim();
+  trimEmptyParagraphs(sanitizeHtml(html, optionsFor(knownUsernames)).trim()).trim();
 
 /**
  * Message HTML as the text a reader sees, on one line: markup removed and

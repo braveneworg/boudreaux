@@ -44,6 +44,26 @@ describe('sanitizeBoardBody', () => {
     expect(sanitizeBoardBody('<p></p><p>hi</p><p></p><p> </p>', NOBODY)).toBe('<p>hi</p>');
   });
 
+  it('drops paragraphs that hold only line breaks, at either end', () => {
+    expect(sanitizeBoardBody('<p><br></p>\n<p>hi</p>\n<p><br> <br></p>', NOBODY)).toBe('<p>hi</p>');
+  });
+
+  it('keeps an empty paragraph between two written ones', () => {
+    expect(sanitizeBoardBody('<p></p><p>one</p><p></p><p>two</p><p></p>', NOBODY)).toBe(
+      '<p>one</p><p></p><p>two</p>'
+    );
+  });
+
+  it('answers nothing for a body of nothing but empty paragraphs', () => {
+    expect(sanitizeBoardBody('<p></p><p> </p><p><br></p>', NOBODY)).toBe('');
+  });
+
+  it('trims thousands of empty paragraphs around a message', () => {
+    const padding = '<p></p>'.repeat(5_000);
+
+    expect(sanitizeBoardBody(`${padding}<p>hi</p>${padding}`, NOBODY)).toBe('<p>hi</p>');
+  });
+
   describe('links', () => {
     it('keeps an https link, opening in a new tab and hardened', () => {
       expect(sanitizeBoardBody('<p><a href="https://example.com/a?b=1">here</a></p>', NOBODY)).toBe(
