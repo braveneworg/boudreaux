@@ -9,7 +9,6 @@ import {
   toBoardMessageView,
 } from '@/lib/board/board-views';
 import {
-  BOARD_MESSAGE_MAX,
   BOARD_MESSAGES_PER_MINUTE,
   BOARD_REPLY_LIMIT,
   BOARD_SEARCH_LIMIT,
@@ -32,23 +31,13 @@ import type {
   BoardViewer,
   BoardVoteOutcome,
 } from '@/lib/types/domain/board';
-import {
-  boardBodyHasLink,
-  boardBodyText,
-  boardMentionCandidates,
-  sanitizeBoardBody,
-} from '@/lib/utils/sanitize-board-html';
 import type { PostBoardMessageInput } from '@/lib/validation/board-schema';
 
+import { storedBoardBodyOf } from './board-message-body';
 import { assertCanTakePart, BoardRuleError } from './board-rules';
 
 const MINUTE_MS = 60_000;
-/** How many typed `@names` one message has looked up; the rest stay plain text. */
-const MENTION_LOOKUPS = 20;
 
-const BODY_FIELD = 'bodyHtml';
-const EMPTY_MESSAGE = 'Write a message first.';
-const TOO_LONG_MESSAGE = `Keep a message to ${BOARD_MESSAGE_MAX.toLocaleString('en-US')} characters.`;
 const TOO_FAST_MESSAGE = 'You are posting very fast. Wait a minute, then try again.';
 const TOPIC_GONE_MESSAGE = 'That topic is no longer here.';
 const NO_REPLY_MESSAGE = 'That message can’t be replied to.';
@@ -57,6 +46,22 @@ const MESSAGE_GONE_MESSAGE = 'That message is no longer here.';
 
 const readerOf = (viewer: BoardViewer | null): BoardMessageReader | null =>
   viewer === null ? null : { id: viewer.id, isModerator: viewer.isModerator };
+
+/** The reader's own vote on each of these messages, by message id. A guest has none. */
+const votesOf = async (
+  messages: { id: string }[],
+  viewer: BoardViewer | null
+): Promise<Map<string, number>> => {
+  const votes =
+    viewer === null
+      ? []
+      : await BoardVoteRepository.findByUser(
+          viewer.id,
+          messages.map(({ id }) => id)
+        );
+
+  return new Map(votes.map(({ messageId, value }) => [messageId, value]));
+};
 
 /**
  * Messages as their reader is sent them, each with the reader's own vote. A
@@ -68,14 +73,7 @@ const viewsFor = async (
   viewer: BoardViewer | null
 ): Promise<BoardMessageView[]> => {
   const reader = readerOf(viewer);
-  const votes =
-    viewer === null
-      ? []
-      : await BoardVoteRepository.findByUser(
-          viewer.id,
-          messages.map(({ id }) => id)
-        );
-  const mine = new Map(votes.map(({ messageId, value }) => [messageId, value]));
+  const mine = await votesOf(messages, viewer);
 
   return messages.map((message) =>
     canSeeBoardMessage(message, reader)
@@ -102,33 +100,19 @@ const assertCanReplyTo = async (parentId: string, topicId: string): Promise<void
 };
 
 /**
- * What is stored of a body: sanitized, with the mentions of usernames that
- * exist set in bold, its text, and whether it holds a link.
+ * The public messages a search matches, each with the reader's own vote: a
+ * result has the vote buttons a message in its topic has, and one that
+ * showed no vote would take the reader's away when they pressed it again.
  */
-const storedBodyOf = async (
-  rawHtml: string
-): Promise<{ bodyHtml: string; bodyText: string; hasLink: boolean }> => {
-  const candidates = boardMentionCandidates(rawHtml).slice(0, MENTION_LOOKUPS);
-  const authors = await BoardMemberRepository.findAuthorsByUsernames(candidates);
-  const known = new Set(authors.flatMap(({ username }) => username?.toLowerCase() ?? []));
-  const bodyHtml = sanitizeBoardBody(rawHtml, known);
-  const bodyText = boardBodyText(bodyHtml);
+const found = async (
+  match: BoardMessageMatch,
+  viewer: BoardViewer | null
+): Promise<BoardMessageInTopicView[]> => {
+  const messages = await BoardMessageRepository.search(match, BOARD_SEARCH_LIMIT);
+  const mine = await votesOf(messages, viewer);
 
-  if (bodyText === '') {
-    throw new BoardRuleError('INVALID_INPUT', EMPTY_MESSAGE, BODY_FIELD);
-  }
-
-  if (bodyText.length > BOARD_MESSAGE_MAX) {
-    throw new BoardRuleError('INVALID_INPUT', TOO_LONG_MESSAGE, BODY_FIELD);
-  }
-
-  return { bodyHtml, bodyText, hasLink: boardBodyHasLink(bodyHtml) };
+  return messages.map((message) => toBoardMessageInTopicView(message, mine.get(message.id) ?? 0));
 };
-
-const found = async (match: BoardMessageMatch): Promise<BoardMessageInTopicView[]> =>
-  (await BoardMessageRepository.search(match, BOARD_SEARCH_LIMIT)).map((message) =>
-    toBoardMessageInTopicView(message, 0)
-  );
 
 /**
  * The board's messages (ADR-0031): reading a topic's, posting one, voting on
@@ -195,7 +179,7 @@ export class BoardMessageService {
       await assertCanReplyTo(parentId, topicId);
     }
 
-    const body = await storedBodyOf(bodyHtml);
+    const body = await storedBoardBodyOf(bodyHtml);
     const message = await BoardMessageRepository.create({
       topicId,
       authorId: viewer.id,
@@ -230,12 +214,16 @@ export class BoardMessageService {
 
   /**
    * Search the public messages of every topic, newest first: by their words,
-   * or by who wrote them for a term that starts with `@`.
+   * or by who wrote them for a term that starts with `@`. Every reader is
+   * answered the same messages; each is marked with the reader's own vote.
    */
-  static async search(term: string): Promise<BoardMessageInTopicView[]> {
+  static async search(
+    term: string,
+    viewer: BoardViewer | null
+  ): Promise<BoardMessageInTopicView[]> {
     const text = term.trim();
     if (!text.startsWith('@')) {
-      return text === '' ? [] : found({ text });
+      return text === '' ? [] : found({ text }, viewer);
     }
 
     const name = text.slice(1).trim();
@@ -245,6 +233,6 @@ export class BoardMessageService {
 
     const [author] = await BoardMemberRepository.findAuthorsByUsernames([name]);
 
-    return author ? found({ authorId: author.id }) : [];
+    return author ? found({ authorId: author.id }, viewer) : [];
   }
 }

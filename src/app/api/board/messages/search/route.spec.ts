@@ -4,8 +4,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { NextRequest } from 'next/server';
 
+import { auth } from '@/auth';
 import { boardReadLimiter, searchLimiter } from '@/lib/config/rate-limit-tiers';
 import { BoardMessageService } from '@/lib/services/board-message-service';
+import { BoardViewerService } from '@/lib/services/board-viewer-service';
 
 import { GET } from './route';
 
@@ -26,10 +28,24 @@ vi.mock('@/lib/utils/logger', () => ({
   },
 }));
 vi.mock('@/lib/utils/audit-log', () => ({ logSecurityEvent: vi.fn() }));
+vi.mock('@/lib/services/board-viewer-service', () => ({
+  BoardViewerService: { resolve: vi.fn() },
+}));
 vi.mock('@/lib/services/board-message-service', () => ({
   BoardMessageService: { search: vi.fn() },
 }));
 
+const USER_ID = 'a'.repeat(24);
+const account = { id: USER_ID, username: 'ann', role: 'user', email: 'ann@example.com' };
+const viewer = {
+  id: USER_ID,
+  username: 'ann',
+  isAdmin: false,
+  isModerator: false,
+  isRemoved: false,
+};
+const session = vi.mocked(auth);
+const resolve = vi.mocked(BoardViewerService.resolve);
 const search = vi.mocked(BoardMessageService.search);
 
 const get = (query: string): Promise<Response> =>
@@ -41,6 +57,8 @@ const get = (query: string): Promise<Response> =>
 
 beforeEach(() => {
   vi.stubEnv('E2E_MODE', '');
+  session.mockReset();
+  resolve.mockReset();
   search.mockReset();
   vi.mocked(searchLimiter.check).mockReset();
   vi.mocked(boardReadLimiter.check).mockReset();
@@ -55,7 +73,28 @@ describe('GET /api/board/messages/search', () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual([]);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
-    expect(search.mock.calls).toEqual([['@ann']]);
+    expect(search.mock.calls).toEqual([['@ann', null]]);
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it('searches as the signed-in member, so the results carry their own votes', async () => {
+    session.mockResolvedValueOnce({ user: account } as never);
+    resolve.mockResolvedValueOnce(viewer);
+    search.mockResolvedValueOnce([]);
+
+    await get('?q=flexi');
+
+    expect(resolve.mock.calls).toEqual([[{ id: USER_ID, username: 'ann', role: 'user' }]]);
+    expect(search.mock.calls).toEqual([['flexi', viewer]]);
+  });
+
+  it('answers a suspended account not found, and searches nothing', async () => {
+    session.mockResolvedValueOnce({ user: { id: USER_ID, banned: true } } as never);
+
+    const response = await get('?q=flexi');
+
+    expect(response.status).toBe(404);
+    expect(search).not.toHaveBeenCalled();
   });
 
   it('counts against the search limit, not the board’s', async () => {
@@ -75,5 +114,6 @@ describe('GET /api/board/messages/search', () => {
 
     expect(response.status).toBe(400);
     expect(search).not.toHaveBeenCalled();
+    expect(session).not.toHaveBeenCalled();
   });
 });

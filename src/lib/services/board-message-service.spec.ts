@@ -186,7 +186,7 @@ describe('BoardMessageService.search', () => {
   it('finds messages by their words', async () => {
     vi.mocked(BoardMessageRepository.search).mockResolvedValueOnce([found]);
 
-    const results = await BoardMessageService.search('  flexi ');
+    const results = await BoardMessageService.search('  flexi ', null);
 
     expect(results).toMatchObject([{ id: 'm1', topicTitle: 'Flexi discs' }]);
     expect(vi.mocked(BoardMessageRepository.search).mock.calls).toEqual([[{ text: 'flexi' }, 30]]);
@@ -196,7 +196,7 @@ describe('BoardMessageService.search', () => {
     vi.mocked(BoardMemberRepository.findAuthorsByUsernames).mockResolvedValueOnce([bob]);
     vi.mocked(BoardMessageRepository.search).mockResolvedValueOnce([found]);
 
-    await BoardMessageService.search('@Bob');
+    await BoardMessageService.search('@Bob', null);
 
     expect(vi.mocked(BoardMemberRepository.findAuthorsByUsernames).mock.calls).toEqual([[['Bob']]]);
     expect(vi.mocked(BoardMessageRepository.search).mock.calls).toEqual([[{ authorId: 'u2' }, 30]]);
@@ -205,7 +205,7 @@ describe('BoardMessageService.search', () => {
   it('finds nothing for a username nobody has', async () => {
     vi.mocked(BoardMemberRepository.findAuthorsByUsernames).mockResolvedValueOnce([]);
 
-    await expect(BoardMessageService.search('@nobody')).resolves.toEqual([]);
+    await expect(BoardMessageService.search('@nobody', null)).resolves.toEqual([]);
     expect(BoardMessageRepository.search).not.toHaveBeenCalled();
   });
 
@@ -213,8 +213,35 @@ describe('BoardMessageService.search', () => {
     ['no words', '   '],
     ['an @ alone', ' @ '],
   ])('finds nothing, and asks nothing, for %s', async (_name, term) => {
-    await expect(BoardMessageService.search(term)).resolves.toEqual([]);
+    await expect(BoardMessageService.search(term, null)).resolves.toEqual([]);
     expect(BoardMemberRepository.findAuthorsByUsernames).not.toHaveBeenCalled();
     expect(BoardMessageRepository.search).not.toHaveBeenCalled();
+  });
+
+  it('marks the reader’s own votes on what it finds', async () => {
+    vi.mocked(BoardMessageRepository.search).mockResolvedValueOnce([
+      found,
+      { ...message('m2'), topic: { title: 'Flexi discs' } },
+    ]);
+    vi.mocked(BoardVoteRepository.findByUser).mockResolvedValueOnce([
+      { messageId: 'm1', value: 1 },
+    ]);
+
+    const results = await BoardMessageService.search('flexi', viewer);
+
+    expect(results).toMatchObject([
+      { id: 'm1', myVote: 1 },
+      { id: 'm2', myVote: 0 },
+    ]);
+    expect(vi.mocked(BoardVoteRepository.findByUser).mock.calls).toEqual([['u1', ['m1', 'm2']]]);
+  });
+
+  it('reads no votes for a guest', async () => {
+    vi.mocked(BoardMessageRepository.search).mockResolvedValueOnce([found]);
+
+    const results = await BoardMessageService.search('flexi', null);
+
+    expect(results).toMatchObject([{ id: 'm1', myVote: 0 }]);
+    expect(BoardVoteRepository.findByUser).not.toHaveBeenCalled();
   });
 });
