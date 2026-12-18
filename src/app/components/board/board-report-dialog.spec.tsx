@@ -62,10 +62,24 @@ describe('BoardReportDialog', () => {
     expect(screen.queryByLabelText('Username')).not.toBeInTheDocument();
   });
 
-  it('sends nothing while no username is typed', () => {
+  it('asks for a username when none is typed, and sends nothing', async () => {
     render(<BoardReportDialog open onOpenChange={onOpenChange} />);
 
-    expect(screen.getByRole('button', { name: 'Send report' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a username.');
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('ties what is wrong to the field, for a reader who cannot see it', async () => {
+    report.mockResolvedValueOnce({ success: false, error: 'self_report' });
+
+    await submit('ann');
+
+    const field = screen.getByLabelText('Username');
+    const reason = await screen.findByRole('alert');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(reason.id);
   });
 
   it.each(refusals)('says why a report was refused: %o', async (refusal, message) => {

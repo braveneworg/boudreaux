@@ -3,7 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useId, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -14,9 +15,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { isHttpsUrl } from '@/lib/utils/is-https-url';
+import { boardLinkFormSchema } from '@/lib/validation/board-form-schema';
+import type { BoardLinkFormValues } from '@/lib/validation/board-form-schema';
 
 interface BoardLinkDialogProps {
   open: boolean;
@@ -25,34 +34,26 @@ interface BoardLinkDialogProps {
   onApply: (url: string) => void;
 }
 
-const LINK_ERROR = 'Enter a full address that starts with https://';
-
 /**
  * Asks for one address and hands it back only when it is an https URL: the
  * only kind a message keeps. It says up front that a message with a link is
  * held for a moderator, so the wait is no surprise after sending.
  */
 export const BoardLinkDialog = ({ open, onOpenChange, onApply }: BoardLinkDialogProps) => {
-  const inputId = useId();
-  const [url, setUrl] = useState('');
-  const [error, setError] = useState('');
+  const form = useForm<BoardLinkFormValues>({
+    resolver: zodResolver(boardLinkFormSchema),
+    defaultValues: { url: '' },
+  });
 
   const handleOpenChange = (next: boolean): void => {
     if (!next) {
-      setUrl('');
-      setError('');
+      form.reset();
     }
     onOpenChange(next);
   };
 
-  const handleApply = (): void => {
-    const trimmed = url.trim();
-    if (!isHttpsUrl(trimmed)) {
-      setError(LINK_ERROR);
-      return;
-    }
-
-    onApply(trimmed);
+  const apply = ({ url }: BoardLinkFormValues): void => {
+    onApply(url);
     handleOpenChange(false);
   };
 
@@ -65,40 +66,29 @@ export const BoardLinkDialog = ({ open, onOpenChange, onApply }: BoardLinkDialog
             A message with a link waits for a moderator before anyone else can see it.
           </DialogDescription>
         </DialogHeader>
-        <div className="min-w-0 space-y-2">
-          <Label htmlFor={inputId}>Link address</Label>
-          <Input
-            id={inputId}
-            type="url"
-            inputMode="url"
-            placeholder="https://"
-            value={url}
-            aria-invalid={error !== ''}
-            onChange={(event) => {
-              setUrl(event.target.value);
-              setError('');
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                handleApply();
-              }
-            }}
-          />
-          {error !== '' && (
-            <p role="alert" className="text-destructive text-sm">
-              {error}
-            </p>
-          )}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button type="button" onClick={handleApply}>
-            Add link
-          </Button>
-        </DialogFooter>
+        <Form {...form}>
+          <form noValidate onSubmit={form.handleSubmit(apply)} className="min-w-0 space-y-4">
+            <FormField
+              control={form.control}
+              name="url"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Link address</FormLabel>
+                  <FormControl>
+                    <Input type="url" inputMode="url" placeholder="https://" {...field} />
+                  </FormControl>
+                  <FormMessage role="alert" />
+                </FormItem>
+              )}
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">Add link</Button>
+            </DialogFooter>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

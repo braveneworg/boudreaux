@@ -3,8 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useId, useState } from 'react';
-import type { SyntheticEvent } from 'react';
+import { useState } from 'react';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -15,10 +17,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
 import type { SubmitAbuseReportActionResult } from '@/lib/actions/submit-abuse-report-action';
+import { boardUsernameFormSchema } from '@/lib/validation/board-form-schema';
+import type {
+  BoardUsernameFormInput,
+  BoardUsernameFormValues,
+} from '@/lib/validation/board-form-schema';
 
 interface BoardReportDialogProps {
   open: boolean;
@@ -44,42 +58,37 @@ const refusalMessage = ({ error, retryAfterSeconds, fieldErrors }: ReportRefusal
 
 /**
  * Reports a member to the label's admins through the site's abuse reports.
- * It takes a username; the report is anonymous to the person reported. A
- * refusal is said under the field, and a report that went through replaces
- * the form with a line that says so.
+ * It takes a username, with or without its `@`; the report is anonymous to
+ * the person reported. A refusal is said under the field, and a report that
+ * went through replaces the form with a line that says so.
  */
 export const BoardReportDialog = ({ open, onOpenChange }: BoardReportDialogProps) => {
-  const inputId = useId();
-  const [username, setUsername] = useState('');
-  const [refusal, setRefusal] = useState('');
-  const [sending, setSending] = useState(false);
+  const form = useForm<BoardUsernameFormInput, unknown, BoardUsernameFormValues>({
+    resolver: zodResolver(boardUsernameFormSchema),
+    defaultValues: { username: '' },
+  });
   const [sent, setSent] = useState(false);
-  // A username is often pasted from a message, where it carries its @.
-  const reportedUsername = username.trim().replace(/^@/, '');
+  const { isSubmitting } = form.formState;
 
   const handleOpenChange = (next: boolean): void => {
     if (!next) {
-      setUsername('');
-      setRefusal('');
+      form.reset();
       setSent(false);
     }
     onOpenChange(next);
   };
 
-  const submit = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
-    if (reportedUsername === '' || sending) return;
-
-    setSending(true);
-    setRefusal('');
-    const result = await submitAbuseReportAction({ reportedUsername }).catch(() => null);
-    setSending(false);
+  const submit = async ({ username }: BoardUsernameFormValues): Promise<void> => {
+    const result = await submitAbuseReportAction({ reportedUsername: username }).catch(() => null);
     if (result?.success) {
       setSent(true);
       return;
     }
 
-    setRefusal(result === null ? NOT_SENT : refusalMessage(result));
+    form.setError('username', {
+      type: 'server',
+      message: result === null ? NOT_SENT : refusalMessage(result),
+    });
   };
 
   return (
@@ -104,36 +113,36 @@ export const BoardReportDialog = ({ open, onOpenChange }: BoardReportDialogProps
             </DialogFooter>
           </>
         ) : (
-          <form noValidate onSubmit={(event) => void submit(event)} className="min-w-0 space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor={inputId}>Username</Label>
-              <Input
-                id={inputId}
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={username}
-                aria-invalid={refusal !== ''}
-                onChange={(event) => {
-                  setUsername(event.target.value);
-                  setRefusal('');
-                }}
+          <Form {...form}>
+            <form noValidate onSubmit={form.handleSubmit(submit)} className="min-w-0 space-y-4">
+              <FormField
+                control={form.control}
+                name="username"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Username</FormLabel>
+                    <FormControl>
+                      <Input
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage role="alert" />
+                  </FormItem>
+                )}
               />
-              {refusal !== '' && (
-                <p role="alert" className="text-destructive text-sm">
-                  {refusal}
-                </p>
-              )}
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={reportedUsername === '' || sending}>
-                {sending ? 'Sending…' : 'Send report'}
-              </Button>
-            </DialogFooter>
-          </form>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? 'Sending…' : 'Send report'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
         )}
       </DialogContent>
     </Dialog>
