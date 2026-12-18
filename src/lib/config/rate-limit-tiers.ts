@@ -232,3 +232,16 @@ export const descriptionLookupLimiter = rateLimit({
   uniqueTokenPerInterval: 500,
 });
 export const DESCRIPTION_LOOKUP_LIMIT = 5;
+
+/**
+ * Message board reads — 120 requests per minute. An open board asks for its
+ * topic list, its open topic's messages and its viewer's counts every ten
+ * seconds, which is 18 a minute before anyone scrolls or opens a thread, so
+ * the standard public tier would refuse a second reader behind the same
+ * address. The board's search has the search tier.
+ */
+export const boardReadLimiter = rateLimit({
+  interval: 60 * 1000,
+  uniqueTokenPerInterval: 500,
+});
+export const BOARD_READ_LIMIT = 120;
