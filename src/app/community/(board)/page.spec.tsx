@@ -22,7 +22,7 @@ vi.mock('@/lib/utils/get-query-client', () => ({ getQueryClient: () => new Query
 
 // The board, standing in for itself: it shows what it was handed, and what
 // it finds already read when it mounts.
-vi.mock('@/app/components/board/board', () => ({
+vi.mock('@/components/board/board', () => ({
   Board: ({ defaultTopicId, className }: { defaultTopicId: string | null; className?: string }) => {
     const seeded = useQueryClient().getQueryData<{ viewer: null }>(queryKeys.board.viewer());
 

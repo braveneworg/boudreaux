@@ -20,7 +20,7 @@ import { notFound } from 'next/navigation';
 
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
-import { Board } from '@/app/components/board/board';
+import { Board } from '@/components/board/board';
 import { seedBoardPage } from '@/lib/board/board-page-data';
 import { readBoardLocation } from '@/lib/board/board-paths';
 import { boardCaller } from '@/lib/board/board-route';

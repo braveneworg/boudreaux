@@ -12,9 +12,9 @@ import Link from 'next/link';
 
 import { ShieldCheck } from 'lucide-react';
 
-import { BoardModeratorControls } from '@/app/components/board/board-moderator-controls';
-import { SectionHeader } from '@/app/components/ui/section-header';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { BoardModeratorControls } from '@/components/board/board-moderator-controls';
+import { SectionHeader } from '@/components/ui/section-header';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { BOARD_MODERATORS_PATH } from '@/lib/actions/board-action-helpers';
 import { BOARD_PATH } from '@/lib/board/board-paths';
 import { requireApprover } from '@/lib/community/community-session';

@@ -13,7 +13,7 @@ import ModeratorsPage, { metadata } from './page';
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/community/community-session', () => ({ requireApprover: vi.fn() }));
 vi.mock('@/lib/services/board-member-service', () => ({ BoardMemberService: { list: vi.fn() } }));
-vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: ({ items }: { items: Array<{ anchorText: string; url: string }> }) => (
     <nav aria-label="breadcrumb">
       {items.map(({ anchorText, url }) => (
@@ -24,7 +24,7 @@ vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
     </nav>
   ),
 }));
-vi.mock('@/app/components/board/board-moderator-controls', () => ({
+vi.mock('@/components/board/board-moderator-controls', () => ({
   BoardModeratorControls: ({ members }: { members: BoardMemberRow[] }) => (
     <div
       data-testid="controls"

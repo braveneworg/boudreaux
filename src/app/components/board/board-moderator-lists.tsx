@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import type { BoardMemberRow } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 

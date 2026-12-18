@@ -5,8 +5,8 @@ import Link from 'next/link';
 
 import { MessageSquareText } from 'lucide-react';
 
-import { SectionHeader } from '@/app/components/ui/section-header';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { SectionHeader } from '@/components/ui/section-header';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { boardHref } from '@/lib/board/board-paths';
 import { SmsBlastService } from '@/lib/services/sms-blast-service';
 import type { SmsBlastRecord } from '@/lib/types/domain';
