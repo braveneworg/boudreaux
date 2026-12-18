@@ -20,10 +20,11 @@ production build answers fast enough that it rarely lost.
 Rules:
 
 - When a later test, or another page, reads what a test sent, wait for the
-  stored copy, not the optimistic one. In the chat drawer that is
-  `sendChatMessage` (`e2e/helpers/send-chat-message.ts`): the composer is
-  empty and enabled again, and the row is neither `data-pending` nor
-  `data-failed`.
+  stored copy, not the optimistic one. In the chat drawer that was the
+  `sendChatMessage` helper: the composer was empty and enabled again, and
+  the row was neither `data-pending` nor `data-failed`. The drawer, the
+  spec and the helper were removed with the live chat in December 2026;
+  the rule holds for any row a page shows before the server has answered.
 - A test that passes while the next test can't find its data is ending too
   early. Query the database after a failing run before blaming the reader.
 - `toBeVisible()` on text you just submitted proves the client rendered it.

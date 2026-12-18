@@ -20,7 +20,7 @@ import type {
 // client heights) that jsdom cannot provide, so the module boundary is
 // mocked: the wrapper's prop wiring and zine-styled list internals are
 // asserted here, while the real data-fetch/search/virtualization path is
-// exercised end-to-end by e2e/tests/chat-drawer.spec.ts.
+// exercised end-to-end by e2e/tests/community-board.spec.ts.
 const captured = vi.hoisted(() => ({
   root: [] as unknown[],
   list: [] as unknown[],

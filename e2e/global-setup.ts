@@ -36,8 +36,5 @@ export default async function globalSetup() {
   const adminState = await createStorageState(TEST_USERS.admin.sessionToken, AUTH_SECRET);
   fs.writeFileSync(path.join(AUTH_DIR, 'admin.json'), JSON.stringify(adminState, null, 2));
 
-  const bannedState = await createStorageState(TEST_USERS.banned.sessionToken, AUTH_SECRET);
-  fs.writeFileSync(path.join(AUTH_DIR, 'banned.json'), JSON.stringify(bannedState, null, 2));
-
   console.info('Global setup complete: database seeded, auth state generated.');
 }

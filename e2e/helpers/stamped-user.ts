@@ -26,7 +26,7 @@ interface StampedUser {
 
 /**
  * Create a signed-in user that belongs to one spec run. A spec that changes a
- * user's state other specs read (chat access, download caps) uses one of these
+ * user's state other specs read (board standing, download caps) uses one of these
  * instead of the shared seeded users, whose state every worker sees. The caller
  * deletes the rows it created, by id, in `afterAll`.
  */

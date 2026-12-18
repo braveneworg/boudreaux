@@ -57,23 +57,6 @@ const TEST_USERS: Record<string, TestUser> = {
     emailVerified: true,
     banned: false,
   },
-  // Dedicated banned user — never reused by other specs, so banning it cannot
-  // race with the shared regular/admin sessions. Seeded with a disabled
-  // ChatUser row AND the native admin-plugin `banned` flag, so the
-  // /api/chat/me gate returns `blocked: true` for it deterministically.
-  banned: {
-    id: '65a1b2c3d4e5f6a7b8c9d0e3',
-    email: 'banneduser@example.com',
-    name: 'Banned User',
-    username: 'banneduser',
-    role: 'user',
-    sessionToken: 'e2e-session-token-banned-user-deterministic',
-    firstName: 'Banned',
-    lastName: 'User',
-    emailVerified: true,
-    banned: true,
-    banReason: 'E2E abuse fixture',
-  },
 };
 
 /**
@@ -825,6 +808,8 @@ const seedTestDatabase = async () => {
     await prisma.videoProducer.deleteMany({});
     await prisma.abuseReport.deleteMany({});
     await prisma.smsBlast.deleteMany({});
+    // The live chat is gone; its models stay for one release. These two
+    // lines clear what an earlier run left, and go when the models do.
     await prisma.chatMessage.deleteMany({});
     await prisma.chatUser.deleteMany({});
     await prisma.bannedIdentity.deleteMany({});
@@ -898,23 +883,6 @@ const seedTestDatabase = async () => {
         lastName: TEST_USERS.regular.lastName,
         emailVerified: true,
         banned: false,
-        termsAndConditions: true,
-        termsAcceptedAt: now,
-      },
-    });
-
-    const bannedUser = await prisma.user.create({
-      data: {
-        id: TEST_USERS.banned.id,
-        email: TEST_USERS.banned.email,
-        name: TEST_USERS.banned.name,
-        username: TEST_USERS.banned.username,
-        role: TEST_USERS.banned.role,
-        firstName: TEST_USERS.banned.firstName,
-        lastName: TEST_USERS.banned.lastName,
-        emailVerified: true,
-        banned: true,
-        banReason: TEST_USERS.banned.banReason,
         termsAndConditions: true,
         termsAcceptedAt: now,
       },
@@ -1037,13 +1005,6 @@ const seedTestDatabase = async () => {
           expiresAt: sessionExpiresAt(),
         },
       }),
-      prisma.session.create({
-        data: {
-          token: TEST_USERS.banned.sessionToken,
-          userId: TEST_USERS.banned.id,
-          expiresAt: sessionExpiresAt(),
-        },
-      }),
     ]);
 
     // Link a Google account to the regular user so the profile's Connected
@@ -1055,20 +1016,6 @@ const seedTestDatabase = async () => {
         userId: TEST_USERS.regular.id,
         providerId: 'google',
         accountId: 'e2e-google-account-id',
-      },
-    });
-
-    // Disable the banned user from chat so /api/chat/me returns blocked:true
-    // (defense-in-depth: the native `banned` flag also forces this).
-    await prisma.chatUser.create({
-      data: {
-        userId: bannedUser.id,
-        fingerprint: 'e2e-banned-fingerprint',
-        ipAddress: '127.0.0.1',
-        disabled: true,
-        disabledAt: now,
-        disabledByAdminId: adminUser.id,
-        disabledReason: 'E2E abuse fixture',
       },
     });
 

@@ -25,8 +25,8 @@ import type { StampedUser } from '../helpers/stamped-user';
 /**
  * The message board at /community, as its readers use it: anyone reads a
  * topic, a signed-in member starts one, posts in it, answers and votes, a
- * phone shows the list and the topic one at a time, and Report abuse reaches
- * the site's abuse reports.
+ * phone shows the list and the topic one at a time, the emoji picker puts an
+ * emoji in a message, and Report abuse reaches the site's abuse reports.
  *
  * Every user is a stamped user of this run, and every topic carries the
  * run's stamp: the board is one list every worker shares.
@@ -198,6 +198,44 @@ test('a phone shows the list, then the topic at its newest message, then the lis
     await expect(topicSearch).toBeVisible();
     await expect(messageSearch).toBeHidden();
   });
+});
+
+test('a member picks an emoji from the picker, and it lands in their message', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const page = await openBoardPageAs(browser, member);
+  await gotoBoard(page, boardTopicPath(topicId));
+  const field = page.getByRole('textbox', { name: `Message ${TOPIC_TITLE}` });
+  // The picker is the real one: its emoji come from /api/emoji-data. Its
+  // search is found by its own marker: the board has two search boxes too.
+  const search = page.locator('input[frimousse-search]');
+
+  await test.step('the picker opens, and its search takes the keys', async () => {
+    await page.getByRole('button', { name: 'Emoji', exact: true }).click();
+    await search.click();
+
+    await expect(search).toBeFocused();
+  });
+
+  await test.step('a search finds an emoji, and picking it closes the picker', async () => {
+    await search.fill('thumbs');
+    await page.getByRole('gridcell', { name: 'thumbs up' }).click();
+
+    await expect(search).toBeHidden();
+    await expect(field).toContainText('👍');
+  });
+
+  await test.step('Escape closes the picker and leaves the message alone', async () => {
+    await page.getByRole('button', { name: 'Emoji', exact: true }).click();
+    await expect(search).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await expect(search).toBeHidden();
+    await expect(field).toContainText('👍');
+  });
+
+  await page.context().close();
 });
 
 test('Report abuse opens the site’s abuse report, which refuses a report on yourself', async ({
