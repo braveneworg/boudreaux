@@ -1,5 +1,7 @@
 import { afterEach, vi } from 'vitest';
 
+import { resetSharedCrypto } from '@/test-utils/shared-crypto';
+
 // Pristine snapshot of the environment captured at setup-file load. Restored
 // after every test so per-test env mutations — `vi.stubEnv`, raw
 // `process.env.X = …`, or `delete process.env.X` — can't bleed into a later
@@ -332,4 +334,8 @@ afterEach(() => {
     }
   }
   Object.assign(process.env, PRISTINE_ENV);
+
+  // `crypto` is one object under every spec file a worker runs: take off it
+  // whatever the test left there, before the next file can inherit it.
+  resetSharedCrypto();
 });
