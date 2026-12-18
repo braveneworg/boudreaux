@@ -5,7 +5,7 @@ import type { BoardViewer } from '@/lib/types/domain/board';
 import { DataError } from '@/lib/types/domain/errors';
 
 /**
- * The rules every board service shares (ADR-0031): who may take part, who
+ * The rules every board service shares (ADR-0032): who may take part, who
  * may moderate, and the two errors a refusal is raised as.
  */
 

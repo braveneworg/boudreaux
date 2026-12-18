@@ -8,7 +8,7 @@ answers once it has run.
 
 ## What failed
 
-The admin's board moderators page (ADR-0031) disabled its buttons while a
+The admin's board moderators page (ADR-0032) disabled its buttons while a
 change was on its way:
 
 ```ts

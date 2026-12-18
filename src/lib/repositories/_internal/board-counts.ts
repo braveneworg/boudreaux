@@ -6,7 +6,7 @@ import type { prisma } from '@/lib/prisma';
 import { boardMessageWhere } from './board-where';
 
 /**
- * The counts the board keeps on a row (ADR-0031): a topic's public messages,
+ * The counts the board keeps on a row (ADR-0032): a topic's public messages,
  * a message's public replies, and a message's votes each way. Each is written
  * as a fresh count, never as an increment, so running one twice is harmless
  * and a count that was ever wrong is right after the next write.

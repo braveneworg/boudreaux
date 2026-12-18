@@ -11,7 +11,7 @@ import type { AssertExact } from './drift';
 import type { Prisma } from '@prisma/client';
 
 /**
- * The query shapes the board repositories share (ADR-0031), each bound to
+ * The query shapes the board repositories share (ADR-0032), each bound to
  * its hand-written record by a drift guard: `pnpm run typecheck` fails if a
  * record and the payload its shape returns ever disagree.
  */

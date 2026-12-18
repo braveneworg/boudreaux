@@ -16,7 +16,7 @@ import { fieldErrorsFromZodIssues } from '@/lib/utils/zod-field-errors';
 import type { z } from 'zod';
 
 /**
- * Shared plumbing for the message board's Server Actions (ADR-0031). It
+ * Shared plumbing for the message board's Server Actions (ADR-0032). It
  * lives outside the `'use server'` modules because those may only export
  * async functions.
  */

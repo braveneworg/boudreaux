@@ -12,7 +12,7 @@ import type {
 import type { DataErrorCode } from '@/lib/types/domain/errors';
 
 /**
- * What the message board shows and is asked (ADR-0031): who is looking, the
+ * What the message board shows and is asked (ADR-0032): who is looking, the
  * views a browser is sent, and what a Server Action answers. A view holds
  * an avatar hash, never an email, and dates as ISO strings. The
  * repositories' read models and inputs are in `board-records.ts`.

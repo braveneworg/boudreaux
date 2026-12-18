@@ -4,7 +4,7 @@
 
 /**
  * Where an admin says who moderates the message board and lets a removed
- * member back, at `/admin/community/moderators` (ADR-0031). It shares the
+ * member back, at `/admin/community/moderators` (ADR-0032). It shares the
  * approver section's shell, which a manager reaches, so the page asks for
  * admin access itself.
  */

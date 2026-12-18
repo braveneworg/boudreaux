@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The message board at `/community` (ADR-0031): topics on the left, the
+ * The message board at `/community` (ADR-0032): topics on the left, the
  * open topic's messages on the right, and the composer along the bottom.
  * One page: what is open on it lives in the query string (`?topic=`,
  * `?view=`, `&q=`), and the board moves between them without a navigation.

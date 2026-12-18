@@ -44,7 +44,7 @@ const grantRefusal = (user: UserRoleRecord, member: BoardMemberRecord | null): s
 };
 
 /**
- * Who moderates the board and who was removed from it (ADR-0031), as an
+ * Who moderates the board and who was removed from it (ADR-0032), as an
  * admin manages them. A moderator is a board role, apart from the site role:
  * a manager can hold it too. Every method is for an admin; the action gate
  * decides that. Messages here are written for the admin and shown as is.

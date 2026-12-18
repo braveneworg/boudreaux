@@ -81,7 +81,7 @@ model User {
   chatUserDisableActions ChatUser[]       @relation("ChatUserDisabledByAdmin")
   bannedIdentityActions  BannedIdentity[] @relation("BannedIdentityByAdmin")
 
-  // Message board (ADR-0031)
+  // Message board (ADR-0032)
   boardMember   BoardMember?
   boardTopics   BoardTopic[]
   boardMessages BoardMessage[]
@@ -1361,7 +1361,7 @@ model SubmissionAttachment {
   @@index([submissionId, createdAt])
 }
 
-// Message board (ADR-0031): topics, their messages and one level of replies,
+// Message board (ADR-0032): topics, their messages and one level of replies,
 // at /community. Public to read; a signed-in user with a username takes part.
 enum BoardCategory {
   GENERAL

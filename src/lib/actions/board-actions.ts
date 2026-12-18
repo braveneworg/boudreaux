@@ -26,7 +26,7 @@ import {
 import { runBoardAction } from './board-action-helpers';
 
 /**
- * Server Actions for what a member does on the message board (ADR-0031).
+ * Server Actions for what a member does on the message board (ADR-0032).
  * Each one crosses the action gate in its own body as `'signed-in'`: any
  * signed-in user who is not banned. Whether that user may take part (a
  * username, not removed from the board) is the services' rule, checked on

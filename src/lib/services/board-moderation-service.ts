@@ -24,7 +24,7 @@ const MODERATOR_MESSAGE =
   'A moderator can’t be removed from the board. An admin has to take the role away first.';
 
 /**
- * What a moderator does on the board (ADR-0031): reads the messages awaiting
+ * What a moderator does on the board (ADR-0032): reads the messages awaiting
  * approval, approves or removes each, and removes a member from the board.
  * Every method refuses anyone who is not a moderator, whatever the caller
  * already checked. Messages here are written for the moderator and shown as

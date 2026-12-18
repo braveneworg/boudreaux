@@ -8,7 +8,7 @@ import { isHttpsUrl } from '@/lib/utils/is-https-url';
 import { username } from './primitives';
 
 /**
- * What the message board's small forms take (ADR-0031), as the reader types
+ * What the message board's small forms take (ADR-0032), as the reader types
  * it. The Server Actions they call validate again, with their own schemas.
  */
 

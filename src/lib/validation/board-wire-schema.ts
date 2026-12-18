@@ -17,7 +17,7 @@ import type {
 } from '@/lib/types/domain/board';
 
 /**
- * What the message board's routes answer with (ADR-0031), as the client
+ * What the message board's routes answer with (ADR-0032), as the client
  * hooks validate it. Each schema is tied to its domain type, so a field
  * added to a view and not to its schema fails `pnpm run typecheck`.
  * Imported by client hooks, so it must stay free of `server-only` modules.

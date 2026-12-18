@@ -4,7 +4,7 @@
 import type { BoardTopicActivity } from '@/lib/types/domain/board-records';
 
 /**
- * What "Trending" means on the board (ADR-0031): a topic's public messages
+ * What "Trending" means on the board (ADR-0032): a topic's public messages
  * plus the votes cast in it over the trending period. Pure, so the rule can
  * be read and tested apart from the reads that feed it.
  */

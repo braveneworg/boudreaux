@@ -9,7 +9,7 @@ import { isHttpsUrl } from '@/lib/utils/is-https-url';
 import { submissionText } from '@/lib/utils/sanitize-submission-html';
 
 /**
- * The allowlist for a message board body (ADR-0031). The stored HTML is
+ * The allowlist for a message board body (ADR-0032). The stored HTML is
  * always the output of {@link sanitizeBoardBody}: the editor's toolbar is a
  * convenience, never the control. A body holds paragraphs, line breaks, bold,
  * italic, https links and mentions, and nothing else.

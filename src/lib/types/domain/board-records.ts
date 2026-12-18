@@ -10,7 +10,7 @@ import type {
 } from '@/lib/constants/board';
 
 /**
- * What the message board stores and is asked to store (ADR-0031): the
+ * What the message board stores and is asked to store (ADR-0032): the
  * repositories' read models, each bound to its Prisma `select` by a drift
  * guard, and what the repositories are handed. What a browser is sent is in
  * `board.ts`.

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Client-safe constants for the message board (ADR-0031): its categories,
+ * Client-safe constants for the message board (ADR-0032): its categories,
  * states and roles, every limit, and how its lists are paged and sorted.
  * Shared by the page (client), the validation schemas and the services
  * (server), so this module carries no `'server-only'` marker.

@@ -83,7 +83,7 @@ const participantsOf = async (ids: string[]): Promise<BoardAuthor[]> => {
 };
 
 /**
- * The board's topics (ADR-0031): the list in each of its orders, a topic's
+ * The board's topics (ADR-0032): the list in each of its orders, a topic's
  * header, and starting one. Messages here are written for the member and
  * shown as is.
  */

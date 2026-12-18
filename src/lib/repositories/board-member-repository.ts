@@ -36,7 +36,7 @@ type _WithUserDrift = AssertExact<
 const _withUserDrift: _WithUserDrift = true;
 
 /**
- * Data-access layer for the `BoardMember` model (ADR-0031): what the board
+ * Data-access layer for the `BoardMember` model (ADR-0032): what the board
  * knows of a user beyond their account. A row is written the first time
  * there is something to say (a role, a removal, or the moment they last
  * opened the announcements), so a user with no row is a plain member.

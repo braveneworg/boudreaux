@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * What the message board's page reads on the server (ADR-0031), so the
+ * What the message board's page reads on the server (ADR-0032), so the
  * board arrives with its first screen instead of four loading states: who
  * is looking, the first page of the trending topics, and the topic on
  * screen with its newest messages.

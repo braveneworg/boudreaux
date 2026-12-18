@@ -7,7 +7,7 @@
  *
  * A submission first had a page of its own at `/community/<id>`; ADR-0030
  * made it a deep link on the community page. Then the message board took
- * `/community` (ADR-0031) and the community page, its form, the owner's
+ * `/community` (ADR-0032) and the community page, its form, the owner's
  * list and the edit pages moved under `/community/submissions`. Links to
  * the old addresses are in sent emails and shared posts, so each is
  * answered with a permanent redirect to where it lives now:

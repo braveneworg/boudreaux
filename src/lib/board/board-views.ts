@@ -20,7 +20,7 @@ import type {
 import { gravatarHash } from '@/lib/utils/gravatar-hash';
 
 /**
- * What a browser is sent of the board's records (ADR-0031). Every board
+ * What a browser is sent of the board's records (ADR-0032). Every board
  * response is built here, so an email, a message's plain text and a
  * moderator's id have one place they could leak from, and do not.
  */

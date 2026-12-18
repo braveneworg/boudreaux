@@ -66,7 +66,7 @@ const recountForAuthor = async (authorId: string): Promise<void> => {
 };
 
 /**
- * Data-access layer for what a moderator does on the board (ADR-0031): the
+ * Data-access layer for what a moderator does on the board (ADR-0032): the
  * queue of held messages, the decision on each, and removing a member from
  * the board or letting them back.
  */

@@ -10,7 +10,7 @@ import type { BoardAnnouncement, BoardViewer } from '@/lib/types/domain/board';
 import { stripSmsOptOutLine } from '@/lib/utils/sms-blast-message';
 
 /**
- * The board's announcements (ADR-0031): every message an admin sent to the
+ * The board's announcements (ADR-0032): every message an admin sent to the
  * SMS subscribers, read-only. A member is shown what was written, without
  * the SMS opt-out line, who sent it, or how many phones it reached.
  */

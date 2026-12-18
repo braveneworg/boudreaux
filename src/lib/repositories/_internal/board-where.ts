@@ -10,7 +10,7 @@ import { containsText, isUnset } from './where-kit';
 import type { Prisma } from '@prisma/client';
 
 /**
- * Message board `where` fragments (ADR-0031). `status` is non-null with a
+ * Message board `where` fragments (ADR-0032). `status` is non-null with a
  * default, so it is matched by value. `hiddenAt` and `creatorRemovedAt` are
  * optional and absent on most rows, so "not set" is null or absent.
  * Proved by `board-where.contract.spec.ts` (messages) and

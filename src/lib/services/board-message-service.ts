@@ -119,7 +119,7 @@ const found = async (
 };
 
 /**
- * The board's messages (ADR-0031): reading a topic's, posting one, voting on
+ * The board's messages (ADR-0032): reading a topic's, posting one, voting on
  * one and searching them. Messages here are written for the member and shown
  * as is.
  */

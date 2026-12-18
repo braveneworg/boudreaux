@@ -18,7 +18,7 @@ import {
 import { objectId, username } from './primitives';
 
 /**
- * What the message board reads from outside (ADR-0031): the query strings of
+ * What the message board reads from outside (ADR-0032): the query strings of
  * its routes and the arguments of its Server Actions. Imported by client
  * forms, so it must stay free of `server-only` modules. The shapes its
  * routes answer with are in `board-wire-schema.ts`.

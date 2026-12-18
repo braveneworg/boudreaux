@@ -29,7 +29,7 @@ export interface StoredBoardBody {
 }
 
 /**
- * What is stored of a body a member wrote (ADR-0031): sanitized, with the
+ * What is stored of a body a member wrote (ADR-0032): sanitized, with the
  * mentions of usernames that exist set in bold, its text, and whether it
  * holds a link.
  *

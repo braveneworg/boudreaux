@@ -4,7 +4,7 @@
 import { isValidObjectId } from '@/lib/utils/validation/object-id';
 
 /**
- * Where a reader is on the message board, as its address says it (ADR-0031).
+ * Where a reader is on the message board, as its address says it (ADR-0032).
  * The board is one page; what is open on it lives in the query string, so a
  * topic can be linked to, and Back returns to what was open before.
  * Imported by client components, so it must stay free of `server-only`.

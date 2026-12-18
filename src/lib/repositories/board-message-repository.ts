@@ -37,7 +37,7 @@ export { canSeeBoardMessage } from './_internal/board-where';
 
 /**
  * Data-access layer for the messages a reader loads and a member writes
- * (ADR-0031). Every read takes the reader and applies
+ * (ADR-0032). Every read takes the reader and applies
  * `boardMessagesVisibleTo`, so no caller can forget who may see what. A
  * moderator's decisions live in `BoardModerationRepository`.
  */

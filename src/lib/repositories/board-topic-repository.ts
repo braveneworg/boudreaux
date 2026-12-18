@@ -32,7 +32,7 @@ const matchingClauses = (search = ''): Prisma.BoardTopicWhereInput[] =>
   search.trim() === '' ? [] : [boardTopicMatching(search)];
 
 /**
- * Data-access layer for the `BoardTopic` model (ADR-0031). Every list read
+ * Data-access layer for the `BoardTopic` model (ADR-0032). Every list read
  * applies `boardTopicWhere.listed`, so a topic whose creator was removed from
  * the board, and that nobody else posted in, is never shown.
  */

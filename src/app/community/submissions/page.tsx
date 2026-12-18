@@ -5,7 +5,7 @@
 /**
  * The community page at `/community/submissions` (CONTEXT.md): the public
  * page headed "User Submitted Content". `/community` itself is the message
- * board (ADR-0031), which the menu calls Community. In order: its
+ * board (ADR-0032), which the menu calls Community. In order: its
  * search, the heading with a short description and a link to the form, the
  * two submission rows (Most Recent, then Trending when anything has the
  * views for it), and the full list of listed submissions.

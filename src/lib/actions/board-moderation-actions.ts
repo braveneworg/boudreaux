@@ -24,7 +24,7 @@ import {
 } from './board-action-helpers';
 
 /**
- * Server Actions for moderating the message board (ADR-0031). Each one
+ * Server Actions for moderating the message board (ADR-0032). Each one
  * crosses the action gate in its own body.
  *
  * - A moderator's actions cross as `'signed-in'`: a moderator is a board

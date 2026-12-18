@@ -20,7 +20,7 @@ import type { BoardSessionUser } from '@/lib/services/board-viewer-service';
 import { loggers } from '@/lib/utils/logger';
 
 /**
- * What the message board's read routes share (ADR-0031): the headers, the
+ * What the message board's read routes share (ADR-0032): the headers, the
  * refusals, the rate limit and the handling of a failure. A route file
  * states only what it reads and answers.
  */

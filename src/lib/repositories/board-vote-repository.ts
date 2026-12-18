@@ -53,7 +53,7 @@ const writeVote = async (tx: BoardCountClient, vote: CastBoardVoteData): Promise
 };
 
 /**
- * Data-access layer for the votes on board messages (ADR-0031). A member
+ * Data-access layer for the votes on board messages (ADR-0032). A member
  * holds at most one vote on a message (`@@unique([messageId, userId])`), and
  * the message carries the count each way.
  */

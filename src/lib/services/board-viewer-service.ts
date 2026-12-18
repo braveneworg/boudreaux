@@ -41,7 +41,7 @@ const viewerFrom = (
 };
 
 /**
- * Who is looking at the board (ADR-0031), and the counts their page shows.
+ * Who is looking at the board (ADR-0032), and the counts their page shows.
  * The member row is read on every request, so a role or a removal holds from
  * the member's next request without their signing out.
  */

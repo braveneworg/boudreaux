@@ -8,7 +8,7 @@
  * revalidation all build them here.
  *
  * The community page lives at `/community/submissions`: `/community` itself
- * is the message board (ADR-0031). The addresses submissions had before the
+ * is the message board (ADR-0032). The addresses submissions had before the
  * board took it are answered by `legacy-submission-url.ts`.
  */
 import { BOARD_PATH } from '@/lib/board/board-paths';
