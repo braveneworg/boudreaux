@@ -6,6 +6,7 @@ import type {
   BoardMessageView,
   BoardTopicView,
   BoardViewer,
+  BoardViewerState,
 } from '@/lib/types/domain/board';
 
 /** Fixtures the board's component specs share. Not for production code. */
@@ -56,5 +57,15 @@ export const boardTopicFixture = (overrides: Partial<BoardTopicView> = {}): Boar
   tags: ['flexi', '7-inch'],
   participants: [ANN, BO],
   participantCount: 2,
+  ...overrides,
+});
+
+export const boardViewerStateFixture = (
+  overrides: Partial<BoardViewerState> = {}
+): BoardViewerState => ({
+  viewer: boardViewerFixture(),
+  unreadAnnouncements: 0,
+  heldMessages: 0,
+  canAttachImages: false,
   ...overrides,
 });
