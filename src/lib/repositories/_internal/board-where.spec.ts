@@ -1,0 +1,126 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import {
+  boardMessageWhere,
+  boardMessagesVisibleTo,
+  boardTopicMatching,
+  boardTopicWhere,
+  canSeeBoardMessage,
+} from './board-where';
+import { containsText, isUnset } from './where-kit';
+
+const NOT_HIDDEN = isUnset('hiddenAt');
+
+describe('boardMessageWhere', () => {
+  it('public is approved and not hidden', () => {
+    expect(boardMessageWhere.public).toEqual({ status: 'APPROVED', AND: [NOT_HIDDEN] });
+  });
+
+  it('held is awaiting approval and not hidden', () => {
+    expect(boardMessageWhere.held).toEqual({ status: 'HELD', AND: [NOT_HIDDEN] });
+  });
+});
+
+describe('boardMessagesVisibleTo', () => {
+  const own = {
+    authorId: 'user-1',
+    status: { in: ['HELD', 'REMOVED'] },
+    AND: [NOT_HIDDEN],
+  };
+
+  it('shows a guest the public messages alone', () => {
+    expect(boardMessagesVisibleTo(null)).toEqual(boardMessageWhere.public);
+  });
+
+  it('shows a member the public messages and their own held and removed ones', () => {
+    expect(boardMessagesVisibleTo({ id: 'user-1', isModerator: false })).toEqual({
+      OR: [boardMessageWhere.public, own],
+    });
+  });
+
+  it('shows a moderator every held message too', () => {
+    expect(boardMessagesVisibleTo({ id: 'user-1', isModerator: true })).toEqual({
+      OR: [boardMessageWhere.public, own, boardMessageWhere.held],
+    });
+  });
+});
+
+describe('canSeeBoardMessage', () => {
+  const message = { authorId: 'author', status: 'APPROVED', hiddenAt: null } as const;
+  const member = { id: 'reader', isModerator: false };
+  const moderator = { id: 'reader', isModerator: true };
+  const author = { id: 'author', isModerator: false };
+
+  it('lets a guest see a public message', () => {
+    expect(canSeeBoardMessage(message, null)).toBe(true);
+  });
+
+  it.each([
+    ['a guest', null],
+    ['another member', member],
+    ['a moderator', moderator],
+    ['its author', author],
+  ])('hides a hidden message from %s', (_name, viewer) => {
+    expect(canSeeBoardMessage({ ...message, hiddenAt: new Date(0) }, viewer)).toBe(false);
+  });
+
+  it.each([
+    ['its author', author, true],
+    ['a moderator', moderator, true],
+    ['another member', member, false],
+    ['a guest', null, false],
+  ])('shows a held message to %s: %s', (_name, viewer, expected) => {
+    expect(canSeeBoardMessage({ ...message, status: 'HELD' }, viewer)).toBe(expected);
+  });
+
+  it.each([
+    ['its author', author, true],
+    ['a moderator', moderator, false],
+    ['another member', member, false],
+    ['a guest', null, false],
+  ])('shows a removed message to %s: %s', (_name, viewer, expected) => {
+    expect(canSeeBoardMessage({ ...message, status: 'REMOVED' }, viewer)).toBe(expected);
+  });
+});
+
+describe('boardTopicWhere', () => {
+  it('listed is a topic whose creator is on the board, or one others have posted in', () => {
+    expect(boardTopicWhere.listed).toEqual({
+      OR: [...isUnset('creatorRemovedAt').OR, { replyCount: { gt: 0 } }],
+    });
+  });
+});
+
+describe('boardTopicMatching', () => {
+  it('reads the term against the title and the creator’s username as text', () => {
+    expect(boardTopicMatching('.*(')).toEqual({
+      OR: [{ title: containsText('.*(') }, { creator: { is: { username: containsText('.*(') } } }],
+    });
+  });
+
+  it('also matches the tag the term names and the categories it is part of', () => {
+    expect(boardTopicMatching('Rec')).toEqual({
+      OR: [
+        { title: containsText('Rec') },
+        { creator: { is: { username: containsText('Rec') } } },
+        { tags: { has: 'rec' } },
+        { category: { in: ['RECORDS'] } },
+      ],
+    });
+  });
+
+  it('drops the @ or # a term starts with', () => {
+    expect(boardTopicMatching('  #vinyl ')).toEqual({
+      OR: [
+        { title: containsText('vinyl') },
+        { creator: { is: { username: containsText('vinyl') } } },
+        { tags: { has: 'vinyl' } },
+      ],
+    });
+  });
+
+  it('filters nothing for a term with no text', () => {
+    expect(boardTopicMatching(' @ ')).toEqual({});
+  });
+});
