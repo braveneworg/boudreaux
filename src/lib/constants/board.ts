@@ -170,9 +170,3 @@ export const normalizeBoardTag = (raw: string): string =>
     .replace(/^-+|-+$/g, '')
     .slice(0, BOARD_TAG_MAX)
     .replace(/-+$/, '');
-
-/** What a member with no username is called wherever their name would show. */
-export const BOARD_NAMELESS = 'A community member';
-
-/** Where a signed-in user picks the username the board asks for. */
-export const BOARD_PROFILE_PATH = '/profile';

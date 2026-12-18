@@ -50,7 +50,7 @@ export const BoardHeldQueue = ({ viewerState, topicId }: BoardHeldQueueProps) =>
 
     return data.length === 0 ? (
       <BoardEmptyState title="Nothing is awaiting approval">
-        A message with a link or an image waits here until a moderator approves it.
+        A message with a link waits here until a moderator approves it.
       </BoardEmptyState>
     ) : (
       <BoardMessageResults messages={data} viewer={viewer} label="Messages awaiting approval" />

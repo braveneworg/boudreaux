@@ -1377,7 +1377,7 @@ enum BoardCategory {
 }
 
 enum BoardMessageStatus {
-  HELD // has a link or an image; its author and moderators see it
+  HELD // has a link; its author and moderators see it
   APPROVED
   REMOVED // a moderator refused it while it was held; only its author sees it
 }

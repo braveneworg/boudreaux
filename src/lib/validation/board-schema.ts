@@ -136,9 +136,6 @@ export const boardModeratorInputSchema = z.object({
   username: z.string().trim().pipe(username),
 });
 
-/** The messages under one message, by its id in the route. */
-export const boardMessageIdSchema = objectId;
-
 export type CreateBoardTopicInput = z.infer<typeof createBoardTopicInputSchema>;
 export type BoardTopicFormValues = z.infer<typeof boardTopicFormSchema>;
 export type PostBoardMessageInput = z.infer<typeof postBoardMessageInputSchema>;

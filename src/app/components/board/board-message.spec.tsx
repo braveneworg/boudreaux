@@ -117,9 +117,8 @@ describe('BoardMessage', () => {
 
   it('lets a moderator remove a held message, and says why when that fails', async () => {
     actions.decide.mockResolvedValueOnce({ success: false, error: 'That message is gone.' });
-    renderMessage({ status: 'HELD', hasLink: false }, moderator);
+    renderMessage({ status: 'HELD', hasLink: true }, moderator);
 
-    expect(screen.getByText(/^Has an image\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
 
     expect(actions.decide.mock.calls).toEqual([[{ messageId: MESSAGE_ID, status: 'REMOVED' }]]);

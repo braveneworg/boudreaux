@@ -76,7 +76,7 @@ describe('the board moderators page', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Board moderators');
     await userEvent.click(screen.getByRole('button', { name: 'About Board moderators' }));
     expect(
-      await screen.findByText(/approves the messages held for a link or an image/)
+      await screen.findByText(/approves the messages held for a link, and can/)
     ).toBeInTheDocument();
   });
 

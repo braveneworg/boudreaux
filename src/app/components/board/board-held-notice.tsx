@@ -32,7 +32,7 @@ const audience = ({ author }: BoardMessageView, viewer: BoardViewer | null): str
 export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
   const { decide } = useBoardActions();
   const [deciding, setDeciding] = useState(false);
-  const { id, status, hasLink, bodyHtml } = message;
+  const { id, status, bodyHtml } = message;
   const isHeld = status === 'HELD';
   const who = audience(message, viewer);
 
@@ -54,7 +54,7 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
       <BoardBody html={bodyHtml} className="mt-1.5" />
       <p className="mt-1.5 text-sm text-zinc-800">
         {isHeld
-          ? `${hasLink ? 'Has a link.' : 'Has an image.'} Only ${who} and moderators can see this until a moderator approves it.`
+          ? `Has a link. Only ${who} and moderators can see this until a moderator approves it.`
           : `A moderator did not approve this message. Only ${who === 'you' ? 'you' : `${who} and moderators`} can see it.`}
       </p>
       {isHeld && viewer?.isModerator === true && (
