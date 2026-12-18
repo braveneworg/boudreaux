@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
   redirect: (url: string) => mockRedirect(url),
 }));
 
-vi.mock('@/app/components/forms/artist-form', () => ({
+vi.mock('@/components/forms/artist-form', () => ({
   ArtistForm: ({ returnTo }: { returnTo?: string }) => (
     <div data-testid="artist-form" data-return-to={returnTo ?? ''}>
       artist form

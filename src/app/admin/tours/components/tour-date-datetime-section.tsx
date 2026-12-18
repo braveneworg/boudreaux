@@ -4,7 +4,7 @@
 'use client';
 
 import { VenueSelect } from '@/app/admin/tours/components/venue-select';
-import { DatePicker } from '@/app/components/ui/datepicker';
+import { DatePicker } from '@/components/ui/datepicker';
 import {
   FormControl,
   FormDescription,
@@ -12,9 +12,9 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
-import { TimePicker } from '@/app/components/ui/timepicker';
-import { TimezoneSelect } from '@/app/components/ui/timezone-select';
+} from '@/components/ui/form';
+import { TimePicker } from '@/components/ui/timepicker';
+import { TimezoneSelect } from '@/components/ui/timezone-select';
 
 import type { Control, FieldValues, UseFormGetValues, UseFormSetValue } from 'react-hook-form';
 

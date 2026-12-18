@@ -13,12 +13,12 @@ import { notFound, redirect } from 'next/navigation';
 
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
-import { PlaylistDetailContent } from '@/app/components/playlists/playlist-detail-content';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { ZineHeading } from '@/app/components/ui/zine-heading';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
 import { auth } from '@/auth';
+import { PlaylistDetailContent } from '@/components/playlists/playlist-detail-content';
+import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
+import { ZineHeading } from '@/components/ui/zine-heading';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { queryKeys } from '@/lib/query-keys';
 import { PlaylistService } from '@/lib/services/playlist-service';
 import { getQueryClient } from '@/lib/utils/get-query-client';

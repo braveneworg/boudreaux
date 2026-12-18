@@ -5,8 +5,8 @@
 import { Editor } from '@tiptap/core';
 import { StarterKit } from '@tiptap/starter-kit';
 
-import { BioFigure } from '@/app/components/ui/bio-figure-extension';
-import type { BioFigureAttributes } from '@/app/components/ui/bio-figure-extension';
+import { BioFigure } from '@/components/ui/bio-figure-extension';
+import type { BioFigureAttributes } from '@/components/ui/bio-figure-extension';
 import {
   BIO_FIGURE_WIDTH_PERCENT,
   MAX_BIO_FIGURES,

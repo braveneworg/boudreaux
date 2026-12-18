@@ -5,16 +5,10 @@ import Link from 'next/link';
 
 import { CalendarDays, Plus } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/app/components/ui/card';
-import { SectionHeader } from '@/app/components/ui/section-header';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { SectionHeader } from '@/components/ui/section-header';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { TourService, type PaginatedToursResponse } from '@/lib/services/tours/tour-service';
 
 export const dynamic = 'force-dynamic';

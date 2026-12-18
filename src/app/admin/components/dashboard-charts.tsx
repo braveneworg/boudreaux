@@ -13,8 +13,8 @@ import {
   ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
-} from '@/app/components/ui/chart';
-import type { ChartConfig } from '@/app/components/ui/chart';
+} from '@/components/ui/chart';
+import type { ChartConfig } from '@/components/ui/chart';
 import type { AdminStats } from '@/lib/services/admin-stats-service';
 
 const chartConfig = {

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { renderHook } from '@testing-library/react';
 
-import { claimPlayback, releasePlayback } from '@/app/components/ui/playback-session';
+import { claimPlayback, releasePlayback } from '@/components/ui/playback-session';
 
 import { usePlayerPrefs } from './use-player-prefs';
 import { usePrimedMediaHandoff } from './use-primed-media-handoff';

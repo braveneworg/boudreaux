@@ -79,23 +79,23 @@ editor** rather than a plain textarea.
 
 ### Client hooks & components
 
-| File                                                                 | Purpose                                                                                      |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `src/app/components/forms/_hooks/mutations/use-bio-mutations.ts`     | **New.** `useGenerateArtistBioMutation` — wraps the action, invalidates artist caches        |
-| `src/app/artists/page.tsx`                                           | **New.** Public `/artists` index (Server Component)                                          |
-| `src/app/artists/[slug]/bio/page.tsx`                                | **New.** Full bio page (`/artists/[slug]/bio`), SSR-prefetched + hydrated                    |
-| `src/app/artists/[slug]/page.tsx`                                    | Artist detail page (wired to new content)                                                    |
-| `src/app/components/artist-list-card.tsx`                            | **New.** Index card: short bio + primary images                                              |
-| `src/app/components/artist-bio-content.tsx`                          | **New.** Client bio page content                                                             |
-| `src/app/components/artist-detail-content.tsx`                       | Detail content — renders bio via `BioHtml`, images via `ExpandableThumbnail`                 |
-| `src/app/components/bio-html.tsx`                                    | **New.** Maps sanitized bio HTML → `next/Image` + `next/Link` (no `dangerouslySetInnerHTML`) |
-| `src/app/components/expandable-thumbnail.tsx`                        | **New.** Click-to-expand bio image thumbnail                                                 |
-| `src/app/components/release-combobox.tsx`                            | **New.** Release picker used by the artist player                                            |
-| `src/app/components/artist-player.tsx`                               | Player updates; consumes `ReleaseCombobox`                                                   |
-| `src/app/components/forms/artist-bio-generation-section.tsx`         | **New.** Admin "AI Bio Generation" panel (links/description input, preview, regenerate)      |
-| `src/app/components/forms/artist-form.tsx`                           | Wires in the bio section + lazy Tiptap `RichTextEditor` for bio fields                       |
-| `src/app/components/ui/rich-text-editor.tsx`                         | **New.** Tiptap editor primitive (dynamic, `ssr:false`)                                      |
-| `src/app/admin/components/admin-nav.tsx`, `src/app/admin/layout.tsx` | Admin nav horizontal-scroll arrows (incidental UX)                                           |
+| File                                                             | Purpose                                                                                      |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `src/components/forms/_hooks/mutations/use-bio-mutations.ts`     | **New.** `useGenerateArtistBioMutation` — wraps the action, invalidates artist caches        |
+| `src/app/artists/page.tsx`                                       | **New.** Public `/artists` index (Server Component)                                          |
+| `src/app/artists/[slug]/bio/page.tsx`                            | **New.** Full bio page (`/artists/[slug]/bio`), SSR-prefetched + hydrated                    |
+| `src/app/artists/[slug]/page.tsx`                                | Artist detail page (wired to new content)                                                    |
+| `src/components/artist-list-card.tsx`                            | **New.** Index card: short bio + primary images                                              |
+| `src/components/artist-bio-content.tsx`                          | **New.** Client bio page content                                                             |
+| `src/components/artist-detail-content.tsx`                       | Detail content — renders bio via `BioHtml`, images via `ExpandableThumbnail`                 |
+| `src/components/bio-html.tsx`                                    | **New.** Maps sanitized bio HTML → `next/Image` + `next/Link` (no `dangerouslySetInnerHTML`) |
+| `src/components/expandable-thumbnail.tsx`                        | **New.** Click-to-expand bio image thumbnail                                                 |
+| `src/components/release-combobox.tsx`                            | **New.** Release picker used by the artist player                                            |
+| `src/components/artist-player.tsx`                               | Player updates; consumes `ReleaseCombobox`                                                   |
+| `src/components/forms/artist-bio-generation-section.tsx`         | **New.** Admin "AI Bio Generation" panel (links/description input, preview, regenerate)      |
+| `src/components/forms/artist-form.tsx`                           | Wires in the bio section + lazy Tiptap `RichTextEditor` for bio fields                       |
+| `src/components/ui/rich-text-editor.tsx`                         | **New.** Tiptap editor primitive (dynamic, `ssr:false`)                                      |
+| `src/components/admin/admin-nav.tsx`, `src/app/admin/layout.tsx` | Admin nav horizontal-scroll arrows (incidental UX)                                           |
 
 ### Config / infra
 
@@ -268,8 +268,8 @@ pnpm exec vitest run \
   src/lib/services/bio-image-service.spec.ts \
   src/lib/actions/generate-artist-bio-action.spec.ts \
   src/lib/utils/sanitize-bio-html.spec.ts \
-  src/app/components/bio-html.spec.tsx \
-  src/app/components/forms/artist-bio-generation-section.spec.tsx
+  src/components/bio-html.spec.tsx \
+  src/components/forms/artist-bio-generation-section.spec.tsx
 
 # Lambda specs
 cd bio-generator && pnpm run test:run

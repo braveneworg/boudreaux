@@ -11,7 +11,7 @@ vi.mock('@/lib/config/runtime-config', () => ({
   enabledSocialProviders: enabledSocialProvidersMock,
 }));
 
-vi.mock('@/app/components/forms/profile-form', () => ({
+vi.mock('@/components/forms/profile-form', () => ({
   ProfileForm: ({ socialProviders }: { socialProviders: readonly string[] }) => (
     <div data-testid="profile-form" data-social-providers={socialProviders.join(',')} />
   ),

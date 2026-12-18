@@ -48,7 +48,7 @@ vi.mock('@hookform/resolvers/zod', () => ({
 // Capture TurnstileWidget callbacks to simulate verification
 let capturedSetIsVerified: ((v: boolean) => void) | null = null;
 let capturedOnToken: ((t: string) => void) | null = null;
-vi.mock('@/app/components/ui/turnstile-widget', () => ({
+vi.mock('@/components/ui/turnstile-widget', () => ({
   TurnstileWidget: (props: {
     setIsVerified: (v: boolean) => void;
     onToken: (t: string) => void;
@@ -60,7 +60,7 @@ vi.mock('@/app/components/ui/turnstile-widget', () => ({
 }));
 
 // Mock TextField
-vi.mock('@/app/components/forms/fields/text-field', () => ({
+vi.mock('@/components/forms/fields/text-field', () => ({
   TextField: (props: { name: string; label: string; placeholder: string }) => (
     <div>
       <label htmlFor={props.name}>{props.label}</label>
@@ -74,7 +74,7 @@ vi.mock('@/app/components/forms/fields/text-field', () => ({
   ),
 }));
 
-vi.mock('@/app/components/ui/status-indicator', () => ({
+vi.mock('@/components/ui/status-indicator', () => ({
   StatusIndicator: () => <div data-testid="status-indicator" />,
 }));
 

@@ -24,8 +24,8 @@ const SPECIFIER = /\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(?\s*['"]([^'"]+)['"]/g
 const importSpecifiers = (source: string): string[] =>
   [...source.matchAll(SPECIFIER)].map(([, from, bare]) => from ?? bare);
 
-// tsconfig `paths`, most specific first, so `@/components/x` maps to
-// `src/app/components/x` and only the bare `@/x` falls through to `src/x`.
+// tsconfig `paths`, most specific first, so `@/utils/x` maps to
+// `src/lib/utils/x` and only the bare `@/x` falls through to `src/x`.
 const ALIASES = Object.entries(tsconfig.compilerOptions.paths)
   .map(([pattern, [target]]) => ({
     prefix: pattern.replace(/\*$/, ''),
