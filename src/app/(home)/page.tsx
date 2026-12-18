@@ -4,6 +4,7 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
 import { HomeContent } from '@/components/home-content';
+import { PageContainer } from '@/components/ui/page-container';
 import {
   type ActiveFeaturedArtistsResponse,
   SPOTLIGHT_LIMIT,
@@ -31,7 +32,6 @@ import {
   type SpotlightCard,
   toSpotlightCards,
 } from '@/lib/utils/spotlight-card';
-import { PageContainer } from '@/ui/page-container';
 
 /**
  * Force dynamic rendering on every request.

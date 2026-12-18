@@ -48,17 +48,17 @@ vi.mock('@/lib/utils/fetch-api', () => ({
 }));
 
 // Mock child components
-vi.mock('@/app/components/collection-content', () => ({
+vi.mock('@/components/collection-content', () => ({
   CollectionContent: () => <div data-testid="collection-content">Collection Content</div>,
 }));
 
-vi.mock('@/app/components/ui/content-container', () => ({
+vi.mock('@/components/ui/content-container', () => ({
   ContentContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="content-container">{children}</div>
   ),
 }));
 
-vi.mock('@/app/components/ui/page-container', () => ({
+vi.mock('@/components/ui/page-container', () => ({
   PageContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="page-container">{children}</div>
   ),

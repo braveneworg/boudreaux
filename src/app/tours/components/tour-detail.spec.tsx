@@ -14,7 +14,7 @@ import type {
 
 import { TourDetail } from './tour-detail';
 
-vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: ({
     items,
   }: {

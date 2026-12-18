@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { ReactNode } from 'react';
 
-import { VideoEditorHost } from '@/app/components/forms/videos/video-editor-host';
+import { VideoEditorHost } from '@/components/forms/videos/video-editor-host';
 
 interface VideoEditorLayoutProps {
   children: ReactNode;

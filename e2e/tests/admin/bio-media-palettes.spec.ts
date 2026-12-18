@@ -18,7 +18,7 @@ import type { Page } from '@playwright/test';
  * Drag-and-drop insertion is intentionally not covered here: synthetic
  * DataTransfer drags over ProseMirror drop coordinates are not reliably
  * reproducible in Playwright; the drop handler is fully unit-covered in
- * `src/app/components/ui/bio-editor-drop.spec.ts`.
+ * `src/components/ui/bio-editor-drop.spec.ts`.
  */
 
 const gotoFilterInsertArtistEdit = async (adminPage: Page): Promise<void> => {

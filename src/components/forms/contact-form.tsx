@@ -1,0 +1,117 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+'use client';
+
+import React from 'react';
+
+import { TextField } from '@/components/forms/fields/text-field';
+import { Button } from '@/components/ui/button';
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { StatusIndicator } from '@/components/ui/status-indicator';
+import { Textarea } from '@/components/ui/textarea';
+import { TurnstileWidget } from '@/components/ui/turnstile-widget';
+import type { FormState } from '@/lib/types/form-state';
+import { type ContactFormSchemaType } from '@/lib/validation/contact-schema';
+
+import type { Control } from 'react-hook-form';
+
+interface ContactFormProps {
+  control: Control<ContactFormSchemaType>;
+  isPending: boolean;
+  isVerified: boolean;
+  setIsVerified: (isVerified: boolean) => void;
+  onTurnstileToken: (token: string) => void;
+  state: FormState;
+}
+
+export const ContactForm = ({
+  control,
+  isPending,
+  isVerified,
+  setIsVerified,
+  onTurnstileToken,
+  state,
+}: ContactFormProps) => {
+  return (
+    <div className="animate-in fade-in space-y-6 duration-300">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          control={control}
+          name="firstName"
+          label="First name"
+          placeholder="First name"
+          validateOnChange
+        />
+        <TextField
+          control={control}
+          name="lastName"
+          label="Last name"
+          placeholder="Last name"
+          validateOnChange
+        />
+      </div>
+
+      <TextField
+        control={control}
+        name="email"
+        label="Email"
+        placeholder="Email address"
+        type="email"
+        validateOnChange
+      />
+
+      <TextField
+        control={control}
+        name="phone"
+        label="Phone (optional)"
+        placeholder="Phone number"
+        type="tel"
+        validateOnChange
+      />
+
+      <FormField
+        control={control}
+        name="message"
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>Message</FormLabel>
+            <FormControl>
+              <Textarea
+                {...field}
+                placeholder="How can we help?"
+                rows={6}
+                className="min-h-30 resize-y"
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+
+      <TurnstileWidget
+        isVerified={isVerified}
+        setIsVerified={setIsVerified}
+        onToken={onTurnstileToken}
+      />
+
+      <div className="my-4 flex items-center gap-3">
+        <Button disabled={isPending} size="lg">
+          Send message
+        </Button>
+        <StatusIndicator
+          isSuccess={state.success}
+          hasError={!!(state.errors && Object.keys(state.errors).length > 0)}
+          hasTimeout={state.hasTimeout}
+          isPending={isPending}
+        />
+      </div>
+
+      {state.errors?.general && state.errors.general.length > 0 && (
+        <div className="mt-2">
+          <FormMessage className="text-red-600">{state.errors.general[0]}</FormMessage>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -28,16 +28,16 @@ import { notFound } from 'next/navigation';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { Eye } from 'lucide-react';
 
-import { CommunityList } from '@/app/components/community/community-list';
-import { CommunitySearch } from '@/app/components/community/community-search';
-import { SubmissionRow } from '@/app/components/community/submission-row';
-import { ViewAllLink } from '@/app/components/community/view-all-link';
-import type { BreadcrumbItemData } from '@/app/components/ui/breadcrumb-menu';
-import { Button } from '@/app/components/ui/button';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { ZineHeading } from '@/app/components/ui/zine-heading';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { CommunityList } from '@/components/community/community-list';
+import { CommunitySearch } from '@/components/community/community-search';
+import { SubmissionRow } from '@/components/community/submission-row';
+import { ViewAllLink } from '@/components/community/view-all-link';
+import type { BreadcrumbItemData } from '@/components/ui/breadcrumb-menu';
+import { Button } from '@/components/ui/button';
+import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
+import { ZineHeading } from '@/components/ui/zine-heading';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import {
   ALL_SUBMISSIONS_ID,
   COMMUNITY_CRUMB,

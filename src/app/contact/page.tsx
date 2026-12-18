@@ -10,11 +10,11 @@ import { Mail } from 'lucide-react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { ContactForm } from '@/app/components/forms/contact-form';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { ContactForm } from '@/components/forms/contact-form';
+import { ContentContainer } from '@/components/ui/content-container';
 import { ImageHeading } from '@/components/ui/image-heading';
+import { PageContainer } from '@/components/ui/page-container';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { useSession } from '@/hooks/use-session';
 import type { SessionUser } from '@/hooks/use-session';
 import { contactAction } from '@/lib/actions/contact-action';

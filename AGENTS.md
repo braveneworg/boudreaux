@@ -1,6 +1,6 @@
 # boudreaux — Agent & Contributor Guidelines
 
-Last updated: 2026-09-19
+Last updated: 2026-12-09
 
 Single source of truth for how to work in this repository — for humans and for
 every AI coding agent. Tool-specific files (e.g. `CLAUDE.md`) defer to this
@@ -75,13 +75,14 @@ never preload everything.
 
 Before working under a directory, read its `AGENTS.md`:
 
-| File                                     | Covers                                                              |
-| ---------------------------------------- | ------------------------------------------------------------------- |
-| [`src/AGENTS.md`](src/AGENTS.md)         | Architecture, TypeScript rules, data fetching, unit testing, naming |
-| [`src/app/AGENTS.md`](src/app/AGENTS.md) | Components, forms, styling, accessibility, performance              |
-| [`src/lib/AGENTS.md`](src/lib/AGENTS.md) | Server Actions, repositories, services, validation, decorators      |
-| [`e2e/AGENTS.md`](e2e/AGENTS.md)         | E2E DB isolation (mandatory), Playwright practices                  |
-| [`prisma/AGENTS.md`](prisma/AGENTS.md)   | Schema, seed, MongoDB safety                                        |
+| File                                                   | Covers                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------- |
+| [`src/AGENTS.md`](src/AGENTS.md)                       | Architecture, TypeScript rules, data fetching, unit testing, naming |
+| [`src/app/AGENTS.md`](src/app/AGENTS.md)               | Components, forms, styling, accessibility, performance              |
+| [`src/components/AGENTS.md`](src/components/AGENTS.md) | Shared components: what lives here, the one import spelling         |
+| [`src/lib/AGENTS.md`](src/lib/AGENTS.md)               | Server Actions, repositories, services, validation, decorators      |
+| [`e2e/AGENTS.md`](e2e/AGENTS.md)                       | E2E DB isolation (mandatory), Playwright practices                  |
+| [`prisma/AGENTS.md`](prisma/AGENTS.md)                 | Schema, seed, MongoDB safety                                        |
 
 ## Lessons (load on demand)
 
@@ -219,3 +220,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

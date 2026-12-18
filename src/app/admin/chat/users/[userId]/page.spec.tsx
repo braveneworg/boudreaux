@@ -22,7 +22,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/repositories/user-repository');
 vi.mock('@/lib/repositories/chat-user-repository');
 
-vi.mock('@/app/components/ui/zine-panel', () => ({
+vi.mock('@/components/ui/zine-panel', () => ({
   ZinePanel: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="zine-panel">{children}</div>
   ),

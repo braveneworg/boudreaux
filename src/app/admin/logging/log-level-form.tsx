@@ -9,16 +9,16 @@ import { useRouter } from 'next/navigation';
 
 import { Loader2, RotateCcw, Save } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { RadioGroup, RadioGroupItem } from '@/app/components/ui/radio-group';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/app/components/ui/select';
-import { Label } from '@/components/ui/label';
+} from '@/components/ui/select';
 import { setLogLevelAction } from '@/lib/actions/set-log-level-action';
 import type { LogLevel, LogLevelState } from '@/lib/utils/logger';
 

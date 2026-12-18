@@ -7,10 +7,10 @@ import Link from 'next/link';
 
 import { Pencil } from 'lucide-react';
 
-import { formatFileSize } from '@/app/components/forms/digital-formats/file-helpers';
-import { Badge } from '@/app/components/ui/badge';
-import { Button } from '@/app/components/ui/button';
-import { Card, CardContent } from '@/app/components/ui/card';
+import { formatFileSize } from '@/components/forms/digital-formats/file-helpers';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { VideoPlayer } from '@/components/ui/video/video-player';
 import { resolveStreamUrl } from '@/lib/utils/cdn-url';
 import { formatVideoDuration } from '@/lib/utils/format-duration';

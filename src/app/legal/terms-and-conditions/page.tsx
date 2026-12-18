@@ -1,11 +1,11 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { PageSection } from '@/app/components/ui/page-section';
-import { PageSectionParagraph } from '@/app/components/ui/page-section-paragraph';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
+import { PageSection } from '@/components/ui/page-section';
+import { PageSectionParagraph } from '@/components/ui/page-section-paragraph';
+import { ZinePanel } from '@/components/ui/zine-panel';
 
 export default function TermsAndConditionsPage() {
   return (

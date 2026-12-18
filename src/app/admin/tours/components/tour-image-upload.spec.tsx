@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { act, render, waitFor } from '@testing-library/react';
 
-import type { ImageItem, ImageUploaderProps } from '@/app/components/ui/image-uploader';
+import type { ImageItem, ImageUploaderProps } from '@/components/ui/image-uploader';
 import {
   confirmTourDateUploadAction,
   confirmUploadAction,
@@ -23,7 +23,7 @@ import type * as ImageUploadHelpers from './image-upload-helpers';
 /** The props the stubbed uploader last rendered with. */
 const rendered = vi.hoisted(() => ({ props: null as ImageUploaderProps | null }));
 
-vi.mock('@/app/components/ui/image-uploader', () => ({
+vi.mock('@/components/ui/image-uploader', () => ({
   ImageUploader: (props: ImageUploaderProps) => {
     rendered.props = props;
     return <div data-testid="image-uploader">{props.images.length} images</div>;

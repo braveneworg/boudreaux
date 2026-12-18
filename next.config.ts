@@ -240,9 +240,13 @@ const config = {
   // For local development, Next.js uses Node.js defaults which should handle larger files.
   serverExternalPackages: ['node-id3', 'winston'],
   experimental: {
-    // Agent-driven Next.js upgrades stay on the security channel: only
-    // patches for published advisories (16.4.0 → 16.4.3 was the first), never
-    // feature releases or experimental defaults.
+    // The policy for agent-driven Next.js upgrades and for the reminders
+    // `next dev` and `next build` print. `security`: a reminder appears only
+    // while the installed release has a published advisory, and the upgrade
+    // goes to the newest stable release of the earliest major that is clear
+    // of them. That can be a minor or a major, not only a patch; a feature
+    // release or a Future Default is never recommended for its own sake.
+    // While this is on, `next dev` keeps its upgrade block in AGENTS.md.
     agentUpgrade: 'security',
     // CSS stays an external `<link>` on purpose. `inlineCss` was tried to
     // remove the stylesheet round-trip, but Next writes the sheet into every

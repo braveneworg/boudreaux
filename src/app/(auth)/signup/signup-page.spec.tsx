@@ -71,19 +71,19 @@ vi.mock('next/image', () => ({
   default: (props: Record<string, unknown>) => createElement('img', props),
 }));
 
-vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: ({ items }: { items: Array<{ anchorText: string }> }) => (
     <nav data-testid="breadcrumb">{items[0]?.anchorText}</nav>
   ),
 }));
 
-vi.mock('@/app/components/ui/content-container', () => ({
+vi.mock('@/components/ui/content-container', () => ({
   ContentContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="content-container">{children}</div>
   ),
 }));
 
-vi.mock('@/app/components/ui/page-container', () => ({
+vi.mock('@/components/ui/page-container', () => ({
   PageContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="page-container">{children}</div>
   ),
@@ -97,7 +97,7 @@ let capturedOnSocialError: ((provider: SocialProvider, error: unknown) => void) 
   undefined;
 let capturedOnBeforeSocialSignIn: ((provider: SocialProvider) => Promise<boolean>) | undefined =
   undefined;
-vi.mock('@/app/components/forms/signup-signin-form', () => ({
+vi.mock('@/components/forms/signup-signin-form', () => ({
   SignupSigninForm: (props: {
     setIsVerified: (v: boolean) => void;
     onTurnstileToken?: (t: string) => void;

@@ -5,9 +5,9 @@ import { notFound } from 'next/navigation';
 
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { PageContainer } from '@/app/components/ui/page-container';
 import { TourDetailContent } from '@/app/tours/components/tour-detail-content';
+import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
 import type { TourWithRelations } from '@/hooks/queries/use-tour-query';
 import { queryKeys } from '@/lib/query-keys';
 import { TourService } from '@/lib/services/tours/tour-service';
