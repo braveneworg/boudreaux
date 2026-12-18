@@ -155,10 +155,6 @@ export const ENV_MANIFEST: readonly EnvVarSpec[] = [
   runtime('AWS_S3_BUCKET_NAME', 'required', 'Media bucket for uploads, deletes and downloads.'),
   runtime('STRIPE_SECRET_KEY', 'required', 'Stripe API key.'),
   runtime('STRIPE_WEBHOOK_SECRET', 'required', 'Stripe webhook signature secret.'),
-  runtime('PUSHER_APP_ID', 'required', 'Pusher server credentials (live chat).'),
-  runtime('PUSHER_KEY', 'required', 'Pusher server credentials (live chat).'),
-  runtime('PUSHER_SECRET', 'required', 'Pusher server credentials (live chat).'),
-  runtime('PUSHER_CLUSTER', 'required', 'Pusher server credentials (live chat).'),
   runtime('UPSTASH_REDIS_REST_URL', 'required', 'Upstash Redis (rate limits, throttles).'),
   runtime('UPSTASH_REDIS_REST_TOKEN', 'required', 'Upstash Redis (rate limits, throttles).'),
   runtime('BIO_GENERATOR_LAMBDA_NAME', 'required', 'Bio-generator Lambda function name.'),
@@ -225,8 +221,6 @@ export const ENV_MANIFEST: readonly EnvVarSpec[] = [
   build('NEXT_PUBLIC_CLOUDFLARE_SITE_KEY', 'Turnstile widget site key.'),
   build('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', 'Stripe.js publishable key.'),
   build('NEXT_PUBLIC_CDN_DOMAIN', 'Media CDN host for client URL building.'),
-  build('NEXT_PUBLIC_PUSHER_KEY', 'Pusher client key.'),
-  build('NEXT_PUBLIC_PUSHER_CLUSTER', 'Pusher client cluster.'),
 
   // ── Local: never set in production ──────────────────────────────────────
   local('NODE_ENV', 'Set by Next.js and the Dockerfile.'),

@@ -373,7 +373,7 @@ describe('runtime config drift — the code reads only manifest names', () => {
 
   it('finds the reads it scans for', () => {
     expect(READ.get('AUTH_SECRET')).toBeDefined();
-    expect(READ.get('PUSHER_APP_ID')).toBe('src/lib/utils/pusher-server.ts');
+    expect(READ.get('STRIPE_WEBHOOK_SECRET')).toBe('src/app/api/stripe/webhook/route.ts');
     expect(READ.get('DATABASE_URL')).toBeDefined();
   });
 
