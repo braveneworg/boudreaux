@@ -81,6 +81,12 @@ model User {
   chatUserDisableActions ChatUser[]       @relation("ChatUserDisabledByAdmin")
   bannedIdentityActions  BannedIdentity[] @relation("BannedIdentityByAdmin")
 
+  // Message board (ADR-0031)
+  boardMember   BoardMember?
+  boardTopics   BoardTopic[]
+  boardMessages BoardMessage[]
+  boardVotes    BoardVote[]
+
   // Indexes for performance
   @@index([role]) // Admin notification fan-out (findAdmins)
   @@index([allowSmsNotifications, phone]) // SMS blast recipient filter (findSmsOptedInUsers)
@@ -1353,4 +1359,109 @@ model SubmissionAttachment {
   createdAt         DateTime                 @default(now())
 
   @@index([submissionId, createdAt])
+}
+
+// Message board (ADR-0031): topics, their messages and one level of replies,
+// at /community. Public to read; a signed-in user with a username takes part.
+enum BoardCategory {
+  GENERAL
+  RECORDS
+  RELEASES
+  SHOWS
+  GEAR
+  WRITING
+  ZINES
+  ART
+  TRADES
+  LABEL
+}
+
+enum BoardMessageStatus {
+  HELD // has a link or an image; its author and moderators see it
+  APPROVED
+  REMOVED // a moderator refused it while it was held; only its author sees it
+}
+
+enum BoardMemberRole {
+  MEMBER
+  MODERATOR
+}
+
+// A user's standing on the board. Made on their first post, when an admin
+// makes them a moderator, or when they first open the announcements.
+model BoardMember {
+  id                  String          @id @default(auto()) @map("_id") @db.ObjectId
+  userId              String          @unique @db.ObjectId
+  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role                BoardMemberRole @default(MEMBER)
+  removedAt           DateTime? // a moderator removed them from the board
+  removedBy           String?         @db.ObjectId
+  announcementsReadAt DateTime? // when they last opened the announcements
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@index([role])
+  @@index([removedAt])
+}
+
+model BoardTopic {
+  id               String         @id @default(auto()) @map("_id") @db.ObjectId
+  creatorId        String         @db.ObjectId
+  creator          User           @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title            String
+  description      String // plain text, never HTML
+  category         BoardCategory  @default(GENERAL)
+  tags             String[] // normalised: lower case, letters, digits and hyphens
+  accent           String // the zine accent its strip wears, given in rotation
+  replyCount       Int            @default(0) // messages the public sees, replies included
+  creatorRemovedAt DateTime? // stamped while its creator is removed from the board
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  messages         BoardMessage[]
+
+  @@index([createdAt])
+  @@index([creatorId])
+}
+
+model BoardMessage {
+  id         String             @id @default(auto()) @map("_id") @db.ObjectId
+  topicId    String             @db.ObjectId
+  topic      BoardTopic         @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  authorId   String             @db.ObjectId
+  author     User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentId   String?            @db.ObjectId // a reply: the message it answers. Replies have none.
+  bodyHtml   String // sanitized: bold, italic, https links, mentions
+  bodyText   String // the body as plain text; what the search reads
+  hasLink    Boolean            @default(false)
+  status     BoardMessageStatus @default(APPROVED)
+  decidedAt  DateTime? // when a moderator approved or removed it
+  decidedBy  String?            @db.ObjectId
+  hiddenAt   DateTime? // stamped while its author is removed from the board
+  upCount    Int                @default(0)
+  downCount  Int                @default(0)
+  replyCount Int                @default(0) // replies the public sees
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  votes      BoardVote[]
+
+  @@index([topicId, parentId, createdAt])
+  @@index([parentId, createdAt])
+  @@index([authorId, createdAt])
+  @@index([status, createdAt])
+}
+
+// One user's thumbs up (1) or down (-1) on one message. `topicId` is kept
+// here so Trending counts a week's votes without reading the messages.
+model BoardVote {
+  id        String       @id @default(auto()) @map("_id") @db.ObjectId
+  messageId String       @db.ObjectId
+  message   BoardMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  topicId   String       @db.ObjectId
+  userId    String       @db.ObjectId
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  value     Int
+  createdAt DateTime     @default(now())
+
+  @@unique([messageId, userId])
+  @@index([topicId, createdAt])
 }
