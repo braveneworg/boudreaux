@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 
 import {
@@ -13,12 +13,24 @@ import {
 } from '@/lib/board/board-scroll';
 import type { BoardScrollShown } from '@/lib/board/board-scroll';
 
+/** Marks what the list holds: what heads the messages, and the messages. Its size is watched. */
+const WATCHED = '[data-board-scroll-watch]';
+
 /** What the scrolling element of a message list is given. */
 export interface BoardScrollControls {
-  /** Goes on the element that scrolls. Each message row inside carries `data-board-message`. */
+  /**
+   * Goes on the element that scrolls. Each message row inside carries
+   * `data-board-message`; what heads the messages, and the list of them,
+   * carry `data-board-scroll-watch`.
+   */
   viewportRef: RefObject<HTMLDivElement | null>;
   /** Goes on that element's `onScroll`: it notes whether the reader is at the bottom. */
   onScroll: () => void;
+  /**
+   * Goes on the messages, for a click or a key press inside one: the reader
+   * is doing something there, and the list must not move under them.
+   */
+  onInteract: () => void;
 }
 
 /** How far down the list a message's row sits, or `null` when it is not drawn. */
@@ -71,6 +83,13 @@ const place = (
  * `boardScrollTarget`'s; this measures the list and applies them before
  * the browser paints, so nothing is seen to jump.
  *
+ * A reader at the bottom also stays there when the list or anything in it
+ * changes size on its own: the window is resized, text wraps again once a
+ * font loads. What grows because of something the reader did inside a
+ * message does not move them: a thread they opened stays where they opened
+ * it, and if it took them off the bottom, new messages are no longer
+ * followed until they scroll back.
+ *
  * @param shown - The topic, its oldest message on screen and the count of
  *   the reader's own posts; `null` while there are no messages to show.
  * @param lastId - The newest message on screen: a new one runs the rules again.
@@ -81,10 +100,16 @@ export const useBoardScroll = (
 ): BoardScrollControls => {
   const viewportRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  // The reader is doing something inside a message, until they next scroll.
+  const busy = useRef(false);
+  // Where the list was last seen scrolled to: a scroll event that finds it
+  // anywhere else is the reader's own.
+  const lastTop = useRef(0);
   const drawn = useRef<BoardScrollDrawn | null>(null);
   const topicId = shown?.topicId ?? null;
   const firstId = shown?.firstId ?? null;
   const jumpToken = shown?.jumpToken ?? 0;
+  const hasMessages = firstId !== null;
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
@@ -95,15 +120,60 @@ export const useBoardScroll = (
 
     drawn.current = place(viewport, drawn.current, { topicId, firstId, jumpToken }, pinned.current);
     pinned.current = isBoardScrollPinned(viewport);
+    lastTop.current = viewport.scrollTop;
   }, [topicId, firstId, lastId, jumpToken]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (viewport === null) {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      if (pinned.current && !busy.current) {
+        viewport.scrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+        lastTop.current = viewport.scrollTop;
+      } else {
+        // Left where they are: whether that is still the bottom is asked again.
+        pinned.current = isBoardScrollPinned(viewport);
+      }
+    });
+    observer.observe(viewport);
+    viewport.querySelectorAll(WATCHED).forEach((watched) => {
+      observer.observe(watched);
+    });
+
+    return () => {
+      observer.disconnect();
+    };
+    // Run again once there are messages: their list is watched too.
+  }, [topicId, hasMessages]);
 
   return {
     viewportRef,
     onScroll: () => {
       const viewport = viewportRef.current;
-      if (viewport !== null) {
-        pinned.current = isBoardScrollPinned(viewport);
+      if (viewport === null) {
+        return;
       }
+
+      // A browser reports the hook's own scroll too, and after the list may
+      // have grown under it: only a move is the reader's. Up takes them off
+      // the bottom; reaching the bottom puts them back on it.
+      const top = viewport.scrollTop;
+      const moved = top - lastTop.current;
+      lastTop.current = top;
+      if (isBoardScrollPinned(viewport)) {
+        pinned.current = true;
+      } else if (moved < 0) {
+        pinned.current = false;
+      }
+      if (moved !== 0) {
+        busy.current = false;
+      }
+    },
+    onInteract: () => {
+      busy.current = true;
     },
   };
 };

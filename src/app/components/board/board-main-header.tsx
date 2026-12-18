@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import type { SyntheticEvent } from 'react';
 
-import { Flag } from 'lucide-react';
+import { Flag, Search } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { ImageHeading } from '@/components/ui/image-heading';
@@ -46,7 +46,7 @@ export const BoardMainHeader = ({ topicId, q, className }: BoardMainHeaderProps)
   };
 
   return (
-    <header className={cn('flex flex-wrap items-center gap-x-4 gap-y-2.5 px-5 py-3', className)}>
+    <header className={cn('flex items-center gap-x-3 px-5 py-3 sm:gap-x-4', className)}>
       <ImageHeading
         src="/media/headings/LIVE-CHAT.webp"
         alt="Live chat"
@@ -55,7 +55,7 @@ export const BoardMainHeader = ({ topicId, q, className }: BoardMainHeaderProps)
         className="m-0 shrink-0"
         imageClassName="h-11 w-auto sm:h-13.5"
       />
-      <form role="search" onSubmit={search} className="flex min-w-0 flex-[1_1_22rem] gap-2">
+      <form role="search" onSubmit={search} className="flex min-w-0 flex-1 gap-2">
         <input
           type="search"
           aria-label="Search messages"
@@ -68,9 +68,11 @@ export const BoardMainHeader = ({ topicId, q, className }: BoardMainHeaderProps)
         <Button
           type="submit"
           variant="ghost"
-          className="h-10.5 border-2 border-black bg-black px-4 text-[15px] font-semibold text-zinc-50 hover:bg-zinc-800 hover:text-zinc-50"
+          className="h-10.5 border-2 border-black bg-black px-3 text-[15px] font-semibold text-zinc-50 hover:bg-zinc-800 hover:text-zinc-50 sm:px-4"
         >
-          Search
+          {/* Where one column fits, the buttons are their icons. */}
+          <Search aria-hidden="true" className="size-4 sm:hidden" />
+          <span className="max-sm:sr-only">Search</span>
         </Button>
         <Button
           type="button"
@@ -79,7 +81,7 @@ export const BoardMainHeader = ({ topicId, q, className }: BoardMainHeaderProps)
           onClick={() => setReporting(true)}
         >
           <Flag aria-hidden="true" className="size-4" />
-          Report abuse
+          <span className="max-sm:sr-only">Report abuse</span>
         </Button>
       </form>
       <BoardReportDialog open={reporting} onOpenChange={setReporting} />

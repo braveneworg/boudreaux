@@ -34,7 +34,7 @@ export const BoardViewFrame = ({ title, topicId, note, children }: BoardViewFram
 
   return (
     <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col">
-      <div className="border-y-2 border-black bg-zinc-50 px-5 pt-3 pb-3">
+      <div className="border-b-2 border-black bg-zinc-50 px-5 pt-3 pb-3">
         <BoardLink to={{ topicId }} className={BOARD_BACK_LINK_CLASS}>
           <ArrowLeft aria-hidden="true" className="size-4" />
           {topicId === null ? 'Back to the board' : 'Back to the topic'}

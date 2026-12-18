@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type { ReactNode } from 'react';
+
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -44,13 +46,14 @@ const pages = (...rows: BoardMessageView[][]): object => ({
   data: { pages: rows.map((page) => ({ rows: page, before: null })) },
 });
 
-const renderList = () =>
+const renderList = (header?: ReactNode) =>
   render(
     <BoardMessageList
       topicId={TOPIC_ID}
       viewer={boardViewerFixture()}
       mentionNames={['ann']}
       jumpToken={0}
+      header={header}
     />
   );
 
@@ -87,6 +90,24 @@ describe('BoardMessageList', () => {
     renderList();
 
     expect(screen.getByRole('button', { name: '2 replies' })).toBeInTheDocument();
+  });
+
+  it('shows what it is handed above the messages, in the list that scrolls, so both scroll as one', () => {
+    answer(pages([message(1)]));
+
+    renderList(<h2>Flexi discs</h2>);
+
+    const scroller = screen.getByRole('list', { name: 'Messages' }).parentElement;
+    expect(scroller).toContainElement(screen.getByRole('heading', { name: 'Flexi discs' }));
+  });
+
+  it('keeps what it is handed on screen while the messages load', () => {
+    answer({ isPending: true });
+
+    renderList(<h2>Flexi discs</h2>);
+
+    expect(screen.getByRole('heading', { name: 'Flexi discs' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading messages' })).toBeInTheDocument();
   });
 
   it('says where the topic starts once every message is loaded', () => {

@@ -21,7 +21,7 @@ const Participants = ({ participants, participantCount }: ParticipantsProps) => 
   const more = participantCount - participants.length;
 
   return (
-    <div className="ml-auto flex shrink-0 items-center pl-2.5">
+    <div className="col-start-2 row-start-4 mt-2.5 flex shrink-0 items-center self-end pl-5 md:row-start-1 md:mt-0 md:self-start">
       <p className="sr-only">
         {participantCount} {participantCount === 1 ? 'person has' : 'people have'} posted here
       </p>
@@ -45,17 +45,21 @@ export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) =>
   const { title, creator, createdAt, description, category, tags, accent } = topic;
 
   return (
+    // Two columns: everything in the first, the participants in the second,
+    // beside the tags where one column fits and beside the title from there
+    // up. The scroll hook watches its size (`data-board-scroll-watch`).
     <div
+      data-board-scroll-watch=""
       className={cn(
-        'border-y-2 border-black bg-zinc-50 px-5 pt-3.5 pb-3',
+        'grid grid-cols-[minmax(0,1fr)_auto] border-b-2 border-black bg-zinc-50 px-5 pt-3.5 pb-3',
         getZineAccentClass(accent),
         className
       )}
     >
-      <h2 className="font-fake-four-cutout m-0 text-[1.75rem] leading-none tracking-[0.02em] text-balance text-zinc-950 uppercase md:text-[2.375rem]">
+      <h2 className="font-fake-four-cutout col-span-2 m-0 text-[1.75rem] leading-none tracking-[0.02em] text-balance text-zinc-950 uppercase md:col-span-1 md:text-[2.375rem]">
         {title}
       </h2>
-      <p className="mt-2 mb-0 flex flex-wrap items-center gap-x-2 text-sm text-zinc-800">
+      <p className="col-span-2 row-start-2 mt-2 mb-0 flex flex-wrap items-center gap-x-2 text-sm text-zinc-800">
         <BoardAvatar author={creator} size={28} />
         <span>
           {creator?.username ? (
@@ -69,12 +73,12 @@ export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) =>
       {description !== '' && (
         <p
           data-board-description
-          className="mt-2 mb-0 line-clamp-3 max-w-[62ch] text-base text-zinc-950 md:line-clamp-none"
+          className="col-span-2 row-start-3 mt-2 mb-0 max-w-[62ch] text-base text-zinc-950"
         >
           {description}
         </p>
       )}
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
+      <div className="col-start-1 row-start-4 mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
         <span className="bg-black px-2 py-0.5 font-semibold text-zinc-50">
           {boardCategoryLabel(category)}
         </span>
@@ -86,13 +90,10 @@ export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) =>
             #{tag}
           </span>
         ))}
-        {topic.participantCount > 0 && (
-          <Participants
-            participants={topic.participants}
-            participantCount={topic.participantCount}
-          />
-        )}
       </div>
+      {topic.participantCount > 0 && (
+        <Participants participants={topic.participants} participantCount={topic.participantCount} />
+      )}
     </div>
   );
 };

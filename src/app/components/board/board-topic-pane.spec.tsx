@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
@@ -52,6 +52,24 @@ describe('BoardTopicPane', () => {
 
     expect(screen.getByRole('heading', { level: 2, name: 'Flexi discs' })).toBeInTheDocument();
     expect(screen.getByText('Rain damage is just provenance.')).toBeInTheDocument();
+  });
+
+  it('scrolls the header with the messages, so a small screen is not all header', () => {
+    renderPane({ data: boardTopicFixture() });
+
+    const scroller = screen.getByRole('list', { name: 'Messages' }).parentElement;
+    expect(scroller).toContainElement(screen.getByRole('heading', { level: 2 }));
+  });
+
+  it('keeps the topic’s name in a bar that stays, for when its header has scrolled away', () => {
+    renderPane({ data: boardTopicFixture() });
+
+    // The bar is what holds the way back.
+    const bar = screen.getByRole('link', { name: 'Back to topics' }).parentElement;
+    if (bar === null) throw new Error('The way back has no bar around it');
+
+    // The heading already names the topic to a screen reader.
+    expect(within(bar).getByText('Flexi discs')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('links back to the topic list, for a screen that shows one column', () => {

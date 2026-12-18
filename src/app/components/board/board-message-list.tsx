@@ -23,6 +23,11 @@ interface BoardMessageListProps {
   mentionNames: string[];
   /** Counts the reader's own posts: a new value scrolls the list to the newest message. */
   jumpToken: number;
+  /**
+   * What heads the messages, inside the list that scrolls: the topic's
+   * header. It scrolls with them unless it makes itself stick.
+   */
+  header?: ReactNode;
   className?: string;
 }
 
@@ -35,6 +40,8 @@ interface MessageRowsProps {
   /** Whether earlier messages exist that are not loaded yet. */
   hasEarlier: boolean;
   isLoadingEarlier: boolean;
+  /** Told of a click or a key press inside a message. */
+  onInteract: () => void;
 }
 
 /** The messages, under the line that says earlier ones are loading or that there are none. */
@@ -45,6 +52,7 @@ const MessageRows = ({
   sentinel,
   hasEarlier,
   isLoadingEarlier,
+  onInteract,
 }: MessageRowsProps) => (
   <>
     {hasEarlier ? (
@@ -64,7 +72,13 @@ const MessageRows = ({
     ) : (
       <p className="m-0 px-5 pt-4 text-sm text-zinc-700">This is the start of the topic.</p>
     )}
-    <ol aria-label="Messages" className="m-0 list-none space-y-5 px-5 py-4">
+    <ol
+      aria-label="Messages"
+      data-board-scroll-watch=""
+      onClickCapture={onInteract}
+      onKeyDownCapture={onInteract}
+      className="m-0 list-none space-y-5 px-5 py-4"
+    >
       {messages.map((message) => (
         <li key={message.id} data-board-message={message.id}>
           <BoardMessageItem message={message} viewer={viewer} mentionNames={mentionNames} />
@@ -76,7 +90,8 @@ const MessageRows = ({
 
 /**
  * An open topic's messages, oldest first with the newest at the bottom, in
- * a list that scrolls on its own. It opens at the newest message and loads
+ * a list that scrolls on its own, under whatever heads them. It opens at the
+ * newest message and loads
  * earlier ones as the reader scrolls up, holding the message they were on
  * in place. It says so when it is loading, empty, or could not be read; a
  * refresh that fails leaves the messages already shown in place.
@@ -86,6 +101,7 @@ export const BoardMessageList = ({
   viewer,
   mentionNames,
   jumpToken,
+  header,
   className,
 }: BoardMessageListProps) => {
   const sentinel = useRef<HTMLDivElement>(null);
@@ -94,7 +110,7 @@ export const BoardMessageList = ({
   // The query holds the newest page first; each page is oldest first inside.
   const messages = [...(data?.pages ?? [])].reverse().flatMap(({ rows }) => rows);
   const firstId = messages[0]?.id ?? null;
-  const { viewportRef, onScroll } = useBoardScroll(
+  const { viewportRef, onScroll, onInteract } = useBoardScroll(
     firstId === null ? null : { topicId, firstId, jumpToken },
     messages.at(-1)?.id ?? null
   );
@@ -119,6 +135,7 @@ export const BoardMessageList = ({
           sentinel={sentinel}
           hasEarlier={hasNextPage}
           isLoadingEarlier={isFetchingNextPage}
+          onInteract={onInteract}
         />
       );
     }
@@ -137,6 +154,7 @@ export const BoardMessageList = ({
       onScroll={onScroll}
       className={cn('min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]', className)}
     >
+      {header}
       {body()}
     </div>
   );
