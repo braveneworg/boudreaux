@@ -1,0 +1,98 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { getZineAccentClass } from '@/components/ui/zine-panel';
+import { boardCategoryLabel } from '@/lib/constants/board';
+import type { BoardTopicView } from '@/lib/types/domain/board';
+import { cn } from '@/lib/utils';
+
+import { BoardAvatar } from './board-avatar';
+import { BoardTime } from './board-time';
+
+interface BoardTopicHeaderProps {
+  topic: BoardTopicView;
+  className?: string;
+}
+
+type ParticipantsProps = Pick<BoardTopicView, 'participants' | 'participantCount'>;
+
+/** The first few people who posted, as overlapping avatars, and how many more there are. */
+const Participants = ({ participants, participantCount }: ParticipantsProps) => {
+  const more = participantCount - participants.length;
+
+  return (
+    <div className="ml-auto flex shrink-0 items-center pl-2.5">
+      <p className="sr-only">
+        {participantCount} {participantCount === 1 ? 'person has' : 'people have'} posted here
+      </p>
+      {participants.map((participant) => (
+        <BoardAvatar key={participant.id} author={participant} size={32} className="-ml-2.5" />
+      ))}
+      {more > 0 && (
+        <span aria-hidden="true" className="ml-1.5 text-sm font-semibold text-zinc-950">
+          +{more}
+        </span>
+      )}
+    </div>
+  );
+};
+
+/**
+ * What heads an open topic: its title, who started it and when, what it is
+ * for, its category and tags, and the people who have posted in it.
+ */
+export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) => {
+  const { title, creator, createdAt, description, category, tags, accent } = topic;
+
+  return (
+    <div
+      className={cn(
+        'border-y-2 border-black bg-zinc-50 px-5 pt-3.5 pb-3',
+        getZineAccentClass(accent),
+        className
+      )}
+    >
+      <h2 className="font-fake-four-cutout m-0 text-[1.75rem] leading-none tracking-[0.02em] text-balance text-zinc-950 uppercase md:text-[2.375rem]">
+        {title}
+      </h2>
+      <p className="mt-2 mb-0 flex flex-wrap items-center gap-x-2 text-sm text-zinc-800">
+        <BoardAvatar author={creator} size={28} />
+        <span>
+          {creator?.username ? (
+            <strong className="text-zinc-950">@{creator.username}</strong>
+          ) : (
+            'A removed member'
+          )}{' '}
+          started this <BoardTime iso={createdAt} />
+        </span>
+      </p>
+      {description !== '' && (
+        <p
+          data-board-description
+          className="mt-2 mb-0 line-clamp-3 max-w-[62ch] text-base text-zinc-950 md:line-clamp-none"
+        >
+          {description}
+        </p>
+      )}
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
+        <span className="bg-black px-2 py-0.5 font-semibold text-zinc-50">
+          {boardCategoryLabel(category)}
+        </span>
+        {tags.map((tag) => (
+          <span
+            key={tag}
+            className="border border-black bg-(--card-accent-soft) px-2 py-px text-zinc-950"
+          >
+            #{tag}
+          </span>
+        ))}
+        {topic.participantCount > 0 && (
+          <Participants
+            participants={topic.participants}
+            participantCount={topic.participantCount}
+          />
+        )}
+      </div>
+    </div>
+  );
+};
