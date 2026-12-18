@@ -127,6 +127,11 @@ test('an admin removes a reported member from the board, and lets them back', as
 test('someone who is not an admin gets neither the page nor its list', async ({ userPage }) => {
   await userPage.goto(REPORTED_MEMBERS_PATH);
 
-  await expect(userPage.getByRole('img', { name: 'page not found' })).toBeVisible();
+  // One of two refusals, and which depends on the session cookie's cache:
+  // once it holds the role the proxy answers 403 before any page renders,
+  // and until then the page's own gate answers not-found.
+  await expect(
+    userPage.getByText('Forbidden').or(userPage.getByRole('img', { name: 'page not found' }))
+  ).toBeVisible();
   expect((await userPage.request.get('/api/admin/reported-users')).status()).toBe(403);
 });
