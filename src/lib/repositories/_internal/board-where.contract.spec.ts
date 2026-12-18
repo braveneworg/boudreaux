@@ -6,13 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import type { BoardMessageReader } from '@/lib/types/domain/board';
 
-import {
-  boardMessageWhere,
-  boardMessagesVisibleTo,
-  boardTopicMatching,
-  boardTopicWhere,
-  canSeeBoardMessage,
-} from './board-where';
+import { boardMessageWhere, boardMessagesVisibleTo, canSeeBoardMessage } from './board-where';
 
 import type { Prisma } from '@prisma/client';
 
@@ -64,26 +58,11 @@ const findBodies = async (where: Prisma.BoardMessageWhereInput): Promise<string[
 const isPublic = (status: Status, hidden: Stored): boolean =>
   status === 'APPROVED' && hidden !== 'set';
 
-// The topic rows. Their titles carry the prefix and a name; a search term no
-// other row holds keeps each search case to the rows seeded for it.
-const needle = `ndl${randomUUID().slice(0, 8)}`;
-const topicTitle = (name: string): string => `${prefix}${name}`;
-const META_TITLE = 'meta .*(x';
-
-const findTopicNames = async (where: Prisma.BoardTopicWhereInput): Promise<string[]> => {
-  const rows = await prisma.boardTopic.findMany({
-    where: { title: { startsWith: prefix }, AND: [where] },
-    select: { title: true },
-  });
-  return rows.map(({ title }) => title.slice(prefix.length)).sort();
-};
-
 const seedUsers = async (): Promise<void> => {
   const users: Prisma.UserCreateInput[] = [
     { email: `${prefix}ann@example.com`, username: `${prefix}ann` },
     { email: `${prefix}bob@example.com`, username: `${prefix}bob` },
     { email: `${prefix}mod@example.com`, username: `${prefix}mod` },
-    { email: `${prefix}named@example.com`, username: `${prefix}${needle.toUpperCase()}-named` },
   ];
   // Serial creates: concurrent first writes race the read-back on a fresh collection.
   for (const data of users) {
@@ -92,27 +71,14 @@ const seedUsers = async (): Promise<void> => {
   }
 };
 
-const seedTopics = async (): Promise<string> => {
-  const base = { creatorId: idOf('ann'), description: '', accent: 'yellow' } as const;
-  const rows: Prisma.BoardTopicUncheckedCreateInput[] = [
-    { ...base, title: topicTitle('messages') },
-    { ...base, title: topicTitle('removed-absent-0') },
-    { ...base, title: topicTitle('removed-null-0'), creatorRemovedAt: null },
-    { ...base, title: topicTitle('removed-set-0'), creatorRemovedAt: new Date() },
-    { ...base, title: topicTitle('removed-set-2'), creatorRemovedAt: new Date(), replyCount: 2 },
-    { ...base, title: topicTitle(`title ${needle.toUpperCase()}`) },
-    { ...base, title: topicTitle('tagged'), tags: [needle, 'other'] },
-    { ...base, title: topicTitle('tagged-longer'), tags: [`${needle}-more`] },
-    { ...base, title: topicTitle('by-named'), creatorId: idOf(`${needle.toUpperCase()}-named`) },
-    { ...base, title: topicTitle('zines'), category: 'ZINES' },
-    { ...base, title: topicTitle(META_TITLE) },
-  ];
-  for (const data of rows) {
-    await prisma.boardTopic.create({ data });
-  }
-
-  const { id } = await prisma.boardTopic.findFirstOrThrow({
-    where: { title: topicTitle('messages') },
+const seedTopic = async (): Promise<string> => {
+  const { id } = await prisma.boardTopic.create({
+    data: {
+      creatorId: idOf('ann'),
+      title: `${prefix}messages`,
+      description: '',
+      accent: 'yellow',
+    },
     select: { id: true },
   });
   return id;
@@ -120,7 +86,7 @@ const seedTopics = async (): Promise<string> => {
 
 beforeAll(async () => {
   await seedUsers();
-  const topicId = await seedTopics();
+  const topicId = await seedTopic();
   // One message per state, per storage of `hiddenAt`, per author. An omitted
   // field is genuinely absent from the document.
   for (const status of STATUSES) {
@@ -215,39 +181,5 @@ describe('boardMessagesVisibleTo (Docker Mongo contract)', () => {
     );
 
     expect(fromPredicate).toEqual(fromFragment);
-  });
-});
-
-describe('boardTopicWhere (Docker Mongo contract)', () => {
-  it('listed leaves out only a removed creator’s topic nobody else posted in', async () => {
-    const listed = await findTopicNames(boardTopicWhere.listed);
-
-    expect(listed.filter((name) => name.startsWith('removed-'))).toEqual([
-      'removed-absent-0',
-      'removed-null-0',
-      'removed-set-2',
-    ]);
-  });
-});
-
-describe('boardTopicMatching (Docker Mongo contract)', () => {
-  it('finds a term in the title, as a whole tag, and in the creator’s username', async () => {
-    expect(await findTopicNames(boardTopicMatching(needle))).toEqual(
-      ['by-named', 'tagged', `title ${needle.toUpperCase()}`].sort()
-    );
-  });
-
-  it('finds a topic by part of its category’s label', async () => {
-    expect(await findTopicNames(boardTopicMatching('zin'))).toContain('zines');
-  });
-
-  it('reads a term that is regular-expression syntax as text', async () => {
-    expect(await findTopicNames(boardTopicMatching('.*(x'))).toEqual([META_TITLE]);
-  });
-
-  it('combines with listed inside one where', async () => {
-    expect(
-      await findTopicNames({ AND: [boardTopicWhere.listed, boardTopicMatching('removed-set')] })
-    ).toEqual(['removed-set-2']);
   });
 });

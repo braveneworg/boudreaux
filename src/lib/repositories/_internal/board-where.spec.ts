@@ -95,9 +95,16 @@ describe('boardTopicWhere', () => {
 });
 
 describe('boardTopicMatching', () => {
+  // A creator removed from the board is not named on their topic, so their
+  // username does not find it either.
+  const byCreator = (text: string): object => ({
+    creator: { is: { username: containsText(text) } },
+    AND: [isUnset('creatorRemovedAt')],
+  });
+
   it('reads the term against the title and the creator’s username as text', () => {
     expect(boardTopicMatching('.*(')).toEqual({
-      OR: [{ title: containsText('.*(') }, { creator: { is: { username: containsText('.*(') } } }],
+      OR: [{ title: containsText('.*(') }, byCreator('.*(')],
     });
   });
 
@@ -105,7 +112,7 @@ describe('boardTopicMatching', () => {
     expect(boardTopicMatching('Rec')).toEqual({
       OR: [
         { title: containsText('Rec') },
-        { creator: { is: { username: containsText('Rec') } } },
+        byCreator('Rec'),
         { tags: { has: 'rec' } },
         { category: { in: ['RECORDS'] } },
       ],
@@ -114,11 +121,7 @@ describe('boardTopicMatching', () => {
 
   it('drops the @ or # a term starts with', () => {
     expect(boardTopicMatching('  #vinyl ')).toEqual({
-      OR: [
-        { title: containsText('vinyl') },
-        { creator: { is: { username: containsText('vinyl') } } },
-        { tags: { has: 'vinyl' } },
-      ],
+      OR: [{ title: containsText('vinyl') }, byCreator('vinyl'), { tags: { has: 'vinyl' } }],
     });
   });
 

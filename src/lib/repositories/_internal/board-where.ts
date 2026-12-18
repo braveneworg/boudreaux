@@ -12,7 +12,8 @@ import type { Prisma } from '@prisma/client';
  * Message board `where` fragments (ADR-0031). `status` is non-null with a
  * default, so it is matched by value. `hiddenAt` and `creatorRemovedAt` are
  * optional and absent on most rows, so "not set" is null or absent.
- * Proved by `board-where.contract.spec.ts`.
+ * Proved by `board-where.contract.spec.ts` (messages) and
+ * `board-topic-where.contract.spec.ts` (topics).
  */
 
 /** The fields {@link canSeeBoardMessage} reads from a loaded message. */
@@ -95,8 +96,12 @@ const LEADING_SIGIL = /^[@#]+/;
  * username contains it, a tag is exactly it, or its category's label
  * contains it, whatever the case. A term with no text filters nothing.
  *
+ * A creator removed from the board is not named on the topic that stays
+ * listed, so their username does not find it: a search that did would name
+ * them all the same.
+ *
  * It filters the `creator` relation inside an `OR`, as the submissions
- * search does; the contract spec proves it.
+ * search does; `board-topic-where.contract.spec.ts` proves it.
  */
 export const boardTopicMatching = (term: string): Prisma.BoardTopicWhereInput => {
   const text = term.trim().replace(LEADING_SIGIL, '').trim();
@@ -111,7 +116,7 @@ export const boardTopicMatching = (term: string): Prisma.BoardTopicWhereInput =>
   return {
     OR: [
       { title: contains },
-      { creator: { is: { username: contains } } },
+      { creator: { is: { username: contains } }, AND: [isUnset('creatorRemovedAt')] },
       ...(tag === '' ? [] : [{ tags: { has: tag } }]),
       ...(categories.length === 0 ? [] : [{ category: { in: categories } }]),
     ],
