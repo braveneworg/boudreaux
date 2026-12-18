@@ -90,7 +90,7 @@ vi.mock('@/lib/services/release-service', () => ({
 }));
 
 // Mock child components
-vi.mock('@/ui/page-container', () => ({
+vi.mock('@/components/ui/page-container', () => ({
   PageContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="page-container">{children}</div>
   ),

@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { Disc } from 'lucide-react';
 
-import { SectionHeader } from '@/app/components/ui/section-header';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { SectionHeader } from '@/components/ui/section-header';
+import { ZinePanel } from '@/components/ui/zine-panel';
 
 import { ReleaseDataView } from '../data-views/release-data-view';
 

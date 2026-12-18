@@ -11,11 +11,11 @@
  */
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
-import { ArtistsContent } from '@/app/components/artists-content';
-import { ContentContainer } from '@/app/components/ui/content-container';
-import { ImageHeading } from '@/app/components/ui/image-heading';
-import { PageContainer } from '@/app/components/ui/page-container';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { ArtistsContent } from '@/components/artists-content';
+import { ContentContainer } from '@/components/ui/content-container';
+import { ImageHeading } from '@/components/ui/image-heading';
+import { PageContainer } from '@/components/ui/page-container';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { PUBLISHED_ARTISTS_PAGE_SIZE } from '@/hooks/queries/use-infinite-published-artists-query';
 import { queryKeys } from '@/lib/query-keys';
 import { ArtistService } from '@/lib/services/artist-service';

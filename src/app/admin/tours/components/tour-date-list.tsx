@@ -18,12 +18,12 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/app/components/ui/alert-dialog';
-import { Button } from '@/app/components/ui/button';
-import { Card, CardContent } from '@/app/components/ui/card';
-import { Separator } from '@/app/components/ui/separator';
-import { Skeleton } from '@/app/components/ui/skeleton';
-import { TicketProviderIcon } from '@/app/components/ui/ticket-provider-icon';
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { TicketProviderIcon } from '@/components/ui/ticket-provider-icon';
 import { deleteTourDateAction } from '@/lib/actions/tour-date-actions';
 import { formatTourDate, formatTourTime } from '@/lib/utils/timezone';
 

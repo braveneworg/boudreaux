@@ -9,12 +9,12 @@ import Link from 'next/link';
 
 import { toast } from 'sonner';
 
-import { Button } from '@/app/components/ui/button';
-import { Input } from '@/app/components/ui/input';
-import { Label } from '@/app/components/ui/label';
-import { Skeleton } from '@/app/components/ui/skeleton';
-import { Switch } from '@/app/components/ui/switch';
-import { ToggleGroup, ToggleGroupItem } from '@/app/components/ui/toggle-group';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   useArchiveVideoMutation,
   useDeleteVideoMutation,

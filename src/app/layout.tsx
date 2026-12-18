@@ -3,14 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import localFont from 'next/font/local';
 
+import { ChatLauncher } from '@/components/chat/chat-launcher';
+import { Footer } from '@/components/footer/footer';
+import { Header } from '@/components/header/header';
+import { Providers } from '@/components/providers';
+import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
+import { MAIN_CONTENT_ID, SkipNavLink } from '@/components/skip-nav-link';
 import { Toaster } from '@/components/ui/sonner';
-
-import { ChatLauncher } from './components/chat/chat-launcher';
-import { Footer } from './components/footer/footer';
-import { Header } from './components/header/header';
-import { Providers } from './components/providers';
-import { ServiceWorkerRegister } from './components/pwa/service-worker-register';
-import { MAIN_CONTENT_ID, SkipNavLink } from './components/skip-nav-link';
 
 import type { Metadata, Viewport } from 'next';
 

@@ -5,7 +5,7 @@ import { render, screen, within } from '@testing-library/react';
 
 import CommunityLayout from './layout';
 
-vi.mock('@/app/components/community/submission-modal-provider', () => ({
+vi.mock('@/components/community/submission-modal-provider', () => ({
   SubmissionModalProvider: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="submission-modal-provider">{children}</div>
   ),

@@ -180,7 +180,7 @@ pnpm run e2e:docker:down
 ```
 
 **Test-pool note (Vitest):** the bio HTML renderer's spec
-(`src/app/components/bio-html.spec.tsx`) imports `html-react-parser`, which only loads
+(`src/components/bio-html.spec.tsx`) imports `html-react-parser`, which only loads
 correctly under Vitest's **`forks`** pool — `vitest.config.ts` routes it to a dedicated
 `jsdom-forks` project (`HTML_PARSER_SPECS`) while everything else stays on the faster
 `vmThreads` pool. **If you write a new component that renders `<BioHtml>`, mock it in

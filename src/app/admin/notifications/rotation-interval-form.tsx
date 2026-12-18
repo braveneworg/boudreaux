@@ -7,8 +7,8 @@ import { useState } from 'react';
 
 import { Loader2, Save } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { Input } from '@/app/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MAX_ROTATION_INTERVAL, MIN_ROTATION_INTERVAL } from '@/lib/constants/banner-slots';
 

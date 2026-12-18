@@ -10,8 +10,8 @@ import { useRouter } from 'next/navigation';
 
 import { toast } from 'sonner';
 
-import { Button } from '@/app/components/ui/button';
-import { Spinner } from '@/app/components/ui/spinner/spinner';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner/spinner';
 import { getDisplayName } from '@/lib/utils/get-display-name';
 import { toDisplayLabel, toEntityUrlPath } from '@/lib/utils/string-utils';
 

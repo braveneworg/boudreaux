@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { redirect } from 'next/navigation';
 
-import { ArtistForm } from '@/app/components/forms/artist-form';
+import { ArtistForm } from '@/components/forms/artist-form';
 
 interface NewArtistPageProps {
   searchParams: Promise<{ releaseId?: string; returnTo?: string }>;

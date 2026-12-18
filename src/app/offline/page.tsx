@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { WifiOff } from 'lucide-react';
 
-import { PageContainer } from '../components/ui/page-container';
+import { PageContainer } from '@/components/ui/page-container';
 
 import type { Metadata } from 'next';
 

@@ -14,7 +14,7 @@ vi.mock('@/lib/services/admin-stats-service', () => ({
   AdminStatsService: { getStats: () => mockGetStats() },
 }));
 
-vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: ({ items }: { items: { anchorText: string; url: string }[] }) => (
     <nav data-testid="breadcrumb">
       {items.map((item) => (

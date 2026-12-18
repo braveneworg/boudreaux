@@ -15,9 +15,9 @@ import Link from 'next/link';
 
 import { Inbox } from 'lucide-react';
 
-import { ReportedSubmissionsTable } from '@/app/components/community/reported-submissions-table';
-import { SubmissionCardPicture } from '@/app/components/community/submission-card-picture';
-import { SectionHeader } from '@/app/components/ui/section-header';
+import { ReportedSubmissionsTable } from '@/components/community/reported-submissions-table';
+import { SubmissionCardPicture } from '@/components/community/submission-card-picture';
+import { SectionHeader } from '@/components/ui/section-header';
 import {
   Table,
   TableBody,
@@ -25,8 +25,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/app/components/ui/table';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+} from '@/components/ui/table';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { requireApprover } from '@/lib/community/community-session';
 import { submissionCategoryLabel } from '@/lib/constants/submissions';
 import type { SubmissionStatus } from '@/lib/constants/submissions';

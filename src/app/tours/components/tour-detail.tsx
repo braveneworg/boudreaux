@@ -6,12 +6,12 @@ import Link from 'next/link';
 
 import { ArrowLeft, Calendar, MapPin, Music, Ticket } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
-import { GetTicketsLink } from '@/app/components/ui/get-tickets-link';
-import { Separator } from '@/app/components/ui/separator';
-import { VenueDirectionsLink } from '@/app/components/ui/venue-directions-link';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { GetTicketsLink } from '@/components/ui/get-tickets-link';
+import { Separator } from '@/components/ui/separator';
+import { VenueDirectionsLink } from '@/components/ui/venue-directions-link';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import type {
   ArtistCreditScalars as Artist,
   TourDateHeadlinerScalars as TourDateHeadliner,

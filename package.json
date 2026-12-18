@@ -1,6 +1,6 @@
 {
   "name": "boudreaux",
-  "version": "4.493.0",
+  "version": "4.495.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -131,7 +131,7 @@
     "lucide-react": "^0.544.0",
     "mongodb": "^7.2.0",
     "music-metadata": "^11.13.0",
-    "next": "^16.4.3",
+    "next": "^16.5.3",
     "next-themes": "^0.4.6",
     "node-id3": "^0.2.9",
     "nodemailer": "^10.0.9",
@@ -199,7 +199,7 @@
     "prettier-plugin-tailwindcss": "^0.8.1",
     "prisma": "^6.19.3",
     "shadcn": "^4.21.0",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.3",
     "tsc-files": "^1.1.4",
     "tsx": "^4.23.13",
