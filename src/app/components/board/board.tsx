@@ -8,6 +8,7 @@ import type { ComponentProps } from 'react';
 
 import { useBoardTopicQuery } from '@/hooks/queries/use-board-topic-query';
 import { useBoardViewerQuery } from '@/hooks/queries/use-board-viewer-query';
+import { boardShownTopicId } from '@/lib/board/board-paths';
 import type { BoardLocation } from '@/lib/board/board-paths';
 import type { BoardViewerState } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
@@ -65,9 +66,7 @@ const BoardMain = ({
   }
 
   return shownTopicId === null ? (
-    <BoardEmptyState title="No topic is open" className="border-t-2 border-black">
-      Start the first one with Create.
-    </BoardEmptyState>
+    <BoardEmptyState title="No topic is open">Start the first one with Create.</BoardEmptyState>
   ) : (
     <BoardTopicPane
       topicQuery={topicQuery}
@@ -93,14 +92,16 @@ export const Board = ({ defaultTopicId, className }: BoardProps) => {
   const { data: viewerState } = useBoardViewerQuery();
   const [jumpToken, setJumpToken] = useState(0);
   // A view takes the topic's place on screen: the topic is then not read.
-  const shownTopicId = view === null ? (topicId ?? defaultTopicId) : null;
+  const shownTopicId = boardShownTopicId({ topicId, view }, defaultTopicId);
   const topicQuery = useBoardTopicQuery(shownTopicId);
   const topic = topicQuery.data ?? null;
   const mentionNames = useBoardMentionNames(topic);
   const atList = topicId === null && view === null;
 
   return (
-    <div className={cn('zine-accent-orchid flex min-h-0 flex-col', className)}>
+    // `data-board` tells the live chat's floating button to hide: it would
+    // sit over the composer's Send.
+    <div data-board="" className={cn('zine-accent-orchid flex min-h-0 flex-col', className)}>
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-7 px-3 pt-5 pb-4 md:grid-cols-[minmax(20rem,29%)_minmax(0,1fr)] md:px-7 md:pt-6 md:pb-5">
         <BoardTopicsPanel
           viewerState={viewerState}
@@ -120,7 +121,11 @@ export const Board = ({ defaultTopicId, className }: BoardProps) => {
             aria-hidden="true"
             className="bg-menu-item-yellow-200/85 absolute -top-3.25 left-1/2 z-10 h-6 w-28 -translate-x-1/2 rotate-1 border border-black/25 shadow-[1px_1px_0_0_rgba(0,0,0,0.2)]"
           />
-          <BoardMainHeader topicId={topicId} q={view === 'search' ? q : ''} />
+          <BoardMainHeader
+            topicId={topicId}
+            q={view === 'search' ? q : ''}
+            className="border-b-2 border-black"
+          />
           <BoardMain
             location={location}
             shownTopicId={shownTopicId}

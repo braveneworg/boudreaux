@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { BOARD_PATH, boardHref, readBoardLocation } from './board-paths';
+import { BOARD_PATH, boardHref, boardShownTopicId, readBoardLocation } from './board-paths';
 
 const TOPIC_ID = 'c'.repeat(24);
 
@@ -72,4 +72,28 @@ describe('readBoardLocation', () => {
 
     expect(read(boardHref(location).split('?')[1] ?? '')).toEqual(location);
   });
+});
+
+describe('boardShownTopicId', () => {
+  const FIRST = 'a'.repeat(24);
+  const NAMED = 'b'.repeat(24);
+
+  it('is the topic the address names', () => {
+    expect(boardShownTopicId({ topicId: NAMED, view: null }, FIRST)).toBe(NAMED);
+  });
+
+  it('is the board’s first topic when the address names none', () => {
+    expect(boardShownTopicId({ topicId: null, view: null }, FIRST)).toBe(FIRST);
+  });
+
+  it('is no topic on a board that has none', () => {
+    expect(boardShownTopicId({ topicId: null, view: null }, null)).toBeNull();
+  });
+
+  it.each(['announcements', 'held', 'search'] as const)(
+    'is no topic under the %s view, which takes the topic’s place',
+    (view) => {
+      expect(boardShownTopicId({ topicId: NAMED, view }, FIRST)).toBeNull();
+    }
+  );
 });

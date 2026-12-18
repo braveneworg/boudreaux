@@ -633,11 +633,13 @@ test('the community page lists what is listed, to anyone', async ({ page }) => {
     }
   });
 
-  await test.step('the menu leads there', async () => {
+  await test.step('the menu leads to the message board, and the board on to the submissions', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
 
     await page.getByRole('banner').getByRole('link', { name: 'Community', exact: true }).click();
+    await page.waitForURL(/\/community$/);
+    await page.getByRole('link', { name: 'User submitted content' }).click();
 
     await page.waitForURL(/\/community\/submissions$/);
     await expect(

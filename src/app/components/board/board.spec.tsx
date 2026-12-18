@@ -82,6 +82,12 @@ beforeEach(() => {
 });
 
 describe('Board', () => {
+  it('marks the page as the board, which the live chat’s floating button reads to stay out of its way', () => {
+    const { container } = render(<Board defaultTopicId={TOPIC_ID} />);
+
+    expect(container.firstElementChild).toHaveAttribute('data-board');
+  });
+
   it('opens the first topic when the address names none', () => {
     render(<Board defaultTopicId={TOPIC_ID} />);
 
