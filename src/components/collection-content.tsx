@@ -48,7 +48,6 @@ export const CollectionContent = () => {
   return (
     <>
       <ZinePanel
-        chat
         accent="green"
         breadcrumbs={[
           {

@@ -64,11 +64,6 @@ const buildTiles = (stats: AdminStats): Record<string, StatTile> => ({
     primary: '—',
     secondary: 'send an SMS to subscribers',
   },
-  '/admin/chat': {
-    href: '/admin/chat',
-    primary: `${stats.chat.flaggedUsers}`,
-    secondary: `${stats.chat.flaggedUsers} flagged · ${stats.chat.disabledUsers} disabled`,
-  },
   '/admin/community': {
     href: '/admin/community',
     primary: `${stats.submissions.awaiting}`,

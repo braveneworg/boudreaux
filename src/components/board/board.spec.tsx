@@ -82,7 +82,7 @@ beforeEach(() => {
 });
 
 describe('Board', () => {
-  it('marks the page as the board, which the live chat’s floating button reads to stay out of its way', () => {
+  it('marks the page as the board, which the end-to-end tests look for', () => {
     const { container } = render(<Board defaultTopicId={TOPIC_ID} />);
 
     expect(container.firstElementChild).toHaveAttribute('data-board');

@@ -3,7 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import localFont from 'next/font/local';
 
-import { ChatLauncher } from '@/components/chat/chat-launcher';
 import { Footer } from '@/components/footer/footer';
 import { Header } from '@/components/header/header';
 import { Providers } from '@/components/providers';
@@ -68,7 +67,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
  * implicitly because it read the request `User-Agent` to pick a header layout;
  * that detection was removed once the header became viewport-responsive (CSS),
  * which let Next.js try to statically prerender pages and fail on request-time
- * APIs (e.g. `useSearchParams()` in the global `ChatLauncher`). Declaring it
+ * APIs such as `useSearchParams()`. Declaring it
  * here restores the previous behavior explicitly, matching the per-page
  * `force-dynamic` already used on the home and admin routes.
  */
@@ -138,7 +137,6 @@ export default function RootLayout({
             {children}
           </main>
           <Footer />
-          <ChatLauncher />
         </Providers>
         <Toaster position="bottom-center" />
         <ServiceWorkerRegister />

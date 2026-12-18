@@ -30,13 +30,8 @@ export const BoardEmojiPicker = ({ trigger, onSelect }: BoardEmojiPickerProps) =
   const [open, setOpen] = useState(false);
 
   return (
-    // The content portals outside the (modal) chat drawer, whose trapped
-    // FocusScope yanks focus out of the picker's search input unless the
-    // popover's own scope pauses it — which requires vaul and the popover
-    // to share ONE @radix-ui/react-focus-scope instance (kept deduped in
-    // the lockfile; e2e chat-drawer.spec.ts guards this). `modal` adds
-    // outside-pointer-event isolation so stray clicks can't hit the
-    // drawer overlay behind the picker and dismiss the drawer.
+    // `modal` keeps a click outside the open picker from reaching what is
+    // behind it: the click closes the picker and does nothing else.
     <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="end">

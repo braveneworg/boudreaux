@@ -43,14 +43,13 @@ const Emoji = ({ emoji, ...props }: EmojiPickerListEmojiProps) => (
 /**
  * frimousse-based emoji picker surface. Lives in its own module so the
  * parent `board-emoji-picker.tsx` can lazy-load it with `next/dynamic`,
- * keeping the picker out of the initial chat bundle.
+ * keeping the picker out of the board's first bundle.
  *
  * Emoji data loads lazily from the same-origin `/api/emoji-data` route
  * (vendored emojibase files) because the site CSP's `connect-src` does
  * not allow frimousse's default jsdelivr source. The root height tracks
  * `--radix-popover-content-available-height` so the picker never
- * overflows the viewport inside the chat drawer (e.g. above the mobile
- * on-screen keyboard).
+ * overflows the viewport (e.g. above the mobile on-screen keyboard).
  */
 export const BoardEmojiPickerInner = ({ onSelect }: BoardEmojiPickerInnerProps) => (
   <EmojiPicker.Root

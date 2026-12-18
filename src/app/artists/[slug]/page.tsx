@@ -62,7 +62,6 @@ export default async function ArtistDetailPage({ params }: ArtistDetailPageProps
     <PageContainer>
       <ContentContainer>
         <ZinePanel
-          chat
           accent="orange"
           tape={false}
           breadcrumbs={[

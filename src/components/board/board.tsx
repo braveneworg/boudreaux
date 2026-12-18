@@ -101,10 +101,9 @@ export const Board = ({ defaultTopicId, className }: BoardProps) => {
   const hydrated = useHydrated();
 
   return (
-    // `data-board` tells the live chat's floating button to hide: it would
-    // sit over the composer's Send. `data-hydrated` is "false" in the server
-    // markup and "true" once the board answers a click: an E2E click must
-    // wait for it or the click is lost.
+    // `data-board` marks the board for the end-to-end tests. `data-hydrated`
+    // is "false" in the server markup and "true" once the board answers a
+    // click: an E2E click must wait for it or the click is lost.
     <div
       data-board=""
       data-hydrated={hydrated}

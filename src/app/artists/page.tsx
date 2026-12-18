@@ -67,7 +67,7 @@ export default async function ArtistsIndexPage() {
     <HydrationBoundary state={dehydrate(queryClient)}>
       <PageContainer>
         <ContentContainer>
-          <ZinePanel chat accent="hot-pink" breadcrumbs={breadcrumbItems}>
+          <ZinePanel accent="hot-pink" breadcrumbs={breadcrumbItems}>
             {/* `mb-4`, not the heading's default `mb-1.5`: the wordmark sat
                 22px off the toolbar. Set here so the /videos and /releases
                 headings, which share `ImageHeading`, do not move. */}

@@ -54,10 +54,6 @@ vi.mock('@/components/ui/sonner', () => ({
   ),
 }));
 
-vi.mock('@/components/chat/chat-launcher', () => ({
-  ChatLauncher: () => <div data-testid="chat-launcher">ChatLauncher</div>,
-}));
-
 describe('RootLayout', () => {
   describe('metadata export', () => {
     it('has correct title', () => {
@@ -97,7 +93,7 @@ describe('RootLayout', () => {
 
   describe('route config', () => {
     // The app prerenders nothing; forcing dynamic rendering keeps request-time
-    // APIs (e.g. useSearchParams in the global ChatLauncher) out of the static
+    // APIs such as useSearchParams out of the static
     // export so the build does not fail with a CSR-bailout error.
     it('forces dynamic rendering for every route', () => {
       expect(dynamic).toBe('force-dynamic');

@@ -47,10 +47,8 @@ describe('BoardEmojiPicker', () => {
     await user.click(screen.getByRole('button', { name: 'Add reaction' }));
     await screen.findByRole('button', { name: 'pick-fire' });
 
-    // Radix modal popovers disable pointer events outside the layer, which
-    // also pauses the chat drawer's trapped FocusScope — without this the
-    // drawer steals focus from the picker's search input (the popover
-    // content portals outside the drawer's DOM subtree).
+    // A modal popover disables pointer events outside its layer, so a click
+    // outside the open picker closes it and reaches nothing behind it.
     expect(document.body.style.pointerEvents).toBe('none');
   });
 

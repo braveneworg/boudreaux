@@ -3,7 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { ArtistRepository } from '@/lib/repositories/artist-repository';
 import { BannerNotificationRepository } from '@/lib/repositories/banner-notification-repository';
-import { ChatUserRepository } from '@/lib/repositories/chat-user-repository';
 import { FeaturedArtistRepository } from '@/lib/repositories/featured-artist-repository';
 import { ReleaseRepository } from '@/lib/repositories/release-repository';
 import { SubmissionReportRepository } from '@/lib/repositories/submission-report-repository';
@@ -27,9 +26,6 @@ vi.mock('@/lib/repositories/artist-repository', () => ({
 }));
 vi.mock('@/lib/repositories/banner-notification-repository', () => ({
   BannerNotificationRepository: { countActive: vi.fn() },
-}));
-vi.mock('@/lib/repositories/chat-user-repository', () => ({
-  ChatUserRepository: { countFlagged: vi.fn(), countDisabled: vi.fn() },
 }));
 vi.mock('@/lib/repositories/tours/tour-repository', () => ({
   TourRepository: { count: vi.fn() },
@@ -56,8 +52,6 @@ describe('AdminStatsService.getStats', () => {
     vi.mocked(ArtistRepository.count).mockResolvedValueOnce(20).mockResolvedValueOnce(12);
     vi.mocked(FeaturedArtistRepository.count).mockResolvedValue(3);
     vi.mocked(BannerNotificationRepository.countActive).mockResolvedValue(2);
-    vi.mocked(ChatUserRepository.countFlagged).mockResolvedValue(4);
-    vi.mocked(ChatUserRepository.countDisabled).mockResolvedValue(1);
     vi.mocked(TourRepository.count).mockResolvedValue(5);
     vi.mocked(TourDateRepository.countUpcoming).mockResolvedValue(8);
     vi.mocked(SubmissionRepository.countAwaiting).mockResolvedValue(9);
@@ -88,12 +82,6 @@ describe('AdminStatsService.getStats', () => {
     const stats = await AdminStatsService.getStats();
 
     expect(stats.notifications).toEqual({ activeSlots: 2 });
-  });
-
-  it('reports chat moderation counts', async () => {
-    const stats = await AdminStatsService.getStats();
-
-    expect(stats.chat).toEqual({ flaggedUsers: 4, disabledUsers: 1 });
   });
 
   it('reports the submissions awaiting approval and the open reports', async () => {

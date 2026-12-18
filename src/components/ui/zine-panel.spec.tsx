@@ -12,10 +12,6 @@ import {
   type ZineAccent,
 } from './zine-panel';
 
-vi.mock('../chat/chat-panel-trigger', () => ({
-  ChatPanelTrigger: () => <div data-testid="chat-panel-trigger" />,
-}));
-
 /** Literal accent → class pairs guarding the component map against drift. */
 const ACCENT_CASES: ReadonlyArray<[ZineAccent, string]> = [
   ['yellow', 'zine-accent-yellow'],
@@ -48,24 +44,6 @@ describe('ZinePanel', () => {
   it('renders no breadcrumb trail by default', () => {
     const { container } = render(<ZinePanel accent="yellow">Panel body</ZinePanel>);
     expect(container.querySelector('[data-slot="breadcrumb-menu"]')).toBeNull();
-  });
-
-  it('renders no chat dock by default', () => {
-    render(<ZinePanel accent="yellow">Panel body</ZinePanel>);
-    expect(screen.queryByTestId('chat-panel-trigger')).not.toBeInTheDocument();
-  });
-
-  it('docks the chat trigger at the end of the panel content when chat is set', () => {
-    render(
-      <ZinePanel accent="yellow" chat>
-        Panel body
-      </ZinePanel>
-    );
-
-    const dock = screen.getByTestId('chat-panel-trigger');
-    const content = screen.getByText('Panel body');
-    expect(content).toContainElement(dock);
-    expect(content.lastElementChild).toBe(dock);
   });
 
   it('renders the breadcrumb trail inside the panel above the content', () => {

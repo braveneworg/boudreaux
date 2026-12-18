@@ -6,7 +6,6 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 import { BreadcrumbMenu, type BreadcrumbItemData } from './breadcrumb-menu';
-import { ChatPanelTrigger } from '../chat/chat-panel-trigger';
 
 export type ZineAccent =
   | 'yellow'
@@ -100,12 +99,6 @@ export interface ZinePanelProps extends React.ComponentProps<'section'> {
   contentClassName?: string;
   /** Breadcrumb trail rendered inside the panel, just above the content. */
   breadcrumbs?: BreadcrumbItemData[];
-  /**
-   * Dock the chat trigger inside this panel — it floats sticky at the
-   * viewport bottom while the panel is in view and parks at the panel's
-   * end. The global fixed trigger hides itself while a dock is present.
-   */
-  chat?: boolean;
 }
 
 /**
@@ -122,7 +115,6 @@ export const ZinePanel = ({
   tape = true,
   contentClassName,
   breadcrumbs,
-  chat = false,
   className,
   children,
   ...props
@@ -155,7 +147,6 @@ export const ZinePanel = ({
           outside-the-panel nudge; vertical spacing stays the component's own. */}
       {breadcrumbs && <BreadcrumbMenu items={breadcrumbs} className="left-0" />}
       {children}
-      {chat && <ChatPanelTrigger />}
     </div>
   </section>
 );

@@ -7,7 +7,6 @@ import {
   Clapperboard,
   Disc,
   Inbox,
-  MessageSquare,
   MessageSquareText,
   ScrollText,
   Settings,
@@ -66,12 +65,6 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     href: '/admin/announcements',
     icon: MessageSquareText,
     help: 'Compose and send a text message to every subscriber opted in to SMS.',
-  },
-  {
-    label: 'Chat',
-    href: '/admin/chat',
-    icon: MessageSquare,
-    help: 'Moderate chat: review flagged users, hide messages, and disable access.',
   },
   {
     label: 'Community',

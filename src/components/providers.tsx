@@ -51,8 +51,6 @@ export const Providers = ({ children }: { children: React.ReactNode }) => {
 
   // better-auth's `useSession` reads from its own nanostore and needs no
   // React context provider, so the legacy `SessionProvider` wrapper is gone.
-  // The chat drawer's open state lives in the `useChatOpen` zustand store,
-  // so it needs no provider either.
   return (
     <QueryClientProvider client={client}>
       <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>

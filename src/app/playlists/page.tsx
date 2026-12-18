@@ -81,7 +81,7 @@ export default async function PlaylistsPage() {
     <HydrationBoundary state={dehydrate(queryClient)}>
       <PageContainer>
         <ContentContainer>
-          <ZinePanel chat accent="kraft" breadcrumbs={breadcrumbItems}>
+          <ZinePanel accent="kraft" breadcrumbs={breadcrumbItems}>
             <ImageHeading
               src="/media/headings/PLAYLISTS.webp"
               alt="My Playlists"

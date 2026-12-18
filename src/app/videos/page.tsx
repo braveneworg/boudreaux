@@ -121,7 +121,7 @@ export default async function VideosPage({ searchParams }: VideosPageProps) {
     <HydrationBoundary state={dehydrate(queryClient)}>
       <PageContainer>
         <ContentContainer>
-          <ZinePanel chat accent="kraft" breadcrumbs={breadcrumbItems}>
+          <ZinePanel accent="kraft" breadcrumbs={breadcrumbItems}>
             <ImageHeading
               src="/media/headings/VIDEOS.webp"
               alt="fake four inc videos"

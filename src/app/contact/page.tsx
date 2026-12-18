@@ -146,7 +146,6 @@ const ContactPage = () => {
     <PageContainer>
       <ContentContainer>
         <ZinePanel
-          chat
           accent="orange"
           breadcrumbs={[{ anchorText: 'Contact', url: '/contact', isActive: true }]}
         >

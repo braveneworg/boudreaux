@@ -286,35 +286,6 @@ export const queryKeys = {
     search: (query: string) => [...queryKeys.venues.all, 'search', query] as const,
     detail: (id: string) => [...queryKeys.venues.all, 'detail', id] as const,
   },
-  chat: {
-    all: ['chat'] as const,
-    messages: () => [...queryKeys.chat.all, 'messages'] as const,
-    pinned: () => [...queryKeys.chat.all, 'pinned'] as const,
-    adminUsers: (params: {
-      page: number;
-      perPage: number;
-      sortBy: string;
-      sortDirection: string;
-    }) =>
-      [
-        ...queryKeys.chat.all,
-        'adminUsers',
-        params.page,
-        params.perPage,
-        params.sortBy,
-        params.sortDirection,
-      ] as const,
-    mentionSearch: (query: string) => [...queryKeys.chat.all, 'mentionSearch', query] as const,
-    me: () => [...queryKeys.chat.all, 'me'] as const,
-    reportedUsersInfinite: (params: { windowDays: number | null; search?: string }) =>
-      [
-        ...queryKeys.chat.all,
-        'reportedUsersInfinite',
-        params.windowDays ?? 'all',
-        params.search?.trim().toLowerCase() ?? '',
-      ] as const,
-    userMessages: (userId: string) => [...queryKeys.chat.all, 'userMessages', userId] as const,
-  },
   /** Unfurl preview for a single external bio link, keyed by the requested URL. */
   linkPreview: (url: string) => ['linkPreview', url] as const,
 } as const;
