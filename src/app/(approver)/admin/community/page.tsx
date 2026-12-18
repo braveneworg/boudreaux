@@ -230,9 +230,14 @@ const QueueFrame = ({ slug, page, total, reportedCount, isAdmin, children }: Que
           </Link>
         ))}
         {isAdmin && (
-          <Link href={`${QUEUE_PATH}/managers`} className="ml-auto underline underline-offset-4">
-            Managers
-          </Link>
+          <span className="ml-auto flex flex-wrap gap-x-4 gap-y-2">
+            <Link href={`${QUEUE_PATH}/managers`} className="underline underline-offset-4">
+              Managers
+            </Link>
+            <Link href={`${QUEUE_PATH}/moderators`} className="underline underline-offset-4">
+              Board moderators
+            </Link>
+          </span>
         )}
       </nav>
 

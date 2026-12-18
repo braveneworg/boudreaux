@@ -307,6 +307,25 @@ describe('QueuePage', () => {
     expect(screen.queryByRole('link', { name: 'Managers' })).not.toBeInTheDocument();
   });
 
+  it('links an admin to the message board’s moderators', async () => {
+    vi.mocked(SubmissionService.listQueue).mockResolvedValueOnce({ rows: [], total: 0 });
+
+    await open({}, 'admin');
+
+    expect(screen.getByRole('link', { name: 'Board moderators' })).toHaveAttribute(
+      'href',
+      '/admin/community/moderators'
+    );
+  });
+
+  it('shows a manager no link to the board’s moderators', async () => {
+    vi.mocked(SubmissionService.listQueue).mockResolvedValueOnce({ rows: [], total: 0 });
+
+    await open({}, 'manager');
+
+    expect(screen.queryByRole('link', { name: 'Board moderators' })).not.toBeInTheDocument();
+  });
+
   describe('the Reported tab', () => {
     it('is a tab beside the queues', async () => {
       vi.mocked(SubmissionService.listQueue).mockResolvedValueOnce({ rows: [], total: 0 });
