@@ -38,15 +38,9 @@ import {
   boardMentionCandidates,
   sanitizeBoardBody,
 } from '@/lib/utils/sanitize-board-html';
+import type { PostBoardMessageInput } from '@/lib/validation/board-schema';
 
 import { assertCanTakePart, BoardRuleError } from './board-rules';
-
-/** What a member sends to post a message. `parentId` names the message a reply is under. */
-export interface PostBoardMessageInput {
-  topicId: string;
-  parentId: string | null;
-  bodyHtml: string;
-}
 
 const MINUTE_MS = 60_000;
 /** How many typed `@names` one message has looked up; the rest stay plain text. */

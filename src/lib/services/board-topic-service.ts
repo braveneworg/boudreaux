@@ -14,7 +14,6 @@ import {
   boardAccentAt,
   normalizeBoardTag,
 } from '@/lib/constants/board';
-import type { BoardCategory } from '@/lib/constants/board';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { BoardTopicRepository } from '@/lib/repositories/board-topic-repository';
@@ -28,16 +27,9 @@ import type {
   BoardTopicWithCreatorRecord,
   BoardViewer,
 } from '@/lib/types/domain/board';
+import type { CreateBoardTopicInput } from '@/lib/validation/board-schema';
 
 import { assertCanTakePart, BoardRuleError } from './board-rules';
-
-/** What a member fills in to start a topic. */
-export interface CreateBoardTopicInput {
-  title: string;
-  description: string;
-  category: BoardCategory;
-  tags: string[];
-}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAILY_LIMIT_MESSAGE = `You can start ${BOARD_TOPICS_PER_DAY} topics a day. Try again tomorrow.`;

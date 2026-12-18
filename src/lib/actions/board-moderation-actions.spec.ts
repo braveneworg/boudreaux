@@ -1,0 +1,161 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { revalidatePath } from 'next/cache';
+
+import { gateAction } from '@/lib/auth/action-gate';
+import { BoardMemberService } from '@/lib/services/board-member-service';
+import { BoardModerationService } from '@/lib/services/board-moderation-service';
+import { BoardForbiddenError } from '@/lib/services/board-rules';
+import { BoardViewerService } from '@/lib/services/board-viewer-service';
+import { DataError } from '@/lib/types/domain/errors';
+
+import {
+  decideBoardMessageAction,
+  grantBoardModeratorAction,
+  kickBoardMemberAction,
+  removeBoardModeratorAction,
+  restoreBoardMemberAction,
+} from './board-moderation-actions';
+
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/auth/action-gate');
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/lib/utils/logger', () => ({
+  loggers: { chat: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
+}));
+vi.mock('@/lib/services/board-viewer-service', () => ({
+  BoardViewerService: { resolve: vi.fn() },
+}));
+vi.mock('@/lib/services/board-moderation-service', () => ({
+  BoardModerationService: { decide: vi.fn(), kick: vi.fn() },
+}));
+vi.mock('@/lib/services/board-member-service', () => ({
+  BoardMemberService: { grantModerator: vi.fn(), removeModerator: vi.fn(), restore: vi.fn() },
+}));
+
+const USER_ID = 'a'.repeat(24);
+const ID = 'b'.repeat(24);
+const user = { id: USER_ID, username: 'ann', role: 'user' };
+const viewer = {
+  id: USER_ID,
+  username: 'ann',
+  isAdmin: false,
+  isModerator: true,
+  isRemoved: false,
+};
+const REFUSAL = { success: false as const, error: 'Unauthorized', code: 'FORBIDDEN' as const };
+const MODERATORS_PATH = '/admin/community/moderators';
+
+beforeEach(() => {
+  vi.mocked(gateAction).mockResolvedValue({ success: true, session: { user } as never });
+  vi.mocked(BoardViewerService.resolve).mockResolvedValue(viewer);
+});
+
+describe.each([
+  [
+    'decideBoardMessageAction',
+    decideBoardMessageAction,
+    { messageId: ID, status: 'APPROVED' },
+    'signed-in',
+  ],
+  ['kickBoardMemberAction', kickBoardMemberAction, { userId: ID }, 'signed-in'],
+  ['grantBoardModeratorAction', grantBoardModeratorAction, { username: 'fan' }, 'admin'],
+  ['removeBoardModeratorAction', removeBoardModeratorAction, { username: 'fan' }, 'admin'],
+  ['restoreBoardMemberAction', restoreBoardMemberAction, { userId: ID }, 'admin'],
+] as const)('%s', (_name, action, input, access) => {
+  it(`crosses the gate as ${access}`, async () => {
+    await action(input);
+
+    expect(vi.mocked(gateAction).mock.calls).toEqual([[access]]);
+  });
+
+  it('answers the gate’s refusal and changes nothing', async () => {
+    vi.mocked(gateAction).mockResolvedValue(REFUSAL);
+
+    await expect(action(input)).resolves.toEqual(REFUSAL);
+    expect(BoardModerationService.decide).not.toHaveBeenCalled();
+    expect(BoardModerationService.kick).not.toHaveBeenCalled();
+    expect(BoardMemberService.grantModerator).not.toHaveBeenCalled();
+    expect(BoardMemberService.removeModerator).not.toHaveBeenCalled();
+    expect(BoardMemberService.restore).not.toHaveBeenCalled();
+  });
+
+  it('refuses input of the wrong shape', async () => {
+    await expect(action({} as never)).resolves.toMatchObject({
+      success: false,
+      code: 'INVALID_INPUT',
+    });
+  });
+});
+
+describe('decideBoardMessageAction', () => {
+  it('records the moderator’s decision and answers the message', async () => {
+    const view = { id: ID, status: 'APPROVED' };
+    vi.mocked(BoardModerationService.decide).mockResolvedValueOnce(view as never);
+
+    await expect(decideBoardMessageAction({ messageId: ID, status: 'APPROVED' })).resolves.toEqual({
+      success: true,
+      data: view,
+    });
+    expect(vi.mocked(BoardModerationService.decide).mock.calls).toEqual([[viewer, ID, 'APPROVED']]);
+  });
+
+  it('answers forbidden to a member who is not a moderator', async () => {
+    vi.mocked(BoardModerationService.decide).mockRejectedValueOnce(new BoardForbiddenError());
+
+    await expect(decideBoardMessageAction({ messageId: ID, status: 'REMOVED' })).resolves.toEqual(
+      REFUSAL
+    );
+  });
+});
+
+describe('kickBoardMemberAction', () => {
+  it('removes the member from the board', async () => {
+    await expect(kickBoardMemberAction({ userId: ID })).resolves.toEqual({
+      success: true,
+      data: { userId: ID },
+    });
+    expect(vi.mocked(BoardModerationService.kick).mock.calls).toEqual([[viewer, ID]]);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
+  });
+});
+
+describe.each([
+  ['grantBoardModeratorAction', grantBoardModeratorAction, 'grantModerator'],
+  ['removeBoardModeratorAction', removeBoardModeratorAction, 'removeModerator'],
+] as const)('%s', (_name, action, method) => {
+  it('changes the role of the named user and refreshes the admin’s list', async () => {
+    await expect(action({ username: ' fan ' })).resolves.toEqual({
+      success: true,
+      data: { username: 'fan' },
+    });
+    expect(vi.mocked(BoardMemberService[method]).mock.calls).toEqual([['fan']]);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
+  });
+
+  it('puts the service’s refusal on the username field', async () => {
+    vi.mocked(BoardMemberService[method]).mockRejectedValueOnce(
+      new DataError('NOT_FOUND', 'No user has that username.')
+    );
+
+    await expect(action({ username: 'ghost' })).resolves.toEqual({
+      success: false,
+      error: 'No user has that username.',
+      code: 'NOT_FOUND',
+      fieldErrors: { username: ['No user has that username.'] },
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe('restoreBoardMemberAction', () => {
+  it('lets the member back and refreshes the admin’s list', async () => {
+    await expect(restoreBoardMemberAction({ userId: ID })).resolves.toEqual({
+      success: true,
+      data: { userId: ID },
+    });
+    expect(vi.mocked(BoardMemberService.restore).mock.calls).toEqual([[ID]]);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
+  });
+});

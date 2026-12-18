@@ -249,11 +249,18 @@ describe('this repository', () => {
         'changeEmailAction',
         'changeUsernameAction',
         'confirmAttachmentUploadAction',
+        'createBoardTopicAction',
         'createPlaylistAction',
+        // A moderator is a board role the site's gate does not know: these two
+        // cross as signed-in and the moderation service refuses everyone else.
+        'decideBoardMessageAction',
+        'kickBoardMemberAction',
         'deletePlaylistAction',
         'deleteSubmissionAction',
         'generatePlaylistCoverUploadUrlsAction',
         'getCollectionAction',
+        'markBoardAnnouncementsReadAction',
+        'postBoardMessageAction',
         'publishSubmissionAction',
         'removeAttachmentAction',
         'removePlaylistItemAction',
@@ -266,6 +273,7 @@ describe('this repository', () => {
         'toggleChatReactionAction',
         'updatePlaylistAction',
         'updateProfileAction',
+        'voteBoardMessageAction',
       ].sort()
     );
   });
