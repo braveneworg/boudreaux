@@ -1,0 +1,112 @@
+# ADR-0031: The community is a message board that polls
+
+- **Status**: Proposed (the build awaits the owner's approval; the address
+  and the announcements were the owner's choices on 2026-12-17)
+- **Date**: 2026-12-18
+
+## Context
+
+The site had a live chat: one room in a drawer, pushed over a third-party
+realtime service, with its own users, bans and abuse reports. In December
+2026 the owner asked to replace it with a full-page message board at `/community`,
+modelled on topics and threaded messages, and to delete the chat once the
+board was approved. Chat history is not carried over.
+
+`/community` was already taken: since 2026-11-14 it was the **community
+page**, the listing of user submitted content, with a deep link the approval
+emails and share rows had handed out (ADR-0030).
+
+The site also already had an admin screen that sends a text message to every
+opted-in subscriber, called Announcements.
+
+## Decision
+
+**The community is a message board at `/community`. It reads from the
+address, keeps itself current by polling, and has a moderation of its own.**
+
+- **The board takes `/community`; the submissions move beneath it.** The
+  community page is now `/community/submissions`, with its form, its owner's
+  list and its edit page under it. Every address it had answers a permanent
+  redirect, the deep link's `?submission=` and `?user=` included. The proxy
+  answers them: a page under the root loading boundary cannot send a real
+  redirect status (ADR-0030 found the same of a `404`).
+- **What is open is in the address.** `?topic=<id>` opens a topic and
+  `?view=` one of the board's views; moving between them pushes history and
+  fetches no page. So a topic can be linked, Back works, and a link still
+  works before the page hydrates.
+- **The board polls; nothing is pushed.** Each list asks again every ten
+  seconds while its tab is visible, and each has one owner, so a second
+  reader of the same list reads the cache. A member's own message appears
+  when the server has stored it, never before.
+- **Anyone reads; a signed-in user with a username takes part.** Starting a
+  topic, posting, replying and voting need both. A reader who lacks either
+  is told which, where the editor would be.
+- **A moderator is a role on the board, not on the site.** An admin gives
+  and takes it by username; admins moderate without it. It reaches nothing
+  outside the board, and a manager (ADR-0025) can hold it too.
+- **A message with a link is held until a moderator approves it.** Its
+  author and the moderators see it, labelled as awaiting approval; nobody
+  else does, and it counts nowhere. A moderator's own message is not held.
+- **Removing a member hides, and deletes nothing.** The member can still
+  read. Their messages and topics leave the board; a message others
+  answered stays as a placeholder with no author and no words, so the
+  answers keep their place. An admin can let the member back, and
+  everything returns.
+- **A message is stored as sanitized HTML.** Paragraphs, bold, italic and
+  `https` links that open in a new tab with
+  `rel="noopener noreferrer nofollow"`; nothing else survives the write. A
+  mention is the text `@name`, made bold on the server when it names a
+  user.
+- **Threads are one level deep and hold at most 100 replies.** A reply is
+  answered by another reply in the same thread.
+- **The board's Announcements are the text announcements.** Every
+  announcement an admin sends is listed, read-only, without the opt-out
+  line a text carries. One is unread until its reader next opens the list.
+- **Report abuse files the site's existing abuse report**, by username.
+
+## Alternatives rejected
+
+- **Keep `/community` for the submissions and put the board elsewhere.** No
+  redirects to keep, and the menu's Community would have led away from the
+  thing the owner calls the community.
+- **Push new messages over the chat's realtime service.** Messages would
+  arrive at once. It keeps a paid third-party dependency, a second source of
+  truth beside the database, and a connection per reader, for a board whose
+  messages are read minutes apart. Ten seconds is not noticed on a board.
+- **Hold open-ended client state for what is open.** Simpler to write; no
+  topic could be linked, and Back would leave the board.
+- **Make moderators a site role, like managers.** One list of roles. A site
+  role is read by every admin gate; a board moderator would have needed an
+  exception in each.
+- **Delete a removed member's messages.** Nothing to hide and nothing to
+  restore; a mistaken removal could not be undone, and every thread they
+  answered in would lose its sense.
+- **Publish a link at once and take it down on a report.** No wait for the
+  author. A new board with open sign-up is where link spam goes first.
+- **Store what the editor emits and sanitize on read.** One less step at
+  write time, and every reader of the column forever trusted to sanitize.
+- **Give the board announcements of its own.** A second place to write the
+  same news, and a second thing to forget.
+
+## Consequences
+
+- The proxy now runs on `/community` and on each old submissions address.
+  Removing a redirect breaks links in approval emails already sent.
+- A reader sees a new message up to ten seconds late, and each open tab
+  costs a few small reads every ten seconds. The read routes are cheap by
+  design, and the limit on them is per address.
+- An announcement is public to every signed-in user the moment it is sent.
+  The admin's page says so above the form.
+- A held message waits for as long as no moderator looks. With no
+  moderators named, only admins can approve.
+- The counts a topic and a message show are stored on the row and adjusted
+  on each write that changes what the public sees; a write that misses one
+  leaves a wrong count until the next.
+- Trending ranks at most the 200 topics most active over the last seven
+  days, by their public messages and votes, and lists the others after
+  them, newest first. Both counts are read whole on each request for the
+  first page; a board far busier than this one needs a stored score.
+- Messages cannot carry images. The owner's brief asks for them, held like
+  links; they are not built, and how they are stored is not decided here.
+- The live chat is still in the codebase. Deleting it is its own change,
+  after the board is approved.

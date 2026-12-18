@@ -677,11 +677,14 @@ it appears on the User Submitted Content page, in that page's search and on
 its owner's public list. The owner's choice decides where an approved
 submission appears, never whether it is reachable.
 
-**community page** — `/community`, the public page headed "User Submitted
-Content" that the menu calls Community: its search, both **submission rows**
-and the full list of **listed submissions**. A submission opens over it, in
-the **submission modal**, and is never a page of its own.
-_Avoid_: USC page, feed, gallery.
+**community page** — `/community/submissions`, the public page headed "User
+Submitted Content": its search, both **submission rows** and the full list of
+**listed submissions**. A submission opens over it, in the **submission
+modal**, and is never a page of its own. It sits beneath the **message
+board**, which holds `/community` and which the menu calls Community; the
+board's topic panel links to it.
+_Avoid_: USC page, feed, gallery, community (the menu entry, which opens the
+message board).
 
 **submission modal** — how a **submission** is opened, wherever it is
 clicked: over the page the visitor is on, as a centred dialog on a wide
@@ -695,14 +698,15 @@ decision is made, stays a page. See
 [ADR-0030](docs/adr/0030-a-submission-opens-in-a-modal-not-a-page.md).
 _Avoid_: submission page, detail page, lightbox (an enlarged image).
 
-**submission deep link** — `/community?submission=<id>`: a submission's
-permalink, the **community page** with the **submission modal** open on
-it. It holds the id and nothing else, never the title or the owner's
+**submission deep link** — `/community/submissions?submission=<id>`: a
+submission's permalink, the **community page** with the **submission modal**
+open on it. It holds the id and nothing else, never the title or the owner's
 username, so no edit or rename breaks a shared link. It is what the share
 row copies, what the approval email links, the href of every opener for a
-click the browser keeps, and where the old `/community/<id>` address
-redirects. Closing the modal it opened removes the parameter from the
-address, so back and refresh do not reopen it.
+click the browser keeps, and where the two addresses a submission had before
+redirect: `/community/<id>` and `/community?submission=<id>`. Closing the
+modal it opened removes the parameter from the address, so back and refresh
+do not reopen it.
 
 **submission row** — one of the two fixed sets the **community page**
 leads with, **Most Recent** and **Trending**: at most twelve **listed
@@ -731,6 +735,62 @@ _Avoid_: play, hit, impression.
 **unlisted submission** — an approved **submission** its owner chose not to
 show: on no listing and in no search, but open to anyone who holds its link.
 _Avoid_: private (a stranger with the link can open it), hidden.
+
+**message board** — `/community`, the page the menu calls Community: the
+**topics** in one panel, the open topic's **messages** in the other, and the
+field for a new message under both. Anyone may read it. What is open is in
+the address, so a topic can be linked. See
+[ADR-0031](docs/adr/0031-the-community-is-a-message-board-that-polls.md).
+_Avoid_: forum, chat, community page (the submissions' listing).
+
+**member** — a signed-in user with a username, who may take part on the
+**message board**: start a **topic**, write a **message**, reply and vote.
+A reader without an account, or without a username, reads only.
+_Avoid_: chat user, participant (one who wrote in a given topic).
+
+**topic** — one titled conversation on the **message board**, started by a
+**member**: a title, an optional description, one category and up to five
+tags, over its **messages**. The topic list sorts by Trending (a week's
+public messages and votes), Most recent or Oldest.
+_Avoid_: channel, thread (a message's replies), post.
+
+**message** — what a **member** writes in a **topic**: text with bold,
+italic, links and mentions, with a thumbs up or down from each member at
+most. A message written under another is a **reply**.
+_Avoid_: post, comment, chat message.
+
+**reply** — a **message** that answers another, shown in that message's
+thread. Threads are one level deep: a reply is answered by another reply in
+the same thread, which holds at most 100.
+_Avoid_: comment, sub-thread.
+
+**held message** — a **message** that carries a link, from the moment it is
+written until a **board moderator** approves or removes it. Its author and
+the moderators see it, labelled "Awaiting approval"; to everyone else it
+does not exist, and it counts nowhere. A moderator's own message is never
+held.
+_Avoid_: pending (an async job state), awaiting approval as a noun (a
+**submission** state), flagged.
+
+**board moderator** — a **member** an admin has trusted to approve **held
+messages** and to remove members from the **message board**. The role is the
+board's own: it reaches nothing else on the site, and admins moderate
+without it.
+_Avoid_: approver, manager (both decide on **submissions**), mod.
+
+**removed member** — a **member** a **board moderator** took off the
+**message board**. They can still read; they cannot take part, and what they
+wrote is hidden from everyone else: a **message** others replied to stays as
+a placeholder with no author and no words. An admin can let them back, and
+everything returns.
+_Avoid_: banned (a suspended account, site-wide), kicked, blocked.
+
+**announcement** — a text message an admin sends to every opted-in
+subscriber, which the **message board** also lists, read-only and without
+the opt-out line. It is unread for a **member** until they next open the
+board's announcements.
+_Avoid_: SMS blast (the stored row's name in code), notification (the
+banner's text strip), news.
 
 ## Shipping vocabulary
 
