@@ -3,9 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { Megaphone, ShieldAlert } from 'lucide-react';
+import Link from 'next/link';
+
+import { ArrowUpRight, Images, Megaphone, ShieldAlert } from 'lucide-react';
 
 import type { BoardView } from '@/lib/board/board-paths';
+import { SUBMISSIONS_PATH } from '@/lib/community/community-paths';
 import { cn } from '@/lib/utils';
 
 import { BoardLink } from './use-board-location';
@@ -28,7 +31,8 @@ const BADGE_CLASS = 'bg-black px-2.25 py-px text-sm font-bold whitespace-nowrap 
 
 /**
  * The rows above the topics: the announcements with a count of the unread
- * ones, and, for a moderator, the messages awaiting approval.
+ * ones, for a moderator the messages awaiting approval, and the way on to
+ * the community page, where the submissions are.
  */
 export const BoardPanelLinks = ({ topicId, view, unread, held }: BoardPanelLinksProps) => (
   <>
@@ -58,5 +62,10 @@ export const BoardPanelLinks = ({ topicId, view, unread, held }: BoardPanelLinks
         <span className={BADGE_CLASS}>{held}</span>
       </BoardLink>
     )}
+    <Link href={SUBMISSIONS_PATH} className={cn(ROW_CLASS, 'bg-white')}>
+      <Images aria-hidden="true" className="size-5 shrink-0" />
+      <span className="flex-1">User submitted content</span>
+      <ArrowUpRight aria-hidden="true" className="size-5 shrink-0" />
+    </Link>
   </>
 );

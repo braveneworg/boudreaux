@@ -106,6 +106,15 @@ describe('BoardTopicsPanel', () => {
     expect(screen.queryByRole('link', { name: /Awaiting approval/ })).not.toBeInTheDocument();
   });
 
+  it('leads on to what the community has submitted, a page of its own', () => {
+    renderPanel();
+
+    expect(screen.getByRole('link', { name: 'User submitted content' })).toHaveAttribute(
+      'href',
+      '/community/submissions'
+    );
+  });
+
   it('lists the trending topics first, and the order the reader picks after', async () => {
     renderPanel();
 
