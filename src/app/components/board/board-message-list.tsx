@@ -94,7 +94,8 @@ const MessageRows = ({
  * newest message and loads
  * earlier ones as the reader scrolls up, holding the message they were on
  * in place. It says so when it is loading, empty, or could not be read; a
- * refresh that fails leaves the messages already shown in place.
+ * refresh that fails leaves the messages already shown in place, and a line
+ * under the list says new ones are not loading until one succeeds.
  */
 export const BoardMessageList = ({
   topicId,
@@ -148,14 +149,22 @@ export const BoardMessageList = ({
   };
 
   return (
-    // The browser's own scroll anchoring is off: the hook places the list itself.
-    <div
-      ref={viewportRef}
-      onScroll={onScroll}
-      className={cn('min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]', className)}
-    >
-      {header}
-      {body()}
-    </div>
+    <>
+      {/* The browser's own scroll anchoring is off: the hook places the list itself. */}
+      <div
+        ref={viewportRef}
+        onScroll={onScroll}
+        className={cn('min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]', className)}
+      >
+        {header}
+        {body()}
+      </div>
+      {isError && messages.length > 0 && (
+        // Outside the list that scrolls, so it shows wherever the reader is in it.
+        <p role="status" className="m-0 border-t border-black bg-amber-100 px-5 py-1.5 text-sm">
+          New messages are not loading right now. Trying again.
+        </p>
+      )}
+    </>
   );
 };

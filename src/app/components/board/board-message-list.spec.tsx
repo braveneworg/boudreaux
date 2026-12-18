@@ -154,12 +154,23 @@ describe('BoardMessageList', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the messages it has when a refresh fails', () => {
+  it('keeps the messages it has when a refresh fails, and says new ones are not loading', () => {
     answer({ ...pages([message(1)]), isError: true });
 
     renderList();
 
     expect(screen.getByText('Message 1')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'New messages are not loading right now. Trying again.'
+    );
+  });
+
+  it('says nothing about loading while its refreshes work', () => {
+    answer(pages([message(1)]));
+
+    renderList();
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
