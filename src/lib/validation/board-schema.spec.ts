@@ -5,10 +5,12 @@ import {
   boardDecisionInputSchema,
   boardMessagePageQuerySchema,
   boardMessageSearchQuerySchema,
+  boardTopicFormSchema,
   boardTopicListQuerySchema,
   boardVoteInputSchema,
   createBoardTopicInputSchema,
   postBoardMessageInputSchema,
+  splitBoardTags,
 } from './board-schema';
 
 const ID = 'a'.repeat(24);
@@ -141,6 +143,49 @@ describe('boardDecisionInputSchema', () => {
   it('refuses holding a message again', () => {
     expect(boardDecisionInputSchema.safeParse({ messageId: ID, status: 'HELD' }).success).toBe(
       false
+    );
+  });
+});
+
+describe('splitBoardTags', () => {
+  it('reads tags typed with commas, dropping the blanks', () => {
+    expect(splitBoardTags(' vinyl, #merch table ,, first-pressing ')).toEqual([
+      'vinyl',
+      '#merch table',
+      'first-pressing',
+    ]);
+  });
+
+  it('reads nothing typed as no tags', () => {
+    expect(splitBoardTags('   ')).toEqual([]);
+  });
+});
+
+describe('boardTopicFormSchema', () => {
+  const form = {
+    title: 'Flexi discs',
+    description: '',
+    category: 'RECORDS',
+    tags: 'flexi, 7-inch',
+  };
+
+  it('accepts the form as typed, its tags as one line of text', () => {
+    expect(boardTopicFormSchema.parse(form)).toEqual(form);
+  });
+
+  it('refuses a sixth tag on the tags field', () => {
+    const result = boardTopicFormSchema.safeParse({ ...form, tags: 'a, b, c, d, e, f' });
+
+    expect(result.error?.issues.map(({ path, message }) => [path[0], message])).toEqual([
+      ['tags', 'Add up to 5 tags.'],
+    ]);
+  });
+
+  it('keeps the title rule of the action it feeds', () => {
+    const result = boardTopicFormSchema.safeParse({ ...form, title: 'ab' });
+
+    expect(result.error?.issues[0]?.message).toBe(
+      'Give the topic a title of at least 3 characters.'
     );
   });
 });

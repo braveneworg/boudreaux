@@ -91,6 +91,24 @@ export const createBoardTopicInputSchema = z.object({
   }),
 });
 
+/** The tags a member typed on one line, separated by commas, as the list the action takes. */
+export const splitBoardTags = (raw: string): string[] =>
+  raw
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== '');
+
+/**
+ * The topic form as it is typed: the action's input, with the tags as one
+ * line of text. The same rules and the same messages, so the form refuses
+ * what the action would.
+ */
+export const boardTopicFormSchema = createBoardTopicInputSchema.extend({
+  tags: z.string().refine((raw) => splitBoardTags(raw).length <= BOARD_TAGS_MAX, {
+    message: `Add up to ${BOARD_TAGS_MAX} tags.`,
+  }),
+});
+
 /** A message to post. `parentId` names the message a reply is under. */
 export const postBoardMessageInputSchema = z.object({
   topicId: objectId,
@@ -122,6 +140,7 @@ export const boardModeratorInputSchema = z.object({
 export const boardMessageIdSchema = objectId;
 
 export type CreateBoardTopicInput = z.infer<typeof createBoardTopicInputSchema>;
+export type BoardTopicFormValues = z.infer<typeof boardTopicFormSchema>;
 export type PostBoardMessageInput = z.infer<typeof postBoardMessageInputSchema>;
 export type BoardVoteInput = z.infer<typeof boardVoteInputSchema>;
 export type BoardDecisionInput = z.infer<typeof boardDecisionInputSchema>;
