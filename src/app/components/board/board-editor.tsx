@@ -1,0 +1,181 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+'use client';
+
+import type { KeyboardEvent } from 'react';
+
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import { StarterKit } from '@tiptap/starter-kit';
+import { SendHorizontal } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { isHttpsUrl } from '@/lib/utils/is-https-url';
+
+import { BoardEditorToolbar } from './board-editor-toolbar';
+import { useBoardSend } from './use-board-send';
+
+import type { Editor } from '@tiptap/react';
+
+export interface BoardEditorProps {
+  /** `composer`: the bar under the board. `reply`: the smaller one inside a thread. */
+  variant: 'composer' | 'reply';
+  /** The field's name for assistive technology: "Message", "Reply to @ann". */
+  label: string;
+  /** What the empty field says. */
+  placeholder: string;
+  /** What the button that posts says: "Send", "Reply". */
+  sendLabel: string;
+  /** The usernames the mention button offers. */
+  mentionNames: string[];
+  /**
+   * Posts the body. Resolves to `null` once it is posted, which empties the
+   * field, or to the reason it was refused, which is shown under the field
+   * with what was written left in place.
+   */
+  onSend: (bodyHtml: string) => Promise<string | null>;
+}
+
+/**
+ * What a message can hold: paragraphs, line breaks, bold, italic and https
+ * links. Everything else StarterKit offers is off, so a paste carrying a
+ * list or a heading lands as plain paragraphs. The server sanitizes again
+ * and marks the mentions: this is a convenience, never the control.
+ */
+const EXTENSIONS = [
+  StarterKit.configure({
+    blockquote: false,
+    bulletList: false,
+    orderedList: false,
+    listItem: false,
+    listKeymap: false,
+    code: false,
+    codeBlock: false,
+    horizontalRule: false,
+    strike: false,
+    underline: false,
+    heading: false,
+    link: {
+      openOnClick: false,
+      autolink: true,
+      defaultProtocol: 'https',
+      isAllowedUri: (url) => isHttpsUrl(url),
+    },
+  }),
+];
+
+const selectIsEmpty = ({ editor }: { editor: Editor | null }): boolean => editor?.isEmpty ?? true;
+
+/** How each size of the editor is set. */
+const COMPOSER = {
+  wrap: 'flex flex-wrap items-stretch gap-x-4.5 gap-y-2',
+  box: 'shadow-zine-md flex-[1_1_26rem]',
+  row: '',
+  field: 'max-h-40 overflow-y-auto px-3 pt-2.25 pb-2.5 text-base leading-[1.4]',
+  placeholder: 'top-2.25 left-3 text-base',
+  send: 'font-fake-four-cutout h-14 gap-2 self-center border-2 border-black bg-(--card-accent) px-6 pt-1 text-3xl text-zinc-950 shadow-[4px_4px_0_0_#000] -rotate-2 hover:bg-(--card-accent-soft) active:translate-x-1 active:translate-y-1 active:shadow-none',
+} as const;
+
+const REPLY = {
+  wrap: '',
+  box: '',
+  row: 'flex items-end gap-2.5 py-1.5 pr-1.5 pl-3',
+  field: 'max-h-32 overflow-y-auto py-1.5 text-[15px] leading-[1.4]',
+  placeholder: 'top-1.5 left-0 text-[15px]',
+  send: 'h-8.5 self-end border-2 border-black bg-black px-4 text-sm font-semibold text-zinc-50 hover:bg-zinc-800 hover:text-zinc-50',
+} as const;
+
+/**
+ * The board's rich-text editor: the composer under the board and the reply
+ * field inside a thread are the same editor at two sizes. Enter starts a
+ * new paragraph; Command+Enter or Control+Enter sends, as the button does.
+ */
+export const BoardEditor = ({
+  variant,
+  label,
+  placeholder,
+  sendLabel,
+  mentionNames,
+  onSend,
+}: BoardEditorProps) => {
+  const isComposer = variant === 'composer';
+  const style = isComposer ? COMPOSER : REPLY;
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: EXTENSIONS,
+    editorProps: {
+      attributes: {
+        'aria-label': label,
+        role: 'textbox',
+        'aria-multiline': 'true',
+        class: cn(
+          'text-zinc-950 focus:outline-none [&_a]:underline [&_a]:underline-offset-4 [&_p+p]:mt-2',
+          style.field
+        ),
+      },
+    },
+  });
+  const isEmpty = useEditorState({ editor, selector: selectIsEmpty }) ?? true;
+  const { sending, refusal, send } = useBoardSend(editor, onSend);
+
+  // Caught on the way down: the editor's own keymap would turn it into a line break.
+  const sendOnModEnter = (event: KeyboardEvent): void => {
+    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    void send();
+  };
+
+  const sendButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      disabled={isEmpty || sending}
+      aria-busy={sending}
+      className={style.send}
+      onClick={() => void send()}
+    >
+      {isComposer && <SendHorizontal aria-hidden="true" className="size-4.5" />}
+      {sendLabel}
+    </Button>
+  );
+
+  return (
+    <div className={style.wrap}>
+      <div
+        className={cn(
+          'min-w-0 border-2 border-black bg-zinc-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-black',
+          style.box
+        )}
+      >
+        {editor ? (
+          <BoardEditorToolbar editor={editor} variant={variant} mentionNames={mentionNames} />
+        ) : (
+          <div aria-hidden="true" className="h-9 border-b border-black" />
+        )}
+        <div className={style.row}>
+          <div className="relative min-w-0 flex-1" onKeyDownCapture={sendOnModEnter}>
+            {isEmpty && (
+              <span
+                aria-hidden="true"
+                className={cn('pointer-events-none absolute text-zinc-600', style.placeholder)}
+              >
+                {placeholder}
+              </span>
+            )}
+            <EditorContent editor={editor} />
+          </div>
+          {!isComposer && sendButton}
+        </div>
+      </div>
+      {isComposer && sendButton}
+      {refusal !== null && (
+        <p role="alert" className="mt-1.5 basis-full text-sm font-semibold text-zinc-950">
+          {refusal}
+        </p>
+      )}
+    </div>
+  );
+};
