@@ -24,7 +24,7 @@ interface MatchActiveBanParams {
 
 /**
  * Data-access layer for {@link BannedIdentity}. Powers ban-evasion
- * enforcement at signup/login and the disabled-user chat UX gate.
+ * enforcement at signup/login.
  * A ban record is "active" when `unbannedAt` is null or missing.
  */
 export class BannedIdentityRepository {
@@ -49,8 +49,7 @@ export class BannedIdentityRepository {
    * hash matches the request. Returns `null` when none match.
    *
    * The OR-list is built dynamically so callers only check the signals
-   * they actually have (e.g., signup has no userId yet; chat send has
-   * all three).
+   * they actually have (e.g., signup has no userId yet).
    */
   static async findActiveMatch({ userId, email, fingerprintHash }: MatchActiveBanParams) {
     const or: Array<Record<string, unknown>> = [];

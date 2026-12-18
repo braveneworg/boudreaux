@@ -8,14 +8,14 @@ describe('buildAbuseReportEmailText', () => {
   const data = {
     recipientUsername: 'admin1',
     reportedUsername: 'troll',
-    moderationUrl: 'https://example.com/admin/chat',
+    moderationUrl: 'https://example.com/admin/community/reported-members',
   };
 
   it('renders a plain-text alert with the reported username', () => {
     const text = buildAbuseReportEmailText(data);
     expect(text).toContain('Hi admin1');
     expect(text).toContain('@troll');
-    expect(text).toContain('https://example.com/admin/chat');
+    expect(text).toContain('https://example.com/admin/community/reported-members');
   });
 
   it('explicitly states reporter identity is withheld', () => {

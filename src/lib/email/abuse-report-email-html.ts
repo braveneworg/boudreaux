@@ -7,7 +7,7 @@ export interface AbuseReportEmailData {
   recipientUsername: string;
   /** Username of the user the report was filed against. */
   reportedUsername: string;
-  /** Deep-link to the admin chat moderation view (or sign-in CTA). */
+  /** Where the admin reviews the report: the reported members page, through sign-in. */
   moderationUrl: string;
 }
 

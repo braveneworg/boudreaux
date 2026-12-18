@@ -67,7 +67,6 @@ describe('GET /api/admin/reported-users', () => {
           email: 'spam@example.com',
           reportCount: 3,
           latestReportedAt: new Date('2026-05-10T12:00:00.000Z'),
-          chatDisabled: false,
           removedFromBoard: true,
         },
       ],

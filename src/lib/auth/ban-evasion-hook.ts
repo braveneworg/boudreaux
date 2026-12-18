@@ -15,17 +15,17 @@ export interface BanEvasionCheckParams {
 }
 
 /**
- * Ban-evasion gate (010-chat-abuse-reporting). Returns `false` when the email
+ * Ban-evasion gate. Returns `false` when the email
  * or userId matches an active {@link BannedIdentity}, which aborts session
  * creation in the better-auth `databaseHooks.session.create.before` hook.
  * Returning `false` is the documented clean-rejection idiom — `throw` is
  * reserved for unexpected errors only.
  *
- * Fingerprint-based blocking happens at the request layer (`/api/chat/me`, chat
- * send) where headers are available — this gate only sees email + userId.
+ * This gate sees only the email and the userId: a ban's fingerprint is not
+ * checked here, and nothing else checks it.
  *
  * Fails open on transient DB errors so a temporary outage does not lock everyone
- * out; the chat-time check still gates abuse.
+ * out.
  */
 export const assertNotBanEvading = async ({
   email,
@@ -43,7 +43,7 @@ export const assertNotBanEvading = async ({
     });
     return false;
   } catch (error) {
-    // Fail open on transient DB errors; the chat-time check still gates abuse.
+    // Fail open on transient DB errors: an outage must not lock everyone out.
     loggers.auth.error('Ban check failed; allowing sign-in', error);
   }
 };

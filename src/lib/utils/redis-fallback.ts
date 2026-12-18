@@ -12,7 +12,7 @@ const logger = loggers.redis;
 /**
  * After an Upstash failure, skip Upstash for this long and answer from the
  * in-memory limiter directly. The SDK's retry/timeout chain costs several
- * seconds per call during an outage; paying it on every chat send would
+ * seconds per call during an outage; paying it on every request would
  * make the fallback feel like the outage it is meant to hide.
  */
 export const REDIS_FALLBACK_COOLDOWN_MS = 30_000;

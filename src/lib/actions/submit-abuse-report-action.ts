@@ -70,7 +70,7 @@ export const submitAbuseReportAction = async (
   if (!result.ok) {
     if (result.code === 'rate_limited') {
       logger.warn('Abuse report rate-limited', {
-        module: 'CHAT',
+        module: 'ABUSE_REPORTS',
         operation: 'submitAbuseReport',
         tier: result.tier,
       });
@@ -92,7 +92,7 @@ export const submitAbuseReportAction = async (
     await dispatchAbuseReportNotifications({ reportedUsername: parsed.data.reportedUsername });
   } catch (error) {
     logger.error('Failed to dispatch abuse-report notifications', {
-      module: 'CHAT',
+      module: 'ABUSE_REPORTS',
       operation: 'dispatchAbuseReportNotifications',
       error: error instanceof Error ? error.message : 'unknown',
     });

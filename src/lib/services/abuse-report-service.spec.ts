@@ -132,7 +132,6 @@ describe('AbuseReportService.listReportedUsers', () => {
     email: `${userId}@example.com`,
     reportCount: 1,
     latestReportedAt: new Date('2026-01-01'),
-    chatDisabled: false,
     removedFromBoard: false,
   });
 

@@ -26,7 +26,7 @@ const upstashOk = { success: true, remaining: 7, reset: 1_700_000_000_000 };
 
 const call = (overrides: Partial<Parameters<typeof limitWithFallback>[0]> = {}) =>
   limitWithFallback({
-    name: 'chat',
+    name: 'board',
     getLimiter: getLimiterMock,
     key: 'user-1',
     limit: 10,
@@ -111,7 +111,7 @@ describe('limitWithFallback', () => {
   it('keeps fallback counters independent per name', async () => {
     limitMock.mockRejectedValue(new Error('down'));
 
-    await call({ limit: 1, name: 'chat' });
+    await call({ limit: 1, name: 'board' });
     const other = await call({ limit: 1, name: 'abuse-report:pair' });
 
     expect(other.success).toBe(true);
@@ -130,7 +130,7 @@ describe('limitWithFallback', () => {
   it('warns separately for each name', async () => {
     limitMock.mockRejectedValue(new Error('down'));
 
-    await call({ name: 'chat' });
+    await call({ name: 'board' });
     await call({ name: 'abuse-report:global' });
 
     expect(warnMock).toHaveBeenCalledTimes(2);
