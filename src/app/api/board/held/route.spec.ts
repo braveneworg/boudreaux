@@ -24,7 +24,7 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
 vi.mock('@/auth', () => ({ auth: vi.fn() }));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: {
-    chat: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+    board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
     http: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
     auth: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
   },

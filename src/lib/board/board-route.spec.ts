@@ -24,7 +24,7 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
 vi.mock('@/auth', () => ({ auth: vi.fn() }));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: {
-    chat: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+    board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
     http: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
     auth: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
   },
@@ -47,7 +47,7 @@ beforeEach(() => {
   check.mockReset();
   vi.mocked(searchLimiter.check).mockReset();
   vi.mocked(logSecurityEvent).mockClear();
-  vi.mocked(loggers.chat.error).mockClear();
+  vi.mocked(loggers.board.error).mockClear();
 });
 
 describe('boardJson', () => {
@@ -120,7 +120,7 @@ describe('boardReadRoute', () => {
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({ error: 'Internal server error' });
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
-    expect(vi.mocked(loggers.chat.error).mock.calls).toEqual([['Topics read error', failure]]);
+    expect(vi.mocked(loggers.board.error).mock.calls).toEqual([['Topics read error', failure]]);
   });
 });
 
@@ -174,7 +174,7 @@ describe('boardMemberRoute', () => {
 
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({ error: 'Internal server error' });
-    expect(vi.mocked(loggers.chat.error).mock.calls).toEqual([
+    expect(vi.mocked(loggers.board.error).mock.calls).toEqual([
       ['Held messages read error', failure],
     ]);
   });

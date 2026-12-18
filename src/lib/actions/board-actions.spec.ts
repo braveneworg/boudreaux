@@ -24,7 +24,7 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
   BOARD_ACTION_LIMIT: 60,
 }));
 vi.mock('@/lib/utils/logger', () => ({
-  loggers: { chat: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
+  loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
 vi.mock('@/lib/services/board-viewer-service', () => ({
   BoardViewerService: { resolve: vi.fn() },

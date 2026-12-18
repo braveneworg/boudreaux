@@ -62,7 +62,7 @@ const answerFailure = (what: string, error: unknown): NextResponse => {
     return boardJson({ error: 'Forbidden' }, 403);
   }
 
-  loggers.chat.error(`${what} read error`, error);
+  loggers.board.error(`${what} read error`, error);
 
   return boardJson({ error: 'Internal server error' }, 500);
 };

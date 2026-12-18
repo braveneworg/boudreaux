@@ -26,7 +26,7 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/utils/logger', () => ({
-  loggers: { chat: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
+  loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
 vi.mock('@/lib/services/board-viewer-service', () => ({
   BoardViewerService: { resolve: vi.fn() },

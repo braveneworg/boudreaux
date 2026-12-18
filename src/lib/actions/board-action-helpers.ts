@@ -21,7 +21,7 @@ import type { z } from 'zod';
  * async functions.
  */
 
-const logger = loggers.chat;
+const logger = loggers.board;
 
 /** The admin screen that lists the board's moderators and removed members. */
 export const BOARD_MODERATORS_PATH = '/admin/community/moderators';
