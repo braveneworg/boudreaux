@@ -36,7 +36,6 @@ const GUEST_STATE = {
   viewer: null,
   unreadAnnouncements: 0,
   heldMessages: 0,
-  canAttachImages: false,
 };
 const TOPICS = { rows: [{ id: FIRST }, { id: NAMED }], nextSkip: null };
 const TOPIC = { id: FIRST, title: 'First record' };

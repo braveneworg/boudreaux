@@ -66,6 +66,5 @@ export const boardViewerStateFixture = (
   viewer: boardViewerFixture(),
   unreadAnnouncements: 0,
   heldMessages: 0,
-  canAttachImages: false,
   ...overrides,
 });

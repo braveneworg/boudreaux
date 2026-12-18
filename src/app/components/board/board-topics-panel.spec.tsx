@@ -29,7 +29,6 @@ const state = (overrides: Partial<BoardViewerState> = {}): BoardViewerState => (
   },
   unreadAnnouncements: 0,
   heldMessages: 0,
-  canAttachImages: false,
   ...overrides,
 });
 

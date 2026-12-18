@@ -40,8 +40,6 @@ export interface BoardViewerState {
   unreadAnnouncements: number;
   /** Messages awaiting approval; 0 for anyone but a moderator. */
   heldMessages: number;
-  /** Whether images can be attached at all (the upload pipeline is configured). */
-  canAttachImages: boolean;
 }
 
 // =============================================================================

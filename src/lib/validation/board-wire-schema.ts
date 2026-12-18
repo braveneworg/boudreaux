@@ -111,5 +111,4 @@ export const boardViewerStateSchema = z.object({
     .nullable(),
   unreadAnnouncements: z.number(),
   heldMessages: z.number(),
-  canAttachImages: z.boolean(),
 }) satisfies z.ZodType<BoardViewerState>;

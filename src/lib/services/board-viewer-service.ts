@@ -6,7 +6,6 @@ import 'server-only';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
-import { attachmentsAvailable } from '@/lib/services/submission-attachment-service';
 import type { BoardMemberRecord, BoardViewer, BoardViewerState } from '@/lib/types/domain/board';
 import { isAdminRole } from '@/lib/utils/roles';
 
@@ -55,9 +54,8 @@ export class BoardViewerService {
    * announcements; only a moderator is told how many messages are held.
    */
   static async state(user: BoardSessionUser | null): Promise<BoardViewerState> {
-    const canAttachImages = attachmentsAvailable();
     if (user === null) {
-      return { viewer: null, unreadAnnouncements: 0, heldMessages: 0, canAttachImages };
+      return { viewer: null, unreadAnnouncements: 0, heldMessages: 0 };
     }
 
     const member = await BoardMemberRepository.findByUserId(user.id);
@@ -67,6 +65,6 @@ export class BoardViewerService {
       viewer.isModerator ? BoardModerationRepository.countHeld() : 0,
     ]);
 
-    return { viewer, unreadAnnouncements, heldMessages, canAttachImages };
+    return { viewer, unreadAnnouncements, heldMessages };
   }
 }

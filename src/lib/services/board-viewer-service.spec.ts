@@ -4,7 +4,6 @@
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
-import { attachmentsAvailable } from '@/lib/services/submission-attachment-service';
 import type { BoardMemberRecord, BoardViewer } from '@/lib/types/domain/board';
 
 import {
@@ -24,9 +23,6 @@ vi.mock('@/lib/repositories/board-moderation-repository', () => ({
 }));
 vi.mock('@/lib/repositories/sms-blast-repository', () => ({
   SmsBlastRepository: { countSince: vi.fn() },
-}));
-vi.mock('@/lib/services/submission-attachment-service', () => ({
-  attachmentsAvailable: vi.fn(),
 }));
 
 const USER_ID = 'a'.repeat(24);
@@ -106,14 +102,11 @@ describe('BoardViewerService.resolve', () => {
 });
 
 describe('BoardViewerService.state', () => {
-  it('tells a guest nothing but whether images can be attached', async () => {
-    vi.mocked(attachmentsAvailable).mockReturnValueOnce(true);
-
+  it('tells a guest nothing, and counts nothing for them', async () => {
     await expect(BoardViewerService.state(null)).resolves.toEqual({
       viewer: null,
       unreadAnnouncements: 0,
       heldMessages: 0,
-      canAttachImages: true,
     });
     expect(SmsBlastRepository.countSince).not.toHaveBeenCalled();
     expect(BoardModerationRepository.countHeld).not.toHaveBeenCalled();
@@ -124,13 +117,11 @@ describe('BoardViewerService.state', () => {
       member({ announcementsReadAt: READ_AT })
     );
     vi.mocked(SmsBlastRepository.countSince).mockResolvedValueOnce(2);
-    vi.mocked(attachmentsAvailable).mockReturnValueOnce(false);
 
     await expect(BoardViewerService.state(user)).resolves.toEqual({
       viewer: viewer(),
       unreadAnnouncements: 2,
       heldMessages: 0,
-      canAttachImages: false,
     });
     expect(vi.mocked(SmsBlastRepository.countSince).mock.calls).toEqual([[READ_AT]]);
     expect(BoardModerationRepository.countHeld).not.toHaveBeenCalled();
@@ -139,7 +130,6 @@ describe('BoardViewerService.state', () => {
   it('counts every announcement for a member who never opened them', async () => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(null);
     vi.mocked(SmsBlastRepository.countSince).mockResolvedValueOnce(5);
-    vi.mocked(attachmentsAvailable).mockReturnValueOnce(false);
 
     await BoardViewerService.state(user);
 
@@ -152,7 +142,6 @@ describe('BoardViewerService.state', () => {
     );
     vi.mocked(SmsBlastRepository.countSince).mockResolvedValueOnce(0);
     vi.mocked(BoardModerationRepository.countHeld).mockResolvedValueOnce(3);
-    vi.mocked(attachmentsAvailable).mockReturnValueOnce(false);
 
     await expect(BoardViewerService.state(user)).resolves.toMatchObject({ heldMessages: 3 });
   });
