@@ -1,0 +1,134 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import 'server-only';
+
+import sanitizeHtml from 'sanitize-html';
+
+import { isHttpsUrl } from '@/lib/utils/is-https-url';
+import { submissionText } from '@/lib/utils/sanitize-submission-html';
+
+/**
+ * The allowlist for a message board body (ADR-0031). The stored HTML is
+ * always the output of {@link sanitizeBoardBody}: the editor's toolbar is a
+ * convenience, never the control. A body holds paragraphs, line breaks, bold,
+ * italic, https links and mentions, and nothing else.
+ */
+
+/**
+ * A tag name on no allowlist. A link that may not stay a link is renamed to
+ * it, and the `discard` mode then drops the tag and keeps its text.
+ */
+const UNWRAPPED = 'board-unwrapped';
+
+/**
+ * A link survives only with an absolute https href, and then with exactly
+ * three attributes: its href and the hardening pair, set here and never taken
+ * from the input. Any other link is unwrapped to its text.
+ */
+const transformAnchor: sanitizeHtml.Transformer = (_tagName, { href = '' }) => {
+  const kept = isHttpsUrl(href);
+  const attribs: sanitizeHtml.Attributes = kept
+    ? { href: href.trim(), rel: 'noopener noreferrer nofollow', target: '_blank' }
+    : {};
+
+  return { tagName: kept ? 'a' : UNWRAPPED, attribs };
+};
+
+/**
+ * An `@username` in text. The name has a username's own shape; the character
+ * before it is the start of the text or anything but a word character, `@`
+ * or `-`, so an email address is never read as a mention.
+ */
+const MENTION = /(^|[^\w@-])@([A-Za-z0-9_-]{2,100})/g;
+
+/** The hyphens and underscores a sentence may leave after a name. */
+const TRAILING_JOINERS = /[-_]+$/;
+
+/** The longest known username `typed` starts with: itself, or itself without its trailing joiners. */
+const knownNameIn = (typed: string, known: ReadonlySet<string>): string | null => {
+  const trimmed = typed.replace(TRAILING_JOINERS, '');
+
+  return [typed, trimmed].find((name) => known.has(name.toLowerCase())) ?? null;
+};
+
+/** Escaped text with each mention of a known username set in bold. */
+const markMentions = (text: string, known: ReadonlySet<string>): string =>
+  text.replace(MENTION, (whole, before: string, typed: string) => {
+    const name = knownNameIn(typed, known);
+    if (name === null) {
+      return whole;
+    }
+
+    const rest = typed.slice(name.length);
+
+    return `${before}<strong data-mention="${name.toLowerCase()}">@${name}</strong>${rest}`;
+  });
+
+const optionsFor = (known: ReadonlySet<string>): sanitizeHtml.IOptions => ({
+  allowedTags: ['p', 'br', 'strong', 'em', 'a'],
+  allowedAttributes: { a: ['href', 'rel', 'target'] },
+  allowedSchemes: ['https'],
+  allowProtocolRelative: false,
+  disallowedTagsMode: 'discard',
+  // The editor writes <strong>/<em>; pasted HTML may carry the presentational pair.
+  transformTags: { b: 'strong', i: 'em', a: transformAnchor },
+  // Text arrives escaped and what is returned is written as is, so the marks
+  // added here are the only attributes a <strong> can carry.
+  textFilter: (text, tagName) => (tagName === 'a' ? text : markMentions(text, known)),
+});
+
+/** A paragraph with nothing in it but whitespace or line breaks. */
+const EMPTY_PARAGRAPH = String.raw`<p>(?:\s|<br />)*</p>`;
+const LEADING_EMPTY = new RegExp(`^(?:\\s*${EMPTY_PARAGRAPH})+`);
+const TRAILING_EMPTY = new RegExp(`(?:${EMPTY_PARAGRAPH}\\s*)+$`);
+
+/**
+ * Sanitizes a message body and sets each mention of a known username in
+ * bold. Every link that stays is an absolute https link carrying
+ * `rel="noopener noreferrer nofollow"` and `target="_blank"`. Anything else
+ * is removed and its text kept; a script goes with its contents.
+ *
+ * @param html - Untrusted HTML from the message editor.
+ * @param knownUsernames - The usernames that exist, in lower case, among
+ * {@link boardMentionCandidates}.
+ * @returns The HTML to store.
+ */
+export const sanitizeBoardBody = (html: string, knownUsernames: ReadonlySet<string>): string =>
+  sanitizeHtml(html, optionsFor(knownUsernames))
+    .trim()
+    .replace(LEADING_EMPTY, '')
+    .replace(TRAILING_EMPTY, '')
+    .trim();
+
+/**
+ * Message HTML as the text a reader sees, on one line: markup removed and
+ * entities decoded. It is what the search reads and what the length limit
+ * counts.
+ */
+export const boardBodyText = (html: string): string => submissionText(html);
+
+/**
+ * Every username a body may be mentioning, in lower case and once each, in
+ * the order typed. A name that ends in hyphens or underscores is offered
+ * without them too, since a sentence may have put them there.
+ */
+export const boardMentionCandidates = (html: string): string[] => {
+  const typed = [...boardBodyText(html).matchAll(MENTION)].map(([, , name = '']) =>
+    name.toLowerCase()
+  );
+
+  return [...new Set(typed.flatMap((name) => [name, name.replace(TRAILING_JOINERS, '')]))].filter(
+    (name) => name.length >= 2
+  );
+};
+
+/** An address typed as text: a scheme, or the `www.` people write in its place. */
+const TYPED_ADDRESS = /(?:\bhttps?:\/\/|\bwww\.)\S/i;
+
+/**
+ * Whether a sanitized body holds a link: one the sanitizer kept, or an
+ * address typed as text. Either holds the message for a moderator.
+ */
+export const boardBodyHasLink = (bodyHtml: string): boolean =>
+  bodyHtml.includes('<a href="') || TYPED_ADDRESS.test(boardBodyText(bodyHtml));
