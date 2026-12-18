@@ -15,3 +15,14 @@ export const getSmsOptOutLine = (): string =>
  */
 export const buildSmsBlastMessage = (message: string): string =>
   `${message}\n\n${getSmsOptOutLine()}`;
+
+/** The opt-out line as the last thing in a sent message, whatever the site's address was then. */
+const TRAILING_OPT_OUT = /\n\nOpt out: \S+\/profile$/;
+
+/**
+ * What an admin wrote, from a message as it was sent: the reverse of
+ * {@link buildSmsBlastMessage}. The message board shows an announcement
+ * without the line, which is an SMS matter. The address is matched by shape,
+ * because a stored message keeps the address the site had when it was sent.
+ */
+export const stripSmsOptOutLine = (sent: string): string => sent.replace(TRAILING_OPT_OUT, '');

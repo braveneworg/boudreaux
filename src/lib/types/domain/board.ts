@@ -254,7 +254,14 @@ export interface BoardMessageView {
   id: string;
   topicId: string;
   parentId: string | null;
-  author: BoardAuthor;
+  /** `null` on a hidden message. */
+  author: BoardAuthor | null;
+  /**
+   * The message is hidden because its author was removed from the board. It
+   * is sent only when other members' replies sit under it, as a placeholder
+   * with no author and no words.
+   */
+  hidden: boolean;
   bodyHtml: string;
   status: BoardMessageStatus;
   hasLink: boolean;

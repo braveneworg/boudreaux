@@ -1,0 +1,72 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import 'server-only';
+
+import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
+import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
+import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
+import { attachmentsAvailable } from '@/lib/services/submission-attachment-service';
+import type { BoardMemberRecord, BoardViewer, BoardViewerState } from '@/lib/types/domain/board';
+import { isAdminRole } from '@/lib/utils/roles';
+
+/** What the board reads of a session's user. */
+export interface BoardSessionUser {
+  id: string;
+  username?: string | null;
+  role?: string | null;
+}
+
+/**
+ * A user as the board sees them, from their account and their member row. An
+ * admin moderates by their site role; anyone else by the moderator role on
+ * their row. A manager approves submissions and moderates nothing here. A
+ * removed member moderates nothing, whatever their row says.
+ */
+const viewerFrom = (
+  { id, username, role }: BoardSessionUser,
+  member: BoardMemberRecord | null
+): BoardViewer => {
+  const isAdmin = isAdminRole(role);
+  const isRemoved = member !== null && member.removedAt !== null;
+
+  return {
+    id,
+    username: username ?? null,
+    isAdmin,
+    isModerator: !isRemoved && (isAdmin || member?.role === 'MODERATOR'),
+    isRemoved,
+  };
+};
+
+/**
+ * Who is looking at the board (ADR-0031), and the counts their page shows.
+ * The member row is read on every request, so a role or a removal holds from
+ * the member's next request without their signing out.
+ */
+export class BoardViewerService {
+  /** The signed-in user as the board sees them. */
+  static async resolve(user: BoardSessionUser): Promise<BoardViewer> {
+    return viewerFrom(user, await BoardMemberRepository.findByUserId(user.id));
+  }
+
+  /**
+   * What the page is told about its viewer. A guest has no unread
+   * announcements; only a moderator is told how many messages are held.
+   */
+  static async state(user: BoardSessionUser | null): Promise<BoardViewerState> {
+    const canAttachImages = attachmentsAvailable();
+    if (user === null) {
+      return { viewer: null, unreadAnnouncements: 0, heldMessages: 0, canAttachImages };
+    }
+
+    const member = await BoardMemberRepository.findByUserId(user.id);
+    const viewer = viewerFrom(user, member);
+    const [unreadAnnouncements, heldMessages] = await Promise.all([
+      SmsBlastRepository.countSince(member?.announcementsReadAt ?? null),
+      viewer.isModerator ? BoardModerationRepository.countHeld() : 0,
+    ]);
+
+    return { viewer, unreadAnnouncements, heldMessages, canAttachImages };
+  }
+}

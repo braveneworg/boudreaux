@@ -122,6 +122,9 @@ export const BOARD_SEARCH_LIMIT = 30;
 /** The most announcements the board lists. */
 export const BOARD_ANNOUNCEMENT_LIMIT = 30;
 
+/** How many held messages the moderators' queue shows at once, the longest wait first. */
+export const BOARD_HELD_LIMIT = 50;
+
 /** The avatars a topic's header stacks before it counts the rest. */
 export const BOARD_PARTICIPANT_AVATARS = 5;
 
