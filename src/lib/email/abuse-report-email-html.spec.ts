@@ -27,6 +27,13 @@ describe('buildAbuseReportEmailHtml', () => {
     expect(html).toContain('Log in to moderate');
   });
 
+  // The page it links to lists reported members; it shows none of their messages.
+  it('says what the linked page is for: deciding whether they stay on the board', () => {
+    expect(buildAbuseReportEmailHtml(data)).toContain(
+      'Open the reported members list to decide whether they stay on the message board'
+    );
+  });
+
   it('escapes HTML in the reported username', () => {
     const html = buildAbuseReportEmailHtml({
       ...data,

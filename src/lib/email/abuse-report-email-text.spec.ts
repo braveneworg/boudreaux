@@ -22,4 +22,11 @@ describe('buildAbuseReportEmailText', () => {
     const text = buildAbuseReportEmailText(data).toLowerCase();
     expect(text).toContain('intentionally withheld');
   });
+
+  // The page it links to lists reported members; it shows none of their messages.
+  it('says what the linked page is for: deciding whether they stay on the board', () => {
+    expect(buildAbuseReportEmailText(data)).toContain(
+      'Open the reported members list to decide whether they stay on the message board'
+    );
+  });
 });
