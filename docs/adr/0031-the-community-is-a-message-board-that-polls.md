@@ -1,7 +1,7 @@
 # ADR-0031: The community is a message board that polls
 
-- **Status**: Proposed (the build awaits the owner's approval; the address
-  and the announcements were the owner's choices on 2026-12-17)
+- **Status**: Accepted (the owner approved the build on 2026-12-18; the
+  address and the announcements were the owner's choices on 2026-12-17)
 - **Date**: 2026-12-18
 
 ## Context
