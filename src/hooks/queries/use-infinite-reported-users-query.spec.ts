@@ -4,10 +4,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { renderHook } from '@testing-library/react';
 
-import {
-  REPORTED_USERS_PAGE_SIZE,
-  useInfiniteReportedUsersQuery,
-} from './use-infinite-reported-users-query';
+import { REPORTED_USERS_PAGE_SIZE } from '@/lib/validation/abuse-report-schema';
+
+import { useInfiniteReportedUsersQuery } from './use-infinite-reported-users-query';
 
 const useInfiniteQueryMock = vi.hoisted(() => vi.fn());
 

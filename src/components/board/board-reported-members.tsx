@@ -8,7 +8,6 @@ import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import type { ReportedUserDto } from '@/app/api/admin/reported-users/route';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useInfiniteReportedUsersQuery } from '@/hooks/queries/use-infinite-reported-users-query';
@@ -20,6 +19,7 @@ import {
   restoreBoardMemberAction,
 } from '@/lib/actions/board-moderation-actions';
 import { queryKeys } from '@/lib/query-keys';
+import type { ReportedUserDto } from '@/lib/validation/abuse-report-schema';
 
 import { BoardTime } from './board-time';
 

@@ -6,36 +6,15 @@ import 'server-only';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { z } from 'zod';
-
 import { withAdmin } from '@/lib/decorators/with-auth';
 import { AbuseReportService } from '@/lib/services/abuse-report-service';
-import type { PaginatedResponse } from '@/lib/types/pagination';
 import { loggers } from '@/lib/utils/logger';
+import {
+  reportedUsersQuerySchema,
+  type ReportedUsersResponse,
+} from '@/lib/validation/abuse-report-schema';
 
 export const dynamic = 'force-dynamic';
-
-const DEFAULT_TAKE = 24;
-const MAX_TAKE = 100;
-const MAX_SEARCH_LENGTH = 100;
-
-const querySchema = z.object({
-  search: z.string().trim().max(MAX_SEARCH_LENGTH).optional(),
-  skip: z.coerce.number().int().min(0).default(0),
-  take: z.coerce.number().int().min(1).max(MAX_TAKE).default(DEFAULT_TAKE),
-});
-
-/** A reported user as an admin sees them. Who reported them is never in it. */
-export interface ReportedUserDto {
-  userId: string;
-  username: string | null;
-  email: string;
-  reportCount: number;
-  latestReportedAt: string;
-  removedFromBoard: boolean;
-}
-
-export type ReportedUsersResponse = PaginatedResponse<ReportedUserDto>;
 
 /**
  * GET /api/admin/reported-users
@@ -48,7 +27,9 @@ export type ReportedUsersResponse = PaginatedResponse<ReportedUserDto>;
  * `take` (default 24, at most 100). Anything else is refused with 400.
  */
 export const GET = withAdmin(async (request: NextRequest): Promise<NextResponse> => {
-  const query = querySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
+  const query = reportedUsersQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams)
+  );
   if (!query.success) {
     return NextResponse.json({ error: 'That list cannot be asked for.' }, { status: 400 });
   }

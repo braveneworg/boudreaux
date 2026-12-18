@@ -5,13 +5,13 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
-import type { ReportedUserDto } from '@/app/api/admin/reported-users/route';
 import { useInfiniteReportedUsersQuery } from '@/hooks/queries/use-infinite-reported-users-query';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
 import {
   kickBoardMemberAction,
   restoreBoardMemberAction,
 } from '@/lib/actions/board-moderation-actions';
+import type { ReportedUserDto } from '@/lib/validation/abuse-report-schema';
 
 import { BoardReportedMembers } from './board-reported-members';
 

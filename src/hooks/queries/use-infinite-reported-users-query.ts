@@ -1,28 +1,21 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { z } from 'zod';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
+} from '@tanstack/react-query';
 
-import type { ReportedUsersResponse } from '@/app/api/admin/reported-users/route';
 import type { InfiniteQueryOptionsOverride } from '@/hooks/query-options';
 import { queryKeys } from '@/lib/query-keys';
-import { paginatedResponseSchema } from '@/lib/validation/pagination-schema';
+import {
+  REPORTED_USERS_PAGE_SIZE,
+  reportedUsersResponseSchema,
+  type ReportedUsersResponse,
+} from '@/lib/validation/abuse-report-schema';
 import { fetchAndParse } from '@/utils/fetch-and-parse';
-
-/** How many reported users one request asks for. */
-export const REPORTED_USERS_PAGE_SIZE = 24;
-
-const reportedUsersResponseSchema = paginatedResponseSchema(
-  z.object({
-    userId: z.string(),
-    username: z.string().nullable(),
-    email: z.string(),
-    reportCount: z.number(),
-    latestReportedAt: z.string(),
-    removedFromBoard: z.boolean(),
-  })
-);
 
 /**
  * Fetch one page of reported users from `/api/admin/reported-users`.
@@ -75,7 +68,7 @@ const fetchReportedUsers = (
 export const useInfiniteReportedUsersQuery = (
   search = '',
   options: InfiniteQueryOptionsOverride<ReportedUsersResponse> = {}
-) =>
+): UseInfiniteQueryResult<InfiniteData<ReportedUsersResponse>> =>
   useInfiniteQuery({
     queryKey: queryKeys.abuseReports.reportedUsers(search),
     queryFn: ({ pageParam, signal }) => fetchReportedUsers(search, pageParam, signal),
