@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { prisma } from '@/lib/prisma';
+import type { BoardMessageReader } from '@/lib/types/domain/board';
 
 import {
   boardMessageWhere,
@@ -13,7 +14,6 @@ import {
   canSeeBoardMessage,
 } from './board-where';
 
-import type { BoardMessageReader } from './board-where';
 import type { Prisma } from '@prisma/client';
 
 // Contract: the board fragments match exactly the rows the rule says on a

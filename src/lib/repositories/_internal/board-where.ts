@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { boardCategoriesMatching, normalizeBoardTag } from '@/lib/constants/board';
+import type { BoardMessageCursor, BoardMessageReader } from '@/lib/types/domain/board';
 
 import { containsText, isUnset } from './where-kit';
 
@@ -13,12 +14,6 @@ import type { Prisma } from '@prisma/client';
  * optional and absent on most rows, so "not set" is null or absent.
  * Proved by `board-where.contract.spec.ts`.
  */
-
-/** Who is reading messages, as far as what they may see goes. A guest is `null`. */
-export interface BoardMessageReader {
-  id: string;
-  isModerator: boolean;
-}
 
 /** The fields {@link canSeeBoardMessage} reads from a loaded message. */
 export interface BoardMessageStanding {
@@ -121,4 +116,18 @@ export const boardTopicMatching = (term: string): Prisma.BoardTopicWhereInput =>
       ...(categories.length === 0 ? [] : [{ category: { in: categories } }]),
     ],
   };
+};
+
+/**
+ * The messages that come before a cursor when the newest is read first: the
+ * older ones, and of those written in the same instant, the ones with a
+ * smaller id. The id breaks the tie, so a page never repeats or drops one.
+ */
+export const boardMessagesBefore = ({
+  at,
+  id,
+}: BoardMessageCursor): Prisma.BoardMessageWhereInput => {
+  const createdAt = new Date(at);
+
+  return { OR: [{ createdAt: { lt: createdAt } }, { createdAt, id: { lt: id } }] };
 };

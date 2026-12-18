@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import {
   boardMessageWhere,
+  boardMessagesBefore,
   boardMessagesVisibleTo,
   boardTopicMatching,
   boardTopicWhere,
@@ -122,5 +123,15 @@ describe('boardTopicMatching', () => {
 
   it('filters nothing for a term with no text', () => {
     expect(boardTopicMatching(' @ ')).toEqual({});
+  });
+});
+
+describe('boardMessagesBefore', () => {
+  it('is every older message, and of the same instant every one with a smaller id', () => {
+    const at = '2026-12-01T10:00:00.000Z';
+
+    expect(boardMessagesBefore({ at, id: 'abc' })).toEqual({
+      OR: [{ createdAt: { lt: new Date(at) } }, { createdAt: new Date(at), id: { lt: 'abc' } }],
+    });
   });
 });

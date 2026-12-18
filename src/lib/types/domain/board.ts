@@ -142,6 +142,7 @@ export interface CreateBoardTopicData {
   description: string;
   category: BoardCategory;
   tags: string[];
+  accent: BoardAccent;
 }
 
 /** What the repository stores for a new message. */
@@ -155,13 +156,60 @@ export interface CreateBoardMessageData {
   status: BoardMessageStatus;
 }
 
-/** One page of the topic list, as the repository is asked for it. */
+/** One page of the topic list, as the page asks for it. */
 export interface BoardTopicListQuery {
   sort: BoardTopicSort;
   skip: number;
   take: number;
   /** A term read against the title, the category, the tags and the creator's username. */
   search?: string;
+}
+
+/** One run of listed topics in date order, as the repository is asked for it. */
+export interface BoardTopicRunQuery {
+  newestFirst: boolean;
+  skip: number;
+  take: number;
+  search?: string;
+  /** Topics already placed ahead of this run: the trending ones. */
+  excludeIds?: string[];
+}
+
+/** How much went on in a topic over a period: its public messages, or its votes. */
+export interface BoardTopicActivity {
+  topicId: string;
+  count: number;
+}
+
+/** A moderator's decision on a held message. */
+export interface BoardMessageDecision {
+  status: 'APPROVED' | 'REMOVED';
+  decidedBy: string;
+  decidedAt: Date;
+}
+
+/** What the message search looks for: words in the text, or everything one member wrote. */
+export type BoardMessageMatch = { text: string } | { authorId: string };
+
+/** Who is reading messages, as far as what they may see goes. A guest is `null`. */
+export interface BoardMessageReader {
+  id: string;
+  isModerator: boolean;
+}
+
+/** One vote to cast. Casting the vote a member already holds takes it back. */
+export interface CastBoardVoteData {
+  messageId: string;
+  topicId: string;
+  userId: string;
+  value: 1 | -1;
+}
+
+/** A message's votes after one was cast, and the caster's own. */
+export interface BoardVoteOutcome {
+  upCount: number;
+  downCount: number;
+  myVote: number;
 }
 
 /** Where a page of messages starts: just before this message, oldest side. */
