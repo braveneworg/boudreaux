@@ -1,10 +1,15 @@
 # A method assigned on `crypto` outlives its spec file
 
-The unit suite runs in the `vmThreads` pool with `isolate: true`. Each spec
-file gets its own module graph and its own global object, which reads as
-"nothing leaks between files". One thing does: `crypto` is a single object
-of the worker, shared by every spec file that worker runs. Assigning to one
-of its methods changes it for all the files that come after.
+The unit suite runs in the `vmThreads` pool. Each spec file gets its own VM
+context: its own module graph and its own global object. That reads as
+"nothing leaks between files". One thing does. `crypto` is Node's single
+webcrypto object, and every context of a worker is handed the same one
+(happy-dom does the same: its window's `crypto` is that object). What a
+test leaves on it is there for every spec file the worker runs next.
+
+`isolate: true` in `vitest.config.ts` does not change this. Vitest turns
+`isolate` off for the VM pools; the VM context is all the isolation there
+is.
 
 ## What failed
 
@@ -32,8 +37,7 @@ files in the same order fail on the version before it.
 
 ## How it was proved
 
-Run the leaking file and the failing file in one worker, largest first, so
-the order is fixed:
+Run the leaking file and the failing file in one worker, in that order:
 
 ```sh
 pnpm exec vitest run \
@@ -42,13 +46,23 @@ pnpm exec vitest run \
   --maxWorkers=1 --no-file-parallelism --no-cache
 ```
 
-It failed every time before the fix and passes after it. Without
-`--no-cache` vitest orders files by their last duration and the pair ran
-the other way round, which passes and proves nothing.
+It failed every time before the fix and passes after it. `--no-cache` is
+what fixes the order: with cached results the sequencer runs the files
+that failed last time first and then goes by their last duration, and the
+pair ran the other way round, which passes and proves nothing. Without a
+cache it runs the larger file first.
 
 ## The fix
 
-A spy, restored after each test:
+The methods of `crypto` live on its prototype. An assignment, or a
+`vi.spyOn` nobody restores, puts an own property on the object in front of
+the real method; deleting that property brings the real one back.
+`setupTests.ts` now does that after every test
+(`src/test-utils/shared-crypto.ts`), the same way it puts `process.env`
+back, and `src/test-utils/shared-crypto.spec.ts` proves it for both
+forms.
+
+The two specs also stopped assigning. They use a spy and restore it:
 
 ```ts
 uuidSpy = vi.spyOn(globalThis.crypto, 'randomUUID').mockImplementation(randomUUID);
@@ -56,18 +70,20 @@ uuidSpy = vi.spyOn(globalThis.crypto, 'randomUUID').mockImplementation(randomUUI
 uuidSpy.mockRestore();
 ```
 
-`scripts/check-spec-shared-crypto.spec.ts` fails the suite when a spec
-file assigns to a method of `crypto`.
-
 ## Rules
 
-- Never assign to a method of a shared built-in in a spec
-  (`crypto.x = …`). Use `vi.spyOn(...)` and restore it, or `vi.stubGlobal`
-  with `vi.unstubAllGlobals()`.
-- `clearMocks: true` clears calls. It restores nothing.
+- Replace a method of a shared built-in with `vi.spyOn` and restore it in
+  `afterEach`. The cleanup in `setupTests.ts` is the net under that, not a
+  reason to assign.
+- `clearMocks: true` clears calls. It restores nothing, and neither
+  `restoreMocks` nor `unstubGlobals` is set: a spy stays until something
+  restores it.
+- `vi.stubGlobal('crypto', …)` is a different thing. It replaces the
+  file's own global, which goes away with the file.
 - A spec that fails in a full run and passes alone is order-dependent
   until shown otherwise. Find what another file left behind before
   suspecting timing, and prove it with the two files in one worker.
-- The same holds for any object the worker shares, such as static methods
-  assigned on `URL`. Only `crypto` is guarded today, because only it has
-  failed a run.
+- Only `crypto` is covered, because only it has failed a run. Under
+  happy-dom each file's window has its own `URL` class, so a static
+  method assigned on it (`URL.createObjectURL = …`) goes away with the
+  file. That was not checked for specs in the node environment.
