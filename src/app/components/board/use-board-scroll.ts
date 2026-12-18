@@ -1,0 +1,109 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+'use client';
+
+import { useLayoutEffect, useRef } from 'react';
+import type { RefObject } from 'react';
+
+import {
+  boardScrollChange,
+  boardScrollTarget,
+  isBoardScrollPinned,
+} from '@/lib/board/board-scroll';
+import type { BoardScrollShown } from '@/lib/board/board-scroll';
+
+/** What the scrolling element of a message list is given. */
+export interface BoardScrollControls {
+  /** Goes on the element that scrolls. Each message row inside carries `data-board-message`. */
+  viewportRef: RefObject<HTMLDivElement | null>;
+  /** Goes on that element's `onScroll`: it notes whether the reader is at the bottom. */
+  onScroll: () => void;
+}
+
+/** How far down the list a message's row sits, or `null` when it is not drawn. */
+const rowTop = (viewport: HTMLElement, messageId: string): number | null => {
+  const row = viewport.querySelector(`[data-board-message="${CSS.escape(messageId)}"]`);
+
+  return row === null
+    ? null
+    : row.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
+};
+
+/** What the list showed when it was last placed, and where its first message sat. */
+interface BoardScrollDrawn {
+  shown: BoardScrollShown;
+  firstTop: number;
+}
+
+/**
+ * Scroll the list to where its reader expects after a change, and answer
+ * what it shows now, for the next change to be told from.
+ */
+const place = (
+  viewport: HTMLElement,
+  previous: BoardScrollDrawn | null,
+  next: BoardScrollShown,
+  pinned: boolean
+): BoardScrollDrawn => {
+  // How far the message that was first has moved down: what loaded above it.
+  const movedTo = previous === null ? null : rowTop(viewport, previous.shown.firstId);
+  const target = boardScrollTarget({
+    change: boardScrollChange(previous?.shown ?? null, next),
+    pinned,
+    shift: previous === null || movedTo === null ? 0 : movedTo - previous.firstTop,
+    scrollTop: viewport.scrollTop,
+    scrollHeight: viewport.scrollHeight,
+    clientHeight: viewport.clientHeight,
+  });
+  if (target !== null) {
+    viewport.scrollTop = target;
+  }
+
+  return { shown: next, firstTop: rowTop(viewport, next.firstId) ?? 0 };
+};
+
+/**
+ * Keeps a message list scrolled where its reader expects after each change:
+ * at the newest message when a topic opens, on the same message when older
+ * ones load above it, following new messages only from the bottom, and at
+ * the reader's own post once they send one. The rules are
+ * `boardScrollTarget`'s; this measures the list and applies them before
+ * the browser paints, so nothing is seen to jump.
+ *
+ * @param shown - The topic, its oldest message on screen and the count of
+ *   the reader's own posts; `null` while there are no messages to show.
+ * @param lastId - The newest message on screen: a new one runs the rules again.
+ */
+export const useBoardScroll = (
+  shown: BoardScrollShown | null,
+  lastId: string | null
+): BoardScrollControls => {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const pinned = useRef(true);
+  const drawn = useRef<BoardScrollDrawn | null>(null);
+  const topicId = shown?.topicId ?? null;
+  const firstId = shown?.firstId ?? null;
+  const jumpToken = shown?.jumpToken ?? 0;
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (viewport === null || topicId === null || firstId === null) {
+      drawn.current = null;
+      return;
+    }
+
+    drawn.current = place(viewport, drawn.current, { topicId, firstId, jumpToken }, pinned.current);
+    pinned.current = isBoardScrollPinned(viewport);
+  }, [topicId, firstId, lastId, jumpToken]);
+
+  return {
+    viewportRef,
+    onScroll: () => {
+      const viewport = viewportRef.current;
+      if (viewport !== null) {
+        pinned.current = isBoardScrollPinned(viewport);
+      }
+    },
+  };
+};
