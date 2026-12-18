@@ -7,9 +7,10 @@ import { NextRequest } from 'next/server';
 import { auth } from '@/auth';
 import { boardReadLimiter, searchLimiter } from '@/lib/config/rate-limit-tiers';
 import { BoardForbiddenError } from '@/lib/services/board-rules';
+import { logSecurityEvent } from '@/lib/utils/audit-log';
 import { loggers } from '@/lib/utils/logger';
 
-import { boardCaller, boardJson, boardReadRoute } from './board-route';
+import { boardCaller, boardJson, boardMemberRoute, boardReadRoute } from './board-route';
 
 vi.mock('server-only', () => ({}));
 
@@ -25,9 +26,13 @@ vi.mock('@/lib/utils/logger', () => ({
   loggers: {
     chat: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
     http: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+    auth: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
   },
 }));
-vi.mock('@/lib/utils/audit-log', () => ({ logSecurityEvent: vi.fn() }));
+vi.mock('@/lib/utils/audit-log', () => ({
+  logSecurityEvent: vi.fn(),
+  extractRequestMetadata: vi.fn(() => ({ ip: '203.0.113.7', userAgent: 'vitest' })),
+}));
 
 const USER_ID = 'a'.repeat(24);
 const session = vi.mocked(auth);
@@ -41,6 +46,8 @@ beforeEach(() => {
   session.mockReset();
   check.mockReset();
   vi.mocked(searchLimiter.check).mockReset();
+  vi.mocked(logSecurityEvent).mockClear();
+  vi.mocked(loggers.chat.error).mockClear();
 });
 
 describe('boardJson', () => {
@@ -114,6 +121,62 @@ describe('boardReadRoute', () => {
     await expect(response.json()).resolves.toEqual({ error: 'Internal server error' });
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(vi.mocked(loggers.chat.error).mock.calls).toEqual([['Topics read error', failure]]);
+  });
+});
+
+describe('boardMemberRoute', () => {
+  const account = { id: USER_ID, username: 'ann', role: 'user', email: 'ann@example.com' };
+
+  it('hands the handler what the board reads of the signed-in member', async () => {
+    session.mockResolvedValueOnce({ user: account } as never);
+    const handler = vi.fn(async () => boardJson({ ok: true }));
+
+    const response = await boardMemberRoute('Held messages', handler)(request(), context);
+
+    await expect(response.json()).resolves.toEqual({ ok: true });
+    expect(handler.mock.calls).toEqual([[{ id: USER_ID, username: 'ann', role: 'user' }]]);
+    expect(check.mock.calls).toEqual([[120, expect.any(String)]]);
+  });
+
+  it('refuses a guest through the shared gate, which records it, and runs nothing', async () => {
+    session.mockResolvedValueOnce(null);
+    const handler = vi.fn(async () => boardJson({ ok: true }));
+
+    const response = await boardMemberRoute('Held messages', handler)(request(), context);
+
+    expect(response.status).toBe(401);
+    expect(vi.mocked(logSecurityEvent).mock.calls).toMatchObject([
+      [{ event: 'api.unauthorized_access' }],
+    ]);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('answers forbidden when a service refuses someone who is not a moderator', async () => {
+    session.mockResolvedValueOnce({ user: account } as never);
+    const GET = boardMemberRoute('Held messages', async () => {
+      throw new BoardForbiddenError();
+    });
+
+    const response = await GET(request(), context);
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ error: 'Forbidden' });
+  });
+
+  it('says nothing of a failure but that it failed, and logs it', async () => {
+    session.mockResolvedValueOnce({ user: account } as never);
+    const failure = new Error('connect ECONNREFUSED 10.0.0.5:27017');
+    const GET = boardMemberRoute('Held messages', async () => {
+      throw failure;
+    });
+
+    const response = await GET(request(), context);
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error: 'Internal server error' });
+    expect(vi.mocked(loggers.chat.error).mock.calls).toEqual([
+      ['Held messages read error', failure],
+    ]);
   });
 });
 

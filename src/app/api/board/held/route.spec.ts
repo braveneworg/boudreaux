@@ -8,6 +8,7 @@ import { auth } from '@/auth';
 import { BoardModerationService } from '@/lib/services/board-moderation-service';
 import { BoardForbiddenError } from '@/lib/services/board-rules';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
+import { logSecurityEvent } from '@/lib/utils/audit-log';
 
 import { GET } from './route';
 
@@ -25,9 +26,13 @@ vi.mock('@/lib/utils/logger', () => ({
   loggers: {
     chat: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
     http: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+    auth: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
   },
 }));
-vi.mock('@/lib/utils/audit-log', () => ({ logSecurityEvent: vi.fn() }));
+vi.mock('@/lib/utils/audit-log', () => ({
+  logSecurityEvent: vi.fn(),
+  extractRequestMetadata: vi.fn(() => ({ ip: '203.0.113.7', userAgent: 'vitest' })),
+}));
 vi.mock('@/lib/services/board-viewer-service', () => ({
   BoardViewerService: { resolve: vi.fn() },
 }));
@@ -63,6 +68,7 @@ const get = (): Promise<Response> =>
 
 beforeEach(() => {
   vi.stubEnv('E2E_MODE', '');
+  vi.mocked(logSecurityEvent).mockClear();
   session.mockReset();
   resolve.mockReset();
   held.mockReset();
@@ -92,22 +98,26 @@ describe('GET /api/board/held', () => {
     await expect(response.json()).resolves.toEqual({ error: 'Forbidden' });
   });
 
-  it('answers a guest unauthorized and reads nothing', async () => {
+  it('answers a guest unauthorized, records the refusal, and reads nothing', async () => {
     session.mockResolvedValueOnce(null);
 
     const response = await get();
 
     expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({ error: 'Authentication required' });
+    expect(vi.mocked(logSecurityEvent).mock.calls).toMatchObject([
+      [{ event: 'api.unauthorized_access', metadata: { status: 401 } }],
+    ]);
     expect(held).not.toHaveBeenCalled();
   });
 
-  it('answers a suspended account not found, and reads nothing', async () => {
+  it('answers a suspended account forbidden, and reads nothing', async () => {
     session.mockResolvedValueOnce({ user: { id: USER_ID, banned: true } } as never);
 
     const response = await get();
 
-    expect(response.status).toBe(404);
-    await expect(response.json()).resolves.toEqual({ error: 'Not found' });
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ error: 'Account suspended' });
     expect(held).not.toHaveBeenCalled();
   });
 });

@@ -27,6 +27,8 @@ interface Session {
     id: string;
     email: string;
     name: string;
+    /** `null` until the user has chosen one. */
+    username?: string | null;
     role: string;
     /** better-auth admin plugin: set to `true` when the account is banned. */
     banned?: boolean | null;

@@ -13,6 +13,7 @@ import {
   SEARCH_LIMIT,
   searchLimiter,
 } from '@/lib/config/rate-limit-tiers';
+import { withAuth } from '@/lib/decorators/with-auth';
 import { withRateLimit } from '@/lib/decorators/with-rate-limit';
 import { BoardForbiddenError } from '@/lib/services/board-rules';
 import type { BoardSessionUser } from '@/lib/services/board-viewer-service';
@@ -51,14 +52,25 @@ export const boardNotFound = (): NextResponse => boardJson({ error: 'Not found' 
 /** A query string of the wrong shape. */
 export const boardInvalidQuery = (): NextResponse => boardJson({ error: 'Invalid query' }, 400);
 
-/** A read that needs a signed-in member, asked by a guest. */
-export const boardUnauthorized = (): NextResponse => boardJson({ error: 'Unauthorized' }, 401);
+/**
+ * What a read that threw is answered: `403` for a moderator-only refusal a
+ * service raised; for anything else `500` with nothing of its cause, which
+ * is logged under `what`.
+ */
+const answerFailure = (what: string, error: unknown): NextResponse => {
+  if (error instanceof BoardForbiddenError) {
+    return boardJson({ error: 'Forbidden' }, 403);
+  }
+
+  loggers.chat.error(`${what} read error`, error);
+
+  return boardJson({ error: 'Internal server error' }, 500);
+};
 
 /**
- * A public, rate-limited read of the board. It reads no session: every
- * caller is answered alike. A moderator-only refusal a service raises is
- * answered `403`; any other failure is logged under `what` and answered
- * `500` with nothing of its cause.
+ * A public, rate-limited read of the board. It reads no session itself: a
+ * handler whose answer depends on who asks reads {@link boardCaller}. A
+ * failure is answered by the board's one rule for them.
  *
  * @param what - What the route reads, for the log line of a failure.
  * @param handler - The read itself.
@@ -78,16 +90,36 @@ export const boardReadRoute = <TParams = unknown>(
     try {
       return await handler(request, context);
     } catch (error) {
-      if (error instanceof BoardForbiddenError) {
-        return boardJson({ error: 'Forbidden' }, 403);
-      }
-
-      loggers.chat.error(`${what} read error`, error);
-
-      return boardJson({ error: 'Internal server error' }, 500);
+      return answerFailure(what, error);
     }
   });
 };
+
+/**
+ * A rate-limited read of the board that only a signed-in member may ask
+ * for, gated by `withAuth` as every protected route is: a guest is answered
+ * `401` and a suspended account `403`, and each refusal is recorded in the
+ * audit log. A failure is answered as {@link boardReadRoute} answers one.
+ *
+ * @param what - What the route reads, for the log line of a failure.
+ * @param handler - The read, handed what the board reads of the member.
+ */
+export const boardMemberRoute = (
+  what: string,
+  handler: (user: BoardSessionUser) => Promise<NextResponse>
+): ReturnType<ReturnType<typeof withRateLimit>> =>
+  withRateLimit(
+    boardReadLimiter,
+    BOARD_READ_LIMIT
+  )(
+    withAuth(async (_request, _context, { user: { id, username, role } }) => {
+      try {
+        return await handler({ id, username, role });
+      } catch (error) {
+        return answerFailure(what, error);
+      }
+    })
+  );
 
 /** Who is calling a board route: a suspended account, or the user (`null` is a guest). */
 export type BoardCaller = { banned: true } | { banned: false; user: BoardSessionUser | null };
