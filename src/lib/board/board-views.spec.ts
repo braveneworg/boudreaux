@@ -4,7 +4,7 @@
 import type {
   BoardMessageInTopicRecord,
   BoardTopicWithCreatorRecord,
-} from '@/lib/types/domain/board';
+} from '@/lib/types/domain/board-records';
 import { gravatarHash } from '@/lib/utils/gravatar-hash';
 
 import {

@@ -8,7 +8,7 @@ import type {
   BoardMessageDecision,
   BoardMessageInTopicRecord,
   BoardMessageWithAuthorRecord,
-} from '@/lib/types/domain/board';
+} from '@/lib/types/domain/board-records';
 
 import {
   BOARD_WRITE_ATTEMPTS,

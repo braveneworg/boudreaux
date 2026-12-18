@@ -5,7 +5,8 @@ import { BoardMemberRepository } from '@/lib/repositories/board-member-repositor
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
-import type { BoardMemberRecord, BoardViewer } from '@/lib/types/domain/board';
+import type { BoardViewer } from '@/lib/types/domain/board';
+import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
 
 import { BoardAnnouncementService } from './board-announcement-service';
 import { BoardMemberService } from './board-member-service';

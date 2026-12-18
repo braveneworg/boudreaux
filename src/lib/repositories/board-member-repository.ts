@@ -9,7 +9,7 @@ import type {
   BoardAuthorRecord,
   BoardMemberRecord,
   BoardMemberWithUserRecord,
-} from '@/lib/types/domain/board';
+} from '@/lib/types/domain/board-records';
 
 import { boardAuthorSelect } from './_internal/board-shapes';
 import { inTexts, isPresent } from './_internal/where-kit';

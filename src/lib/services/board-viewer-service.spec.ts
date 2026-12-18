@@ -4,7 +4,8 @@
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
-import type { BoardMemberRecord, BoardViewer } from '@/lib/types/domain/board';
+import type { BoardViewer } from '@/lib/types/domain/board';
+import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
 
 import {
   assertCanTakePart,

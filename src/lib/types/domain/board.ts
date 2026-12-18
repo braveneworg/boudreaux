@@ -11,10 +11,10 @@ import type {
 import type { DataErrorCode } from '@/lib/types/domain/errors';
 
 /**
- * Domain types for the message board (ADR-0031). The record types are the
- * repositories' read models, each bound to its Prisma `select` by a drift
- * guard. The view types are what a browser is sent: they hold an avatar
- * hash, never an email, and dates as ISO strings.
+ * What the message board shows and is asked (ADR-0031): who is looking, the
+ * views a browser is sent, and what a Server Action answers. A view holds
+ * an avatar hash, never an email, and dates as ISO strings. The
+ * repositories' read models and inputs are in `board-records.ts`.
  */
 
 // =============================================================================
@@ -43,116 +43,8 @@ export interface BoardViewerState {
 }
 
 // =============================================================================
-// Records (repository read models)
+// What the page asks for
 // =============================================================================
-
-/** The scalar fields of a stored board member. */
-export interface BoardMemberRecord {
-  id: string;
-  userId: string;
-  role: BoardMemberRole;
-  removedAt: Date | null;
-  removedBy: string | null;
-  announcementsReadAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-/** A member with the name an admin's list shows. Never their email. */
-export interface BoardMemberWithUserRecord extends BoardMemberRecord {
-  user: { username: string | null };
-}
-
-/**
- * What a board read carries of a user. The email is for the server alone
- * (the avatar hash) and never reaches a client.
- */
-export interface BoardAuthorRecord {
-  id: string;
-  username: string | null;
-  email: string;
-}
-
-/** The scalar fields of a stored topic. */
-export interface BoardTopicRecord {
-  id: string;
-  creatorId: string;
-  title: string;
-  description: string;
-  category: BoardCategory;
-  tags: string[];
-  accent: string;
-  replyCount: number;
-  creatorRemovedAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-/** A topic with its creator. */
-export interface BoardTopicWithCreatorRecord extends BoardTopicRecord {
-  creator: BoardAuthorRecord;
-}
-
-/** The scalar fields of a stored message. */
-export interface BoardMessageRecord {
-  id: string;
-  topicId: string;
-  authorId: string;
-  parentId: string | null;
-  bodyHtml: string;
-  bodyText: string;
-  hasLink: boolean;
-  status: BoardMessageStatus;
-  decidedAt: Date | null;
-  decidedBy: string | null;
-  hiddenAt: Date | null;
-  upCount: number;
-  downCount: number;
-  replyCount: number;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-/** A message with its author. */
-export interface BoardMessageWithAuthorRecord extends BoardMessageRecord {
-  author: BoardAuthorRecord;
-}
-
-/** A message with its author and the title of the topic it is in: a search or queue row. */
-export interface BoardMessageInTopicRecord extends BoardMessageWithAuthorRecord {
-  topic: { title: string };
-}
-
-/** One user's vote on one message, as a read needs it. */
-export interface BoardVoteRecord {
-  messageId: string;
-  value: number;
-}
-
-// =============================================================================
-// Inputs
-// =============================================================================
-
-/** What the repository stores for a new topic. */
-export interface CreateBoardTopicData {
-  creatorId: string;
-  title: string;
-  description: string;
-  category: BoardCategory;
-  tags: string[];
-  accent: BoardAccent;
-}
-
-/** What the repository stores for a new message. */
-export interface CreateBoardMessageData {
-  topicId: string;
-  authorId: string;
-  parentId: string | null;
-  bodyHtml: string;
-  bodyText: string;
-  hasLink: boolean;
-  status: BoardMessageStatus;
-}
 
 /** One page of the topic list, as the page asks for it. */
 export interface BoardTopicListQuery {
@@ -161,46 +53,6 @@ export interface BoardTopicListQuery {
   take: number;
   /** A term read against the title, the category, the tags and the creator's username. */
   search?: string;
-}
-
-/** One run of listed topics in date order, as the repository is asked for it. */
-export interface BoardTopicRunQuery {
-  newestFirst: boolean;
-  skip: number;
-  take: number;
-  search?: string;
-  /** Topics already placed ahead of this run: the trending ones. */
-  excludeIds?: string[];
-}
-
-/** How much went on in a topic over a period: its public messages, or its votes. */
-export interface BoardTopicActivity {
-  topicId: string;
-  count: number;
-}
-
-/** A moderator's decision on a held message. */
-export interface BoardMessageDecision {
-  status: 'APPROVED' | 'REMOVED';
-  decidedBy: string;
-  decidedAt: Date;
-}
-
-/** What the message search looks for: words in the text, or everything one member wrote. */
-export type BoardMessageMatch = { text: string } | { authorId: string };
-
-/** Who is reading messages, as far as what they may see goes. A guest is `null`. */
-export interface BoardMessageReader {
-  id: string;
-  isModerator: boolean;
-}
-
-/** One vote to cast. Casting the vote a member already holds takes it back. */
-export interface CastBoardVoteData {
-  messageId: string;
-  topicId: string;
-  userId: string;
-  value: 1 | -1;
 }
 
 /** A message's votes after one was cast, and the caster's own. */

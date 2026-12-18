@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { BoardTopicActivity } from '@/lib/types/domain/board';
+import type { BoardTopicActivity } from '@/lib/types/domain/board-records';
 
 /**
  * What "Trending" means on the board (ADR-0031): a topic's public messages

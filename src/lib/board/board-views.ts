@@ -6,14 +6,16 @@ import 'server-only';
 import { toBoardAccent } from '@/lib/constants/board';
 import type {
   BoardAuthor,
-  BoardAuthorRecord,
-  BoardMessageInTopicRecord,
   BoardMessageInTopicView,
   BoardMessageView,
-  BoardMessageWithAuthorRecord,
   BoardTopicRow,
-  BoardTopicWithCreatorRecord,
 } from '@/lib/types/domain/board';
+import type {
+  BoardAuthorRecord,
+  BoardMessageInTopicRecord,
+  BoardMessageWithAuthorRecord,
+  BoardTopicWithCreatorRecord,
+} from '@/lib/types/domain/board-records';
 import { gravatarHash } from '@/lib/utils/gravatar-hash';
 
 /**

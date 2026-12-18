@@ -2,7 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { boardCategoriesMatching, normalizeBoardTag } from '@/lib/constants/board';
-import type { BoardMessageCursor, BoardMessageReader } from '@/lib/types/domain/board';
+import type { BoardMessageCursor } from '@/lib/types/domain/board';
+import type { BoardMessageReader } from '@/lib/types/domain/board-records';
 
 import { containsText, isUnset } from './where-kit';
 

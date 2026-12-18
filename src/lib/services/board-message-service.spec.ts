@@ -5,7 +5,8 @@ import type * as BoardWhere from '@/lib/repositories/_internal/board-where';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
-import type { BoardMessageWithAuthorRecord, BoardViewer } from '@/lib/types/domain/board';
+import type { BoardViewer } from '@/lib/types/domain/board';
+import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
 
 import { BoardMessageService } from './board-message-service';
 

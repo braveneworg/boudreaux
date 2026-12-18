@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { prisma } from '@/lib/prisma';
-import type { BoardMessageDecision } from '@/lib/types/domain/board';
+import type { BoardMessageDecision } from '@/lib/types/domain/board-records';
 
 import { boardMessageWhere } from './_internal/board-where';
 import { isPresent, isUnset } from './_internal/where-kit';

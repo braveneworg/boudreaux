@@ -4,15 +4,15 @@
 import 'server-only';
 
 import { prisma } from '@/lib/prisma';
+import type { BoardMessageCursor } from '@/lib/types/domain/board';
 import type {
-  BoardMessageCursor,
   BoardMessageInTopicRecord,
   BoardMessageMatch,
   BoardMessageReader,
   BoardMessageWithAuthorRecord,
   BoardTopicActivity,
   CreateBoardMessageData,
-} from '@/lib/types/domain/board';
+} from '@/lib/types/domain/board-records';
 
 import { BOARD_WRITE_ATTEMPTS, recountAround } from './_internal/board-counts';
 import {

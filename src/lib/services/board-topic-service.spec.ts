@@ -5,7 +5,8 @@ import { BoardMemberRepository } from '@/lib/repositories/board-member-repositor
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { BoardTopicRepository } from '@/lib/repositories/board-topic-repository';
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
-import type { BoardTopicWithCreatorRecord, BoardViewer } from '@/lib/types/domain/board';
+import type { BoardViewer } from '@/lib/types/domain/board';
+import type { BoardTopicWithCreatorRecord } from '@/lib/types/domain/board-records';
 
 import { BoardTopicService } from './board-topic-service';
 

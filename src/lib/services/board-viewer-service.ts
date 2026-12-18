@@ -7,7 +7,8 @@ import { BOARD_ANNOUNCEMENT_LIMIT } from '@/lib/constants/board';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
-import type { BoardMemberRecord, BoardViewer, BoardViewerState } from '@/lib/types/domain/board';
+import type { BoardViewer, BoardViewerState } from '@/lib/types/domain/board';
+import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
 import { isAdminRole } from '@/lib/utils/roles';
 
 /** What the board reads of a session's user. */

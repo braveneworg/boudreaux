@@ -24,9 +24,9 @@ import type {
   BoardTopicPage,
   BoardTopicRow,
   BoardTopicView,
-  BoardTopicWithCreatorRecord,
   BoardViewer,
 } from '@/lib/types/domain/board';
+import type { BoardTopicWithCreatorRecord } from '@/lib/types/domain/board-records';
 import type { CreateBoardTopicInput } from '@/lib/validation/board-schema';
 
 import { assertCanTakePart, BoardRuleError } from './board-rules';

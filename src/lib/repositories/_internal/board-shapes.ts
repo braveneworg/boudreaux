@@ -5,7 +5,7 @@ import type {
   BoardAuthorRecord,
   BoardMessageInTopicRecord,
   BoardMessageWithAuthorRecord,
-} from '@/lib/types/domain/board';
+} from '@/lib/types/domain/board-records';
 
 import type { AssertExact } from './drift';
 import type { Prisma } from '@prisma/client';

@@ -1,0 +1,168 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type {
+  BoardAccent,
+  BoardCategory,
+  BoardMemberRole,
+  BoardMessageStatus,
+} from '@/lib/constants/board';
+
+/**
+ * What the message board stores and is asked to store (ADR-0031): the
+ * repositories' read models, each bound to its Prisma `select` by a drift
+ * guard, and what the repositories are handed. What a browser is sent is in
+ * `board.ts`.
+ */
+
+// =============================================================================
+// Records (repository read models)
+// =============================================================================
+
+/** The scalar fields of a stored board member. */
+export interface BoardMemberRecord {
+  id: string;
+  userId: string;
+  role: BoardMemberRole;
+  removedAt: Date | null;
+  removedBy: string | null;
+  announcementsReadAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** A member with the name an admin's list shows. Never their email. */
+export interface BoardMemberWithUserRecord extends BoardMemberRecord {
+  user: { username: string | null };
+}
+
+/**
+ * What a board read carries of a user. The email is for the server alone
+ * (the avatar hash) and never reaches a client.
+ */
+export interface BoardAuthorRecord {
+  id: string;
+  username: string | null;
+  email: string;
+}
+
+/** The scalar fields of a stored topic. */
+export interface BoardTopicRecord {
+  id: string;
+  creatorId: string;
+  title: string;
+  description: string;
+  category: BoardCategory;
+  tags: string[];
+  accent: string;
+  replyCount: number;
+  creatorRemovedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** A topic with its creator. */
+export interface BoardTopicWithCreatorRecord extends BoardTopicRecord {
+  creator: BoardAuthorRecord;
+}
+
+/** The scalar fields of a stored message. */
+export interface BoardMessageRecord {
+  id: string;
+  topicId: string;
+  authorId: string;
+  parentId: string | null;
+  bodyHtml: string;
+  bodyText: string;
+  hasLink: boolean;
+  status: BoardMessageStatus;
+  decidedAt: Date | null;
+  decidedBy: string | null;
+  hiddenAt: Date | null;
+  upCount: number;
+  downCount: number;
+  replyCount: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** A message with its author. */
+export interface BoardMessageWithAuthorRecord extends BoardMessageRecord {
+  author: BoardAuthorRecord;
+}
+
+/** A message with its author and the title of the topic it is in: a search or queue row. */
+export interface BoardMessageInTopicRecord extends BoardMessageWithAuthorRecord {
+  topic: { title: string };
+}
+
+/** One user's vote on one message, as a read needs it. */
+export interface BoardVoteRecord {
+  messageId: string;
+  value: number;
+}
+
+// =============================================================================
+// Inputs
+// =============================================================================
+
+/** What the repository stores for a new topic. */
+export interface CreateBoardTopicData {
+  creatorId: string;
+  title: string;
+  description: string;
+  category: BoardCategory;
+  tags: string[];
+  accent: BoardAccent;
+}
+
+/** What the repository stores for a new message. */
+export interface CreateBoardMessageData {
+  topicId: string;
+  authorId: string;
+  parentId: string | null;
+  bodyHtml: string;
+  bodyText: string;
+  hasLink: boolean;
+  status: BoardMessageStatus;
+}
+
+/** One run of listed topics in date order, as the repository is asked for it. */
+export interface BoardTopicRunQuery {
+  newestFirst: boolean;
+  skip: number;
+  take: number;
+  search?: string;
+  /** Topics already placed ahead of this run: the trending ones. */
+  excludeIds?: string[];
+}
+
+/** How much went on in a topic over a period: its public messages, or its votes. */
+export interface BoardTopicActivity {
+  topicId: string;
+  count: number;
+}
+
+/** A moderator's decision on a held message. */
+export interface BoardMessageDecision {
+  status: 'APPROVED' | 'REMOVED';
+  decidedBy: string;
+  decidedAt: Date;
+}
+
+/** What the message search looks for: words in the text, or everything one member wrote. */
+export type BoardMessageMatch = { text: string } | { authorId: string };
+
+/** Who is reading messages, as far as what they may see goes. A guest is `null`. */
+export interface BoardMessageReader {
+  id: string;
+  isModerator: boolean;
+}
+
+/** One vote to cast. Casting the vote a member already holds takes it back. */
+export interface CastBoardVoteData {
+  messageId: string;
+  topicId: string;
+  userId: string;
+  value: 1 | -1;
+}

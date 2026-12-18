@@ -23,14 +23,16 @@ import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
 import type {
   BoardMessageCursor,
   BoardMessageInTopicView,
-  BoardMessageMatch,
   BoardMessagePage,
-  BoardMessageReader,
   BoardMessageView,
-  BoardMessageWithAuthorRecord,
   BoardViewer,
   BoardVoteOutcome,
 } from '@/lib/types/domain/board';
+import type {
+  BoardMessageMatch,
+  BoardMessageReader,
+  BoardMessageWithAuthorRecord,
+} from '@/lib/types/domain/board-records';
 import type { PostBoardMessageInput } from '@/lib/validation/board-schema';
 
 import { storedBoardBodyOf } from './board-message-body';

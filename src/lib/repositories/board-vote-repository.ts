@@ -4,12 +4,12 @@
 import 'server-only';
 
 import { prisma } from '@/lib/prisma';
+import type { BoardVoteOutcome } from '@/lib/types/domain/board';
 import type {
   BoardTopicActivity,
-  BoardVoteOutcome,
   BoardVoteRecord,
   CastBoardVoteData,
-} from '@/lib/types/domain/board';
+} from '@/lib/types/domain/board-records';
 
 import { BOARD_WRITE_ATTEMPTS, recountVotes } from './_internal/board-counts';
 import { runQuery } from './_internal/map-prisma-error';

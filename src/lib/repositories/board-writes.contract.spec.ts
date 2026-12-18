@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { prisma } from '@/lib/prisma';
-import type { CreateBoardMessageData } from '@/lib/types/domain/board';
+import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
 
 import { BoardMessageRepository, canSeeBoardMessage } from './board-message-repository';
 import { BoardModerationRepository } from './board-moderation-repository';
