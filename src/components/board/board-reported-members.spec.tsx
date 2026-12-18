@@ -11,7 +11,10 @@ import {
   kickBoardMemberAction,
   restoreBoardMemberAction,
 } from '@/lib/actions/board-moderation-actions';
-import type { ReportedUserDto } from '@/lib/validation/abuse-report-schema';
+import {
+  REPORTED_USERS_SEARCH_MAX,
+  type ReportedUserDto,
+} from '@/lib/validation/abuse-report-schema';
 
 import { BoardReportedMembers } from './board-reported-members';
 
@@ -66,14 +69,7 @@ const row = (name = 'rowdy'): HTMLElement =>
     .closest('li') as HTMLElement;
 
 beforeEach(() => {
-  invalidateQueries.mockReset();
-  fetchNextPage.mockReset();
-  refetch.mockReset();
-  vi.mocked(toast.error).mockReset();
-  vi.mocked(toast.success).mockReset();
-  vi.mocked(useInfiniteScroll).mockReset();
-  vi.mocked(kickBoardMemberAction).mockReset();
-  vi.mocked(restoreBoardMemberAction).mockReset();
+  vi.resetAllMocks();
   answer([reported()]);
 });
 
@@ -127,6 +123,17 @@ describe('BoardReportedMembers', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search reported members' }), 'row');
 
     expect(vi.mocked(useInfiniteReportedUsersQuery).mock.calls.at(-1)).toEqual(['row']);
+  });
+
+  // The route refuses a longer search, and "Try again" could never succeed.
+  it('holds no longer a search than the list accepts', async () => {
+    render(<BoardReportedMembers />);
+    const box = screen.getByRole('searchbox', { name: 'Search reported members' });
+
+    await userEvent.click(box);
+    await userEvent.paste('a'.repeat(REPORTED_USERS_SEARCH_MAX + 1));
+
+    expect(box).toHaveValue('a'.repeat(REPORTED_USERS_SEARCH_MAX));
   });
 
   it('lists a member with their email, how often they were reported, and when last', () => {

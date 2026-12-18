@@ -19,7 +19,10 @@ import {
   restoreBoardMemberAction,
 } from '@/lib/actions/board-moderation-actions';
 import { queryKeys } from '@/lib/query-keys';
-import type { ReportedUserDto } from '@/lib/validation/abuse-report-schema';
+import {
+  REPORTED_USERS_SEARCH_MAX,
+  type ReportedUserDto,
+} from '@/lib/validation/abuse-report-schema';
 
 import { BoardTime } from './board-time';
 
@@ -144,6 +147,7 @@ export const BoardReportedMembers = () => {
         onChange={(event) => setSearch(event.target.value)}
         placeholder="Search by username or email"
         aria-label="Search reported members"
+        maxLength={REPORTED_USERS_SEARCH_MAX}
         autoComplete="off"
         className="max-w-md"
       />
