@@ -41,8 +41,8 @@ Run the leaking file and the failing file in one worker, in that order:
 
 ```sh
 pnpm exec vitest run \
-  src/app/components/forms/fields/use-cover-art-upload.spec.ts \
-  src/app/components/community/use-attachment-uploads.spec.ts \
+  src/components/forms/fields/use-cover-art-upload.spec.ts \
+  src/components/community/use-attachment-uploads.spec.ts \
   --maxWorkers=1 --no-file-parallelism --no-cache
 ```
 
