@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { boardTakePartRefusal } from '@/lib/board/board-take-part';
+import type { BoardVoteValue } from '@/lib/constants/board';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 
 import { useBoardActions } from './use-board-actions';
@@ -33,7 +34,7 @@ export const BoardVoteButtons = ({ message, viewer }: BoardVoteButtonsProps) => 
   const [casting, setCasting] = useState(false);
   const { id, upCount, downCount, myVote } = message;
 
-  const cast = async (value: 1 | -1): Promise<void> => {
+  const cast = async (value: BoardVoteValue): Promise<void> => {
     const refusal = boardTakePartRefusal(viewer);
     if (refusal !== null) {
       toast.message(refusal.message);

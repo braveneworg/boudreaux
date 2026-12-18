@@ -6,6 +6,7 @@ import type {
   BoardCategory,
   BoardMemberRole,
   BoardMessageStatus,
+  BoardOwnVote,
   BoardTopicSort,
 } from '@/lib/constants/board';
 import type { DataErrorCode } from '@/lib/types/domain/errors';
@@ -59,7 +60,7 @@ export interface BoardTopicListQuery {
 export interface BoardVoteOutcome {
   upCount: number;
   downCount: number;
-  myVote: number;
+  myVote: BoardOwnVote;
 }
 
 /** Where a page of messages starts: just before this message, oldest side. */
@@ -118,7 +119,7 @@ export interface BoardMessageView {
   upCount: number;
   downCount: number;
   /** The reader's own vote: 1, -1, or 0 for none. */
-  myVote: number;
+  myVote: BoardOwnVote;
   replyCount: number;
   createdAt: string;
 }

@@ -4,6 +4,7 @@
 import 'server-only';
 
 import { toBoardAccent } from '@/lib/constants/board';
+import type { BoardOwnVote } from '@/lib/constants/board';
 import type {
   BoardAuthor,
   BoardMessageInTopicView,
@@ -59,7 +60,7 @@ export const toBoardTopicRow = ({
  */
 export const toBoardMessageView = (
   message: BoardMessageWithAuthorRecord,
-  myVote: number
+  myVote: BoardOwnVote
 ): BoardMessageView => ({
   id: message.id,
   topicId: message.topicId,
@@ -79,7 +80,7 @@ export const toBoardMessageView = (
 /** A search result or a queue row: the message, and the title of its topic. */
 export const toBoardMessageInTopicView = (
   message: BoardMessageInTopicRecord,
-  myVote: number
+  myVote: BoardOwnVote
 ): BoardMessageInTopicView => ({
   ...toBoardMessageView(message, myVote),
   topicTitle: message.topic.title,

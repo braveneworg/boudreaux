@@ -6,6 +6,7 @@ import type {
   BoardCategory,
   BoardMemberRole,
   BoardMessageStatus,
+  BoardVoteValue,
 } from '@/lib/constants/board';
 
 /**
@@ -164,5 +165,5 @@ export interface CastBoardVoteData {
   messageId: string;
   topicId: string;
   userId: string;
-  value: 1 | -1;
+  value: BoardVoteValue;
 }

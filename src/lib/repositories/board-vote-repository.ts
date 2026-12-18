@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import type { BoardOwnVote } from '@/lib/constants/board';
 import { prisma } from '@/lib/prisma';
 import type { BoardVoteOutcome } from '@/lib/types/domain/board';
 import type {
@@ -32,7 +33,7 @@ const _voteDrift: _VoteDrift = true;
  * Write one vote, and answer the vote its caster then holds: the value cast,
  * or 0 when it took back the same vote. A switched vote counts as cast now.
  */
-const writeVote = async (tx: BoardCountClient, vote: CastBoardVoteData): Promise<number> => {
+const writeVote = async (tx: BoardCountClient, vote: CastBoardVoteData): Promise<BoardOwnVote> => {
   const { messageId, userId, value } = vote;
   const where = { messageId_userId: { messageId, userId } };
   const held = await tx.boardVote.findUnique({ where, select: { value: true } });

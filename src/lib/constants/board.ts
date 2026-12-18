@@ -170,3 +170,18 @@ export const normalizeBoardTag = (raw: string): string =>
     .replace(/^-+|-+$/g, '')
     .slice(0, BOARD_TAG_MAX)
     .replace(/-+$/, '');
+
+/** A vote as it is cast: up or down. */
+export type BoardVoteValue = 1 | -1;
+
+/** A reader's own vote on a message: up, down, or 0 for none. */
+export type BoardOwnVote = BoardVoteValue | 0;
+
+/** The vote a stored number stands for. Anything but 1 or -1 is no vote. */
+export const toBoardOwnVote = (stored: number): BoardOwnVote => {
+  if (stored === 1 || stored === -1) {
+    return stored;
+  }
+
+  return 0;
+};

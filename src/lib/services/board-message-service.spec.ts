@@ -5,6 +5,7 @@ import type * as BoardWhere from '@/lib/repositories/_internal/board-where';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
+import type { BoardVoteOutcome } from '@/lib/types/domain/board';
 import {
   BOARD_BOB,
   BOARD_FIXTURE_NOW,
@@ -76,6 +77,17 @@ describe('BoardMessageService.page', () => {
     expect(vi.mocked(BoardVoteRepository.findByUser).mock.calls).toEqual([['u1', ['m3', 'm2']]]);
   });
 
+  it('takes a stored vote that is neither up nor down for no vote', async () => {
+    vi.mocked(BoardMessageRepository.findPage).mockResolvedValueOnce([message('m1')]);
+    vi.mocked(BoardVoteRepository.findByUser).mockResolvedValueOnce([
+      { messageId: 'm1', value: 7 },
+    ]);
+
+    const page = await BoardMessageService.page('t1', viewer, 2);
+
+    expect(page.rows.map(({ myVote }) => myVote)).toEqual([0]);
+  });
+
   it('has no page before it when the read came up short', async () => {
     vi.mocked(BoardMessageRepository.findPage).mockResolvedValueOnce([message('m1')]);
 
@@ -120,7 +132,7 @@ describe('BoardMessageService.replies', () => {
 
 describe('BoardMessageService.vote', () => {
   it('casts a vote on a public message', async () => {
-    const outcome = { upCount: 1, downCount: 0, myVote: 1 };
+    const outcome: BoardVoteOutcome = { upCount: 1, downCount: 0, myVote: 1 };
     vi.mocked(BoardMessageRepository.findById).mockResolvedValueOnce(message('m1'));
     vi.mocked(BoardVoteRepository.cast).mockResolvedValueOnce(outcome);
 

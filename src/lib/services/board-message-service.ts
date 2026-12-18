@@ -12,7 +12,9 @@ import {
   BOARD_MESSAGES_PER_MINUTE,
   BOARD_REPLY_LIMIT,
   BOARD_SEARCH_LIMIT,
+  toBoardOwnVote,
 } from '@/lib/constants/board';
+import type { BoardOwnVote, BoardVoteValue } from '@/lib/constants/board';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import {
   BoardMessageRepository,
@@ -53,7 +55,7 @@ const readerOf = (viewer: BoardViewer | null): BoardMessageReader | null =>
 const votesOf = async (
   messages: { id: string }[],
   viewer: BoardViewer | null
-): Promise<Map<string, number>> => {
+): Promise<Map<string, BoardOwnVote>> => {
   const votes =
     viewer === null
       ? []
@@ -62,7 +64,7 @@ const votesOf = async (
           messages.map(({ id }) => id)
         );
 
-  return new Map(votes.map(({ messageId, value }) => [messageId, value]));
+  return new Map(votes.map(({ messageId, value }) => [messageId, toBoardOwnVote(value)]));
 };
 
 /**
@@ -197,7 +199,7 @@ export class BoardMessageService {
   static async vote(
     viewer: BoardViewer,
     messageId: string,
-    value: 1 | -1
+    value: BoardVoteValue
   ): Promise<BoardVoteOutcome> {
     assertCanTakePart(viewer);
 

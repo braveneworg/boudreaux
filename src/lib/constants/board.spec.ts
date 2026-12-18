@@ -11,6 +11,7 @@ import {
   boardCategoryLabel,
   normalizeBoardTag,
   toBoardAccent,
+  toBoardOwnVote,
 } from './board';
 
 describe('board constants', () => {
@@ -87,6 +88,20 @@ describe('board constants', () => {
       const long = `${'a'.repeat(BOARD_TAG_MAX - 1)} bcd`;
 
       expect(normalizeBoardTag(long)).toBe('a'.repeat(BOARD_TAG_MAX - 1));
+    });
+  });
+
+  describe('toBoardOwnVote', () => {
+    it.each([
+      [1, 1],
+      [-1, -1],
+      [0, 0],
+    ])('keeps a stored %i as the vote it is', (stored, vote) => {
+      expect(toBoardOwnVote(stored)).toBe(vote);
+    });
+
+    it.each([2, -3, 0.5, Number.NaN])('takes a stored %d, which is no vote, for none', (stored) => {
+      expect(toBoardOwnVote(stored)).toBe(0);
     });
   });
 });

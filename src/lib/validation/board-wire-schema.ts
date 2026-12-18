@@ -67,7 +67,7 @@ const messageShape = {
   hasLink: z.boolean(),
   upCount: z.number(),
   downCount: z.number(),
-  myVote: z.number(),
+  myVote: z.union([z.literal(1), z.literal(-1), z.literal(0)]),
   replyCount: z.number(),
   createdAt: z.string(),
 };

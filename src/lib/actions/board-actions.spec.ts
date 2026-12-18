@@ -8,6 +8,7 @@ import { BoardMessageService } from '@/lib/services/board-message-service';
 import { BoardForbiddenError, BoardRuleError } from '@/lib/services/board-rules';
 import { BoardTopicService } from '@/lib/services/board-topic-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
+import type { BoardVoteOutcome } from '@/lib/types/domain/board';
 import { DataError } from '@/lib/types/domain/errors';
 
 import {
@@ -199,7 +200,7 @@ describe('postBoardMessageAction', () => {
 
 describe('voteBoardMessageAction', () => {
   it('casts the vote and answers the new counts', async () => {
-    const outcome = { upCount: 1, downCount: 0, myVote: 1 };
+    const outcome: BoardVoteOutcome = { upCount: 1, downCount: 0, myVote: 1 };
     vi.mocked(BoardMessageService.vote).mockResolvedValueOnce(outcome);
 
     await expect(voteBoardMessageAction({ messageId: ID, value: 1 })).resolves.toEqual({
