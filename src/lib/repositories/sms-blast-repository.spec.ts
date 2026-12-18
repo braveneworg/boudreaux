@@ -13,6 +13,7 @@ vi.mock('@/lib/prisma', () => ({
     smsBlast: {
       create: vi.fn(),
       findMany: vi.fn(),
+      count: vi.fn(),
     },
   },
 }));
@@ -76,6 +77,26 @@ describe('SmsBlastRepository', () => {
       await SmsBlastRepository.findRecent(20);
 
       expect(mockFindMany).toHaveBeenCalledWith(expect.objectContaining({ take: 20 }));
+    });
+  });
+
+  describe('countSince', () => {
+    const SINCE = new Date('2026-12-01T00:00:00.000Z');
+
+    it('counts the blasts sent after a moment', async () => {
+      vi.mocked(prisma.smsBlast.count).mockResolvedValueOnce(2);
+
+      await expect(SmsBlastRepository.countSince(SINCE)).resolves.toBe(2);
+      expect(vi.mocked(prisma.smsBlast.count).mock.calls).toEqual([
+        [{ where: { createdAt: { gt: SINCE } } }],
+      ]);
+    });
+
+    it('counts every blast when there is no moment to count from', async () => {
+      vi.mocked(prisma.smsBlast.count).mockResolvedValueOnce(7);
+
+      await expect(SmsBlastRepository.countSince(null)).resolves.toBe(7);
+      expect(vi.mocked(prisma.smsBlast.count).mock.calls).toEqual([[{ where: {} }]]);
     });
   });
 });

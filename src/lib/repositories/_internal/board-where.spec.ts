@@ -5,6 +5,7 @@ import {
   boardMessageWhere,
   boardMessagesBefore,
   boardMessagesVisibleTo,
+  boardThreadStartersFor,
   boardTopicMatching,
   boardTopicWhere,
   canSeeBoardMessage,
@@ -132,6 +133,19 @@ describe('boardMessagesBefore', () => {
 
     expect(boardMessagesBefore({ at, id: 'abc' })).toEqual({
       OR: [{ createdAt: { lt: new Date(at) } }, { createdAt: new Date(at), id: { lt: 'abc' } }],
+    });
+  });
+});
+
+describe('boardThreadStartersFor', () => {
+  it('is a message under no other that the reader may see, or that has public replies', () => {
+    const reader = { id: 'user-1', isModerator: false };
+
+    expect(boardThreadStartersFor(reader)).toEqual({
+      AND: [
+        isUnset('parentId'),
+        { OR: [boardMessagesVisibleTo(reader), { replyCount: { gt: 0 } }] },
+      ],
     });
   });
 });

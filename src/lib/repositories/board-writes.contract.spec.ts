@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import type { CreateBoardMessageData } from '@/lib/types/domain/board';
 
-import { BoardMessageRepository } from './board-message-repository';
+import { BoardMessageRepository, canSeeBoardMessage } from './board-message-repository';
 import { BoardModerationRepository } from './board-moderation-repository';
 import { BoardTopicRepository } from './board-topic-repository';
 import { BoardVoteRepository } from './board-vote-repository';
@@ -238,6 +238,20 @@ describe('removing a member (Docker Mongo contract)', () => {
       ),
     }).toEqual({ own: null, sharedCount: 1, replies: 0, seenByBob: [] });
     expect((await BoardTopicRepository.findListedById(shared))?.creatorRemovedAt).toEqual(AT);
+  });
+
+  it('keeps a hidden thread starter in the page while others’ replies are under it', async () => {
+    const topicId = await newTopic('dee-thread', 'ann');
+    const { id: parentId } = await BoardMessageRepository.create(messageIn(topicId, 'dee'));
+    await BoardMessageRepository.create(messageIn(topicId, 'dee'));
+    await BoardMessageRepository.create(messageIn(topicId, 'ann', { parentId }));
+
+    await BoardModerationRepository.removeMember(idOf('dee'), idOf('mod'), AT);
+
+    const page = await BoardMessageRepository.findPage(topicId, null, 9);
+    // Dee's message with a reply stays as a placeholder; the one without is gone.
+    expect(page.map(({ id }) => id)).toEqual([parentId]);
+    expect(page.map((message) => canSeeBoardMessage(message, null))).toEqual([false]);
   });
 
   it('shows it all again when they are let back', async () => {

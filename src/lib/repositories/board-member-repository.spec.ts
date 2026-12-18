@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { prisma } from '@/lib/prisma';
 
-import { isPresent } from './_internal/where-kit';
+import { inTexts, isPresent } from './_internal/where-kit';
 import { BoardMemberRepository } from './board-member-repository';
 
 vi.mock('server-only', () => ({}));
@@ -93,6 +93,28 @@ describe('BoardMemberRepository', () => {
 
     it('asks nothing for no ids', async () => {
       await expect(BoardMemberRepository.findAuthorsByIds([])).resolves.toEqual([]);
+      expect(prisma.user.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findAuthorsByUsernames', () => {
+    it('reads the users who hold the names, whatever the case', async () => {
+      vi.mocked(prisma.user.findMany).mockResolvedValueOnce([]);
+
+      await BoardMemberRepository.findAuthorsByUsernames(['Ann', 'bob']);
+
+      expect(vi.mocked(prisma.user.findMany).mock.calls).toEqual([
+        [
+          {
+            where: { username: inTexts(['Ann', 'bob']) },
+            select: { id: true, username: true, email: true },
+          },
+        ],
+      ]);
+    });
+
+    it('asks nothing for no names', async () => {
+      await expect(BoardMemberRepository.findAuthorsByUsernames([])).resolves.toEqual([]);
       expect(prisma.user.findMany).not.toHaveBeenCalled();
     });
   });

@@ -131,3 +131,16 @@ export const boardMessagesBefore = ({
 
   return { OR: [{ createdAt: { lt: createdAt } }, { createdAt, id: { lt: id } }] };
 };
+
+/**
+ * The messages that start a thread in a reader's page: under no other
+ * message, and either visible to the reader or holding replies anyone can
+ * see. The second kind is a message hidden with its author's removal that
+ * other members had replied to. The page shows it as a placeholder so their
+ * replies keep their place; `canSeeBoardMessage` tells the two apart.
+ */
+export const boardThreadStartersFor = (
+  viewer: BoardMessageReader | null
+): Prisma.BoardMessageWhereInput => ({
+  AND: [isUnset('parentId'), { OR: [boardMessagesVisibleTo(viewer), { replyCount: { gt: 0 } }] }],
+});

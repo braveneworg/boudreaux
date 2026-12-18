@@ -36,4 +36,12 @@ export class SmsBlastRepository {
       take,
     });
   }
+
+  /**
+   * How many blasts were sent after a moment, or how many were ever sent
+   * when there is none: the message board's count of unread announcements.
+   */
+  static async countSince(since: Date | null): Promise<number> {
+    return prisma.smsBlast.count({ where: since === null ? {} : { createdAt: { gt: since } } });
+  }
 }

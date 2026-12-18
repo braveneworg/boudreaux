@@ -25,9 +25,10 @@ import {
   boardMessageWhere,
   boardMessagesBefore,
   boardMessagesVisibleTo,
+  boardThreadStartersFor,
 } from './_internal/board-where';
 import { runQuery } from './_internal/map-prisma-error';
-import { containsText, isUnset } from './_internal/where-kit';
+import { containsText } from './_internal/where-kit';
 import { retryOnWriteConflict } from './_internal/write-conflict';
 
 import type { Prisma } from '@prisma/client';
@@ -70,7 +71,9 @@ export class BoardMessageRepository {
 
   /**
    * A page of the messages that start a thread in a topic, newest first:
-   * the newest `take`, or the `take` before a cursor.
+   * the newest `take`, or the `take` before a cursor. It includes a message
+   * the reader may not see when it holds public replies; the caller shows
+   * that one as a placeholder (`canSeeBoardMessage`).
    */
   static async findPage(
     topicId: string,
@@ -81,11 +84,7 @@ export class BoardMessageRepository {
     return prisma.boardMessage.findMany({
       where: {
         topicId,
-        AND: [
-          isUnset('parentId'),
-          boardMessagesVisibleTo(viewer),
-          ...(before ? [boardMessagesBefore(before)] : []),
-        ],
+        AND: [boardThreadStartersFor(viewer), ...(before ? [boardMessagesBefore(before)] : [])],
       },
       include: boardAuthorInclude,
       orderBy: boardNewestFirst,

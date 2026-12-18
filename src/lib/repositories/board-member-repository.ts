@@ -12,7 +12,7 @@ import type {
 } from '@/lib/types/domain/board';
 
 import { boardAuthorSelect } from './_internal/board-shapes';
-import { isPresent } from './_internal/where-kit';
+import { inTexts, isPresent } from './_internal/where-kit';
 
 import type { AssertExact } from './_internal/drift';
 import type { Prisma } from '@prisma/client';
@@ -82,5 +82,17 @@ export class BoardMemberRepository {
     }
 
     return prisma.user.findMany({ where: { id: { in: ids } }, select: boardAuthorSelect });
+  }
+
+  /** The users who hold the named usernames, whatever the case they were typed in. */
+  static async findAuthorsByUsernames(usernames: string[]): Promise<BoardAuthorRecord[]> {
+    if (usernames.length === 0) {
+      return [];
+    }
+
+    return prisma.user.findMany({
+      where: { username: inTexts(usernames) },
+      select: boardAuthorSelect,
+    });
   }
 }

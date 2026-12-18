@@ -8,8 +8,9 @@ import {
   boardMessageWhere,
   boardMessagesBefore,
   boardMessagesVisibleTo,
+  boardThreadStartersFor,
 } from './_internal/board-where';
-import { containsText, isUnset } from './_internal/where-kit';
+import { containsText } from './_internal/where-kit';
 import { BoardMessageRepository } from './board-message-repository';
 
 vi.mock('server-only', () => ({}));
@@ -118,7 +119,7 @@ describe('BoardMessageRepository', () => {
   });
 
   describe('findPage', () => {
-    it('reads the newest thread starters a reader may see', async () => {
+    it('reads the newest thread starters a reader is shown', async () => {
       vi.mocked(prisma.boardMessage.findMany).mockResolvedValueOnce([stored] as never);
 
       await expect(BoardMessageRepository.findPage(TOPIC_ID, reader, 30)).resolves.toEqual([
@@ -127,10 +128,7 @@ describe('BoardMessageRepository', () => {
       expect(vi.mocked(prisma.boardMessage.findMany).mock.calls).toEqual([
         [
           {
-            where: {
-              topicId: TOPIC_ID,
-              AND: [isUnset('parentId'), boardMessagesVisibleTo(reader)],
-            },
+            where: { topicId: TOPIC_ID, AND: [boardThreadStartersFor(reader)] },
             include: AUTHOR_INCLUDE,
             orderBy: NEWEST_FIRST,
             take: 30,
@@ -147,7 +145,7 @@ describe('BoardMessageRepository', () => {
 
       expect(vi.mocked(prisma.boardMessage.findMany).mock.calls[0]?.[0]?.where).toEqual({
         topicId: TOPIC_ID,
-        AND: [isUnset('parentId'), boardMessagesVisibleTo(null), boardMessagesBefore(cursor)],
+        AND: [boardThreadStartersFor(null), boardMessagesBefore(cursor)],
       });
     });
   });
