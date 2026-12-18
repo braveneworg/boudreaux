@@ -58,7 +58,9 @@ const stubFetch = (body: unknown, status = 200): ReturnType<typeof vi.fn> => {
   return fetchMock;
 };
 
-beforeEach(() => useInfiniteQueryMock.mockReset());
+beforeEach(() => {
+  useInfiniteQueryMock.mockReset();
+});
 
 afterEach(() => vi.unstubAllGlobals());
 

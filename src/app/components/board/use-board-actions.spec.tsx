@@ -28,7 +28,9 @@ const message = { topicId: ID, parentId: null, bodyHtml: '<p>hi</p>' };
 const actions = (): ReturnType<typeof useBoardActions> =>
   renderHook(() => useBoardActions()).result.current;
 
-beforeEach(() => invalidateQueries.mockReset());
+beforeEach(() => {
+  invalidateQueries.mockReset();
+});
 
 describe('useBoardActions', () => {
   it('posts a message and then refreshes the whole board', async () => {

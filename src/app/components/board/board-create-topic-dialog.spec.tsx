@@ -41,7 +41,9 @@ const fill = async (title: string, tags = ''): Promise<void> => {
 const submit = (): Promise<void> =>
   userEvent.click(screen.getByRole('button', { name: 'Create topic' }));
 
-beforeEach(() => createTopic.mockReset());
+beforeEach(() => {
+  createTopic.mockReset();
+});
 
 describe('BoardCreateTopicDialog', () => {
   it('starts the topic with what was typed, its tags split, and reports it', async () => {
