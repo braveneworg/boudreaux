@@ -5,7 +5,7 @@
 
 import { ArchiveRestoreIcon, Trash2Icon } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogClose,
@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/app/components/ui/dialog';
+} from '@/components/ui/dialog';
 
 interface DeleteRestoreEntityDialogProps {
   /** When true the dialog restores a soft-deleted row; otherwise it deletes. */

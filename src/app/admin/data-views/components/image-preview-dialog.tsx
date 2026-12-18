@@ -7,7 +7,7 @@ import Image from 'next/image';
 
 import { X } from 'lucide-react';
 
-import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/app/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 import { cleanImageUrl } from '../data-view-utils';
 

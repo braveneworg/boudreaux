@@ -7,7 +7,7 @@ import type { ComponentProps } from 'react';
 
 import { EyeOff, Send } from 'lucide-react';
 
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogClose,
@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/app/components/ui/dialog';
+} from '@/components/ui/dialog';
 
 import type { LucideIcon } from 'lucide-react';
 

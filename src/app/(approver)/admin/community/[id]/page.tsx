@@ -11,10 +11,10 @@
  */
 import { notFound } from 'next/navigation';
 
-import { SubmissionDecisionPanel } from '@/app/components/community/submission-decision-panel';
-import { SubmissionReportList } from '@/app/components/community/submission-report-list';
-import { SubmissionViewContent } from '@/app/components/community/submission-view';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { SubmissionDecisionPanel } from '@/components/community/submission-decision-panel';
+import { SubmissionReportList } from '@/components/community/submission-report-list';
+import { SubmissionViewContent } from '@/components/community/submission-view';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { requireApprover } from '@/lib/community/community-session';
 import { SubmissionReportService } from '@/lib/services/submission-report-service';
 import { SubmissionService } from '@/lib/services/submission-service';

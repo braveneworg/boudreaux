@@ -12,25 +12,25 @@ vi.mock('next/navigation', () => ({
 }));
 
 // Mock UI components
-vi.mock('@/app/components/ui/breadcrumb-menu', () => ({
+vi.mock('@/components/ui/breadcrumb-menu', () => ({
   BreadcrumbMenu: ({ items }: { items: Array<{ anchorText: string }> }) => (
     <nav data-testid="breadcrumb-menu">{items[0]?.anchorText}</nav>
   ),
 }));
 
-vi.mock('@/app/components/ui/content-container', () => ({
+vi.mock('@/components/ui/content-container', () => ({
   ContentContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="content-container">{children}</div>
   ),
 }));
 
-vi.mock('@/app/components/ui/page-container', () => ({
+vi.mock('@/components/ui/page-container', () => ({
   PageContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="page-container">{children}</div>
   ),
 }));
 
-vi.mock('@/app/components/ui/page-section-paragraph', () => ({
+vi.mock('@/components/ui/page-section-paragraph', () => ({
   PageSectionParagraph: ({ children }: { children: React.ReactNode }) => (
     <p data-testid="page-section-paragraph">{children}</p>
   ),

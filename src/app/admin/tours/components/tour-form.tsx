@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 
 import { TourEditSections } from '@/app/admin/tours/components/tour-edit-sections';
 import { TourFormActions } from '@/app/admin/tours/components/tour-form-actions';
-import { TextField } from '@/app/components/forms/fields';
+import { TextField } from '@/components/forms/fields';
 import {
   Form,
   FormControl,
@@ -23,10 +23,10 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
-import { SectionHeader } from '@/app/components/ui/section-header';
-import { Textarea } from '@/app/components/ui/textarea';
-import { ZinePanel } from '@/app/components/ui/zine-panel';
+} from '@/components/ui/form';
+import { SectionHeader } from '@/components/ui/section-header';
+import { Textarea } from '@/components/ui/textarea';
+import { ZinePanel } from '@/components/ui/zine-panel';
 import { useAdminTourQuery } from '@/hooks/queries/use-tour-query';
 import { setFormErrors } from '@/lib/utils/forms/set-form-errors';
 import {

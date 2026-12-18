@@ -11,8 +11,8 @@ import { Separator } from '@radix-ui/react-separator';
 import { InfoIcon, Pencil } from 'lucide-react';
 
 import type { AdminEntity } from '@/app/admin/types';
-import { Button } from '@/app/components/ui/button';
-import { Card } from '@/app/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 
 import { DeleteRestoreEntityDialog } from './delete-restore-entity-dialog';
 import { EntityFieldList } from './entity-field-list';

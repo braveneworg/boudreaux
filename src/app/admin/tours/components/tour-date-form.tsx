@@ -11,7 +11,7 @@ import {
   type TourDateWithHeadliners,
   useTourDateForm,
 } from '@/app/admin/tours/components/use-tour-date-form';
-import { Button } from '@/app/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -19,7 +19,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/app/components/ui/dialog';
+} from '@/components/ui/dialog';
 import {
   Form,
   FormControl,
@@ -28,9 +28,9 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/app/components/ui/form';
-import { Separator } from '@/app/components/ui/separator';
-import { Textarea } from '@/app/components/ui/textarea';
+} from '@/components/ui/form';
+import { Separator } from '@/components/ui/separator';
+import { Textarea } from '@/components/ui/textarea';
 
 interface TourDateFormProps {
   tourId: string;
