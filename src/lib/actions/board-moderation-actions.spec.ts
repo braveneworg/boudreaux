@@ -122,20 +122,20 @@ describe('kickBoardMemberAction', () => {
 });
 
 describe.each([
-  ['grantBoardModeratorAction', grantBoardModeratorAction, 'grantModerator'],
-  ['removeBoardModeratorAction', removeBoardModeratorAction, 'removeModerator'],
-] as const)('%s', (_name, action, method) => {
+  ['grantBoardModeratorAction', grantBoardModeratorAction, BoardMemberService.grantModerator],
+  ['removeBoardModeratorAction', removeBoardModeratorAction, BoardMemberService.removeModerator],
+] as const)('%s', (_name, action, change) => {
   it('changes the role of the named user and refreshes the admin’s list', async () => {
     await expect(action({ username: ' fan ' })).resolves.toEqual({
       success: true,
       data: { username: 'fan' },
     });
-    expect(vi.mocked(BoardMemberService[method]).mock.calls).toEqual([['fan']]);
+    expect(vi.mocked(change).mock.calls).toEqual([['fan']]);
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
   });
 
   it('puts the service’s refusal on the username field', async () => {
-    vi.mocked(BoardMemberService[method]).mockRejectedValueOnce(
+    vi.mocked(change).mockRejectedValueOnce(
       new DataError('NOT_FOUND', 'No user has that username.')
     );
 
