@@ -132,8 +132,8 @@ interface EmojiPickerProps {
   onSelect: (emoji: string) => void;
 }
 const emojiPickerCallbacks: { onSelect: (emoji: string) => void; messageContext: string }[] = [];
-vi.mock('./chat-emoji-picker', () => ({
-  ChatEmojiPicker: ({ trigger, onSelect }: EmojiPickerProps) => {
+vi.mock('@/components/board/board-emoji-picker', () => ({
+  BoardEmojiPicker: ({ trigger, onSelect }: EmojiPickerProps) => {
     emojiPickerCallbacks.push({ onSelect, messageContext: 'last' });
     return <div>{trigger}</div>;
   },

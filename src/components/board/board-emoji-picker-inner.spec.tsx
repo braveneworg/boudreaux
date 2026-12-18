@@ -8,7 +8,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { ChatEmojiPickerInner } from './chat-emoji-picker-inner';
+import { BoardEmojiPickerInner } from './board-emoji-picker-inner';
 
 import type {
   EmojiPickerListComponents,
@@ -64,9 +64,9 @@ beforeEach(() => {
   captured.list.length = 0;
 });
 
-describe('ChatEmojiPickerInner', () => {
+describe('BoardEmojiPickerInner', () => {
   it('wires the same-origin data source and locale into the picker root', () => {
-    render(<ChatEmojiPickerInner onSelect={vi.fn()} />);
+    render(<BoardEmojiPickerInner onSelect={vi.fn()} />);
 
     const root = captured.root[0] as EmojiPickerRootProps;
     // CSP allows connect-src 'self' only — never frimousse's jsdelivr default.
@@ -78,7 +78,7 @@ describe('ChatEmojiPickerInner', () => {
   it('maps a frimousse selection to the plain emoji string', async () => {
     const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
     const onSelect = vi.fn();
-    render(<ChatEmojiPickerInner onSelect={onSelect} />);
+    render(<BoardEmojiPickerInner onSelect={onSelect} />);
 
     await user.click(screen.getByRole('button', { name: 'emit-selection' }));
 
@@ -86,7 +86,7 @@ describe('ChatEmojiPickerInner', () => {
   });
 
   it('renders search, loading, empty, and list slots inside the viewport', () => {
-    render(<ChatEmojiPickerInner onSelect={vi.fn()} />);
+    render(<BoardEmojiPickerInner onSelect={vi.fn()} />);
 
     expect(screen.getByTestId('frimousse-search')).toBeInTheDocument();
     expect(screen.getByTestId('frimousse-viewport')).toBeInTheDocument();
@@ -96,7 +96,7 @@ describe('ChatEmojiPickerInner', () => {
   });
 
   it('renders the zine-styled list internals (category header, row, emoji button)', () => {
-    render(<ChatEmojiPickerInner onSelect={vi.fn()} />);
+    render(<BoardEmojiPickerInner onSelect={vi.fn()} />);
 
     const listProps = captured.list[0] as EmojiPickerListProps;
     const components = listProps.components as EmojiPickerListComponents;

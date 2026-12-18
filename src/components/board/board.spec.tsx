@@ -39,7 +39,7 @@ vi.mock('@/hooks/queries/use-infinite-board-topics-query', () => ({
   useInfiniteBoardTopicsQuery: vi.fn(),
 }));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAction: vi.fn() }));
-vi.mock('@/components/chat/chat-emoji-picker', () => ({ ChatEmojiPicker: () => null }));
+vi.mock('@/components/board/board-emoji-picker', () => ({ BoardEmojiPicker: () => null }));
 vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({}) }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 

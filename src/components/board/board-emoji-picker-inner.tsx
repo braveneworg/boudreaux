@@ -11,7 +11,7 @@ import type {
   EmojiPickerListRowProps,
 } from 'frimousse';
 
-interface ChatEmojiPickerInnerProps {
+interface BoardEmojiPickerInnerProps {
   onSelect: (emoji: string) => void;
 }
 
@@ -42,7 +42,7 @@ const Emoji = ({ emoji, ...props }: EmojiPickerListEmojiProps) => (
 
 /**
  * frimousse-based emoji picker surface. Lives in its own module so the
- * parent `chat-emoji-picker.tsx` can lazy-load it with `next/dynamic`,
+ * parent `board-emoji-picker.tsx` can lazy-load it with `next/dynamic`,
  * keeping the picker out of the initial chat bundle.
  *
  * Emoji data loads lazily from the same-origin `/api/emoji-data` route
@@ -52,7 +52,7 @@ const Emoji = ({ emoji, ...props }: EmojiPickerListEmojiProps) => (
  * overflows the viewport inside the chat drawer (e.g. above the mobile
  * on-screen keyboard).
  */
-export const ChatEmojiPickerInner = ({ onSelect }: ChatEmojiPickerInnerProps) => (
+export const BoardEmojiPickerInner = ({ onSelect }: BoardEmojiPickerInnerProps) => (
   <EmojiPicker.Root
     className="flex h-[min(24rem,var(--radix-popover-content-available-height))] w-72 flex-col"
     columns={8}

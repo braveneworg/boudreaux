@@ -6,12 +6,12 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { ChatEmojiPicker } from './chat-emoji-picker';
+import { BoardEmojiPicker } from './board-emoji-picker';
 
 // The inner picker is lazy-loaded through next/dynamic; mock the underlying
 // module so the real loader resolves to a light stub that can fire onSelect.
-vi.mock('./chat-emoji-picker-inner', () => ({
-  ChatEmojiPickerInner: ({ onSelect }: { onSelect: (emoji: string) => void }) => (
+vi.mock('./board-emoji-picker-inner', () => ({
+  BoardEmojiPickerInner: ({ onSelect }: { onSelect: (emoji: string) => void }) => (
     <button type="button" onClick={() => onSelect('🔥')}>
       pick-fire
     </button>
@@ -20,7 +20,7 @@ vi.mock('./chat-emoji-picker-inner', () => ({
 
 const renderPicker = (onSelect: (emoji: string) => void = vi.fn()) =>
   render(
-    <ChatEmojiPicker
+    <BoardEmojiPicker
       trigger={
         <button type="button" aria-label="Add reaction">
           react
@@ -30,7 +30,7 @@ const renderPicker = (onSelect: (emoji: string) => void = vi.fn()) =>
     />
   );
 
-describe('ChatEmojiPicker', () => {
+describe('BoardEmojiPicker', () => {
   it('opens the picker popover from the trigger', async () => {
     const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
     renderPicker();

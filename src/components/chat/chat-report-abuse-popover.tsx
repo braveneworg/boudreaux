@@ -106,7 +106,7 @@ export const ChatReportAbusePopover = () => {
       {/* The content portals outside the (modal) chat drawer, whose trapped
           FocusScope yanks focus out of the username input unless this
           popover's scope pauses it (needs the deduped single
-          @radix-ui/react-focus-scope instance — see chat-emoji-picker.tsx).
+          @radix-ui/react-focus-scope instance — see board-emoji-picker.tsx).
           `modal` adds outside-pointer-event isolation while open. */}
       <Popover modal open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>

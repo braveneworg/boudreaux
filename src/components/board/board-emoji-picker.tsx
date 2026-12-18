@@ -14,19 +14,19 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 // is disabled because the picker is keyboard/touch-driven and has no
 // useful server output.
 const EmojiPicker = dynamic(
-  () => import('./chat-emoji-picker-inner').then((mod) => mod.ChatEmojiPickerInner),
+  () => import('./board-emoji-picker-inner').then((mod) => mod.BoardEmojiPickerInner),
   {
     ssr: false,
     loading: () => <div className="text-muted-foreground p-4 text-xs">Loading emoji…</div>,
   }
 );
 
-interface ChatEmojiPickerProps {
+interface BoardEmojiPickerProps {
   trigger: ReactNode;
   onSelect: (emoji: string) => void;
 }
 
-export const ChatEmojiPicker = ({ trigger, onSelect }: ChatEmojiPickerProps) => {
+export const BoardEmojiPicker = ({ trigger, onSelect }: BoardEmojiPickerProps) => {
   const [open, setOpen] = useState(false);
 
   return (

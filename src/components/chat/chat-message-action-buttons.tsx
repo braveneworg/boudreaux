@@ -5,7 +5,8 @@
 
 import { Pin, SmilePlus, Trash2 } from 'lucide-react';
 
-import { ChatEmojiPicker } from './chat-emoji-picker';
+import { BoardEmojiPicker } from '@/components/board/board-emoji-picker';
+
 import { ChatReactionBar } from './chat-reaction-bar';
 
 import type { OptimisticChatMessage } from './_hooks/use-optimistic-chat';
@@ -36,7 +37,7 @@ export const ChatMessageReactionBar = ({
         currentUserId={currentUserId}
         onToggle={(emoji) => onToggleReaction(message.id, emoji)}
       />
-      <ChatEmojiPicker
+      <BoardEmojiPicker
         trigger={
           <button
             type="button"

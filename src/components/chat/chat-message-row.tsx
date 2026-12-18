@@ -19,7 +19,7 @@ interface ChatMessageRowProps {
   message: OptimisticChatMessage;
   /**
    * Reactions area slot. Owns both the pills and the add-reaction trigger.
-   * Phase 6's chat-body composes ChatReactionBar + ChatEmojiPicker here.
+   * Phase 6's chat-body composes ChatReactionBar + BoardEmojiPicker here.
    */
   reactionBar?: React.ReactNode;
   /**
