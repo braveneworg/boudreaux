@@ -151,7 +151,7 @@ describe('CommunitySearch', () => {
     const user = await open();
     await user.click(screen.getByRole('option', { name: /Bus poem/ }));
 
-    expect(push.mock.calls).toEqual([[`/community?submission=${ID}`]]);
+    expect(push.mock.calls).toEqual([[`/community/submissions?submission=${ID}`]]);
   });
 
   it('reads “No results yet.” when nothing matches', async () => {

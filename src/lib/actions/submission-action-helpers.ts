@@ -22,7 +22,6 @@ import { fieldErrorsFromZodIssues } from '@/lib/utils/zod-field-errors';
 const logger = loggers.media;
 
 /** The paths a submission write may have changed. */
-export const COMMUNITY_MINE_PATH = '/community/mine';
 export const COMMUNITY_QUEUE_PATH = '/admin/community';
 export const COMMUNITY_MANAGERS_PATH = '/admin/community/managers';
 

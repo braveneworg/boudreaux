@@ -88,7 +88,7 @@ beforeEach(() => {
   closed = new Event('closeAutoFocus', { cancelable: true });
   replace.mockReset();
   vi.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>);
-  visit('/community');
+  visit('/community/submissions');
 });
 
 describe('SubmissionModalProvider', () => {
@@ -200,7 +200,7 @@ describe('SubmissionModalProvider', () => {
     const { rerender } = render(tree());
     await user.click(screen.getByRole('button', { name: 'Open one' }));
 
-    visit('/community/mine');
+    visit('/community/submissions/mine');
     rerender(tree());
 
     expect(await modal()).toHaveAttribute('data-open', 'false');
@@ -211,7 +211,7 @@ describe('SubmissionModalProvider', () => {
     const { rerender } = render(tree());
     await user.click(screen.getByRole('button', { name: 'Open one' }));
 
-    visit('/community', 'user=ada');
+    visit('/community/submissions', 'user=ada');
     rerender(tree());
 
     expect(await modal()).toHaveAttribute('data-open', 'false');
@@ -219,7 +219,7 @@ describe('SubmissionModalProvider', () => {
 
   describe('on a submission deep link', () => {
     it('opens the submission the address names, on arrival', async () => {
-      visit('/community', `submission=${ID}`);
+      visit('/community/submissions', `submission=${ID}`);
 
       render(tree());
 
@@ -229,7 +229,7 @@ describe('SubmissionModalProvider', () => {
 
     it('keeps what the server read for it', async () => {
       queryClient.setQueryData(queryKeys.submissions.detail(ID), { id: ID });
-      visit('/community', `submission=${ID}`);
+      visit('/community/submissions', `submission=${ID}`);
 
       render(tree());
       await modal();
@@ -238,7 +238,7 @@ describe('SubmissionModalProvider', () => {
     });
 
     it('opens once under StrictMode’s replayed effects', async () => {
-      visit('/community', `submission=${ID}`);
+      visit('/community/submissions', `submission=${ID}`);
 
       render(<StrictMode>{tree()}</StrictMode>);
 
@@ -249,7 +249,7 @@ describe('SubmissionModalProvider', () => {
     it.each(['not-an-id', '', 'c'.repeat(23)])(
       'opens nothing for a value that cannot be an id (%s)',
       (value) => {
-        visit('/community', `submission=${value}`);
+        visit('/community/submissions', `submission=${value}`);
 
         render(tree());
 
@@ -259,28 +259,28 @@ describe('SubmissionModalProvider', () => {
 
     it('closes onto the page without the link, so back and refresh do not reopen it', async () => {
       const user = userEvent.setup();
-      visit('/community', `submission=${ID}`);
+      visit('/community/submissions', `submission=${ID}`);
       render(tree());
 
       await user.click(await screen.findByRole('button', { name: 'Dismiss' }));
 
       expect(await modal()).toHaveAttribute('data-open', 'false');
-      expect(replace.mock.calls).toEqual([['/community', { scroll: false }]]);
+      expect(replace.mock.calls).toEqual([['/community/submissions', { scroll: false }]]);
     });
 
     it('keeps the rest of the query when it closes', async () => {
       const user = userEvent.setup();
-      visit('/community', `user=ada&submission=${ID}`);
+      visit('/community/submissions', `user=ada&submission=${ID}`);
       render(tree());
 
       await user.click(await screen.findByRole('button', { name: 'Dismiss' }));
 
-      expect(replace.mock.calls).toEqual([['/community?user=ada', { scroll: false }]]);
+      expect(replace.mock.calls).toEqual([['/community/submissions?user=ada', { scroll: false }]]);
     });
 
     it('has nothing to return focus to: nothing on the page opened it', async () => {
       const user = userEvent.setup();
-      visit('/community', `submission=${ID}`);
+      visit('/community/submissions', `submission=${ID}`);
       render(tree());
       await user.click(await screen.findByRole('button', { name: 'Dismiss' }));
 
@@ -291,7 +291,7 @@ describe('SubmissionModalProvider', () => {
 
     it('stays closed once dismissed, while the address catches up', async () => {
       const user = userEvent.setup();
-      visit('/community', `submission=${ID}`);
+      visit('/community/submissions', `submission=${ID}`);
       const { rerender } = render(tree());
       await user.click(await screen.findByRole('button', { name: 'Dismiss' }));
 
@@ -302,7 +302,7 @@ describe('SubmissionModalProvider', () => {
 
     it('opens another submission in place over a deep-linked page', async () => {
       const user = userEvent.setup();
-      visit('/community', `submission=${ID}`);
+      visit('/community/submissions', `submission=${ID}`);
       render(tree(<Opener id={OTHER_ID} />));
       await modal();
 

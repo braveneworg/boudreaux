@@ -18,6 +18,7 @@ import {
   deleteSubmissionAction,
   setSubmissionListedAction,
 } from '@/lib/actions/submission-actions';
+import { MY_SUBMISSIONS_PATH, submissionEditPath } from '@/lib/community/community-paths';
 import type { SubmissionStatus } from '@/lib/constants/submissions';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -98,10 +99,10 @@ export const SubmissionOwnerControls = ({
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild variant="outline">
-          <Link href={`/community/${submissionId}/edit`}>Edit</Link>
+          <Link href={submissionEditPath(submissionId)}>Edit</Link>
         </Button>
         <Button asChild variant="ghost">
-          <Link href="/community/mine">Your submissions</Link>
+          <Link href={MY_SUBMISSIONS_PATH}>Your submissions</Link>
         </Button>
         <EntityDeleteButton
           onDelete={handleDelete}
@@ -110,7 +111,7 @@ export const SubmissionOwnerControls = ({
           description="It is removed for good, along with its link. This cannot be undone."
           successMessage="Submission deleted."
           failureMessage="We could not delete your submission. Please try again."
-          redirectTo="/community/mine"
+          redirectTo={MY_SUBMISSIONS_PATH}
         />
       </div>
     </div>

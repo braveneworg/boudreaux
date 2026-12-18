@@ -105,7 +105,7 @@ const ListFooter = ({
 );
 
 export interface CommunityListProps {
-  /** A username from `/community?user=`: only that user's listed submissions. */
+  /** A username from `/community/submissions?user=`: only that user's listed submissions. */
   user?: string;
   /** What to say when nothing is listed. */
   emptyMessage: string;

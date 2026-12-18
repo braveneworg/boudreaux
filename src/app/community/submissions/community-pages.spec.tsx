@@ -111,7 +111,7 @@ describe('SubmitPage', () => {
 
     render(await SubmitPage());
 
-    expect(vi.mocked(requireCommunityUser).mock.calls).toEqual([['/community/submit']]);
+    expect(vi.mocked(requireCommunityUser).mock.calls).toEqual([['/community/submissions/submit']]);
   });
 
   it('leads its breadcrumbs back to the community page', async () => {
@@ -120,7 +120,7 @@ describe('SubmitPage', () => {
     render(await SubmitPage());
 
     expect(screen.getByTestId('breadcrumb')).toHaveTextContent(
-      'Community=/community|Your submissions=/community/mine|Submit something=/community/submit'
+      'Community=/community|Submissions=/community/submissions|Your submissions=/community/submissions/mine|Submit something=/community/submissions/submit'
     );
   });
 
@@ -157,7 +157,9 @@ describe('EditSubmissionPage', () => {
     expect(vi.mocked(SubmissionService.getForViewer).mock.calls).toEqual([
       [ID, { id: USER_ID, role: 'admin' }],
     ]);
-    expect(vi.mocked(requireCommunityUser).mock.calls).toEqual([[`/community/${ID}/edit`]]);
+    expect(vi.mocked(requireCommunityUser).mock.calls).toEqual([
+      [`/community/submissions/${ID}/edit`],
+    ]);
   });
 
   it('leads its breadcrumbs back to the community page', async () => {
@@ -167,7 +169,7 @@ describe('EditSubmissionPage', () => {
     render(await EditSubmissionPage({ params: Promise.resolve({ id: ID }) }));
 
     expect(screen.getByTestId('breadcrumb')).toHaveTextContent(
-      `Community=/community|Your submissions=/community/mine|Edit=/community/${ID}/edit`
+      `Community=/community|Submissions=/community/submissions|Your submissions=/community/submissions/mine|Edit=/community/submissions/${ID}/edit`
     );
   });
 
@@ -222,7 +224,7 @@ describe('MySubmissionsPage', () => {
     // The submission deep link: a click opens the submission over this list.
     expect(within(rows[0] as HTMLElement).getByRole('link', { name: 'Bus poem' })).toHaveAttribute(
       'href',
-      `/community?submission=${ID}`
+      `/community/submissions?submission=${ID}`
     );
     expect(vi.mocked(SubmissionService.listMine).mock.calls).toEqual([[USER_ID]]);
   });
@@ -234,7 +236,7 @@ describe('MySubmissionsPage', () => {
     render(await MySubmissionsPage());
 
     expect(screen.getByTestId('breadcrumb')).toHaveTextContent(
-      'Community=/community|Your submissions=/community/mine'
+      'Community=/community|Submissions=/community/submissions|Your submissions=/community/submissions/mine'
     );
   });
 
@@ -281,7 +283,7 @@ describe('MySubmissionsPage', () => {
     expect(screen.getByText('You have not submitted anything yet.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Submit something' })).toHaveAttribute(
       'href',
-      '/community/submit'
+      '/community/submissions/submit'
     );
   });
 });

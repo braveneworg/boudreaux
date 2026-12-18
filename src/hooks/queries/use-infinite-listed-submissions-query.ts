@@ -57,7 +57,7 @@ const fetchListedSubmissions = async ({
  * cached apart. The first page is hydrated from the server's prefetch when
  * the key and `initialPageParam` match it.
  *
- * @param user - A username from `/community?user=`: only that user's listed
+ * @param user - A username from `/community/submissions?user=`: only that user's listed
  * submissions (defaults to everyone's).
  * @param options - Caller overrides spread into the `useInfiniteQuery` call
  * (e.g. `enabled`, `staleTime`); they take precedence over the defaults.

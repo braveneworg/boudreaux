@@ -9,7 +9,7 @@ import { revalidatePath } from 'next/cache';
 
 import { gateAction } from '@/lib/auth/action-gate';
 import type { ServerSession } from '@/lib/auth/get-server-session';
-import { COMMUNITY_PATH } from '@/lib/community/community-paths';
+import { MY_SUBMISSIONS_PATH, SUBMISSIONS_PATH } from '@/lib/community/community-paths';
 import { ManagerService } from '@/lib/services/manager-service';
 import { SubmissionService } from '@/lib/services/submission-service';
 import type {
@@ -28,7 +28,6 @@ import {
 
 import {
   COMMUNITY_MANAGERS_PATH,
-  COMMUNITY_MINE_PATH,
   COMMUNITY_QUEUE_PATH,
   failureFromError,
   invalidInputFailure,
@@ -59,9 +58,9 @@ const MANAGER_FAILED = 'We could not change that role. Please try again.';
  * page of its own to revalidate (ADR-0030): the modal reads it on opening.
  */
 const revalidateSubmission = (): void => {
-  revalidatePath(COMMUNITY_MINE_PATH);
+  revalidatePath(MY_SUBMISSIONS_PATH);
   revalidatePath(COMMUNITY_QUEUE_PATH);
-  revalidatePath(COMMUNITY_PATH);
+  revalidatePath(SUBMISSIONS_PATH);
 };
 
 const savedFrom = (

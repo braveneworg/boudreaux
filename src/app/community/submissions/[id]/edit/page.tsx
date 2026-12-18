@@ -4,7 +4,7 @@
 
 /**
  * The submission form loaded with one of the owner's submissions, at
- * `/community/<id>/edit` (sign-in required). Only its owner reaches it: an
+ * `/community/submissions/<id>/edit` (sign-in required). Only its owner reaches it: an
  * approver who can read a submission still cannot edit it.
  */
 import { notFound } from 'next/navigation';
@@ -15,7 +15,12 @@ import { ContentContainer } from '@/app/components/ui/content-container';
 import { PageContainer } from '@/app/components/ui/page-container';
 import { ZineHeading } from '@/app/components/ui/zine-heading';
 import { ZinePanel } from '@/app/components/ui/zine-panel';
-import { COMMUNITY_CRUMB } from '@/lib/community/community-paths';
+import {
+  COMMUNITY_CRUMB,
+  MY_SUBMISSIONS_PATH,
+  SUBMISSIONS_CRUMB,
+  submissionEditPath,
+} from '@/lib/community/community-paths';
 import { requireCommunityUser } from '@/lib/community/community-session';
 import { UPLOAD_AGREEMENT_VERSION } from '@/lib/constants/submissions';
 import { SubmissionService } from '@/lib/services/submission-service';
@@ -34,7 +39,7 @@ interface EditSubmissionPageProps {
 
 export default async function EditSubmissionPage({ params }: EditSubmissionPageProps) {
   const { id } = await params;
-  const user = await requireCommunityUser(`/community/${id}/edit`);
+  const user = await requireCommunityUser(submissionEditPath(id));
 
   const view = isValidObjectId(id)
     ? await SubmissionService.getForViewer(id, { id: user.id, role: user.role })
@@ -46,8 +51,9 @@ export default async function EditSubmissionPage({ params }: EditSubmissionPageP
 
   const breadcrumbs = [
     COMMUNITY_CRUMB,
-    { anchorText: 'Your submissions', url: '/community/mine', isActive: false },
-    { anchorText: 'Edit', url: `/community/${id}/edit`, isActive: true },
+    SUBMISSIONS_CRUMB,
+    { anchorText: 'Your submissions', url: MY_SUBMISSIONS_PATH, isActive: false },
+    { anchorText: 'Edit', url: submissionEditPath(id), isActive: true },
   ];
 
   return (

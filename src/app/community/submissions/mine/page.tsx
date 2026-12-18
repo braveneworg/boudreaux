@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The owner's own list at `/community/mine` (sign-in required): every
+ * The owner's own list at `/community/submissions/mine` (sign-in required): every
  * submission they hold, in any state, with a rejection's reason. It is the
  * only place a draft or a rejected submission is listed. A title opens its
  * submission in the submission modal, over this list (ADR-0030).
@@ -17,7 +17,12 @@ import { ContentContainer } from '@/app/components/ui/content-container';
 import { PageContainer } from '@/app/components/ui/page-container';
 import { ZineHeading } from '@/app/components/ui/zine-heading';
 import { ZinePanel } from '@/app/components/ui/zine-panel';
-import { COMMUNITY_CRUMB } from '@/lib/community/community-paths';
+import {
+  COMMUNITY_CRUMB,
+  MY_SUBMISSIONS_PATH,
+  SUBMISSIONS_CRUMB,
+  SUBMIT_PATH,
+} from '@/lib/community/community-paths';
 import { requireCommunityUser } from '@/lib/community/community-session';
 import { SubmissionService } from '@/lib/services/submission-service';
 import type { SubmissionRecord } from '@/lib/types/domain/submission';
@@ -31,7 +36,8 @@ export const metadata: Metadata = {
 
 const BREADCRUMBS = [
   COMMUNITY_CRUMB,
-  { anchorText: 'Your submissions', url: '/community/mine', isActive: true },
+  SUBMISSIONS_CRUMB,
+  { anchorText: 'Your submissions', url: MY_SUBMISSIONS_PATH, isActive: true },
 ];
 
 /** Where a submission stands, in a few words. */
@@ -80,7 +86,7 @@ const SubmissionRow = ({ submission, cardPictureUrl }: SubmissionRowProps) => {
 };
 
 export default async function MySubmissionsPage() {
-  const user = await requireCommunityUser('/community/mine');
+  const user = await requireCommunityUser(MY_SUBMISSIONS_PATH);
   const submissions = await SubmissionService.listMine(user.id);
   const cardPictures = await SubmissionService.cardPictures(submissions);
 
@@ -103,7 +109,7 @@ export default async function MySubmissionsPage() {
             </ul>
           )}
           <Button asChild className="mt-6">
-            <Link href="/community/submit">Submit something</Link>
+            <Link href={SUBMIT_PATH}>Submit something</Link>
           </Button>
         </ZinePanel>
       </ContentContainer>

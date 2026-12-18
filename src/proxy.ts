@@ -6,10 +6,7 @@ import type { NextRequest } from 'next/server';
 
 import { getCookieCache, getSessionCookie } from 'better-auth/cookies';
 
-import {
-  communityPageSegment,
-  legacySubmissionResponse,
-} from '@/lib/community/legacy-submission-url';
+import { legacySubmissionResponse } from '@/lib/community/legacy-submission-url';
 import { legacyReleaseId, legacyReleaseResponse } from '@/lib/legacy-release-url';
 import { isApproverRole } from '@/lib/utils/roles';
 
@@ -30,14 +27,20 @@ const PUBLIC_ROUTES = [
   /^\/success\/.*/, // /success/* with wildcard
   /^\/api\/auth/, // better-auth API routes
   /^\/api\/health/, // Health check endpoint should be public
+  // The message board, and any one segment under it: the community page at
+  // /community/submissions, or a path the router has no page for. Open to
+  // read, and matched only so that the addresses submissions used to have
+  // can be redirected. The pages that need an account lie deeper.
+  /^\/community$/,
+  /^\/community\/[^/]+$/,
 ];
 
 const PRIVATE_ROUTES = [
   /^\/profile/, // /profile and sub-routes
   // The community pages that need an account: the form, the owner's list
   // and a submission's edit page. Only a signed-in user makes a submission.
-  /^\/community\/(submit|mine)$/,
-  /^\/community\/[^/]+\/edit$/,
+  /^\/community\/submissions\/(submit|mine)$/,
+  /^\/community\/submissions\/[^/]+\/edit$/,
 ];
 
 const isPublicRoute = (pathname: string): boolean =>
@@ -157,20 +160,17 @@ export default async function middleware(request: NextRequest) {
   // Presence-only check at the edge — cheap, no DB hit.
   const hasSession = Boolean(getSessionCookie(request, { cookiePrefix: COOKIE_PREFIX }));
 
-  // Redirect unauthenticated users trying to access private routes. Asked
-  // before the community branch below: the form and the owner's list are
-  // one segment under /community, as a submission's old page was, and a
-  // signed-out visitor to them is sent to sign in.
-  if (isPrivateRoute(pathname) && !hasSession) {
-    return buildSigninRedirect(request, pathname);
+  // An address submissions had before the message board took /community: a
+  // 308 to where it lives now. Asked before any gate, so a signed-out
+  // visitor to the old form is asked to sign in at the new address.
+  const movedSubmission = legacySubmissionResponse(request);
+  if (movedSubmission !== null) {
+    return movedSubmission;
   }
 
-  // The public legacy submission URL: a 308 to its deep link. Any other
-  // one-segment community path goes on to the router, and this branch sends
-  // nobody to sign in.
-  const communitySegment = communityPageSegment(pathname);
-  if (communitySegment !== null) {
-    return legacySubmissionResponse(request, communitySegment);
+  // Redirect unauthenticated users trying to access private routes.
+  if (isPrivateRoute(pathname) && !hasSession) {
+    return buildSigninRedirect(request, pathname);
   }
 
   const isPublic = isPublicRoute(pathname);
@@ -209,18 +209,26 @@ export const config = {
      * Match authentication-protected routes explicitly. /videos is public
      * (like /releases) and deliberately unmatched.
      * - /releases/:releaseId, the public legacy release URL (not a gate)
-     * - /community/:id, the public legacy submission URL (not a gate): it is
-     *   redirected to its deep link here. The same pattern matches the form
-     *   and the owner's list, which do need an account. /community itself,
-     *   where the deep link lands, is deliberately unmatched.
-     * - /community/:id/edit, a submission's edit page, which needs an account
+     * - /community, /community/:id and /community/:id/edit, the addresses
+     *   submissions had before the message board took /community (not a
+     *   gate): each is redirected here to where it lives now. /community
+     *   itself is the message board, redirected only with the community
+     *   page's old query (?submission=, ?user=). The second pattern also
+     *   matches /community/submissions, the public community page. Both go
+     *   on untouched.
+     * - /community/submissions/submit, /mine and /:id/edit, the form, the
+     *   owner's list and a submission's edit page, which need an account
      * - /profile and all sub-routes
      * - /admin and all sub-routes
      * - /api/admin and all sub-routes
      */
     '/releases/:releaseId',
+    '/community',
     '/community/:id',
     '/community/:id/edit',
+    '/community/submissions/submit',
+    '/community/submissions/mine',
+    '/community/submissions/:id/edit',
     '/profile',
     '/profile/:path*',
     '/admin',

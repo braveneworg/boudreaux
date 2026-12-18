@@ -216,9 +216,9 @@ describe.each([
     await action(form);
 
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/community/mine'],
+      ['/community/submissions/mine'],
       ['/admin/community'],
-      ['/community'],
+      ['/community/submissions'],
     ]);
   });
 
@@ -334,9 +334,9 @@ describe('deleteSubmissionAction', () => {
     });
     expect(vi.mocked(SubmissionService.delete).mock.calls).toEqual([[USER_ID, SUBMISSION_ID]]);
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/community/mine'],
+      ['/community/submissions/mine'],
       ['/admin/community'],
-      ['/community'],
+      ['/community/submissions'],
     ]);
   });
 
@@ -414,9 +414,9 @@ describe('approveSubmissionAction', () => {
     await approveSubmissionAction(input);
 
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
-      ['/community/mine'],
+      ['/community/submissions/mine'],
       ['/admin/community'],
-      ['/community'],
+      ['/community/submissions'],
     ]);
   });
 });

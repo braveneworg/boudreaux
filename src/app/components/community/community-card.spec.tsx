@@ -54,7 +54,7 @@ describe('CommunityCard', () => {
 
     expect(screen.getByRole('link', { name: 'Bus poem' })).toHaveAttribute(
       'href',
-      `/community?submission=${ID}`
+      `/community/submissions?submission=${ID}`
     );
   });
 
@@ -92,7 +92,7 @@ describe('CommunityCard', () => {
 
     expect(screen.getByRole('link', { name: 'a&b' })).toHaveAttribute(
       'href',
-      '/community?user=a%26b'
+      '/community/submissions?user=a%26b'
     );
   });
 
@@ -132,7 +132,7 @@ describe('CommunityCard', () => {
     expect(
       screen
         .getAllByRole('link')
-        .filter((link) => link.getAttribute('href') === `/community?submission=${ID}`)
+        .filter((link) => link.getAttribute('href') === `/community/submissions?submission=${ID}`)
     ).toHaveLength(1);
   });
 });

@@ -49,7 +49,7 @@ describe('SubmissionLink', () => {
 
     expect(screen.getByRole('link', { name: 'Bus poem' })).toHaveAttribute(
       'href',
-      `/community?submission=${ID}`
+      `/community/submissions?submission=${ID}`
     );
   });
 

@@ -174,7 +174,7 @@ describe('CommunityPage', () => {
 
       expect(screen.getByRole('link', { name: 'Submit something' })).toHaveAttribute(
         'href',
-        '/community/submit'
+        '/community/submissions/submit'
       );
     });
 
@@ -186,7 +186,7 @@ describe('CommunityPage', () => {
 
       expect(screen.getByRole('link', { name: 'Your submissions' })).toHaveAttribute(
         'href',
-        '/community/mine'
+        '/community/submissions/mine'
       );
     });
 
@@ -340,13 +340,15 @@ describe('CommunityPage', () => {
       expect(setQueryData).not.toHaveBeenCalled();
     });
 
-    it('leads its breadcrumbs with the community page', async () => {
+    it('leads its breadcrumbs with the message board, then itself', async () => {
       signedOut();
       listed([]);
 
       await open();
 
-      expect(screen.getByTestId('breadcrumb')).toHaveTextContent('Community=/community');
+      expect(screen.getByTestId('breadcrumb')).toHaveTextContent(
+        'Community=/community|Submissions=/community/submissions'
+      );
     });
 
     it('answers not found for a banned account, as every community page does', async () => {
@@ -369,7 +371,7 @@ describe('CommunityPage', () => {
       ).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'View everyone’s submissions' })).toHaveAttribute(
         'href',
-        '/community'
+        '/community/submissions'
       );
     });
 
@@ -439,7 +441,7 @@ describe('CommunityPage', () => {
       await open({ user: 'ada' });
 
       expect(screen.getByTestId('breadcrumb')).toHaveTextContent(
-        'Community=/community|ada=/community?user=ada'
+        'Community=/community|Submissions=/community/submissions|ada=/community/submissions?user=ada'
       );
     });
   });

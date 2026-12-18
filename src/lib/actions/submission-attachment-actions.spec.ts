@@ -307,7 +307,11 @@ describe('confirmAttachmentUploadAction', () => {
 
     await confirmAttachmentUploadAction(confirm);
 
-    expect(revalidated()).toEqual(['/community/mine', '/admin/community', '/community']);
+    expect(revalidated()).toEqual([
+      '/community/submissions/mine',
+      '/admin/community',
+      '/community/submissions',
+    ]);
   });
 
   it('runs nothing for a refused confirm', async () => {
@@ -369,7 +373,11 @@ describe('removeAttachmentAction', () => {
 
     await removeAttachmentAction(remove);
 
-    expect(revalidated()).toEqual(['/community/mine', '/admin/community', '/community']);
+    expect(revalidated()).toEqual([
+      '/community/submissions/mine',
+      '/admin/community',
+      '/community/submissions',
+    ]);
   });
 
   it('shows the rule a refusal names', async () => {

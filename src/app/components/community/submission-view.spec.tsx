@@ -79,7 +79,7 @@ describe('SubmissionViewContent', () => {
 
     expect(screen.getByRole('link', { name: 'fan' })).toHaveAttribute(
       'href',
-      '/community?user=fan'
+      '/community/submissions?user=fan'
     );
   });
 
