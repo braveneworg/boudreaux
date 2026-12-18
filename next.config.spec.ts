@@ -70,9 +70,10 @@ describe('next.config CSS delivery', () => {
 });
 
 describe('next.config agent upgrades', () => {
-  it('keeps the agent upgrade channel on security releases only', () => {
-    // Set when 16.4.0 → 16.4.3 landed for a published advisory: the channel
-    // scopes any future agent-driven upgrade to security patches.
+  it('keeps agent-driven upgrades on the security policy', () => {
+    // `latest` and `experimental-future` would also recommend feature
+    // releases and Future Defaults; `false` would silence the reminder that
+    // the installed release has a published advisory.
     expect(config.experimental?.agentUpgrade).toBe('security');
   });
 });
