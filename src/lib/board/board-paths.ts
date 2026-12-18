@@ -13,6 +13,13 @@ import { isValidObjectId } from '@/lib/utils/validation/object-id';
 /** The message board's page. */
 export const BOARD_PATH = '/community';
 
+/**
+ * Where an admin sees who has been reported for abuse, and removes them
+ * from the board. The email and the text message an admin gets about a
+ * report lead here.
+ */
+export const BOARD_REPORTED_MEMBERS_PATH = '/admin/community/reported-members';
+
 /** What the board shows in place of a topic. */
 export const BOARD_VIEWS = ['announcements', 'held', 'search'] as const;
 

@@ -1,0 +1,176 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+'use client';
+
+import { useRef, useState } from 'react';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+
+import type { ReportedUserDto } from '@/app/api/admin/reported-users/route';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useInfiniteReportedUsersQuery } from '@/hooks/queries/use-infinite-reported-users-query';
+import { useDebounce } from '@/hooks/use-debounce';
+import { useHydrated } from '@/hooks/use-hydrated';
+import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
+import {
+  kickBoardMemberAction,
+  restoreBoardMemberAction,
+} from '@/lib/actions/board-moderation-actions';
+import { queryKeys } from '@/lib/query-keys';
+
+import { BoardTime } from './board-time';
+
+const NOT_SENT = 'That did not go through. Check your connection and try again.';
+
+interface ReportedMemberRowProps {
+  member: ReportedUserDto;
+  isWorking: boolean;
+  onChange: (member: ReportedUserDto) => void;
+}
+
+/** One reported member: who, how often, when last, and the way off or back on the board. */
+const ReportedMemberRow = ({ member, isWorking, onChange }: ReportedMemberRowProps) => {
+  const name = member.username ?? 'No username';
+  const reports = `${member.reportCount} ${member.reportCount === 1 ? 'report' : 'reports'}`;
+
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p className="truncate font-medium">{name}</p>
+        <p className="text-muted-foreground truncate text-sm">{member.email}</p>
+        <p className="text-sm">
+          {reports}, the latest{' '}
+          <BoardTime iso={member.latestReportedAt} className="whitespace-nowrap" />
+        </p>
+        {member.removedFromBoard && <p className="text-sm font-medium">Removed from the board</p>}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={isWorking}
+        aria-label={
+          member.removedFromBoard
+            ? `Let ${name} back on the board`
+            : `Remove ${name} from the board`
+        }
+        onClick={() => onChange(member)}
+      >
+        {member.removedFromBoard ? 'Let back' : 'Remove from the board'}
+      </Button>
+    </li>
+  );
+};
+
+interface ReportedMemberListProps {
+  members: ReportedUserDto[];
+  /** What the list was searched for; empty when it was not. */
+  sought: string;
+  isWorking: boolean;
+  onChange: (member: ReportedUserDto) => void;
+}
+
+/** The members, or why there are none: nobody reported, or nobody matching the search. */
+const ReportedMemberList = ({ members, sought, isWorking, onChange }: ReportedMemberListProps) =>
+  members.length === 0 ? (
+    <p className="text-sm">
+      {sought ? 'No reported member matches that search.' : 'Nobody has been reported.'}
+    </p>
+  ) : (
+    <ul aria-label="Reported members" className="divide-y border-y">
+      {members.map((member) => (
+        <ReportedMemberRow
+          key={member.userId}
+          member={member}
+          isWorking={isWorking}
+          onChange={onChange}
+        />
+      ))}
+    </ul>
+  );
+
+/**
+ * The users who have been reported for abuse, for the admins who decide
+ * what to do about them: each can be removed from the message board, which
+ * hides everything they posted, or let back. Who reported them is never
+ * shown.
+ */
+export const BoardReportedMembers = () => {
+  const [search, setSearch] = useState('');
+  const [isWorking, setIsWorking] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
+  const hydrated = useHydrated();
+  const sought = useDebounce(search);
+  const { data, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
+    useInfiniteReportedUsersQuery(sought);
+
+  useInfiniteScroll(sentinelRef, { hasNextPage, isFetchingNextPage, fetchNextPage });
+
+  /** Remove a member or let them back. The buttons are freed whichever way it ends. */
+  const change = async ({ userId, username, removedFromBoard }: ReportedUserDto): Promise<void> => {
+    const name = username ?? 'This member';
+    setIsWorking(true);
+    try {
+      const result = removedFromBoard
+        ? await restoreBoardMemberAction({ userId })
+        : await kickBoardMemberAction({ userId });
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+
+      toast.success(
+        removedFromBoard ? `${name} is back on the board.` : `${name} is removed from the board.`
+      );
+      await queryClient.invalidateQueries({ queryKey: queryKeys.abuseReports.all });
+    } catch {
+      toast.error(NOT_SENT);
+    } finally {
+      setIsWorking(false);
+    }
+  };
+
+  return (
+    // "false" in the server markup, "true" once the handlers are attached:
+    // an E2E click must wait for it or the click is lost.
+    <div data-hydrated={hydrated} className="max-w-2xl space-y-4">
+      <Input
+        type="search"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        placeholder="Search by username or email"
+        aria-label="Search reported members"
+        autoComplete="off"
+        className="max-w-md"
+      />
+
+      {isPending && <p role="status">Loading the reported members…</p>}
+
+      {isError && (
+        <p role="alert" className="flex flex-wrap items-center gap-3">
+          The reported members could not be loaded.
+          <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </p>
+      )}
+
+      {data !== undefined && (
+        <ReportedMemberList
+          members={data.pages.flatMap(({ rows }) => rows)}
+          sought={sought}
+          isWorking={isWorking}
+          onChange={(changed) => void change(changed)}
+        />
+      )}
+
+      <div ref={sentinelRef} className="min-h-8">
+        {isFetchingNextPage && <p role="status">Loading more reported members…</p>}
+      </div>
+    </div>
+  );
+};

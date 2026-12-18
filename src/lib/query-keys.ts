@@ -217,6 +217,14 @@ export const queryKeys = {
     search: (term: string) =>
       [...queryKeys.submissions.all, 'search', term.trim().toLowerCase()] as const,
   },
+  /** The users reported for abuse, as the admins' list shows them. */
+  abuseReports: {
+    /** The root: invalidate it after a reported user's standing changes. */
+    all: ['abuseReports'] as const,
+    /** One search of the reported users, every page of it. */
+    reportedUsers: (search = '') =>
+      [...queryKeys.abuseReports.all, 'reportedUsers', search.trim().toLowerCase()] as const,
+  },
   board: {
     /** The root of every board key: invalidate it to refresh the whole board. */
     all: ['board'] as const,

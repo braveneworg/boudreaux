@@ -240,6 +240,60 @@ describe('AbuseReportRepository.listReportedUsers', () => {
     expect(result[1].reportCount).toBe(3);
   });
 
+  it('says who has been removed from the message board', async () => {
+    vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue(
+      ['user-1', 'user-2', 'user-3'].map((reportedUserId) => ({
+        reportedUserId,
+        _count: { _all: 1 },
+        _max: { createdAt: new Date('2026-05-01T00:00:00Z') },
+      })) as never
+    );
+    vi.mocked(prisma.user.findMany).mockResolvedValue([
+      {
+        id: 'user-1',
+        username: 'alice',
+        email: 'alice@example.com',
+        chatUsers: [],
+        boardMember: { removedAt: new Date('2026-06-01T00:00:00Z') },
+      },
+      {
+        id: 'user-2',
+        username: 'bob',
+        email: 'bob@example.com',
+        chatUsers: [],
+        boardMember: { removedAt: null },
+      },
+      { id: 'user-3', username: 'cy', email: 'cy@example.com', chatUsers: [], boardMember: null },
+    ] as never);
+
+    const result = await AbuseReportRepository.listReportedUsers({ windowDays: null });
+
+    expect(Object.fromEntries(result.map((row) => [row.userId, row.removedFromBoard]))).toEqual({
+      'user-1': true,
+      'user-2': false,
+      'user-3': false,
+    });
+  });
+
+  it('reads each reported user\u2019s removal from the board with the user', async () => {
+    vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue([
+      {
+        reportedUserId: 'user-1',
+        _count: { _all: 1 },
+        _max: { createdAt: new Date('2026-05-01T00:00:00Z') },
+      },
+    ] as never);
+    vi.mocked(prisma.user.findMany).mockResolvedValue([] as never);
+
+    await AbuseReportRepository.listReportedUsers({ windowDays: null });
+
+    expect(prisma.user.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({ boardMember: { select: { removedAt: true } } }),
+      })
+    );
+  });
+
   it('drops grouped rows whose user is missing (deleted user)', async () => {
     vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue([
       {

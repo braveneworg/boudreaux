@@ -8,6 +8,7 @@ import path from 'path';
 import { SendRawEmailCommand } from '@aws-sdk/client-ses';
 import nodemailer from 'nodemailer';
 
+import { BOARD_REPORTED_MEMBERS_PATH } from '@/lib/board/board-paths';
 import { loggers } from '@/lib/utils/logger';
 import { sesClient } from '@/lib/utils/ses-client';
 
@@ -33,15 +34,14 @@ export const sendAbuseReportNotificationEmail = async (
 ): Promise<boolean> => {
   const fromAddress = process.env.EMAIL_FROM;
   if (!fromAddress) {
-    loggers.chat.error('[sendAbuseReportNotificationEmail] EMAIL_FROM is not configured');
+    loggers.abuseReports.error('[sendAbuseReportNotificationEmail] EMAIL_FROM is not configured');
     return false;
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://fakefourrecords.com';
-  const moderationTarget = '/admin/chat';
-  // If the admin is already authenticated, Auth.js redirects straight
-  // through to the callback URL after sign-in — no extra step.
-  const moderationUrl = `${baseUrl}/signin?callbackUrl=${encodeURIComponent(moderationTarget)}`;
+  // An admin who is already signed in is passed straight through sign-in
+  // to the page.
+  const moderationUrl = `${baseUrl}/signin?callbackUrl=${encodeURIComponent(BOARD_REPORTED_MEMBERS_PATH)}`;
 
   const emailData = {
     recipientUsername: input.recipientUsername,
@@ -83,12 +83,15 @@ export const sendAbuseReportNotificationEmail = async (
     });
 
     await sesClient.send(command);
-    loggers.chat.info(
+    loggers.abuseReports.info(
       `[sendAbuseReportNotificationEmail] Email sent to ${input.toEmail} (report against @${input.reportedUsername})`
     );
     return true;
   } catch (error) {
-    loggers.chat.error(`Failed to send abuse-report notification email to ${input.toEmail}`, error);
+    loggers.abuseReports.error(
+      `Failed to send abuse-report notification email to ${input.toEmail}`,
+      error
+    );
     throw error;
   }
 };

@@ -379,6 +379,7 @@ export const loggers = {
   notifications: createLogger('NOTIFICATIONS'),
   chat: createLogger('CHAT'),
   board: createLogger('BOARD'),
+  abuseReports: createLogger('ABUSE_REPORTS'),
   stripe: createLogger('STRIPE'),
   downloads: createLogger('DOWNLOADS'),
   payments: createLogger('PAYMENTS'),

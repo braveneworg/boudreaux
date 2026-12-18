@@ -19,7 +19,7 @@ import {
   type SubmitAbuseReportInput,
 } from '@/lib/validation/abuse-report-schema';
 
-const logger = loggers.chat;
+const logger = loggers.abuseReports;
 
 export type SubmitAbuseReportActionResult =
   | { success: true }

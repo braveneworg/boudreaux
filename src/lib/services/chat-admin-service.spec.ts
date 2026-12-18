@@ -211,6 +211,7 @@ describe('ChatAdminService.listReportedUsers', () => {
     reportCount: 1,
     latestReportedAt: new Date('2026-01-01'),
     chatDisabled: false,
+    removedFromBoard: false,
   });
 
   it('defaults to all-time (windowDays: null) and returns a paginated shape', async () => {

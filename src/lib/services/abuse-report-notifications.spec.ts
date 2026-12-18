@@ -107,8 +107,28 @@ describe('dispatchAbuseReportNotifications', () => {
     );
   });
 
+  it('points the SMS at the reported members page', async () => {
+    adminFindManyMock.mockResolvedValue([
+      {
+        id: 'a1',
+        email: 'a1@x.com',
+        username: 'admin1',
+        phone: '+15551234567',
+        allowSmsNotifications: true,
+      },
+    ]);
+    sendEmailMock.mockResolvedValue(true);
+    smsSendMock.mockResolvedValue({ ok: true, messageId: 'msg-1' });
+
+    await dispatchAbuseReportNotifications({ reportedUsername: 'target' });
+
+    expect(smsSendMock.mock.calls.at(-1)?.[1]).toMatch(
+      /Log in to review: \S+\/admin\/community\/reported-members$/
+    );
+  });
+
   it('logs and recovers when an SMS send resolves with a non-ok result', async () => {
-    const loggerErrorSpy = vi.spyOn(loggers.chat, 'error').mockImplementation(() => {});
+    const loggerErrorSpy = vi.spyOn(loggers.abuseReports, 'error').mockImplementation(() => {});
     adminFindManyMock.mockResolvedValue([
       {
         id: 'a1',
@@ -128,7 +148,7 @@ describe('dispatchAbuseReportNotifications', () => {
   });
 
   it('does not throw when an SMS send rejects', async () => {
-    const loggerErrorSpy = vi.spyOn(loggers.chat, 'error').mockImplementation(() => {});
+    const loggerErrorSpy = vi.spyOn(loggers.abuseReports, 'error').mockImplementation(() => {});
     adminFindManyMock.mockResolvedValue([
       {
         id: 'a1',

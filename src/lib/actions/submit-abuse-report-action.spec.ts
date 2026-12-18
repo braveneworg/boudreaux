@@ -32,7 +32,7 @@ vi.mock('@/lib/utils/visitor-fingerprint', () => ({
 
 vi.mock('@/lib/utils/logger', () => ({
   loggers: {
-    chat: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    abuseReports: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   },
 }));
 

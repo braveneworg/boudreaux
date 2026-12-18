@@ -33,6 +33,8 @@ export interface ReportedUserSummary {
   reportCount: number;
   latestReportedAt: Date;
   chatDisabled: boolean;
+  /** A moderator has removed them from the message board. */
+  removedFromBoard: boolean;
 }
 
 /**
@@ -126,6 +128,7 @@ export class AbuseReportRepository {
         username: true,
         email: true,
         chatUsers: { select: { disabled: true } },
+        boardMember: { select: { removedAt: true } },
       },
     });
     const userById = new Map(users.map((u) => [u.id, u]));
@@ -141,6 +144,7 @@ export class AbuseReportRepository {
           reportCount: g._count._all,
           latestReportedAt: g._max.createdAt ?? new Date(0),
           chatDisabled: u.chatUsers.some((cu) => cu.disabled),
+          removedFromBoard: Boolean(u.boardMember?.removedAt),
         } satisfies ReportedUserSummary;
       })
       .filter((row): row is ReportedUserSummary => row !== null)

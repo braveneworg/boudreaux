@@ -443,4 +443,17 @@ describe('queryKeys', () => {
       ]);
     });
   });
+  describe('abuseReports', () => {
+    it('keys the reported users by their search, case and outer spaces ignored', () => {
+      expect(queryKeys.abuseReports.reportedUsers('  Spammer ')).toEqual([
+        'abuseReports',
+        'reportedUsers',
+        'spammer',
+      ]);
+    });
+
+    it('keys the unsearched list under an empty search', () => {
+      expect(queryKeys.abuseReports.reportedUsers()).toEqual(['abuseReports', 'reportedUsers', '']);
+    });
+  });
 });
