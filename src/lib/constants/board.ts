@@ -146,8 +146,19 @@ export const BOARD_MESSAGES_PER_MINUTE = 10;
 /** How many topics one member may start in a day. */
 export const BOARD_TOPICS_PER_DAY = 5;
 
-/** How often an open topic asks for new messages, in milliseconds. */
+/**
+ * How often an open topic asks for new messages, and an open thread for new
+ * replies, in milliseconds: what a reader is waiting for.
+ */
 export const BOARD_REFRESH_MS = 10_000;
+
+/**
+ * How often the board asks for what changes around the open topic, in
+ * milliseconds: the topic list, the topic's header and the viewer's counts.
+ * Slower than the messages, so that readers who share an address stay
+ * inside the read limit (`BOARD_READ_LIMIT`).
+ */
+export const BOARD_AMBIENT_REFRESH_MS = 30_000;
 
 /** A tag as it is stored: lower case, with letters, digits and single hyphens. */
 export const normalizeBoardTag = (raw: string): string =>

@@ -100,8 +100,8 @@ describe('useBoardTopicQuery', () => {
     expect(getOptions(null, { enabled: true }).enabled).toBe(false);
   });
 
-  it('asks again every ten seconds, and lets the caller hold a read back', () => {
-    expect(getOptions().refetchInterval).toBe(10_000);
+  it('asks again every thirty seconds, and lets the caller hold a read back', () => {
+    expect(getOptions().refetchInterval).toBe(30_000);
     expect(getOptions(TOPIC_ID, { enabled: false }).enabled).toBe(false);
   });
 });

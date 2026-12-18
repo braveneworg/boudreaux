@@ -102,8 +102,8 @@ describe('useInfiniteBoardTopicsQuery', () => {
     );
   });
 
-  it('asks again every ten seconds, and lets the caller stop it', () => {
-    expect(getOptions().refetchInterval).toBe(10_000);
+  it('asks again every thirty seconds, and lets the caller stop it', () => {
+    expect(getOptions().refetchInterval).toBe(30_000);
     expect(
       getOptions({ sort: 'trending', search: '' }, { refetchInterval: false }).refetchInterval
     ).toBe(false);

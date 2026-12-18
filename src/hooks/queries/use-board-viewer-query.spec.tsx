@@ -63,8 +63,8 @@ describe('useBoardViewerQuery', () => {
     expect(fetchMock.mock.calls).toEqual([['/api/board/viewer', { signal }]]);
   });
 
-  it('asks again every ten seconds, so a count changes without a refresh', () => {
-    expect(getOptions().refetchInterval).toBe(10_000);
+  it('asks again every thirty seconds, so a count changes without a refresh', () => {
+    expect(getOptions().refetchInterval).toBe(30_000);
   });
 
   it('lets the caller stop the polling', () => {

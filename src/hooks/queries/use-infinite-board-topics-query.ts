@@ -4,7 +4,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 
 import type { InfiniteQueryOptionsOverride } from '@/hooks/query-options';
-import { BOARD_REFRESH_MS, BOARD_TOPIC_PAGE_SIZE } from '@/lib/constants/board';
+import { BOARD_AMBIENT_REFRESH_MS, BOARD_TOPIC_PAGE_SIZE } from '@/lib/constants/board';
 import type { BoardTopicSort } from '@/lib/constants/board';
 import { queryKeys } from '@/lib/query-keys';
 import type { BoardTopicPage } from '@/lib/types/domain/board';
@@ -47,7 +47,7 @@ const fetchBoardTopics = async (
  * time for infinite scroll.
  *
  * The order and the search are part of the query key, so each list is
- * cached apart. Every loaded page is asked for again every ten seconds
+ * cached apart. Every loaded page is asked for again every thirty seconds
  * while the tab is visible, so a new topic and a changed reply count show
  * without a refresh.
  *
@@ -64,6 +64,6 @@ export const useInfiniteBoardTopicsQuery = (
     queryFn: ({ pageParam, signal }) => fetchBoardTopics({ sort, search }, pageParam, signal),
     initialPageParam: 0,
     getNextPageParam: (lastPage) => lastPage.nextSkip,
-    refetchInterval: BOARD_REFRESH_MS,
+    refetchInterval: BOARD_AMBIENT_REFRESH_MS,
     ...options,
   });

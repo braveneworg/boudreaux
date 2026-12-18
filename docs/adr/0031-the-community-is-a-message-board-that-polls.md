@@ -34,10 +34,11 @@ address, keeps itself current by polling, and has a moderation of its own.**
   `?view=` one of the board's views; moving between them pushes history and
   fetches no page. So a topic can be linked, Back works, and a link still
   works before the page hydrates.
-- **The board polls; nothing is pushed.** Each list asks again every ten
-  seconds while its tab is visible, and each has one owner, so a second
-  reader of the same list reads the cache. A member's own message appears
-  when the server has stored it, never before.
+- **The board polls; nothing is pushed.** While its tab is visible, an open
+  topic asks for its messages every ten seconds, and the topic list, the
+  topic's header and the reader's own counts every thirty. Each list has one
+  owner, so a second reader of the same list reads the cache. A member's own
+  message appears when the server has stored it, never before.
 - **Anyone reads; a signed-in user with a username takes part.** Starting a
   topic, posting, replying and voting need both. A reader who lacks either
   is told which, where the editor would be.
@@ -92,9 +93,14 @@ address, keeps itself current by polling, and has a moderation of its own.**
 
 - The proxy now runs on `/community` and on each old submissions address.
   Removing a redirect breaks links in approval emails already sent.
-- A reader sees a new message up to ten seconds late, and each open tab
-  costs a few small reads every ten seconds. The read routes are cheap by
-  design, and the limit on them is per address.
+- A reader sees a new message up to ten seconds late, and a change to the
+  topic list, a topic's header or their own counts up to thirty. An open
+  topic costs 12 small reads a minute, 18 with a thread open, and one more
+  per interval for each further page scrolled to. The read limit is per
+  address and set at 300 a minute, about twenty-five readers behind one;
+  those past it see their lists stop refreshing for the rest of the minute.
+  A board that outgrows this needs one "what changed" read in place of
+  several.
 - An announcement is public to every signed-in user the moment it is sent.
   The admin's page says so above the form.
 - A held message waits for as long as no moderator looks. With no
@@ -104,8 +110,8 @@ address, keeps itself current by polling, and has a moderation of its own.**
   leaves a wrong count until the next.
 - Trending ranks at most the 200 topics most active over the last seven
   days, by their public messages and votes, and lists the others after
-  them, newest first. Both counts are read whole on each request for the
-  first page; a board far busier than this one needs a stored score.
+  them, newest first. Both counts are read whole on every request for a
+  page of Trending; a board far busier than this one needs a stored score.
 - Messages cannot carry images. The owner's brief asks for them, held like
   links; they are not built, and how they are stored is not decided here.
 - The live chat is still in the codebase. Deleting it is its own change,

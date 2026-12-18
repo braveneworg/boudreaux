@@ -4,7 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import type { QueryOptionsOverride } from '@/hooks/query-options';
-import { BOARD_REFRESH_MS } from '@/lib/constants/board';
+import { BOARD_AMBIENT_REFRESH_MS } from '@/lib/constants/board';
 import { queryKeys } from '@/lib/query-keys';
 import type { BoardViewerState } from '@/lib/types/domain/board';
 import { boardViewerStateSchema } from '@/lib/validation/board-wire-schema';
@@ -16,7 +16,7 @@ import { fetchAndParse } from '@/utils/fetch-and-parse';
  * announcements and, for a moderator, the messages awaiting approval. A
  * guest is answered with `viewer: null`.
  *
- * Asks again every ten seconds while the tab is visible, so a count, a new
+ * Asks again every thirty seconds while the tab is visible, so a count, a new
  * role or a removal shows without a refresh. Forwards the query's
  * `AbortSignal` to `fetch`.
  *
@@ -32,6 +32,6 @@ export const useBoardViewerQuery = (options: QueryOptionsOverride<BoardViewerSta
         signal,
         errorMessage: 'Failed to load your board status',
       }),
-    refetchInterval: BOARD_REFRESH_MS,
+    refetchInterval: BOARD_AMBIENT_REFRESH_MS,
     ...options,
   });
