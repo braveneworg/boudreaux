@@ -20,6 +20,10 @@ import {
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/auth/action-gate');
+vi.mock('@/lib/config/rate-limit-tiers', () => ({
+  boardActionLimiter: { check: vi.fn() },
+  BOARD_ACTION_LIMIT: 60,
+}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: { chat: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },

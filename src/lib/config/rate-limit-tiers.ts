@@ -250,3 +250,16 @@ export const boardReadLimiter = rateLimit({
   uniqueTokenPerInterval: 500,
 });
 export const BOARD_READ_LIMIT = 300;
+
+/**
+ * Message board writes — 60 a minute per member, across starting a topic,
+ * posting, voting, opening the announcements and a moderator's decisions.
+ * Posting and starting a topic have tighter limits of their own, counted in
+ * the database; this one stops a loop of votes, each of which rewrites the
+ * message it is cast on. Keyed by the member's id, not their address.
+ */
+export const boardActionLimiter = rateLimit({
+  interval: 60 * 1000,
+  uniqueTokenPerInterval: 500,
+});
+export const BOARD_ACTION_LIMIT = 60;

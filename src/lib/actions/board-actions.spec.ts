@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { gateAction } from '@/lib/auth/action-gate';
+import { boardActionLimiter } from '@/lib/config/rate-limit-tiers';
 import { BoardAnnouncementService } from '@/lib/services/board-announcement-service';
 import { BoardMessageService } from '@/lib/services/board-message-service';
 import { BoardForbiddenError, BoardRuleError } from '@/lib/services/board-rules';
@@ -18,6 +19,10 @@ import {
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/auth/action-gate');
+vi.mock('@/lib/config/rate-limit-tiers', () => ({
+  boardActionLimiter: { check: vi.fn() },
+  BOARD_ACTION_LIMIT: 60,
+}));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: { chat: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
@@ -53,6 +58,7 @@ const topic = { title: 'Flexi discs', description: '', category: 'RECORDS', tags
 const message = { topicId: ID, parentId: null, bodyHtml: '<p>hi</p>' };
 
 beforeEach(() => {
+  vi.mocked(boardActionLimiter.check).mockReset();
   vi.mocked(gateAction).mockResolvedValue({ success: true, session: { user } as never });
   vi.mocked(BoardViewerService.resolve).mockResolvedValue(viewer);
 });
@@ -73,6 +79,24 @@ describe.each([
     vi.mocked(gateAction).mockResolvedValue(REFUSAL);
 
     await expect(action(input)).resolves.toEqual(REFUSAL);
+    expect(BoardViewerService.resolve).not.toHaveBeenCalled();
+    expect(boardActionLimiter.check).not.toHaveBeenCalled();
+  });
+
+  it('counts against the member’s own limit', async () => {
+    await action(input);
+
+    expect(vi.mocked(boardActionLimiter.check).mock.calls).toEqual([[60, USER_ID]]);
+  });
+
+  it('refuses a member past the limit, and does nothing', async () => {
+    vi.mocked(boardActionLimiter.check).mockRejectedValueOnce(new Error('limit'));
+
+    await expect(action(input)).resolves.toEqual({
+      success: false,
+      error: 'You are doing that very fast. Wait a minute, then try again.',
+      code: 'LIMIT_EXCEEDED',
+    });
     expect(BoardViewerService.resolve).not.toHaveBeenCalled();
   });
 });
@@ -135,6 +159,24 @@ describe('postBoardMessageAction', () => {
   it('says nothing of a database failure but that it failed', async () => {
     vi.mocked(BoardMessageService.post).mockRejectedValueOnce(
       new DataError('UNAVAILABLE', 'connect ECONNREFUSED 10.0.0.5:27017', new Error('raw'))
+    );
+
+    await expect(postBoardMessageAction(message)).resolves.toEqual({
+      success: false,
+      error: 'We could not post your message. Please try again.',
+      code: 'UNAVAILABLE',
+    });
+  });
+
+  // On the dev server a repository compiled into another route raises a data
+  // error that is one in every field and still fails `instanceof`.
+  it('reads a database failure’s code by the error’s name', async () => {
+    vi.mocked(BoardMessageService.post).mockRejectedValueOnce(
+      Object.assign(new Error('connect ECONNREFUSED 10.0.0.5:27017'), {
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+        cause: new Error('raw'),
+      })
     );
 
     await expect(postBoardMessageAction(message)).resolves.toEqual({
