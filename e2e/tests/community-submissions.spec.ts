@@ -333,7 +333,7 @@ test('a photo is attached, re-encoded, published and approved', async ({ browser
     await ownerPage.getByRole('button', { name: 'Save draft' }).click();
 
     await ownerPage.waitForURL(/\/community\/submissions\/[a-f0-9]{24}\/edit$/);
-    submissionId = new URL(ownerPage.url()).pathname.split('/').at(2) ?? '';
+    submissionId = /\/([a-f0-9]{24})\/edit$/.exec(new URL(ownerPage.url()).pathname)?.[1] ?? '';
   });
 
   await test.step('the owner attaches a photo and sees it re-encoded', async () => {
