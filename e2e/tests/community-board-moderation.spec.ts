@@ -1,0 +1,236 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { randomUUID } from 'node:crypto';
+
+import { PrismaClient } from '@prisma/client';
+
+import { expect, test } from '../fixtures/base.fixture';
+import {
+  BOARD_E2E_DATABASE_URL,
+  BOARD_LONG_AGO,
+  boardMessageRow,
+  boardMessages,
+  boardTopicPath,
+  deleteBoardUsers,
+  gotoBoard,
+  openBoardPageAs,
+  seedBoardReply,
+  seedBoardTopic,
+} from '../helpers/board';
+import { createStampedUser } from '../helpers/stamped-user';
+
+import type { StampedUser } from '../helpers/stamped-user';
+
+/**
+ * The board's moderation and its announcements: a message with a link is
+ * held until a moderator approves it, a moderator removes a member and
+ * their messages go with them, and an announcement is new until it is read.
+ *
+ * Every user is a stamped user of this run: a moderator's role, a removal
+ * and a read mark are state no other spec may see on a seeded user.
+ */
+
+const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
+
+const STAMP = randomUUID().slice(0, 8);
+const TOPIC_TITLE = `E2E hand-numbered ${STAMP}`;
+const OPENING_LINE = `Mine is 112 of 300, run ${STAMP}.`;
+const ROWDY_LINE = `Nobody asked, run ${STAMP}.`;
+const ANSWER_TO_ROWDY = `Be kind, run ${STAMP}.`;
+
+const LINK_LINE = `Here is the insert, run ${STAMP}:`;
+const LINK_URL = `https://example.com/insert-${STAMP}`;
+
+const ANNOUNCEMENT = `Doors moved to seven, run ${STAMP}.`;
+// As an admin's announcement is stored: with the line a text message carries.
+const SENT_ANNOUNCEMENT = `${ANNOUNCEMENT}\n\nOpt out: https://fakefourrecords.com/profile`;
+
+let starter: StampedUser | undefined;
+let member: StampedUser | undefined;
+let moderator: StampedUser | undefined;
+let rowdy: StampedUser | undefined;
+let reader: StampedUser | undefined;
+let topicId = '';
+
+test.beforeAll(async () => {
+  starter = await createStampedUser(prisma, { handle: `e2estart${STAMP}`, name: 'E2E Starter' });
+  member = await createStampedUser(prisma, { handle: `e2emember${STAMP}`, name: 'E2E Member' });
+  moderator = await createStampedUser(prisma, { handle: `e2emod${STAMP}`, name: 'E2E Moderator' });
+  rowdy = await createStampedUser(prisma, { handle: `e2erowdy${STAMP}`, name: 'E2E Rowdy' });
+  reader = await createStampedUser(prisma, { handle: `e2ereader${STAMP}`, name: 'E2E Reader' });
+  await prisma.boardMember.create({ data: { userId: moderator.id, role: 'MODERATOR' } });
+  topicId = await seedBoardTopic(prisma, {
+    creatorId: starter.id,
+    title: TOPIC_TITLE,
+    messages: [
+      { authorId: starter.id, text: OPENING_LINE },
+      { authorId: rowdy.id, text: ROWDY_LINE },
+    ],
+  });
+  await seedBoardReply(prisma, {
+    topicId,
+    parentText: ROWDY_LINE,
+    authorId: starter.id,
+    text: ANSWER_TO_ROWDY,
+  });
+  await prisma.smsBlast.create({
+    data: {
+      message: SENT_ANNOUNCEMENT,
+      sentById: moderator.id,
+      sentByEmail: `e2emod${STAMP}@example.invalid`,
+      recipientCount: 0,
+      sentCount: 0,
+      failedCount: 0,
+      createdAt: BOARD_LONG_AGO,
+    },
+  });
+});
+
+test.afterAll(async () => {
+  if (moderator) {
+    await prisma.smsBlast.deleteMany({ where: { sentById: moderator.id } });
+  }
+  await deleteBoardUsers(prisma, [starter, member, moderator, rowdy, reader]);
+  await prisma.$disconnect();
+});
+
+test('a message with a link waits for a moderator, and is public once approved', async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const memberPage = await openBoardPageAs(browser, member);
+  const moderatorPage = await openBoardPageAs(browser, moderator);
+
+  await test.step('its author is told it waits, and who can see it', async () => {
+    await gotoBoard(memberPage, boardTopicPath(topicId));
+    const field = memberPage.getByRole('textbox', { name: `Message ${TOPIC_TITLE}` });
+    await field.click();
+    // The space after the address is what turns it into a link.
+    await memberPage.keyboard.type(`${LINK_LINE} ${LINK_URL} `);
+    await expect(field.getByRole('link', { name: LINK_URL })).toBeVisible();
+    await memberPage.getByRole('button', { name: 'Send', exact: true }).click();
+
+    const held = boardMessageRow(memberPage, LINK_LINE);
+    await expect(held.getByText('Awaiting approval')).toBeVisible();
+    await expect(
+      held.getByText(
+        'Has a link. Only you and moderators can see this until a moderator approves it.'
+      )
+    ).toBeVisible();
+  });
+
+  await test.step('nobody else sees it', async () => {
+    await gotoBoard(page, boardTopicPath(topicId));
+
+    await expect(boardMessages(page).getByText(OPENING_LINE)).toBeVisible();
+    await expect(boardMessages(page).getByText(LINK_LINE)).toBeHidden();
+  });
+
+  await test.step('a moderator finds it awaiting approval, and approves it', async () => {
+    await gotoBoard(moderatorPage);
+    await moderatorPage.getByRole('link', { name: /^Awaiting approval, \d+ messages?$/ }).click();
+    await expect(
+      moderatorPage.getByRole('heading', { level: 2, name: 'Awaiting approval' })
+    ).toBeVisible();
+
+    const queued = moderatorPage.getByRole('article').filter({ hasText: LINK_LINE });
+    await queued.getByRole('button', { name: 'Approve' }).click();
+
+    await expect(queued).toBeHidden();
+  });
+
+  await test.step('it is public, and its link is a safe one', async () => {
+    await gotoBoard(page, boardTopicPath(topicId));
+
+    const link = boardMessages(page).getByRole('link', { name: LINK_URL });
+    await expect(link).toHaveAttribute('href', LINK_URL);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+  });
+
+  await memberPage.context().close();
+  await moderatorPage.context().close();
+});
+
+test('a moderator removes a member, and their messages are hidden from everyone', async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const moderatorPage = await openBoardPageAs(browser, moderator);
+  const rowdyPage = await openBoardPageAs(browser, rowdy);
+  const name = rowdy?.username ?? '';
+
+  await test.step('the moderator is asked first, then told it is done', async () => {
+    await gotoBoard(moderatorPage, boardTopicPath(topicId));
+    await boardMessageRow(moderatorPage, ROWDY_LINE)
+      .getByRole('button', { name: `Kick ${name} from the board` })
+      .click();
+    await moderatorPage
+      .getByRole('alertdialog', { name: `Remove ${name} from the board?` })
+      .getByRole('button', { name: 'Remove from the board' })
+      .click();
+
+    await expect(moderatorPage.getByText(`${name} was removed from the board.`)).toBeVisible();
+  });
+
+  await test.step('a visitor finds the message hidden, and the answer to it still there', async () => {
+    await gotoBoard(page, boardTopicPath(topicId));
+
+    const hidden = boardMessageRow(
+      page,
+      'This message is hidden: its author was removed from the board.'
+    );
+    await hidden.getByRole('button', { name: '1 reply' }).click();
+    await expect(hidden.getByText(ANSWER_TO_ROWDY)).toBeVisible();
+    await expect(boardMessages(page).getByText(ROWDY_LINE)).toBeHidden();
+  });
+
+  await test.step('the member can still read, and is told why they cannot write', async () => {
+    await gotoBoard(rowdyPage, boardTopicPath(topicId));
+
+    await expect(boardMessages(rowdyPage).getByText(OPENING_LINE)).toBeVisible();
+    await expect(
+      rowdyPage.getByText('You were removed from the message board. You can still read it.')
+    ).toBeVisible();
+  });
+
+  await moderatorPage.context().close();
+  await rowdyPage.context().close();
+});
+
+test('an announcement is new until its reader opens the announcements', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const page = await openBoardPageAs(browser, reader);
+  const readerId = reader?.id ?? '';
+  const announcement = page.getByRole('listitem').filter({ hasText: ANNOUNCEMENT });
+
+  await test.step('it is counted unread, and marked new once opened', async () => {
+    await gotoBoard(page);
+    await page.getByRole('link', { name: /^Announcements, \d+ unread$/ }).click();
+
+    await expect(page.getByRole('heading', { level: 2, name: 'Announcements' })).toBeVisible();
+    await expect(announcement.getByText('New', { exact: true })).toBeVisible();
+  });
+
+  await test.step('it reads as the admin wrote it, without the text message’s opt-out line', async () => {
+    await expect(announcement).not.toContainText('Opt out');
+  });
+
+  await test.step('the visit is stored, and it is not new the next time', async () => {
+    await expect
+      .poll(async () => {
+        const standing = await prisma.boardMember.findUnique({ where: { userId: readerId } });
+        return standing?.announcementsReadAt ?? null;
+      })
+      .not.toBeNull();
+    await gotoBoard(page, '/community?view=announcements');
+
+    await expect(announcement).toBeVisible();
+    await expect(announcement.getByText('New', { exact: true })).toBeHidden();
+  });
+
+  await page.context().close();
+});

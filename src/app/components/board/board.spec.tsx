@@ -88,6 +88,12 @@ describe('Board', () => {
     expect(container.firstElementChild).toHaveAttribute('data-board');
   });
 
+  it('says once it answers a click, so an end-to-end test can wait before it clicks', () => {
+    const { container } = render(<Board defaultTopicId={TOPIC_ID} />);
+
+    expect(container.firstElementChild).toHaveAttribute('data-hydrated', 'true');
+  });
+
   it('opens the first topic when the address names none', () => {
     render(<Board defaultTopicId={TOPIC_ID} />);
 

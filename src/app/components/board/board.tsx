@@ -8,6 +8,7 @@ import type { ComponentProps } from 'react';
 
 import { useBoardTopicQuery } from '@/hooks/queries/use-board-topic-query';
 import { useBoardViewerQuery } from '@/hooks/queries/use-board-viewer-query';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { boardShownTopicId } from '@/lib/board/board-paths';
 import type { BoardLocation } from '@/lib/board/board-paths';
 import type { BoardViewerState } from '@/lib/types/domain/board';
@@ -97,11 +98,18 @@ export const Board = ({ defaultTopicId, className }: BoardProps) => {
   const topic = topicQuery.data ?? null;
   const mentionNames = useBoardMentionNames(topic);
   const atList = topicId === null && view === null;
+  const hydrated = useHydrated();
 
   return (
     // `data-board` tells the live chat's floating button to hide: it would
-    // sit over the composer's Send.
-    <div data-board="" className={cn('zine-accent-orchid flex min-h-0 flex-col', className)}>
+    // sit over the composer's Send. `data-hydrated` is "false" in the server
+    // markup and "true" once the board answers a click: an E2E click must
+    // wait for it or the click is lost.
+    <div
+      data-board=""
+      data-hydrated={hydrated}
+      className={cn('zine-accent-orchid flex min-h-0 flex-col', className)}
+    >
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-7 px-3 pt-5 pb-4 md:grid-cols-[minmax(20rem,29%)_minmax(0,1fr)] md:px-7 md:pt-6 md:pb-5">
         <BoardTopicsPanel
           viewerState={viewerState}
