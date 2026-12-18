@@ -1131,300 +1131,40 @@ sequenceDiagram
     end`,
   },
   {
-    file: '28-use-chat-me-query.mmd',
-    title: '28. useChatMeQuery — viewer chat-permission gate',
-    src: `%% useChatMeQuery — viewer chat-permission gate (validated, no-store, focus-refetch)
-sequenceDiagram
-    autonumber
-    actor U as User
-    participant C as ChatBody<br/>(chat drawer)
-    participant H as useChatMeQuery<br/>(useQuery, staleTime 60s)
-    participant Q as fetchMe queryFn
-    participant P as parseResponse
-    participant R as GET /api/chat/me<br/>(withAuth, force-dynamic)
-    participant CUR as ChatUserRepository
-    participant BES as BanEvasionService
-    participant DB as Prisma · MongoDB
-    participant V as chatMeResponseSchema
-    participant RC as QueryCache.onError
-    C->>H: useChatMeQuery({ enabled })
-    H->>Q: fetchMe({ signal })
-    Q->>R: fetch('/api/chat/me', {cache:'no-store', signal})
-    alt not authenticated
-        R-->>Q: 401 Authentication required
-        Q-->>H: throw Error('Failed to load chat status')
-    else authenticated
-        R->>CUR: findByUserId(userId)
-        R->>BES: check({userId,email,ua,lang,ip})
-        CUR->>DB: prisma.chatUser.findUnique
-        BES->>DB: bannedIdentity lookup
-        DB-->>R: chatUser?, ban
-        R-->>Q: 200 { blocked: chatUser.disabled OR ban.banned }
-        Q->>P: parseResponse(url, schema, body)
-        P->>V: safeParse(body)
-        alt valid
-            V-->>P: parsed
-            P-->>H: { blocked }
-            H-->>C: { data: meStatus }
-        else contract drift
-            V-->>P: error
-            P-->>H: throw ResponseValidationError
-            H->>RC: onError reports to /api/client-errors
-        end
-    end`,
-  },
-  {
-    file: '29-use-chat-messages-query.mmd',
-    title: '29. useInfiniteChatMessagesQuery — paged chat history',
-    src: `%% useInfiniteChatMessagesQuery — paged chat history (infinite, validated, no-store)
-sequenceDiagram
-    autonumber
-    actor U as User
-    participant C as ChatBody<br/>(chat drawer)
-    participant H as useInfiniteChatMessagesQuery<br/>(useInfiniteQuery)
-    participant Q as fetchPage queryFn
-    participant P as parseResponse
-    participant R as GET /api/chat/messages<br/>(withAuth, force-dynamic)
-    participant SV as ChatService.listRecent
-    participant SR as ChatMessageRepository.findRecent
-    participant DB as Prisma · MongoDB
-    participant V as chatMessagesPageSchema<br/>(chatMessageDtoSchema[])
-    participant RC as QueryCache.onError
-    C->>H: useInfiniteChatMessagesQuery({ enabled })
-    H->>Q: fetchPage({ pageParam cursor, signal })
-    Q->>R: fetch('/api/chat/messages?limit=20&cursor', {cache:'no-store', signal})
-    alt bad cursorCreatedAt
-        R-->>Q: 400 Invalid cursorCreatedAt
-        Q-->>H: throw Error('Failed to load chat messages')
-    else ok
-        R->>SV: listRecent({ limit, cursor })
-        SV->>SR: findRecent({ limit, cursor })
-        SR->>DB: findMany(exclude hidden + disabled/banned authors, createdAt desc, id tiebreak)
-        DB-->>SR: rows
-        SR-->>SV: rows
-        SV->>SV: reverse() + toDto (gravatarHash, reactions)
-        SV-->>R: ChatMessageDto[]
-        R-->>Q: 200 { messages }
-        Q->>P: parseResponse(url, schema, body)
-        P->>V: safeParse(body)
-        alt valid
-            V-->>P: parsed
-            P-->>H: { messages }
-            H->>H: getNextPageParam → older cursor · flatten · cap 200
-            H-->>C: { messages, hasNextPage, fetchNextPage }
-        else contract drift
-            V-->>P: error
-            P-->>H: throw ResponseValidationError
-            H->>RC: onError reports to /api/client-errors
-        end
-    end`,
-  },
-  {
-    file: '30-use-chat-pinned-messages-query.mmd',
-    title: '30. useChatPinnedMessagesQuery — pinned announcements',
-    src: `%% useChatPinnedMessagesQuery — pinned announcements strip (validated, no-store)
-sequenceDiagram
-    autonumber
-    actor U as User
-    participant C as ChatBody<br/>(chat drawer)
-    participant H as useChatPinnedMessagesQuery<br/>(useQuery, staleTime 30s)
-    participant Q as fetchPinned queryFn
-    participant P as parseResponse
-    participant R as GET /api/chat/pinned<br/>(withAuth, force-dynamic)
-    participant SV as ChatService.listPinned
-    participant SR as ChatMessageRepository.findPinned
-    participant DB as Prisma · MongoDB
-    participant V as pinnedResponseSchema<br/>(chatMessageDtoSchema[])
-    participant RC as QueryCache.onError
-    C->>H: useChatPinnedMessagesQuery({ enabled })
-    H->>Q: fetchPinned({ signal })
-    Q->>R: fetch('/api/chat/pinned', {cache:'no-store', signal})
-    alt not authenticated
-        R-->>Q: 401 Authentication required
-        Q-->>H: throw Error('Failed to load pinned messages')
-    else ok
-        R->>SV: listPinned()
-        SV->>SR: findPinned()
-        SR->>DB: findMany(pinnedAt not null, not hidden, pinnedAt desc)
-        DB-->>SR: rows
-        SR-->>SV: rows → toDto
-        SV-->>R: ChatMessageDto[]
-        R-->>Q: 200 { messages }
-        Q->>P: parseResponse(url, schema, body)
-        P->>V: safeParse(body)
-        alt valid
-            V-->>P: parsed
-            P-->>H: messages
-            H-->>C: { data: pinnedMessages }
-        else contract drift
-            V-->>P: error
-            P-->>H: throw ResponseValidationError
-            H->>RC: onError reports to /api/client-errors
-        end
-    end`,
-  },
-  {
-    file: '31-use-mention-search-query.mmd',
-    title: '31. useMentionSearchQuery — chat @-mention autocomplete',
-    src: `%% useMentionSearchQuery — chat @-mention autocomplete (inline queryFn, validated)
-sequenceDiagram
-    autonumber
-    actor U as User
-    participant C as ChatMentionAutocomplete<br/>(useDebounce 200ms)
-    participant H as useMentionSearchQuery<br/>(useQuery, enabled trimmed.length>0)
-    participant P as parseResponse
-    participant R as GET /api/chat/mention-search?q<br/>(withAuth, server-only, no-store)
-    participant SV as ChatMentionService.searchByPrefix
-    participant DB as Prisma (user.findMany)
-    participant V as mentionSearchResponseSchema
-    participant RC as QueryCache.onError
-    C->>H: useMentionSearchQuery(debouncedQuery)
-    H->>H: trimmed = prefix.trim().slice(0,32)
-    H->>R: fetch(url, {signal, cache:'no-store'})
-    R->>R: withAuth → require session
-    alt authenticated
-        R->>SV: searchByPrefix(q, session.user.id)
-        SV->>DB: findMany(username startsWith q, NOT self, take SEARCH_LIMIT, orderBy username)
-        DB-->>SV: rows (filter null usernames)
-        SV-->>R: matches
-        R-->>H: 200 { matches }
-        H->>P: parseResponse(url, schema, body)
-        P->>V: safeParse(body)
-        alt valid
-            V-->>P: parsed
-            P-->>H: data.matches
-            H-->>C: { data: MentionMatch[] }
-        else contract drift
-            V-->>P: error
-            P-->>H: throw ResponseValidationError
-            H->>RC: onError reports to /api/client-errors
-        end
-    else unauthenticated / non-ok
-        R-->>H: 401/4xx/5xx
-        H-->>C: throw Error('Mention search failed')
-    end`,
-  },
-  {
-    file: '32-use-chat-admin-users-query.mmd',
-    title: '32. useChatAdminUsersQuery — admin chat-users table',
-    src: `%% useChatAdminUsersQuery — admin chat-users table (paginated, validated, no-store)
-sequenceDiagram
-    autonumber
-    actor A as Admin
-    participant C as ChatUsersTable<br/>(admin/chat)
-    participant H as useChatAdminUsersQuery<br/>(useQuery)
-    participant Q as fetchPage queryFn
-    participant P as parseResponse
-    participant R as GET /api/admin/chat/users<br/>(withAdmin, force-dynamic)
-    participant SV as ChatAdminService.listChatUsers
-    participant SR as ChatUserRepository
-    participant DB as Prisma · MongoDB
-    participant V as listChatUsersResultSchema
-    participant RC as QueryCache.onError
-    C->>H: useChatAdminUsersQuery({page,perPage,sortBy,sortDirection})
-    H->>Q: fetchPage(params, signal)
-    Q->>R: fetch('/api/admin/chat/users?page&perPage&sortBy&sortDirection', {cache:'no-store', signal})
-    alt not authenticated / not admin
-        R-->>Q: 401 / 403
-        Q-->>H: throw Error('Failed to load chat users')
-    else admin ok
-        R->>SV: listChatUsers({page,perPage,sortBy,sortDirection})
-        SV->>SR: findManyPaginated(skip,take,sortBy,dir) + count()
-        SR->>DB: findMany(include user) + count()
-        DB-->>SR: rows, total
-        SR-->>SV: rows, total → map ChatUserAdminDto[]
-        SV-->>R: { rows, total, page, perPage }
-        R-->>Q: 200 ListChatUsersResult
-        Q->>P: parseResponse(url, schema, body)
-        P->>V: safeParse(body)
-        alt valid
-            V-->>P: parsed
-            P-->>H: result
-            H-->>C: { data }
-        else contract drift
-            V-->>P: error
-            P-->>H: throw ResponseValidationError
-            H->>RC: onError reports to /api/client-errors
-        end
-    end`,
-  },
-  {
-    file: '33-use-admin-user-messages-query.mmd',
-    title: '33. useInfiniteAdminUserMessagesQuery — per-user message history',
-    src: `%% useInfiniteAdminUserMessagesQuery — per-user message history (infinite, validated, no-store)
-sequenceDiagram
-    autonumber
-    actor A as Admin
-    participant C as UserDetailView<br/>(admin/chat/users/{userId})
-    participant H as useInfiniteAdminUserMessagesQuery<br/>(useInfiniteQuery)
-    participant Q as fetchPage queryFn
-    participant P as parseResponse
-    participant R as GET /api/admin/chat/users/{userId}/messages<br/>(withAdmin, force-dynamic)
-    participant SV as ChatAdminService.listUserMessages
-    participant SR as ChatMessageRepository.findByUserIdForAdmin
-    participant DB as Prisma · MongoDB
-    participant V as adminUserMessagesResponseSchema
-    participant RC as QueryCache.onError
-    C->>H: useInfiniteAdminUserMessagesQuery(userId)
-    H->>Q: fetchPage({ userId, skip=pageParam, signal })
-    Q->>R: fetch('.../messages?skip&take=25', {cache:'no-store', signal})
-    alt not authenticated / not admin
-        R-->>Q: 401 / 403
-        Q-->>H: throw Error('Failed to load user messages')
-    else admin ok
-        R->>SV: listUserMessages({userId,skip,take})
-        SV->>SR: findByUserIdForAdmin({userId,skip,take})
-        SR->>DB: findMany(where userId, createdAt desc, includes hidden)
-        DB-->>SR: rows
-        SR-->>SV: rows
-        SV-->>R: rows
-        R->>R: map AdminUserMessageDto[] · nextSkip = full-page ? skip+take : null
-        R-->>Q: 200 { rows, nextSkip }
-        Q->>P: parseResponse(url, schema, body)
-        P->>V: safeParse(body)
-        alt valid
-            V-->>P: parsed
-            P-->>H: page (getNextPageParam → nextSkip)
-            H-->>C: { data.pages, fetchNextPage }
-        else contract drift
-            V-->>P: error
-            P-->>H: throw ResponseValidationError
-            H->>RC: onError reports to /api/client-errors
-        end
-    end`,
-  },
-  {
     file: '34-use-reported-users-query.mmd',
-    title: '34. useInfiniteReportedUsersQuery — admin reported-users list',
-    src: `%% useInfiniteReportedUsersQuery — admin reported-users list (infinite, validated, no-store)
+    title: '34. useInfiniteReportedUsersQuery — admin reported-members list',
+    src: `%% useInfiniteReportedUsersQuery — admin reported-members list (infinite, validated, no-store)
 sequenceDiagram
     autonumber
     actor A as Admin
-    participant C as ReportedUsersTable<br/>(admin/chat)
+    participant C as BoardReportedMembers<br/>(admin/community/reported-members)
     participant H as useInfiniteReportedUsersQuery<br/>(useInfiniteQuery, keepPreviousData)
-    participant Q as fetchReportedUsersPage queryFn
+    participant Q as fetchReportedUsers queryFn
     participant P as parseResponse
-    participant R as GET /api/admin/chat/reported-users<br/>(withAdmin, force-dynamic)
-    participant SV as ChatAdminService.listReportedUsers
+    participant R as GET /api/admin/reported-users<br/>(withAdmin, force-dynamic)
+    participant SV as AbuseReportService.listReportedUsers
     participant AR as AbuseReportRepository.listReportedUsers
     participant DB as Prisma · MongoDB
-    participant V as paginatedResponseSchema<br/>(reportedUserDtoSchema)
+    participant V as paginatedResponseSchema<br/>(reported user)
     participant RC as QueryCache.onError
-    C->>H: useInfiniteReportedUsersQuery({ windowDays, search })
-    H->>Q: fetchReportedUsersPage(params, skip=pageParam, signal)
-    Q->>R: fetch('.../reported-users?skip&take=24&windowDays&search', {cache:'no-store', signal})
+    C->>H: useInfiniteReportedUsersQuery(search)
+    H->>Q: fetchReportedUsers(search, skip=pageParam, signal)
+    Q->>R: fetch('/api/admin/reported-users?skip&take=24&search', {cache:'no-store', signal})
     alt not authenticated / not admin
         R-->>Q: 401 / 403
-        Q-->>H: throw Error('Failed to load reported users')
+        Q-->>H: throw Error('The reported members could not be loaded.')
+    else query refused by the route's schema
+        R-->>Q: 400
+        Q-->>H: throw Error('The reported members could not be loaded.')
     else admin ok
-        R->>SV: listReportedUsers({windowDays,search,skip,take})
-        SV->>AR: listReportedUsers({ windowDays })
-        AR->>DB: abuseReport.groupBy(reportedUserId, _count, _max createdAt) + user.findMany
+        R->>SV: listReportedUsers({search,skip,take})
+        SV->>AR: listReportedUsers({ windowDays: null, search })
+        AR->>DB: abuseReport.groupBy(reportedUserId, _count, _max createdAt) + user.findMany (with boardMember.removedAt)
         DB-->>AR: grouped + users
-        AR-->>SV: ReportedUserSummary[] (global, sorted)
-        SV->>SV: in-memory search filter + skip/take slice → nextSkip
+        AR-->>SV: ReportedUserSummary[] (searched in the database, sorted newest first)
+        SV->>SV: skip/take slice → nextSkip
         SV-->>R: { rows, nextSkip }
-        R->>R: map ReportedUserDto[] (no reporter identity)
+        R->>R: map ReportedUserDto[] (removedFromBoard, no reporter identity)
         R-->>Q: 200 { rows, nextSkip }
         Q->>P: parseResponse(url, schema, body)
         P->>V: safeParse(body)

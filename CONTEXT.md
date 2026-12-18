@@ -663,7 +663,7 @@ optional note and contact email. It informs approvers and changes nothing by
 itself; only an approver's rejection takes a submission offline. It records
 what was said and never who said it: the contact email, when one is left, is
 read by admins only and erased after 90 days.
-_Avoid_: abuse report (filed against a chat user), flag, takedown.
+_Avoid_: abuse report (filed against a **member**), flag, takedown.
 
 **open report** — a **submission report** no approver has marked handled.
 Marking one handled records who and when and changes nothing else; rejecting
@@ -784,6 +784,15 @@ wrote is hidden from everyone else: a **message** others replied to stays as
 a placeholder with no author and no words. An admin can let them back, and
 everything returns.
 _Avoid_: banned (a suspended account, site-wide), kicked, blocked.
+
+**abuse report** — a complaint a **member** files against another member, by
+username, from the **message board**. It writes to every admin and changes
+nothing by itself. Admins see who was reported and never who reported them.
+_Avoid_: submission report (filed against a **public submission**), flag.
+
+**reported member** — a **member** with at least one **abuse report**
+against them. An admin may make them a **removed member**, or leave them be.
+_Avoid_: flagged user, chat user.
 
 **announcement** — a text message an admin sends to every opted-in
 subscriber, which the **message board** also lists, read-only and without

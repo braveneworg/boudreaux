@@ -63,8 +63,8 @@ jobs:
 
           Reason: ${REASON:-the job failed before the write reported a reason; read the run log.}
 
-          While Redis is down, the chat and abuse-report rate limits run on
-          their in-memory fallback and @mention emails are skipped.
+          While Redis is down, the abuse-report and community submission
+          rate limits run on their in-memory fallback.
           /api/health reports redis: unavailable.
 
           What to do: open the Upstash console and restore or recreate the
