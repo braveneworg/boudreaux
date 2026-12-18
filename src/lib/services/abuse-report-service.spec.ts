@@ -139,20 +139,20 @@ describe('AbuseReportService.listReportedUsers', () => {
     listReportedUsersMock.mockReset();
   });
 
-  it('asks for the reports of all time', async () => {
+  it('asks for every reported user when nothing is searched for', async () => {
     listReportedUsersMock.mockResolvedValue([]);
 
-    await AbuseReportService.listReportedUsers();
+    await AbuseReportService.listReportedUsers({ skip: 0, take: 24 });
 
-    expect(listReportedUsersMock).toHaveBeenCalledWith({ windowDays: null, search: undefined });
+    expect(listReportedUsersMock).toHaveBeenCalledWith({ search: undefined });
   });
 
   it('passes the search term on to the repository', async () => {
     listReportedUsersMock.mockResolvedValue([]);
 
-    await AbuseReportService.listReportedUsers({ search: 'SPAM' });
+    await AbuseReportService.listReportedUsers({ search: 'SPAM', skip: 0, take: 24 });
 
-    expect(listReportedUsersMock).toHaveBeenCalledWith({ windowDays: null, search: 'SPAM' });
+    expect(listReportedUsersMock).toHaveBeenCalledWith({ search: 'SPAM' });
   });
 
   it('returns the requested page and where the next one starts', async () => {

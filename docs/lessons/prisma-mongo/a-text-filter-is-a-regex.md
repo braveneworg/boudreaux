@@ -40,7 +40,8 @@ A unit spec with a mocked client cannot see any of this: it asserts the
 The fix is the text helpers in
 `src/lib/repositories/_internal/where-kit.ts`: `containsText`,
 `startsWithText`, `equalsText` and `inTexts`. Each escapes every character a
-regular expression reads as syntax and is case-insensitive. All twelve
+regular expression reads as syntax and is case-insensitive. (`startsWithText`
+left on 2026-12-18 with the live chat's username search, its one caller.) All twelve
 repositories that wrote such a filter by hand now build it from them.
 
 Rules:

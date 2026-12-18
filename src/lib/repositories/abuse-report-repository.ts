@@ -16,8 +16,6 @@ interface CreateAbuseReportData {
 }
 
 interface ListReportedUsersParams {
-  /** Only count reports whose `createdAt` is within this many days. `null` = all-time. */
-  windowDays: number | null;
   /**
    * Case-insensitive username/email filter. Pushed into the `groupBy` `where`
    * via the `reportedUser` relation so the database only groups matching
@@ -96,13 +94,9 @@ export class AbuseReportRepository {
    * report timestamp. Excludes any reporter-identifying fields.
    */
   static async listReportedUsers({
-    windowDays,
     search,
   }: ListReportedUsersParams): Promise<ReportedUserSummary[]> {
     const where: Prisma.AbuseReportWhereInput = {};
-    if (windowDays !== null) {
-      where.createdAt = { gte: new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000) };
-    }
     const term = search?.trim();
     if (term) {
       where.reportedUser = {

@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import { prisma } from '@/lib/prisma';
 
-import { containsText, equalsText, inTexts, startsWithText } from './where-kit';
+import { containsText, equalsText, inTexts } from './where-kit';
 
 import type { Prisma } from '@prisma/client';
 
@@ -61,16 +61,6 @@ describe('the where kit’s text helpers (Docker Mongo contract)', () => {
 
     it('does not read `.*` as "anything"', async () => {
       expect(await find(containsText(`${prefix}.*`))).toEqual([]);
-    });
-  });
-
-  describe('startsWithText', () => {
-    it('reads a dot as a dot, whatever the case', async () => {
-      expect(await find(startsWithText(named('a.')))).toEqual(['A.C', 'a.c']);
-    });
-
-    it('reads an opening parenthesis as one, without failing', async () => {
-      expect(await find(startsWithText(named('(')))).toEqual(['(x']);
     });
   });
 

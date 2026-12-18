@@ -8,14 +8,6 @@ import { prisma } from '@/lib/prisma';
 import { banWhere } from './_internal/ban-where';
 import { allOf } from './_internal/where-kit';
 
-interface CreateBannedIdentityData {
-  userId?: string | null;
-  email: string;
-  fingerprintHash?: string | null;
-  bannedByAdminId: string;
-  reason?: string | null;
-}
-
 interface MatchActiveBanParams {
   userId?: string | null;
   email?: string | null;
@@ -23,27 +15,11 @@ interface MatchActiveBanParams {
 }
 
 /**
- * Data-access layer for {@link BannedIdentity}. Powers ban-evasion
- * enforcement at signup/login.
- * A ban record is "active" when `unbannedAt` is null or missing.
+ * Reads {@link BannedIdentity} for the check at sign-in. A ban record is
+ * "active" when `unbannedAt` is null or missing. Nothing in the app adds or
+ * lifts one: the live chat's admin screen did, and went with it (ADR-0032).
  */
 export class BannedIdentityRepository {
-  /**
-   * Create a new ban record. `email` is normalized to lowercase before
-   * persistence so casing differences never bypass the check.
-   */
-  static async create(data: CreateBannedIdentityData) {
-    return prisma.bannedIdentity.create({
-      data: {
-        userId: data.userId ?? null,
-        email: data.email.trim().toLowerCase(),
-        fingerprintHash: data.fingerprintHash ?? null,
-        bannedByAdminId: data.bannedByAdminId,
-        reason: data.reason ?? null,
-      },
-    });
-  }
-
   /**
    * Return the first active ban whose userId, email, or fingerprint
    * hash matches the request. Returns `null` when none match.
@@ -60,22 +36,6 @@ export class BannedIdentityRepository {
 
     return prisma.bannedIdentity.findFirst({
       where: allOf(banWhere.active, { OR: or }),
-      orderBy: { bannedAt: 'desc' },
-    });
-  }
-
-  /** Lift the ban by stamping `unbannedAt`. The row is kept for audit. */
-  static async unban(id: string) {
-    return prisma.bannedIdentity.update({
-      where: { id },
-      data: { unbannedAt: new Date() },
-    });
-  }
-
-  /** List active bans for the admin moderation view. */
-  static async listActive() {
-    return prisma.bannedIdentity.findMany({
-      where: banWhere.active,
       orderBy: { bannedAt: 'desc' },
     });
   }

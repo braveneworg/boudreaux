@@ -127,5 +127,8 @@ address, keeps itself current by polling, and has a moderation of its own.**
   board. The list of users reported for abuse moved to the board's admin,
   at `/admin/community/reported-members`, where an admin removes a reported
   member from the board or lets them back.
-- Nothing adds a banned identity any more: the chat's admin screen was the
-  one place that did. The check at sign-in still reads the existing ones.
+- Nothing adds a banned identity any more, or lifts one: the chat's admin
+  screen was the one place that did either. The check at sign-in still reads
+  the existing ones, by account and email, so a ban in force stays in force
+  until its row is changed in the database. Bans by browser fingerprint were
+  checked only by the chat and are no longer checked at all.

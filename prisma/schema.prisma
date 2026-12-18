@@ -1012,7 +1012,8 @@ model AbuseReport {
   @@index([createdAt])
 }
 
-// Active ban records used by the disabled-user UX + signup/login gate.
+// Ban records, read by the check at sign-in. Nothing in the app adds or
+// lifts one since the live chat's admin screen was removed (ADR-0032).
 // `email` is stored lowercased. `fingerprintHash` is the SHA-256 produced
 // by visitor-fingerprint.ts (UA + Accept-Language + IP /24).
 model BannedIdentity {

@@ -35,7 +35,7 @@ describe('the text filter seam', () => {
           'd: { name: { endsWith : suffix } }',
           "e: { name: { equals: name, mode: 'insensitive' } }",
           'f: { name: { equals: name } }',
-          'g: { username: startsWithText(prefix) }',
+          'g: { username: equalsText(name) }',
         ].join('\n')
       )
     ).toEqual([

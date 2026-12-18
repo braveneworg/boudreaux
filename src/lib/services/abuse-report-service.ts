@@ -32,8 +32,8 @@ interface SubmitAbuseReportInput {
 interface ListReportedUsersInput {
   /** Part of a username or an email, case ignored. */
   search?: string;
-  skip?: number;
-  take?: number;
+  skip: number;
+  take: number;
 }
 
 /** One page of reported users, and where the next page starts (`null`: none). */
@@ -117,10 +117,10 @@ export class AbuseReportService {
    */
   static async listReportedUsers({
     search,
-    skip = 0,
-    take = 24,
-  }: ListReportedUsersInput = {}): Promise<ReportedUsersPage> {
-    const matches = await AbuseReportRepository.listReportedUsers({ windowDays: null, search });
+    skip,
+    take,
+  }: ListReportedUsersInput): Promise<ReportedUsersPage> {
+    const matches = await AbuseReportRepository.listReportedUsers({ search });
     const end = skip + take;
 
     return { rows: matches.slice(skip, end), nextSkip: end < matches.length ? end : null };
