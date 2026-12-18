@@ -136,6 +136,15 @@ describe('BoardViewerService.state', () => {
     expect(vi.mocked(SmsBlastRepository.countSince).mock.calls).toEqual([[null]]);
   });
 
+  it('counts no more unread announcements than the announcements view lists', async () => {
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(null);
+    vi.mocked(SmsBlastRepository.countSince).mockResolvedValueOnce(112);
+
+    const state = await BoardViewerService.state(user);
+
+    expect(state.unreadAnnouncements).toBe(30);
+  });
+
   it('tells a moderator how many messages await approval', async () => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
       member({ role: 'MODERATOR' })

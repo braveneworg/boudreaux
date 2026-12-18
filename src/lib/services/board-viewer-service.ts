@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { BOARD_ANNOUNCEMENT_LIMIT } from '@/lib/constants/board';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
@@ -52,6 +53,8 @@ export class BoardViewerService {
   /**
    * What the page is told about its viewer. A guest has no unread
    * announcements; only a moderator is told how many messages are held.
+   * The unread count stops at what the announcements view lists, so the
+   * badge never promises more than opening it shows.
    */
   static async state(user: BoardSessionUser | null): Promise<BoardViewerState> {
     if (user === null) {
@@ -60,11 +63,15 @@ export class BoardViewerService {
 
     const member = await BoardMemberRepository.findByUserId(user.id);
     const viewer = viewerFrom(user, member);
-    const [unreadAnnouncements, heldMessages] = await Promise.all([
+    const [unread, heldMessages] = await Promise.all([
       SmsBlastRepository.countSince(member?.announcementsReadAt ?? null),
       viewer.isModerator ? BoardModerationRepository.countHeld() : 0,
     ]);
 
-    return { viewer, unreadAnnouncements, heldMessages };
+    return {
+      viewer,
+      unreadAnnouncements: Math.min(unread, BOARD_ANNOUNCEMENT_LIMIT),
+      heldMessages,
+    };
   }
 }
