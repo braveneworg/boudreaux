@@ -20,6 +20,7 @@ import { assertModerator, BoardRuleError } from './board-rules';
 const DECIDED_MESSAGE = 'That message is not awaiting approval any more.';
 const SELF_MESSAGE = 'You can’t remove yourself from the board.';
 const MEMBER_GONE_MESSAGE = 'That member is no longer here.';
+const ADMIN_MESSAGE = 'An admin can’t be removed from the board.';
 const MODERATOR_MESSAGE =
   'A moderator can’t be removed from the board. An admin has to take the role away first.';
 
@@ -86,7 +87,11 @@ export class BoardModerationService {
       throw new BoardRuleError('NOT_FOUND', MEMBER_GONE_MESSAGE);
     }
 
-    if (isAdminRole(target.role) || row?.role === 'MODERATOR') {
+    if (isAdminRole(target.role)) {
+      throw new BoardRuleError('INVALID_INPUT', ADMIN_MESSAGE);
+    }
+
+    if (row?.role === 'MODERATOR') {
       throw new BoardRuleError('INVALID_INPUT', MODERATOR_MESSAGE);
     }
 
