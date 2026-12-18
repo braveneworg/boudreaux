@@ -1,0 +1,65 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { isValidObjectId } from '@/lib/utils/validation/object-id';
+
+/**
+ * Where a reader is on the message board, as its address says it (ADR-0031).
+ * The board is one page; what is open on it lives in the query string, so a
+ * topic can be linked to, and Back returns to what was open before.
+ * Imported by client components, so it must stay free of `server-only`.
+ */
+
+/** The message board's page. */
+export const BOARD_PATH = '/community';
+
+/** What the board shows in place of a topic. */
+export const BOARD_VIEWS = ['announcements', 'held', 'search'] as const;
+
+export type BoardView = (typeof BOARD_VIEWS)[number];
+
+export interface BoardLocation {
+  /** The open topic, or `null`. Kept under a view, to go back to. */
+  topicId: string | null;
+  /** The view shown in place of the topic, or `null` for the topic itself. */
+  view: BoardView | null;
+  /** The message search's term: set in the search view only. */
+  q: string;
+}
+
+/**
+ * The address of a place on the board.
+ *
+ * @param location - Any of the open topic, a view and a search term. The
+ * term is written for the search view only.
+ */
+export const boardHref = ({ topicId, view, q }: Partial<BoardLocation> = {}): string => {
+  const params = new URLSearchParams();
+  if (topicId) params.set('topic', topicId);
+  if (view) params.set('view', view);
+  if (view === 'search' && q) params.set('q', q);
+
+  const query = params.toString();
+
+  return query === '' ? BOARD_PATH : `${BOARD_PATH}?${query}`;
+};
+
+/**
+ * Read a query string as a place on the board. Nothing here is trusted: a
+ * topic no id can be is no topic, a view the board does not have is no view,
+ * and a search with no term is no search.
+ */
+export const readBoardLocation = (params: {
+  get: (name: string) => string | null;
+}): BoardLocation => {
+  const topic = params.get('topic') ?? '';
+  const q = (params.get('q') ?? '').trim();
+  const named = BOARD_VIEWS.find((known) => known === params.get('view')) ?? null;
+  const view = named === 'search' && q === '' ? null : named;
+
+  return {
+    topicId: isValidObjectId(topic) ? topic : null,
+    view,
+    q: view === 'search' ? q : '',
+  };
+};
