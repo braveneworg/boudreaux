@@ -217,6 +217,30 @@ export const queryKeys = {
     search: (term: string) =>
       [...queryKeys.submissions.all, 'search', term.trim().toLowerCase()] as const,
   },
+  board: {
+    /** The root of every board key: invalidate it to refresh the whole board. */
+    all: ['board'] as const,
+    /** Who is looking, and the counts their page shows. */
+    viewer: () => [...queryKeys.board.all, 'viewer'] as const,
+    /** Every topic list, whatever its order and search. */
+    topicLists: () => [...queryKeys.board.all, 'topics'] as const,
+    /** One topic list, by its order and normalised search. */
+    topics: (sort: string, search = '') =>
+      [...queryKeys.board.topicLists(), sort, search.trim().toLowerCase()] as const,
+    /** An open topic's header. */
+    topic: (id: string) => [...queryKeys.board.all, 'topic', id] as const,
+    /** A topic's messages, a page at a time. */
+    messages: (topicId: string) => [...queryKeys.board.all, 'messages', topicId] as const,
+    /** The replies under one message. */
+    replies: (messageId: string) => [...queryKeys.board.all, 'replies', messageId] as const,
+    /** The message search, by normalised term. */
+    messageSearch: (term: string) =>
+      [...queryKeys.board.all, 'messageSearch', term.trim().toLowerCase()] as const,
+    /** The announcements, with which are unread to the viewer. */
+    announcements: () => [...queryKeys.board.all, 'announcements'] as const,
+    /** A moderator's queue of messages awaiting approval. */
+    held: () => [...queryKeys.board.all, 'held'] as const,
+  },
   playlists: {
     all: ['playlists'] as const,
     mine: () => [...queryKeys.playlists.all, 'mine'] as const,
