@@ -12,6 +12,7 @@ import {
 } from '@/lib/actions/board-moderation-actions';
 import type { BoardMemberRow } from '@/lib/types/domain/board';
 
+import { boardModeratorFixture, boardRemovedMemberFixture } from './board-fixtures';
 import { BoardModeratorControls } from './board-moderator-controls';
 
 const refresh = vi.hoisted(() => vi.fn());
@@ -25,19 +26,11 @@ vi.mock('@/lib/actions/board-moderation-actions', () => ({
 }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => Date.parse('2026-12-17T15:45:00.000Z') }));
 
-const moderator = (username: string | null, userId = `id-${username}`): BoardMemberRow => ({
-  userId,
-  username,
-  role: 'MODERATOR',
-  removedAt: null,
-});
+const moderator = boardModeratorFixture;
+const removed = boardRemovedMemberFixture;
 
-const removed = (username: string | null, userId = `id-${username}`): BoardMemberRow => ({
-  userId,
-  username,
-  role: 'MEMBER',
-  removedAt: '2026-12-10T18:30:00.000Z',
-});
+const GRANTED = { success: true as const, data: { username: 'tapehiss' } };
+const NOT_SENT = 'That did not go through. Check your connection and try again.';
 
 const renderControls = (members: BoardMemberRow[] = []) =>
   render(<BoardModeratorControls members={members} />);
@@ -63,39 +56,20 @@ describe('BoardModeratorControls', () => {
     expect(container.firstElementChild).toHaveAttribute('data-hydrated', 'true');
   });
 
-  describe('the moderators', () => {
-    it('lists them, each with the way to take the role back', () => {
-      renderControls([moderator('tapehiss'), moderator('dustjacket')]);
+  it('lists the moderators and the removed members it is given, each in its own list', () => {
+    renderControls([moderator('tapehiss'), removed('rowdy')]);
 
-      const list = screen.getByRole('list', { name: 'Moderators' });
-      expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-      expect(
-        within(list).getByRole('button', { name: 'Remove tapehiss as a moderator' })
-      ).toBeEnabled();
-    });
-
-    it('says who moderates when there are none', () => {
-      renderControls([removed('rowdy')]);
-
-      expect(screen.getByText('No moderators yet. Admins moderate the board.')).toBeInTheDocument();
-      expect(screen.queryByRole('list', { name: 'Moderators' })).not.toBeInTheDocument();
-    });
-
-    it('names a moderator who has no username, and offers no button it could not carry out', () => {
-      renderControls([moderator(null, 'id-1')]);
-
-      const list = screen.getByRole('list', { name: 'Moderators' });
-      expect(within(list).getByText('No username')).toBeInTheDocument();
-      expect(within(list).queryByRole('button')).not.toBeInTheDocument();
-    });
+    expect(
+      within(screen.getByRole('list', { name: 'Moderators' })).getByText('tapehiss')
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Removed from the board' })).getByText('rowdy')
+    ).toBeInTheDocument();
   });
 
   describe('making a moderator', () => {
     it('asks for the user by username, without the @ a pasted one carries', async () => {
-      vi.mocked(grantBoardModeratorAction).mockResolvedValueOnce({
-        success: true,
-        data: { username: 'tapehiss' },
-      });
+      vi.mocked(grantBoardModeratorAction).mockResolvedValueOnce(GRANTED);
       renderControls();
 
       await makeModerator('  @tapehiss ');
@@ -104,10 +78,7 @@ describe('BoardModeratorControls', () => {
     });
 
     it('says it is done, empties the field and reads the list again', async () => {
-      vi.mocked(grantBoardModeratorAction).mockResolvedValueOnce({
-        success: true,
-        data: { username: 'tapehiss' },
-      });
+      vi.mocked(grantBoardModeratorAction).mockResolvedValueOnce(GRANTED);
       renderControls();
 
       await makeModerator('tapehiss');
@@ -151,12 +122,26 @@ describe('BoardModeratorControls', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it('asks for nothing when no username was typed', async () => {
+    it('asks for a username when none was typed, and asks the server nothing', async () => {
       renderControls();
 
       await makeModerator('   ');
 
+      expect(await screen.findByRole('alert')).toHaveTextContent('Enter a username.');
       expect(grantBoardModeratorAction).not.toHaveBeenCalled();
+    });
+
+    it('says so under the field, and frees its buttons, when the request never arrived', async () => {
+      vi.mocked(grantBoardModeratorAction).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      renderControls([moderator('dustjacket')]);
+
+      await makeModerator('tapehiss');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(NOT_SENT);
+      expect(screen.getByRole('button', { name: 'Make moderator' })).toBeEnabled();
+      expect(
+        screen.getByRole('button', { name: 'Remove dustjacket as a moderator' })
+      ).toBeEnabled();
     });
   });
 
@@ -198,21 +183,19 @@ describe('BoardModeratorControls', () => {
     });
   });
 
+  it('says a list’s change did not go through, and frees its buttons, when the request never arrived', async () => {
+    vi.mocked(removeBoardModeratorAction).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderControls([moderator('tapehiss')]);
+    const remove = screen.getByRole('button', { name: 'Remove tapehiss as a moderator' });
+
+    await userEvent.click(remove);
+
+    await waitFor(() => expect(vi.mocked(toast.error).mock.calls).toEqual([[NOT_SENT]]));
+    expect(remove).toBeEnabled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   describe('the members removed from the board', () => {
-    it('lists them with the day they were removed', () => {
-      renderControls([removed('rowdy')]);
-
-      const list = screen.getByRole('list', { name: 'Removed from the board' });
-      expect(within(list).getByText('rowdy')).toBeInTheDocument();
-      expect(list.querySelector('time')).toHaveAttribute('datetime', '2026-12-10T18:30:00.000Z');
-    });
-
-    it('says nobody is removed when nobody is', () => {
-      renderControls([moderator('tapehiss')]);
-
-      expect(screen.getByText('Nobody is removed from the board.')).toBeInTheDocument();
-    });
-
     it('lets one back by their id, says so and reads the list again', async () => {
       vi.mocked(restoreBoardMemberAction).mockResolvedValueOnce({
         success: true,

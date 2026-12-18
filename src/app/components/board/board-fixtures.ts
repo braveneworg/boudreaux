@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type {
   BoardAuthor,
+  BoardMemberRow,
   BoardMessageView,
   BoardTopicView,
   BoardViewer,
@@ -68,3 +69,15 @@ export const boardViewerStateFixture = (
   heldMessages: 0,
   ...overrides,
 });
+
+/** A moderator as the admin's list is handed one. */
+export const boardModeratorFixture = (
+  username: string | null,
+  userId = `id-${username}`
+): BoardMemberRow => ({ userId, username, role: 'MODERATOR', removedAt: null });
+
+/** A member removed from the board, as the admin's list is handed one. */
+export const boardRemovedMemberFixture = (
+  username: string | null,
+  userId = `id-${username}`
+): BoardMemberRow => ({ userId, username, role: 'MEMBER', removedAt: '2026-12-10T18:30:00.000Z' });
