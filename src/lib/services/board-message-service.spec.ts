@@ -5,8 +5,13 @@ import type * as BoardWhere from '@/lib/repositories/_internal/board-where';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
-import type { BoardViewer } from '@/lib/types/domain/board';
-import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
+import {
+  BOARD_BOB,
+  BOARD_FIXTURE_NOW,
+  BOARD_MEMBER_VIEWER,
+  boardFailureOf,
+  boardMessageRecord,
+} from '@/test-utils/board-record-fixtures';
 
 import { BoardMessageService } from './board-message-service';
 
@@ -40,53 +45,12 @@ vi.mock('@/lib/repositories/board-member-repository', () => ({
   BoardMemberRepository: { findAuthorsByUsernames: vi.fn() },
 }));
 
-const NOW = new Date('2026-12-17T12:00:00.000Z');
-const bob = { id: 'u2', username: 'bob', email: 'bob@example.com' };
-
-const viewer: BoardViewer = {
-  id: 'u1',
-  username: 'ann',
-  isAdmin: false,
-  isModerator: false,
-  isRemoved: false,
-};
+const NOW = BOARD_FIXTURE_NOW;
+const bob = BOARD_BOB;
+const viewer = BOARD_MEMBER_VIEWER;
 const reader = { id: 'u1', isModerator: false };
-
-const message = (
-  id: string,
-  over: Partial<BoardMessageWithAuthorRecord> = {}
-): BoardMessageWithAuthorRecord => ({
-  id,
-  topicId: 't1',
-  authorId: 'u2',
-  parentId: null,
-  bodyHtml: `<p>${id}</p>`,
-  bodyText: id,
-  hasLink: false,
-  status: 'APPROVED',
-  decidedAt: null,
-  decidedBy: null,
-  hiddenAt: null,
-  upCount: 0,
-  downCount: 0,
-  replyCount: 0,
-  createdAt: new Date(`2026-12-17T10:00:0${id.slice(-1)}.000Z`),
-  updatedAt: NOW,
-  author: bob,
-  ...over,
-});
-
-const failureOf = async (
-  promise: Promise<unknown>
-): Promise<{ code?: string; message?: string; field?: string }> =>
-  promise.then(
-    () => ({}),
-    ({ code, message: text, field }: { code?: string; message?: string; field?: string }) => ({
-      code,
-      message: text,
-      ...(field !== undefined && { field }),
-    })
-  );
+const message = boardMessageRecord;
+const failureOf = boardFailureOf;
 
 describe('BoardMessageService.page', () => {
   it('answers the newest page oldest first, with where the page before it starts', async () => {

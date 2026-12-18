@@ -5,8 +5,14 @@ import { BoardMemberRepository } from '@/lib/repositories/board-member-repositor
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { BoardTopicRepository } from '@/lib/repositories/board-topic-repository';
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
-import type { BoardViewer } from '@/lib/types/domain/board';
-import type { BoardTopicWithCreatorRecord } from '@/lib/types/domain/board-records';
+import {
+  BOARD_ANN,
+  BOARD_BOB,
+  BOARD_FIXTURE_NOW,
+  BOARD_MEMBER_VIEWER,
+  boardFailureOf,
+  boardTopicRecord,
+} from '@/test-utils/board-record-fixtures';
 
 import { BoardTopicService } from './board-topic-service';
 
@@ -31,41 +37,14 @@ vi.mock('@/lib/repositories/board-member-repository', () => ({
   BoardMemberRepository: { findAuthorsByIds: vi.fn() },
 }));
 
-const NOW = new Date('2026-12-17T12:00:00.000Z');
+const NOW = BOARD_FIXTURE_NOW;
 const WEEK_AGO = new Date('2026-12-10T12:00:00.000Z');
 const DAY_AGO = new Date('2026-12-16T12:00:00.000Z');
-const ann = { id: 'u1', username: 'ann', email: 'ann@example.com' };
-const bob = { id: 'u2', username: 'bob', email: 'bob@example.com' };
-
-const topic = (id: string, over: Partial<BoardTopicWithCreatorRecord> = {}) => ({
-  id,
-  creatorId: 'u1',
-  title: `Topic ${id}`,
-  description: 'About it.',
-  category: 'GENERAL' as const,
-  tags: ['one'],
-  accent: 'yellow',
-  replyCount: 0,
-  creatorRemovedAt: null,
-  createdAt: NOW,
-  updatedAt: NOW,
-  creator: ann,
-  ...over,
-});
-
-const viewer: BoardViewer = {
-  id: 'u1',
-  username: 'ann',
-  isAdmin: false,
-  isModerator: false,
-  isRemoved: false,
-};
-
-const failureOf = async (promise: Promise<unknown>): Promise<{ code?: string; message?: string }> =>
-  promise.then(
-    () => ({}),
-    ({ code, message }: { code?: string; message?: string }) => ({ code, message })
-  );
+const ann = BOARD_ANN;
+const bob = BOARD_BOB;
+const topic = boardTopicRecord;
+const viewer = BOARD_MEMBER_VIEWER;
+const failureOf = boardFailureOf;
 
 const idsOf = ({ rows }: { rows: Array<{ id: string }> }): string[] => rows.map(({ id }) => id);
 

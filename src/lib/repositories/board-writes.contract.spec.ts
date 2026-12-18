@@ -6,14 +6,14 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
 
-import { BoardMessageRepository, canSeeBoardMessage } from './board-message-repository';
+import { BoardMessageRepository } from './board-message-repository';
 import { BoardModerationRepository } from './board-moderation-repository';
 import { BoardTopicRepository } from './board-topic-repository';
 import { BoardVoteRepository } from './board-vote-repository';
 
 // Contract: the counts the board keeps on a row are right on a real MongoDB
-// after every kind of write, including writes that race, and removing a
-// member hides and restores exactly what it says. Runs only under
+// after every kind of write, including writes that race. Removing a member
+// is in `board-removal.contract.spec.ts`. Runs only under
 // `pnpm run test:db`.
 //
 // The three race cases were proved by removing the transaction from
@@ -214,55 +214,5 @@ describe('votes (Docker Mongo contract)', () => {
     const stored = await prisma.boardVote.count({ where: { messageId: id } });
     // The two clicks ran in turn: a vote, then that vote taken back.
     expect([stored, (await messageCounts(id)).upCount]).toEqual([0, 0]);
-  });
-});
-
-describe('removing a member (Docker Mongo contract)', () => {
-  it('hides their messages, recounts, and unlists a topic only they posted in', async () => {
-    const own = await newTopic('bob-alone', 'bob');
-    const shared = await newTopic('bob-and-others', 'bob');
-    await BoardMessageRepository.create(messageIn(own, 'bob'));
-    const { id: parentId } = await BoardMessageRepository.create(messageIn(shared, 'ann'));
-    await BoardMessageRepository.create(messageIn(shared, 'bob', { parentId }));
-
-    await BoardModerationRepository.removeMember(idOf('bob'), idOf('mod'), AT);
-
-    expect({
-      own: await BoardTopicRepository.findListedById(own),
-      sharedCount: await topicCount(shared),
-      replies: (await messageCounts(parentId)).replyCount,
-      seenByBob: await BoardMessageRepository.findPage(
-        own,
-        { id: idOf('bob'), isModerator: false },
-        9
-      ),
-    }).toEqual({ own: null, sharedCount: 1, replies: 0, seenByBob: [] });
-    expect((await BoardTopicRepository.findListedById(shared))?.creatorRemovedAt).toEqual(AT);
-  });
-
-  it('keeps a hidden thread starter in the page while others’ replies are under it', async () => {
-    const topicId = await newTopic('dee-thread', 'ann');
-    const { id: parentId } = await BoardMessageRepository.create(messageIn(topicId, 'dee'));
-    await BoardMessageRepository.create(messageIn(topicId, 'dee'));
-    await BoardMessageRepository.create(messageIn(topicId, 'ann', { parentId }));
-
-    await BoardModerationRepository.removeMember(idOf('dee'), idOf('mod'), AT);
-
-    const page = await BoardMessageRepository.findPage(topicId, null, 9);
-    // Dee's message with a reply stays as a placeholder; the one without is gone.
-    expect(page.map(({ id }) => id)).toEqual([parentId]);
-    expect(page.map((message) => canSeeBoardMessage(message, null))).toEqual([false]);
-  });
-
-  it('shows it all again when they are let back', async () => {
-    const topicId = await newTopic('cat-alone', 'cat');
-    await BoardMessageRepository.create(messageIn(topicId, 'cat'));
-    await BoardModerationRepository.removeMember(idOf('cat'), idOf('mod'), AT);
-
-    await BoardModerationRepository.restoreMember(idOf('cat'));
-
-    const listed = await BoardTopicRepository.findListedById(topicId);
-    expect([listed?.replyCount, listed?.creatorRemovedAt]).toEqual([1, null]);
-    expect(await BoardMessageRepository.findPage(topicId, null, 9)).toHaveLength(1);
   });
 });
