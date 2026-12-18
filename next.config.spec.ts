@@ -38,10 +38,6 @@ describe('next.config headers', () => {
     );
   });
 
-  // `interest-cohort` was the FLoC opt-out. FLoC was retired in 2022 and
-  // Chrome no longer knows the token, so every page load logged
-  // "Error with Permissions-Policy header: Unrecognized feature". The Topics
-  // API replaced FLoC and is opted out of with `browsing-topics`.
   it('lets the page connect to no realtime service, now that the live chat is gone', async () => {
     const catchAll = (await headerRules()).find(({ source }) => source === '/(.*)');
     const policy = catchAll?.headers.find(({ key }) => key === 'Content-Security-Policy')?.value;
@@ -58,6 +54,10 @@ describe('next.config headers', () => {
     ]);
   });
 
+  // `interest-cohort` was the FLoC opt-out. FLoC was retired in 2022 and
+  // Chrome no longer knows the token, so every page load logged
+  // "Error with Permissions-Policy header: Unrecognized feature". The Topics
+  // API replaced FLoC and is opted out of with `browsing-topics`.
   it('opts out of the Topics API with a feature name browsers still recognize', async () => {
     const catchAll = (await headerRules()).find(({ source }) => source === '/(.*)');
     const permissionsPolicy = catchAll?.headers.find(

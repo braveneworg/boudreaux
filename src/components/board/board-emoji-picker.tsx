@@ -9,8 +9,8 @@ import dynamic from 'next/dynamic';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
-// Lazy-load the frimousse picker so users who never react don't pay for
-// it; the emoji dataset itself loads on demand from /api/emoji-data. SSR
+// Lazy-load the frimousse picker so members who never open it don't pay
+// for it; the emoji dataset itself loads on demand from /api/emoji-data. SSR
 // is disabled because the picker is keyboard/touch-driven and has no
 // useful server output.
 const EmojiPicker = dynamic(
