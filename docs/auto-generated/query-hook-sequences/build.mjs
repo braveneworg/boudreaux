@@ -1145,7 +1145,7 @@ sequenceDiagram
     participant SV as AbuseReportService.listReportedUsers
     participant AR as AbuseReportRepository.listReportedUsers
     participant DB as Prisma · MongoDB
-    participant V as paginatedResponseSchema<br/>(reported user)
+    participant V as reportedUsersResponseSchema<br/>(validation/abuse-report-schema)
     participant RC as QueryCache.onError
     C->>H: useInfiniteReportedUsersQuery(search)
     H->>Q: fetchReportedUsers(search, skip=pageParam, signal)
@@ -1153,12 +1153,12 @@ sequenceDiagram
     alt not authenticated / not admin
         R-->>Q: 401 / 403
         Q-->>H: throw Error('The reported members could not be loaded.')
-    else query refused by the route's schema
+    else query refused by reportedUsersQuerySchema
         R-->>Q: 400
         Q-->>H: throw Error('The reported members could not be loaded.')
     else admin ok
         R->>SV: listReportedUsers({search,skip,take})
-        SV->>AR: listReportedUsers({ windowDays: null, search })
+        SV->>AR: listReportedUsers({ search })
         AR->>DB: abuseReport.groupBy(reportedUserId, _count, _max createdAt) + user.findMany (with boardMember.removedAt)
         DB-->>AR: grouped + users
         AR-->>SV: ReportedUserSummary[] (searched in the database, sorted newest first)

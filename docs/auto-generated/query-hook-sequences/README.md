@@ -207,7 +207,7 @@ Appendix: [Validation coverage](#validation-coverage) · [Regenerating the PDF](
 
 ### 34. useInfiniteReportedUsersQuery
 
-**Validated.** `useInfiniteQuery` over `/api/admin/reported-users` (`withAdmin`) paging the users reported for abuse, the most recently reported first, each with whether a moderator has removed them from the message board. The route validates `search`, `skip` and `take` with Zod (400 otherwise) and calls `AbuseReportService.listReportedUsers`, which asks `AbuseReportRepository.listReportedUsers` (`abuseReport.groupBy` + `user.findMany`, the search applied in the database) for every group and cuts the `skip`/`take=24` page in memory. The search is in the query key, `keepPreviousData` holds the last rows while a new search loads, and each page is validated with `fetchAndParse` against a paginated schema. Reporter identity is never returned.
+**Validated.** `useInfiniteQuery` over `/api/admin/reported-users` (`withAdmin`) paging the users reported for abuse, the most recently reported first, each with whether a moderator has removed them from the message board. The route validates `search`, `skip` and `take` with Zod (400 otherwise) and calls `AbuseReportService.listReportedUsers`, which asks `AbuseReportRepository.listReportedUsers` (`abuseReport.groupBy` + `user.findMany`, the search applied in the database) for every group and cuts the `skip`/`take=24` page in memory. The search is in the query key, `keepPreviousData` holds the last rows while a new search loads, and each page is validated with `fetchAndParse` against `reportedUsersResponseSchema`; the query and the response schemas both live in `src/lib/validation/abuse-report-schema.ts`. Reporter identity is never returned.
 
 ---
 
