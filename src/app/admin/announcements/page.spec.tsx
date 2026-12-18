@@ -61,6 +61,18 @@ describe('AnnouncementsPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Announcements' })).toBeInTheDocument();
   });
 
+  it('says before anything is sent that an announcement also shows on the message board', async () => {
+    render(await AnnouncementsPage());
+
+    expect(screen.getByText(/Every announcement also appears on/)).toHaveTextContent(
+      'Every announcement also appears on the message board, where anyone signed in can read it, without the opt-out line.'
+    );
+    expect(screen.getByRole('link', { name: 'the message board' })).toHaveAttribute(
+      'href',
+      '/community?view=announcements'
+    );
+  });
+
   it('passes the recipient count to the compose form', async () => {
     render(await AnnouncementsPage());
 

@@ -1,10 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import Link from 'next/link';
+
 import { MessageSquareText } from 'lucide-react';
 
 import { SectionHeader } from '@/app/components/ui/section-header';
 import { ZinePanel } from '@/app/components/ui/zine-panel';
+import { boardHref } from '@/lib/board/board-paths';
 import { SmsBlastService } from '@/lib/services/sms-blast-service';
 import type { SmsBlastRecord } from '@/lib/types/domain';
 
@@ -27,6 +30,7 @@ const toHistoryItem = (blast: SmsBlastRecord): AnnouncementHistoryItem => ({
 /**
  * Admin Announcements page: compose and send an SMS blast to every opted-in
  * subscriber, with a recipient-count preview and a history of past blasts.
+ * The message board lists every blast as an announcement, and the page says so.
  * A failed service response degrades gracefully — the page still renders with
  * zero recipients and no history. Admin auth is enforced by the admin layout.
  */
@@ -54,6 +58,14 @@ export default async function AnnouncementsPage() {
         title="Announcements"
         helpText="Compose and send a text to every SMS-opted-in subscriber."
       />
+
+      <p className="max-w-prose text-sm">
+        Every announcement also appears on{' '}
+        <Link href={boardHref({ view: 'announcements' })} className="underline underline-offset-4">
+          the message board
+        </Link>
+        , where anyone signed in can read it, without the opt-out line.
+      </p>
 
       <AnnouncementComposeForm recipientCount={recipientCount} />
 
