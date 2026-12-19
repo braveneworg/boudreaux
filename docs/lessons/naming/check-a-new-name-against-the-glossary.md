@@ -1,0 +1,23 @@
+# Check a new name against the glossary before it spreads
+
+The board's event stream was first written with three names the project
+had already given away. `announceBoardChange` and an `announces` flag sat
+beside `markBoardAnnouncementsReadAction`: Announcements are a feature of
+the same board. The hook was `useBoardLive` with `BOARD_LIVE_*` constants,
+and `CONTEXT.md` defines **live** as a published Video whose go-live moment
+has arrived. The server module was a "feed", a word `CONTEXT.md` lists
+under _Avoid_ twice. The first was caught while writing, the other two by
+review, after the names were in a dozen files (2026-12-19).
+
+Rules:
+
+- Before naming a module, a function, a constant or a file, search
+  `CONTEXT.md` for the word, its _Avoid_ lists included, and search the
+  directory being worked in for a feature that already owns it.
+- One mechanism gets one word for each of its parts and keeps it in every
+  layer: here **stream** for the connection, **signal** for the server
+  saying so, **change** for what is signalled. Six words for one thing is
+  the same smell from the other side.
+- A flag reads next to every call it is passed at. `announces: false` on
+  the action that marks announcements read was the tell.
+- Rename as soon as the clash is seen. The cost grows with every file.
