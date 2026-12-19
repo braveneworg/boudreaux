@@ -1,0 +1,150 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+'use client';
+
+import { useState } from 'react';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
+import type { SubmitAbuseReportActionResult } from '@/lib/actions/submit-abuse-report-action';
+import { boardUsernameFormSchema } from '@/lib/validation/board-form-schema';
+import type {
+  BoardUsernameFormInput,
+  BoardUsernameFormValues,
+} from '@/lib/validation/board-form-schema';
+
+interface BoardReportDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+const NOT_SENT = 'The report was not sent. Try again.';
+
+type ReportRefusal = Extract<SubmitAbuseReportActionResult, { success: false }>;
+
+/** Why a report was refused, in the reader's words. */
+const refusalMessage = ({ error, retryAfterSeconds, fieldErrors }: ReportRefusal): string => {
+  const wait = retryAfterSeconds === undefined ? 'a little while' : `${retryAfterSeconds} seconds`;
+  const messages = new Map<ReportRefusal['error'], string>([
+    ['rate_limited', `You reported someone a moment ago. Try again in ${wait}.`],
+    ['self_report', 'You cannot report your own account.'],
+    ['unauthorized', 'Sign in to report abuse.'],
+    ['invalid', fieldErrors?.reportedUsername?.[0] ?? 'Enter a username.'],
+  ]);
+
+  return messages.get(error) ?? NOT_SENT;
+};
+
+/**
+ * Reports a member to the label's admins through the site's abuse reports.
+ * It takes a username, with or without its `@`; the report is anonymous to
+ * the person reported. A refusal is said under the field, and a report that
+ * went through replaces the form with a line that says so.
+ */
+export const BoardReportDialog = ({ open, onOpenChange }: BoardReportDialogProps) => {
+  const form = useForm<BoardUsernameFormInput, unknown, BoardUsernameFormValues>({
+    resolver: zodResolver(boardUsernameFormSchema),
+    defaultValues: { username: '' },
+  });
+  const [sent, setSent] = useState(false);
+  const { isSubmitting } = form.formState;
+
+  const handleOpenChange = (next: boolean): void => {
+    if (!next) {
+      form.reset();
+      setSent(false);
+    }
+    onOpenChange(next);
+  };
+
+  const submit = async ({ username }: BoardUsernameFormValues): Promise<void> => {
+    const result = await submitAbuseReportAction({ reportedUsername: username }).catch(() => null);
+    if (result?.success) {
+      setSent(true);
+      return;
+    }
+
+    form.setError('username', {
+      type: 'server',
+      message: result === null ? NOT_SENT : refusalMessage(result),
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Report abuse</DialogTitle>
+          <DialogDescription>
+            Tell the label’s admins about a member who is abusing the board. The person you report
+            is not told who reported them.
+          </DialogDescription>
+        </DialogHeader>
+        {sent ? (
+          <>
+            <p role="status" className="m-0 min-w-0 text-base font-semibold">
+              Report sent. Thank you.
+            </p>
+            <DialogFooter>
+              <Button type="button" onClick={() => handleOpenChange(false)}>
+                Close
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <Form {...form}>
+            <form noValidate onSubmit={form.handleSubmit(submit)} className="min-w-0 space-y-4">
+              <FormField
+                control={form.control}
+                name="username"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Username</FormLabel>
+                    <FormControl>
+                      <Input
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage role="alert" />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? 'Sending…' : 'Send report'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};

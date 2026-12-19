@@ -40,11 +40,11 @@ describe('SubmissionOwnerControls', () => {
 
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
-      `/community/${ID}/edit`
+      `/community/submissions/${ID}/edit`
     );
     expect(screen.getByRole('link', { name: 'Your submissions' })).toHaveAttribute(
       'href',
-      '/community/mine'
+      '/community/submissions/mine'
     );
   });
 
@@ -179,6 +179,8 @@ describe('SubmissionOwnerControls', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect(vi.mocked(deleteSubmissionAction).mock.calls).toEqual([[{ submissionId: ID }]]);
-    await waitFor(() => expect(mockRouter.push.mock.calls).toEqual([['/community/mine']]));
+    await waitFor(() =>
+      expect(mockRouter.push.mock.calls).toEqual([['/community/submissions/mine']])
+    );
   });
 });

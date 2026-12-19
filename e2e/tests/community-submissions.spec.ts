@@ -92,7 +92,8 @@ const openPageAs = async (browser: Browser, user: StampedUser | undefined): Prom
 };
 
 /** A submission's permalink, the submission deep link (ADR-0030). */
-const deepLinkOf = (submissionId: string): string => `/community?submission=${submissionId}`;
+const deepLinkOf = (submissionId: string): string =>
+  `/community/submissions?submission=${submissionId}`;
 
 /** The submission modal, open on the submission with this title. */
 const modalOf = (target: Page, title: string) =>
@@ -160,7 +161,7 @@ test('a writing is published, approved by another approver, and goes back out wh
   let submissionId = '';
 
   await test.step('the owner accepts the agreement and publishes', async () => {
-    await ownerPage.goto('/community/submit');
+    await ownerPage.goto('/community/submissions/submit');
     // Enabled buttons mean the form has hydrated and verification has passed.
     await expect(ownerPage.getByRole('button', { name: 'Publish' })).toBeEnabled();
 
@@ -180,7 +181,7 @@ test('a writing is published, approved by another approver, and goes back out wh
     ).toBeVisible();
     const view = ownerPage.getByRole('link', { name: 'View your submission' });
     const href = await view.getAttribute('href');
-    expect(href).toMatch(/^\/community\?submission=[a-f0-9]{24}$/);
+    expect(href).toMatch(/^\/community\/submissions\?submission=[a-f0-9]{24}$/);
     submissionId = href?.split('=').at(1) ?? '';
 
     // It opens over the form's page, for its owner, and goes nowhere.
@@ -188,7 +189,7 @@ test('a writing is published, approved by another approver, and goes back out wh
     const modal = modalOf(ownerPage, TITLE);
     await expect(modal.getByText(POEM)).toBeVisible();
     await expect(modal.getByRole('status')).toContainText('Awaiting approval');
-    expect(new URL(ownerPage.url()).pathname).toBe('/community/submit');
+    expect(new URL(ownerPage.url()).pathname).toBe('/community/submissions/submit');
   });
 
   await test.step('nobody but its owner and approvers can open it before approval', async () => {
@@ -265,7 +266,7 @@ test('a writing is published, approved by another approver, and goes back out wh
   });
 
   await test.step('the owner’s edit is warned about, then takes it offline', async () => {
-    await ownerPage.goto(`/community/${submissionId}/edit`);
+    await ownerPage.goto(`/community/submissions/${submissionId}/edit`);
     await expect(ownerPage.getByRole('button', { name: 'Save changes' })).toBeEnabled();
     await ownerPage.getByLabel('Title').fill(EDITED_TITLE);
 
@@ -312,7 +313,7 @@ test('a photo is attached, re-encoded, published and approved', async ({ browser
   let submissionId = '';
 
   await test.step('a photo submission cannot be published without a photo', async () => {
-    await ownerPage.goto('/community/submit');
+    await ownerPage.goto('/community/submissions/submit');
     await expect(ownerPage.getByRole('button', { name: 'Publish' })).toBeEnabled();
 
     await ownerPage.getByRole('switch', { name: /I won't post anything that harms/ }).click();
@@ -331,8 +332,8 @@ test('a photo is attached, re-encoded, published and approved', async ({ browser
     await expect(ownerPage.getByRole('button', { name: 'Save draft' })).toBeEnabled();
     await ownerPage.getByRole('button', { name: 'Save draft' }).click();
 
-    await ownerPage.waitForURL(/\/community\/[a-f0-9]{24}\/edit$/);
-    submissionId = new URL(ownerPage.url()).pathname.split('/').at(2) ?? '';
+    await ownerPage.waitForURL(/\/community\/submissions\/[a-f0-9]{24}\/edit$/);
+    submissionId = /\/([a-f0-9]{24})\/edit$/.exec(new URL(ownerPage.url()).pathname)?.[1] ?? '';
   });
 
   await test.step('the owner attaches a photo and sees it re-encoded', async () => {
@@ -389,7 +390,7 @@ test('a photo is attached, re-encoded, published and approved', async ({ browser
   });
 
   await test.step('its card picture stands for it in the owner’s list', async () => {
-    await ownerPage.goto('/community/mine');
+    await ownerPage.goto('/community/submissions/mine');
 
     const row = ownerPage.getByRole('listitem').filter({ hasText: PHOTO_TITLE });
     await expect(row.getByRole('presentation')).toHaveAttribute('src', PUBLISHED_CARD);
@@ -402,13 +403,13 @@ test('a photo is attached, re-encoded, published and approved', async ({ browser
     const modal = modalOf(ownerPage, PHOTO_TITLE);
     await expect(modal.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
-      `/community/${submissionId}/edit`
+      `/community/submissions/${submissionId}/edit`
     );
     await expect(
       modal.getByRole('img', { name: `${PHOTO_TITLE}, attachment 1 of 1` })
     ).toBeVisible();
     // Over the list: the address is still the list's.
-    expect(new URL(ownerPage.url()).pathname).toBe('/community/mine');
+    expect(new URL(ownerPage.url()).pathname).toBe('/community/submissions/mine');
     expect(new URL(ownerPage.url()).search).toBe('');
   });
 });
@@ -632,20 +633,22 @@ test('the community page lists what is listed, to anyone', async ({ page }) => {
     }
   });
 
-  await test.step('the menu leads there', async () => {
+  await test.step('the menu leads to the message board, and the board on to the submissions', async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
 
     await page.getByRole('banner').getByRole('link', { name: 'Community', exact: true }).click();
-
     await page.waitForURL(/\/community$/);
+    await page.getByRole('link', { name: 'User submitted content' }).click();
+
+    await page.waitForURL(/\/community\/submissions$/);
     await expect(
       page.getByRole('heading', { level: 1, name: 'User Submitted Content' })
     ).toBeVisible();
     await expect(page.getByText(/Everything here was sent in by a fan/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Submit something' })).toHaveAttribute(
       'href',
-      '/community/submit'
+      '/community/submissions/submit'
     );
   });
 
@@ -681,7 +684,7 @@ test('the community page lists what is listed, to anyone', async ({ page }) => {
     await expect(modal.getByRole('button', { name: 'Copy link' })).toBeVisible();
     expect((await counted).status()).toBe(204);
     // Over the page: the address did not change, and the page is still there.
-    expect(new URL(page.url()).pathname).toBe('/community');
+    expect(new URL(page.url()).pathname).toBe('/community/submissions');
     expect(new URL(page.url()).search).toBe('');
 
     await page.keyboard.press('Escape');
@@ -752,7 +755,7 @@ test('the community page lists what is listed, to anyone', async ({ page }) => {
     await match.click();
 
     await expect(modalOf(page, LISTED_TITLE).getByText(POEM)).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe('/community');
+    expect(new URL(page.url()).pathname).toBe('/community/submissions');
   });
 
   await test.step('its owner’s username leads to their listed submissions alone', async () => {
@@ -761,7 +764,7 @@ test('the community page lists what is listed, to anyone', async ({ page }) => {
 
     await page.waitForURL(
       ({ pathname, searchParams }) =>
-        pathname === '/community' && searchParams.get('user') === username
+        pathname === '/community/submissions' && searchParams.get('user') === username
     );
     // The link led away, so the submission closed behind it.
     await expect(modal).toBeHidden();
@@ -773,12 +776,12 @@ test('the community page lists what is listed, to anyone', async ({ page }) => {
     await expect(page.getByRole('region', { name: 'Most Recent' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'View everyone’s submissions' })).toHaveAttribute(
       'href',
-      '/community'
+      '/community/submissions'
     );
   });
 
   await test.step('a username that names no account is not found', async () => {
-    await page.goto(`/community?user=nobody-${STAMP}`);
+    await page.goto(`/community/submissions?user=nobody-${STAMP}`);
 
     await expect(page.getByRole('img', { name: 'page not found' })).toBeVisible();
   });
@@ -803,7 +806,8 @@ test('the community page lists what is listed, to anyone', async ({ page }) => {
     await expect(modal).toBeHidden();
     // The address lost the link, so a refresh does not reopen it.
     await page.waitForURL(
-      ({ pathname, searchParams }) => pathname === '/community' && !searchParams.has('submission')
+      ({ pathname, searchParams }) =>
+        pathname === '/community/submissions' && !searchParams.has('submission')
     );
     await page.reload();
     await expect(
@@ -824,7 +828,27 @@ test('the community page lists what is listed, to anyone', async ({ page }) => {
     // Followed, it lands on the community page with the submission open.
     await page.goto(`/community/${listed.id}`);
     await expect(modalOf(page, LISTED_TITLE).getByText(POEM)).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe('/community');
+    expect(new URL(page.url()).pathname).toBe('/community/submissions');
+  });
+
+  await test.step('every address the submissions had before the board took /community redirects for good', async () => {
+    // Read from the response itself: the proxy answers the paths, and the
+    // board's page answers its own address with the old query.
+    for (const [old, moved] of [
+      ['/community/submit', '/community/submissions/submit'],
+      ['/community/mine', '/community/submissions/mine'],
+      [`/community/${listed.id}/edit`, `/community/submissions/${listed.id}/edit`],
+      [`/community?submission=${listed.id}`, deepLinkOf(listed.id)],
+      [`/community?user=${username}`, `/community/submissions?user=${username}`],
+    ]) {
+      const response = await page.request.get(old, { maxRedirects: 0 });
+
+      expect(`${old} ${response.status()}`).toBe(`${old} 308`);
+      expect(new URL(response.headers().location ?? '', page.url()).pathname).toBe(
+        new URL(moved, page.url()).pathname
+      );
+      expect(response.headers().location).toContain(moved);
+    }
   });
 
   await test.step('a path under the community that is neither is not found', async () => {
@@ -835,7 +859,7 @@ test('the community page lists what is listed, to anyone', async ({ page }) => {
 
   await test.step('on a phone it opens in a drawer, from a card and from a deep link', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/community');
+    await page.goto('/community/submissions');
     const all = page.getByRole('list').filter({ has: page.getByRole('article') });
     await openInPlace(page, all.getByRole('link', { name: LISTED_TITLE, exact: true }));
 
@@ -859,18 +883,18 @@ test('the community page lists what is listed, to anyone', async ({ page }) => {
   });
 
   await test.step('a signed-out visitor who wants to submit is sent to sign in', async () => {
-    await page.goto('/community/submit');
+    await page.goto('/community/submissions/submit');
 
-    await page.waitForURL(/\/signin\?callbackUrl=%2Fcommunity%2Fsubmit/);
+    await page.waitForURL(/\/signin\?callbackUrl=%2Fcommunity%2Fsubmissions%2Fsubmit/);
   });
 
   await test.step('the form, the owner’s list and an edit page answer a signed-out request with a redirect, never a page', async () => {
     // Read from the response itself: under the loading boundary a page can
     // only redirect in the browser, after it has answered 200.
     for (const pathname of [
-      '/community/submit',
-      '/community/mine',
-      `/community/${listed.id}/edit`,
+      '/community/submissions/submit',
+      '/community/submissions/mine',
+      `/community/submissions/${listed.id}/edit`,
     ]) {
       const response = await page.request.get(pathname, { maxRedirects: 0 });
 
@@ -1040,7 +1064,7 @@ test('an opening is a view once a day, and five views make a listed submission t
     // More views than either, on a submission its owner did not list.
     await seedViews(unlisted.id, 8, now);
 
-    await page.goto('/community');
+    await page.goto('/community/submissions');
 
     const row = page.getByRole('region', { name: 'Trending' });
     await expect(row.getByRole('link', { name: TRENDING_TITLE, exact: true })).toHaveAttribute(
@@ -1056,7 +1080,7 @@ test('an opening is a view once a day, and five views make a listed submission t
   });
 
   await test.step('one user’s list shows no Trending row', async () => {
-    await page.goto(`/community?user=${owner?.username ?? ''}`);
+    await page.goto(`/community/submissions?user=${owner?.username ?? ''}`);
 
     await expect(
       page.getByRole('heading', { level: 2, name: `Submissions by ${owner?.username ?? ''}` })

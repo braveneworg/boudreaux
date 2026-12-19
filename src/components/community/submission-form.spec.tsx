@@ -297,7 +297,7 @@ describe('SubmissionForm', () => {
       await saveDraft();
 
       await waitFor(() =>
-        expect(mockRouter.replace.mock.calls).toEqual([[`/community/${ID}/edit`]])
+        expect(mockRouter.replace.mock.calls).toEqual([[`/community/submissions/${ID}/edit`]])
       );
       expect(mockToast.success.mock.calls).toEqual([['Draft saved. Only you can see it.']]);
     });
@@ -396,7 +396,7 @@ describe('SubmissionForm', () => {
       expect(sent).toHaveTextContent("We'll email you when it's live or if we need changes.");
       expect(within(sent).getByRole('link', { name: 'View your submission' })).toHaveAttribute(
         'href',
-        `/community?submission=${ID}`
+        `/community/submissions?submission=${ID}`
       );
       expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
     });

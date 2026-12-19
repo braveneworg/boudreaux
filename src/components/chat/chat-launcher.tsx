@@ -86,10 +86,12 @@ export const ChatLauncher = () => {
     <>
       {/* Pages that dock a trigger inside their ZinePanel mark it with
           data-chat-panel-trigger; this CSS :has() variant hides the global
-          fixed stamp there without client state or a hydration flash. */}
+          fixed stamp there without client state or a hydration flash. The
+          message board (data-board) hides it the same way: the stamp would
+          cover its composer's Send. */}
       <ChatTriggerButton
         onOpen={handleOpen}
-        className="[body:has([data-chat-panel-trigger])_&]:hidden"
+        className="[body:has([data-board])_&]:hidden [body:has([data-chat-panel-trigger])_&]:hidden"
       />
       <ChatDrawer open={open} onOpenChange={setOpen}>
         {isAuthenticated && session ? (

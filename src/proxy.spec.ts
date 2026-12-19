@@ -38,8 +38,7 @@ vi.mock('@/lib/legacy-release-url', async (importOriginal) => ({
 const legacySubmissionResponse = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/community/legacy-submission-url', async (importOriginal) => ({
   ...(await importOriginal<typeof LegacySubmissionUrl>()),
-  legacySubmissionResponse: (request: NextRequest, segment: string) =>
-    legacySubmissionResponse(request, segment),
+  legacySubmissionResponse: (request: NextRequest) => legacySubmissionResponse(request),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -105,6 +104,9 @@ describe('proxy middleware', () => {
   beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.mocked(getCookieCache).mockResolvedValue(null);
+    // Asked of every request: a path that has not moved is answered null.
+    legacySubmissionResponse.mockReset();
+    legacySubmissionResponse.mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -533,61 +535,58 @@ describe('proxy middleware', () => {
     });
   });
 
-  describe('the legacy submission URL', () => {
+  describe('the addresses submissions used to have', () => {
     const SUBMISSION_PATH = '/community/0123456789abcdef01234567';
 
-    it('answers /community/<id> for a signed-out visitor before any auth gate', async () => {
-      signedOut();
-      legacySubmissionResponse.mockReturnValueOnce({ type: 'legacy-submission' });
-      const request = createMockRequest(SUBMISSION_PATH);
+    it.each([SUBMISSION_PATH, '/community/submit', '/community/mine', `${SUBMISSION_PATH}/edit`])(
+      'answers %s for a signed-out visitor before any auth gate',
+      async (pathname) => {
+        signedOut();
+        legacySubmissionResponse.mockReturnValueOnce({ type: 'moved-submission' });
+        const request = createMockRequest(pathname);
 
-      const result = await middleware(request as unknown as NextRequest);
+        const result = await middleware(request as unknown as NextRequest);
 
-      expect(legacySubmissionResponse.mock.calls).toEqual([[request, '0123456789abcdef01234567']]);
-      expect(result).toEqual({ type: 'legacy-submission' });
-      // The redirect is the legacy module's own; no auth gate made one.
-      expect(NextResponse.redirect).not.toHaveBeenCalled();
-    });
+        expect(legacySubmissionResponse.mock.calls).toEqual([[request]]);
+        expect(result).toEqual({ type: 'moved-submission' });
+        // The redirect is the legacy module's own; no auth gate made one.
+        expect(NextResponse.redirect).not.toHaveBeenCalled();
+      }
+    );
 
     it('answers a signed-in visitor the same way', async () => {
       signedIn();
-      legacySubmissionResponse.mockReturnValueOnce({ type: 'legacy-submission' });
+      legacySubmissionResponse.mockReturnValueOnce({ type: 'moved-submission' });
       const request = createMockRequest(SUBMISSION_PATH);
 
       const result = await middleware(request as unknown as NextRequest);
 
-      expect(legacySubmissionResponse.mock.calls).toEqual([[request, '0123456789abcdef01234567']]);
-      expect(result).toEqual({ type: 'legacy-submission' });
+      expect(result).toEqual({ type: 'moved-submission' });
     });
 
-    it('hands a signed-in visitor’s request for the form to the same answer', async () => {
-      signedIn();
-      legacySubmissionResponse.mockReturnValueOnce({ type: 'legacy-submission' });
-      const request = createMockRequest('/community/submit');
-
-      const result = await middleware(request as unknown as NextRequest);
-
-      expect(legacySubmissionResponse.mock.calls).toEqual([[request, 'submit']]);
-      expect(result).toEqual({ type: 'legacy-submission' });
-    });
-
-    it.each(['/community-archive/0123456789abcdef01234567', '/admin/community'])(
-      'leaves a path that only shares the prefix alone (%s)',
+    it.each(['/community', '/community/submissions', '/community/typo'])(
+      'lets a signed-out visitor on to %s, which has not moved and needs no account',
       async (pathname) => {
         signedOut();
         const request = createMockRequest(pathname);
 
-        await middleware(request as unknown as NextRequest);
+        const result = await middleware(request as unknown as NextRequest);
 
-        expect(legacySubmissionResponse).not.toHaveBeenCalled();
+        expect(NextResponse.redirect).not.toHaveBeenCalled();
+        expect(result).toEqual({ type: 'next' });
       }
     );
   });
 
   describe('the community pages that need an account', () => {
-    const EDIT_PATH = '/community/0123456789abcdef01234567/edit';
+    const EDIT_PATH = '/community/submissions/0123456789abcdef01234567/edit';
+    const PRIVATE_PATHS = [
+      '/community/submissions/submit',
+      '/community/submissions/mine',
+      EDIT_PATH,
+    ];
 
-    it.each(['/community/submit', '/community/mine', EDIT_PATH])(
+    it.each(PRIVATE_PATHS)(
       'sends a signed-out visitor from %s to sign in, and back afterwards',
       async (pathname) => {
         signedOut();
@@ -602,51 +601,15 @@ describe('proxy middleware', () => {
       }
     );
 
-    it.each(['/community/submit', '/community/mine'])(
-      'never takes %s for a legacy submission URL when the visitor is signed out',
-      async (pathname) => {
-        signedOut();
-        const request = createMockRequest(pathname);
-
-        await middleware(request as unknown as NextRequest);
-
-        expect(legacySubmissionResponse).not.toHaveBeenCalled();
-      }
-    );
-
-    it('lets a signed-in visitor through to a submission’s edit page', async () => {
+    it.each(PRIVATE_PATHS)('lets a signed-in visitor through to %s', async (pathname) => {
       signedIn();
-      const request = createMockRequest(EDIT_PATH);
+      const request = createMockRequest(pathname);
 
       const result = await middleware(request as unknown as NextRequest);
 
       expect(NextResponse.redirect).not.toHaveBeenCalled();
       expect(result).toEqual({ type: 'next' });
     });
-
-    it('still answers a legacy submission URL for a signed-out visitor without sending them to sign in', async () => {
-      signedOut();
-      legacySubmissionResponse.mockReturnValueOnce({ type: 'legacy-submission' });
-      const request = createMockRequest('/community/0123456789abcdef01234567');
-
-      await middleware(request as unknown as NextRequest);
-
-      expect(NextResponse.redirect).not.toHaveBeenCalled();
-    });
-
-    it.each(['/community/submitted', '/community/mines'])(
-      'does not take %s for one of them',
-      async (pathname) => {
-        signedOut();
-        legacySubmissionResponse.mockReturnValueOnce({ type: 'legacy-submission' });
-        const request = createMockRequest(pathname);
-
-        await middleware(request as unknown as NextRequest);
-
-        expect(NextResponse.redirect).not.toHaveBeenCalled();
-        expect(legacySubmissionResponse).toHaveBeenCalledTimes(1);
-      }
-    );
   });
 
   describe('session cookie presence', () => {
@@ -693,11 +656,19 @@ describe('proxy config', () => {
     expect(config.matcher).not.toContain('/releases');
   });
 
-  it('matches the legacy submission URL and an edit page, but not the community page', () => {
+  it('matches the addresses submissions used to have, the message board’s among them', () => {
+    // /community with the old query was a submission’s deep link.
+    expect(config.matcher).toContain('/community');
     expect(config.matcher).toContain('/community/:id');
     expect(config.matcher).toContain('/community/:id/edit');
-    expect(config.matcher).not.toContain('/community');
     expect(config.matcher).not.toContain('/community/:path*');
+  });
+
+  it('matches the community pages that need an account, and no other under them', () => {
+    expect(config.matcher).toContain('/community/submissions/submit');
+    expect(config.matcher).toContain('/community/submissions/mine');
+    expect(config.matcher).toContain('/community/submissions/:id/edit');
+    expect(config.matcher).not.toContain('/community/submissions/:path*');
   });
 
   it('excludes the public videos routes so the proxy never gates them', () => {

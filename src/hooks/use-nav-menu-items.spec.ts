@@ -50,7 +50,7 @@ describe('useNavMenuItems', () => {
       ]);
     });
 
-    it('points Community at the community page, for a visitor who is not signed in too', () => {
+    it('points Community at the message board, for a visitor who is not signed in too', () => {
       const { result } = renderHook(() => useNavMenuItems());
 
       expect(result.current.find((item) => item.name === 'Community')).toMatchObject({

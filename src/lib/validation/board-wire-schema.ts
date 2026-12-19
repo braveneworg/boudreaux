@@ -1,0 +1,114 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { z } from 'zod';
+
+import { BOARD_ACCENTS, BOARD_CATEGORIES, BOARD_MESSAGE_STATUSES } from '@/lib/constants/board';
+import type {
+  BoardAnnouncement,
+  BoardAuthor,
+  BoardMessageInTopicView,
+  BoardMessagePage,
+  BoardMessageView,
+  BoardTopicPage,
+  BoardTopicRow,
+  BoardTopicView,
+  BoardViewerState,
+} from '@/lib/types/domain/board';
+
+/**
+ * What the message board's routes answer with (ADR-0032), as the client
+ * hooks validate it. Each schema is tied to its domain type, so a field
+ * added to a view and not to its schema fails `pnpm run typecheck`.
+ * Imported by client hooks, so it must stay free of `server-only` modules.
+ */
+
+const authorSchema = z.object({
+  id: z.string(),
+  username: z.string().nullable(),
+  avatarHash: z.string(),
+}) satisfies z.ZodType<BoardAuthor>;
+
+const topicRowShape = {
+  id: z.string(),
+  title: z.string(),
+  category: z.enum(BOARD_CATEGORIES),
+  accent: z.enum(BOARD_ACCENTS),
+  creator: authorSchema.nullable(),
+  replyCount: z.number(),
+  createdAt: z.string(),
+};
+
+export const boardTopicRowSchema = z.object(topicRowShape) satisfies z.ZodType<BoardTopicRow>;
+
+/** `GET /api/board/topics`: one page of the topic list. */
+export const boardTopicPageSchema = z.object({
+  rows: z.array(boardTopicRowSchema),
+  nextSkip: z.number().nullable(),
+}) satisfies z.ZodType<BoardTopicPage>;
+
+/** `GET /api/board/topics/[id]`: an open topic's header. */
+export const boardTopicViewSchema = z.object({
+  ...topicRowShape,
+  description: z.string(),
+  tags: z.array(z.string()),
+  participants: z.array(authorSchema),
+  participantCount: z.number(),
+}) satisfies z.ZodType<BoardTopicView>;
+
+const messageShape = {
+  id: z.string(),
+  topicId: z.string(),
+  parentId: z.string().nullable(),
+  author: authorSchema.nullable(),
+  hidden: z.boolean(),
+  bodyHtml: z.string(),
+  status: z.enum(BOARD_MESSAGE_STATUSES),
+  hasLink: z.boolean(),
+  upCount: z.number(),
+  downCount: z.number(),
+  myVote: z.union([z.literal(1), z.literal(-1), z.literal(0)]),
+  replyCount: z.number(),
+  createdAt: z.string(),
+};
+
+export const boardMessageViewSchema = z.object(messageShape) satisfies z.ZodType<BoardMessageView>;
+
+/** `GET /api/board/messages/[id]/replies`: the replies under one message. */
+export const boardRepliesSchema = z.array(boardMessageViewSchema);
+
+/** `GET /api/board/messages`: one page of a topic's messages. */
+export const boardMessagePageSchema = z.object({
+  rows: z.array(boardMessageViewSchema),
+  before: z.object({ at: z.string(), id: z.string() }).nullable(),
+}) satisfies z.ZodType<BoardMessagePage>;
+
+/** `GET /api/board/messages/search` and `GET /api/board/held`: messages with their topic's title. */
+export const boardMessagesInTopicSchema = z.array(
+  z.object({ ...messageShape, topicTitle: z.string() }) satisfies z.ZodType<BoardMessageInTopicView>
+);
+
+/** `GET /api/board/announcements`. */
+export const boardAnnouncementsSchema = z.array(
+  z.object({
+    id: z.string(),
+    message: z.string(),
+    sentAt: z.string(),
+    unread: z.boolean(),
+  }) satisfies z.ZodType<BoardAnnouncement>
+);
+
+/** `GET /api/board/viewer`: who is looking, and the counts their page shows. */
+export const boardViewerStateSchema = z.object({
+  viewer: z
+    .object({
+      id: z.string(),
+      username: z.string().nullable(),
+      isAdmin: z.boolean(),
+      isModerator: z.boolean(),
+      isRemoved: z.boolean(),
+    })
+    .nullable(),
+  unreadAnnouncements: z.number(),
+  heldMessages: z.number(),
+}) satisfies z.ZodType<BoardViewerState>;

@@ -1,0 +1,95 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import 'server-only';
+
+import { toBoardMessageInTopicView, toBoardMessageView } from '@/lib/board/board-views';
+import { BOARD_HELD_LIMIT } from '@/lib/constants/board';
+import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
+import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
+import { UserRepository } from '@/lib/repositories/user-repository';
+import type {
+  BoardMessageInTopicView,
+  BoardMessageView,
+  BoardViewer,
+} from '@/lib/types/domain/board';
+import { isAdminRole } from '@/lib/utils/roles';
+
+import { assertModerator, BoardRuleError } from './board-rules';
+
+const DECIDED_MESSAGE = 'That message is not awaiting approval any more.';
+const SELF_MESSAGE = 'You can’t remove yourself from the board.';
+const MEMBER_GONE_MESSAGE = 'That member is no longer here.';
+const MODERATOR_MESSAGE =
+  'A moderator can’t be removed from the board. An admin has to take the role away first.';
+
+/**
+ * What a moderator does on the board (ADR-0032): reads the messages awaiting
+ * approval, approves or removes each, and removes a member from the board.
+ * Every method refuses anyone who is not a moderator, whatever the caller
+ * already checked. Messages here are written for the moderator and shown as
+ * is.
+ */
+export class BoardModerationService {
+  /** The messages awaiting approval, the longest wait first. */
+  static async held(viewer: BoardViewer): Promise<BoardMessageInTopicView[]> {
+    assertModerator(viewer);
+
+    const messages = await BoardModerationRepository.findHeld(BOARD_HELD_LIMIT);
+
+    return messages.map((message) => toBoardMessageInTopicView(message, 0));
+  }
+
+  /**
+   * Approve a held message, which makes it public, or remove it, which
+   * leaves it to its author alone. Refuses a message another moderator
+   * already decided.
+   */
+  static async decide(
+    viewer: BoardViewer,
+    messageId: string,
+    status: 'APPROVED' | 'REMOVED',
+    now: Date = new Date()
+  ): Promise<BoardMessageView> {
+    assertModerator(viewer);
+
+    const message = await BoardModerationRepository.decide(messageId, {
+      status,
+      decidedBy: viewer.id,
+      decidedAt: now,
+    });
+    if (message === null) {
+      throw new BoardRuleError('NOT_FOUND', DECIDED_MESSAGE);
+    }
+
+    return toBoardMessageView(message, 0);
+  }
+
+  /**
+   * Remove a member from the board: they can still read it, they take no
+   * part, and every message of theirs is hidden. Refuses the moderator
+   * themselves, an admin and another moderator. Removing a member who is
+   * already removed changes nothing.
+   */
+  static async kick(viewer: BoardViewer, userId: string, now: Date = new Date()): Promise<void> {
+    assertModerator(viewer);
+
+    if (userId === viewer.id) {
+      throw new BoardRuleError('INVALID_INPUT', SELF_MESSAGE);
+    }
+
+    const [target, row] = await Promise.all([
+      UserRepository.findById(userId),
+      BoardMemberRepository.findByUserId(userId),
+    ]);
+    if (target === null) {
+      throw new BoardRuleError('NOT_FOUND', MEMBER_GONE_MESSAGE);
+    }
+
+    if (isAdminRole(target.role) || row?.role === 'MODERATOR') {
+      throw new BoardRuleError('INVALID_INPUT', MODERATOR_MESSAGE);
+    }
+
+    await BoardModerationRepository.removeMember(userId, viewer.id, now);
+  }
+}

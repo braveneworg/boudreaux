@@ -70,6 +70,16 @@ describe('ChatLauncher', () => {
     );
   });
 
+  it('hides the fixed trigger via CSS on the message board, whose composer it would cover', () => {
+    useSessionMock.mockReturnValue({ status: 'unauthenticated', data: null });
+
+    render(<ChatLauncher />);
+
+    expect(screen.getByRole('button', { name: /open chat/i })).toHaveClass(
+      '[body:has([data-board])_&]:hidden'
+    );
+  });
+
   it('opens the drawer and shows the auth gate for unauthenticated users', async () => {
     useSessionMock.mockReturnValue({ status: 'unauthenticated', data: null });
     const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });

@@ -1,0 +1,74 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { TOPIC_ID } from './board-fixtures';
+import { BoardMainHeader } from './board-main-header';
+
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAction: vi.fn() }));
+
+const pushState = vi.spyOn(globalThis.history, 'pushState');
+
+const search = (): HTMLElement => screen.getByRole('searchbox', { name: 'Search messages' });
+
+beforeEach(() => {
+  pushState.mockReset();
+});
+
+describe('BoardMainHeader', () => {
+  it('heads the page with the live chat heading image', () => {
+    render(<BoardMainHeader topicId={null} q="" />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Live chat' })).toBeInTheDocument();
+  });
+
+  it('opens the results for what was typed, keeping the open topic to come back to', async () => {
+    render(<BoardMainHeader topicId={TOPIC_ID} q="" />);
+
+    await userEvent.type(search(), ' @ann ');
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+    expect(pushState.mock.calls).toEqual([
+      [null, '', `/community?topic=${TOPIC_ID}&view=search&q=%40ann`],
+    ]);
+  });
+
+  it('searches on Enter too', async () => {
+    render(<BoardMainHeader topicId={null} q="" />);
+
+    await userEvent.type(search(), 'flexi{Enter}');
+
+    expect(pushState.mock.calls).toEqual([[null, '', '/community?view=search&q=flexi']]);
+  });
+
+  it('searches for nothing when nothing is typed', async () => {
+    render(<BoardMainHeader topicId={null} q="" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+    expect(pushState).not.toHaveBeenCalled();
+  });
+
+  it('shows the search that is open', () => {
+    render(<BoardMainHeader topicId={null} q="flexi" />);
+
+    expect(search()).toHaveValue('flexi');
+  });
+
+  it('says what the search takes', () => {
+    render(<BoardMainHeader topicId={null} q="" />);
+
+    expect(search()).toHaveAttribute('placeholder', 'Search messages or @username');
+  });
+
+  it('opens the abuse report from its button', async () => {
+    render(<BoardMainHeader topicId={null} q="" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Report abuse' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Report abuse' })).toBeInTheDocument();
+  });
+});

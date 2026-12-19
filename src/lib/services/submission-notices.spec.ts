@@ -379,7 +379,7 @@ describe('notifyOwnerOfDecision', () => {
     await notifyOwnerOfDecision(withOwner({ status: 'APPROVED', listed: true }));
 
     expect(sentTo()).toEqual([['fan@example.com', 'Approved: Bus poem']]);
-    expect(firstBody()).toContain(`${BASE}/community?submission=${SUBMISSION_ID}`);
+    expect(firstBody()).toContain(`${BASE}/community/submissions?submission=${SUBMISSION_ID}`);
   });
 
   it('says an unlisted approved submission is reachable by its link only', async () => {
@@ -396,7 +396,7 @@ describe('notifyOwnerOfDecision', () => {
     expect(sentTo()).toEqual([['fan@example.com', 'Changes needed: Bus poem']]);
     expect(firstBody()).toContain('Not your recording.');
     expect(firstBody()).toContain(
-      `${BASE}/signin?callbackUrl=${encodeURIComponent(`/community/${SUBMISSION_ID}/edit`)}`
+      `${BASE}/signin?callbackUrl=${encodeURIComponent(`/community/submissions/${SUBMISSION_ID}/edit`)}`
     );
   });
 

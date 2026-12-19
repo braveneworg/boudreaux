@@ -6,10 +6,25 @@
  * The community's public addresses (CONTEXT.md, "community page"), in one
  * client-safe place: cards, the search, breadcrumbs and the server's
  * revalidation all build them here.
+ *
+ * The community page lives at `/community/submissions`: `/community` itself
+ * is the message board (ADR-0032). The addresses submissions had before the
+ * board took it are answered by `legacy-submission-url.ts`.
  */
+import { BOARD_PATH } from '@/lib/board/board-paths';
 
-/** The community page. */
-export const COMMUNITY_PATH = '/community';
+/** The community page: the listed submissions. */
+export const SUBMISSIONS_PATH = '/community/submissions';
+
+/** The submission form (sign-in required). */
+export const SUBMIT_PATH = `${SUBMISSIONS_PATH}/submit`;
+
+/** The owner's own list of submissions (sign-in required). */
+export const MY_SUBMISSIONS_PATH = `${SUBMISSIONS_PATH}/mine`;
+
+/** A submission's edit page (its owner only). */
+export const submissionEditPath = (id: string): string =>
+  `${SUBMISSIONS_PATH}/${encodeURIComponent(id)}/edit`;
 
 /** The id of the full list on the community page: what "view all" scrolls to. */
 export const ALL_SUBMISSIONS_ID = 'all-submissions';
@@ -24,7 +39,7 @@ export const SUBMISSION_PARAM = 'submission';
  * rename breaks a shared link.
  */
 export const submissionDeepLink = (id: string): string =>
-  `${COMMUNITY_PATH}?${SUBMISSION_PARAM}=${encodeURIComponent(id)}`;
+  `${SUBMISSIONS_PATH}?${SUBMISSION_PARAM}=${encodeURIComponent(id)}`;
 
 /**
  * The route that answers one submission as its reader may see it: what the
@@ -46,7 +61,14 @@ export const submissionViewPath = (id: string): string => `/api/community/submis
  * never does.
  */
 export const userSubmissionsPath = (username: string): string =>
-  `${COMMUNITY_PATH}?user=${encodeURIComponent(username)}`;
+  `${SUBMISSIONS_PATH}?user=${encodeURIComponent(username)}`;
 
-/** The first breadcrumb of every community page: the way back to the community page. */
-export const COMMUNITY_CRUMB = { anchorText: 'Community', url: COMMUNITY_PATH, isActive: false };
+/** The first breadcrumb of every submissions page: the message board, which the menu calls Community. */
+export const COMMUNITY_CRUMB = { anchorText: 'Community', url: BOARD_PATH, isActive: false };
+
+/** The second: the way back to the community page, where the submissions are listed. */
+export const SUBMISSIONS_CRUMB = {
+  anchorText: 'Submissions',
+  url: SUBMISSIONS_PATH,
+  isActive: false,
+};

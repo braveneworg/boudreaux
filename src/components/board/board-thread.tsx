@@ -1,0 +1,104 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+'use client';
+
+import { useBoardRepliesQuery } from '@/hooks/queries/use-board-replies-query';
+import { boardTakePartRefusal } from '@/lib/board/board-take-part';
+import { BOARD_REPLY_LIMIT } from '@/lib/constants/board';
+import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
+
+import { BoardEditor } from './board-editor';
+import { BoardMessage } from './board-message';
+import { BoardErrorState, BoardLoadingRows } from './board-states';
+import { BoardTakePartNotice } from './board-take-part-notice';
+import { useBoardPost } from './use-board-post';
+
+interface BoardThreadProps {
+  /** The message the thread is under. */
+  parent: BoardMessageView;
+  viewer: BoardViewer | null;
+  /** The usernames the reply field's mention button offers. */
+  mentionNames: string[];
+}
+
+type ReplyFieldProps = BoardThreadProps & { replyCount: number };
+
+/** Who a thread answers, as its labels name them. */
+const answered = ({ author }: BoardMessageView): string => `@${author?.username ?? 'member'}`;
+
+/** Where a reply is written, or the reason one cannot be. */
+const ReplyField = ({ parent, viewer, mentionNames, replyCount }: ReplyFieldProps) => {
+  const send = useBoardPost({ topicId: parent.topicId, parentId: parent.id });
+  const refusal = boardTakePartRefusal(viewer);
+  const to = `Reply to ${answered(parent)}`;
+
+  if (replyCount >= BOARD_REPLY_LIMIT) {
+    return (
+      <p className="m-0 text-[15px] text-zinc-800">
+        This thread is full. Post a new message to keep the conversation going.
+      </p>
+    );
+  }
+
+  return refusal === null ? (
+    <BoardEditor
+      variant="reply"
+      label={to}
+      placeholder={to}
+      sendLabel="Reply"
+      mentionNames={mentionNames}
+      onSend={send}
+    />
+  ) : (
+    <BoardTakePartNotice refusal={refusal} className="text-[15px]" />
+  );
+};
+
+/**
+ * The replies under one message, oldest first, with the field for a new
+ * one. Threads are one level deep: a reply is answered by another reply in
+ * the same thread. The replies are read when the thread is opened and kept
+ * current while it stays open.
+ */
+export const BoardThread = ({ parent, viewer, mentionNames }: BoardThreadProps) => {
+  const { data, isPending, isError, refetch } = useBoardRepliesQuery(parent.id);
+  const replies = data ?? [];
+  // Only a public message takes replies: one hidden with its author keeps the ones it has.
+  const takesReplies = parent.status === 'APPROVED' && !parent.hidden;
+
+  return (
+    // Named: its Reply button sends, the one above it opened the thread.
+    <div
+      role="group"
+      aria-label={`Replies to ${answered(parent)}`}
+      className="mt-2.5 space-y-3 border-l-4 border-black pl-3.5"
+    >
+      {isPending && <BoardLoadingRows label="Loading replies" rows={1} className="p-0" />}
+      {isError && data === undefined && (
+        <BoardErrorState
+          message="Replies did not load."
+          onRetry={() => void refetch()}
+          className="p-0"
+        />
+      )}
+      {replies.length > 0 && (
+        <ol className="m-0 list-none space-y-3 p-0">
+          {replies.map((reply) => (
+            <li key={reply.id}>
+              <BoardMessage message={reply} viewer={viewer} variant="reply" />
+            </li>
+          ))}
+        </ol>
+      )}
+      {takesReplies && !isPending && (
+        <ReplyField
+          parent={parent}
+          viewer={viewer}
+          mentionNames={mentionNames}
+          replyCount={replies.length}
+        />
+      )}
+    </div>
+  );
+};

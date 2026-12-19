@@ -1,0 +1,95 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type { BoardViewer } from '@/lib/types/domain/board';
+import type {
+  BoardAuthorRecord,
+  BoardMessageWithAuthorRecord,
+  BoardTopicWithCreatorRecord,
+} from '@/lib/types/domain/board-records';
+
+/** What the board's service specs share: stored rows, a member, and a way to read a failure. */
+
+export const BOARD_FIXTURE_NOW = new Date('2026-12-17T12:00:00.000Z');
+
+export const BOARD_ANN: BoardAuthorRecord = {
+  id: 'u1',
+  username: 'ann',
+  email: 'ann@example.com',
+};
+export const BOARD_BOB: BoardAuthorRecord = {
+  id: 'u2',
+  username: 'bob',
+  email: 'bob@example.com',
+};
+
+/** Ann as a member in good standing: no role, not removed. */
+export const BOARD_MEMBER_VIEWER: BoardViewer = {
+  id: 'u1',
+  username: 'ann',
+  isAdmin: false,
+  isModerator: false,
+  isRemoved: false,
+};
+
+/** A stored, approved message by Bob. The last character of its id sets its second. */
+export const boardMessageRecord = (
+  id: string,
+  over: Partial<BoardMessageWithAuthorRecord> = {}
+): BoardMessageWithAuthorRecord => ({
+  id,
+  topicId: 't1',
+  authorId: 'u2',
+  parentId: null,
+  bodyHtml: `<p>${id}</p>`,
+  bodyText: id,
+  hasLink: false,
+  status: 'APPROVED',
+  decidedAt: null,
+  decidedBy: null,
+  hiddenAt: null,
+  upCount: 0,
+  downCount: 0,
+  replyCount: 0,
+  createdAt: new Date(`2026-12-17T10:00:0${id.slice(-1)}.000Z`),
+  updatedAt: BOARD_FIXTURE_NOW,
+  author: BOARD_BOB,
+  ...over,
+});
+
+/** A stored, listed topic that Ann created. */
+export const boardTopicRecord = (
+  id: string,
+  over: Partial<BoardTopicWithCreatorRecord> = {}
+): BoardTopicWithCreatorRecord => ({
+  id,
+  creatorId: 'u1',
+  title: `Topic ${id}`,
+  description: 'About it.',
+  category: 'GENERAL',
+  tags: ['one'],
+  accent: 'yellow',
+  replyCount: 0,
+  creatorRemovedAt: null,
+  createdAt: BOARD_FIXTURE_NOW,
+  updatedAt: BOARD_FIXTURE_NOW,
+  creator: BOARD_ANN,
+  ...over,
+});
+
+interface BoardFailure {
+  code?: string;
+  message?: string;
+  field?: string;
+}
+
+/** What a rejected call failed with: its code, its message, and its field when it names one. */
+export const boardFailureOf = async (promise: Promise<unknown>): Promise<BoardFailure> =>
+  promise.then(
+    () => ({}),
+    ({ code, message, field }: BoardFailure) => ({
+      code,
+      message,
+      ...(field !== undefined && { field }),
+    })
+  );

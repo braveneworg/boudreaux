@@ -9,7 +9,7 @@ import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 
 import { gateAction } from '@/lib/auth/action-gate';
-import { COMMUNITY_PATH } from '@/lib/community/community-paths';
+import { MY_SUBMISSIONS_PATH, SUBMISSIONS_PATH } from '@/lib/community/community-paths';
 import { ATTACHMENT_UPLOAD_LIMIT, attachmentUploadLimiter } from '@/lib/config/rate-limit-tiers';
 import type { SubmissionStatus } from '@/lib/constants/submissions';
 import { SubmissionAttachmentService } from '@/lib/services/submission-attachment-service';
@@ -26,7 +26,6 @@ import {
 } from '@/lib/validation/submission-attachment-schema';
 
 import {
-  COMMUNITY_MINE_PATH,
   COMMUNITY_QUEUE_PATH,
   failureFromError,
   invalidInputFailure,
@@ -54,9 +53,9 @@ const DAILY_LIMIT_MESSAGE = 'You have added a lot of files today. Try again tomo
  * to revalidate (ADR-0030): the modal reads it on opening.
  */
 const revalidateSubmission = (): void => {
-  revalidatePath(COMMUNITY_MINE_PATH);
+  revalidatePath(MY_SUBMISSIONS_PATH);
   revalidatePath(COMMUNITY_QUEUE_PATH);
-  revalidatePath(COMMUNITY_PATH);
+  revalidatePath(SUBMISSIONS_PATH);
 };
 
 /**

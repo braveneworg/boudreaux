@@ -1,0 +1,124 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+'use client';
+
+import { useState } from 'react';
+
+import { useEditorState } from '@tiptap/react';
+import { AtSign, Bold, Italic, Link2, Smile } from 'lucide-react';
+
+import { ChatEmojiPicker } from '@/components/chat/chat-emoji-picker';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+import { BoardLinkDialog } from './board-link-dialog';
+import { BoardMentionMenu } from './board-mention-menu';
+
+import type { Editor } from '@tiptap/react';
+
+interface BoardEditorToolbarProps {
+  editor: Editor;
+  /** The composer's buttons are a little larger than a thread reply's. */
+  variant: 'composer' | 'reply';
+  /** The usernames the mention button offers. */
+  mentionNames: string[];
+}
+
+interface ToolbarState {
+  isBold: boolean;
+  isItalic: boolean;
+  isLink: boolean;
+}
+
+const selectToolbarState = ({ editor }: { editor: Editor }): ToolbarState => ({
+  isBold: editor.isActive('bold'),
+  isItalic: editor.isActive('italic'),
+  isLink: editor.isActive('link'),
+});
+
+/** Put `url` on the selection, or insert it as its own text when nothing is selected. */
+const applyLink = (editor: Editor, url: string): void => {
+  if (editor.state.selection.empty) {
+    editor
+      .chain()
+      .focus()
+      .insertContent({ type: 'text', text: url, marks: [{ type: 'link', attrs: { href: url } }] })
+      .run();
+    return;
+  }
+
+  editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+};
+
+/** The editor's formatting buttons: bold, italic, an emoji, a link and a mention. */
+export const BoardEditorToolbar = ({ editor, variant, mentionNames }: BoardEditorToolbarProps) => {
+  const [linkOpen, setLinkOpen] = useState(false);
+  const { isBold, isItalic, isLink } = useEditorState({ editor, selector: selectToolbarState });
+  const tool = cn(
+    'rounded-none p-0 text-zinc-950 hover:bg-black/10 aria-pressed:bg-black aria-pressed:text-zinc-50',
+    variant === 'composer' ? 'h-7.5 w-8.5' : 'h-7 w-7.5'
+  );
+  const icon = variant === 'composer' ? 'size-[17px]' : 'size-[15px]';
+
+  return (
+    <div
+      role="toolbar"
+      aria-label="Formatting"
+      className="flex gap-0.5 border-b border-black px-1.5 py-0.75"
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label="Bold"
+        aria-pressed={isBold}
+        className={tool}
+        onClick={() => editor.chain().focus().toggleBold().run()}
+      >
+        <Bold aria-hidden="true" className={icon} />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label="Italic"
+        aria-pressed={isItalic}
+        className={tool}
+        onClick={() => editor.chain().focus().toggleItalic().run()}
+      >
+        <Italic aria-hidden="true" className={icon} />
+      </Button>
+      <ChatEmojiPicker
+        trigger={
+          <Button type="button" variant="ghost" aria-label="Emoji" className={tool}>
+            <Smile aria-hidden="true" className={icon} />
+          </Button>
+        }
+        onSelect={(emoji) => editor.chain().focus().insertContent(emoji).run()}
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label="Link"
+        aria-pressed={isLink}
+        className={tool}
+        onClick={() => setLinkOpen(true)}
+      >
+        <Link2 aria-hidden="true" className={icon} />
+      </Button>
+      <BoardMentionMenu
+        trigger={
+          <Button type="button" variant="ghost" aria-label="Mention someone" className={tool}>
+            <AtSign aria-hidden="true" className={icon} />
+          </Button>
+        }
+        names={mentionNames}
+        onChoose={(name) => editor.chain().focus().insertContent(`@${name} `).run()}
+      />
+      <BoardLinkDialog
+        open={linkOpen}
+        onOpenChange={setLinkOpen}
+        onApply={(url) => applyLink(editor, url)}
+      />
+    </div>
+  );
+};

@@ -35,8 +35,8 @@ describe('requireCommunityUser', () => {
   it('sends a signed-out visitor to sign in, and back to where they were going', async () => {
     signedOut();
 
-    await expect(requireCommunityUser('/community/submit')).rejects.toThrow(
-      `REDIRECT:/signin?callbackUrl=${encodeURIComponent('/community/submit')}`
+    await expect(requireCommunityUser('/community/submissions/submit')).rejects.toThrow(
+      `REDIRECT:/signin?callbackUrl=${encodeURIComponent('/community/submissions/submit')}`
     );
   });
 
@@ -45,7 +45,7 @@ describe('requireCommunityUser', () => {
     async (role) => {
       signedInAs(role);
 
-      await expect(requireCommunityUser('/community/mine')).resolves.toMatchObject({
+      await expect(requireCommunityUser('/community/submissions/mine')).resolves.toMatchObject({
         id: USER_ID,
         role,
       });
@@ -55,7 +55,7 @@ describe('requireCommunityUser', () => {
   it('answers not found for a banned account, whatever its role', async () => {
     signedInAs('admin', true);
 
-    await expect(requireCommunityUser('/community/mine')).rejects.toThrow('NOT_FOUND');
+    await expect(requireCommunityUser('/community/submissions/mine')).rejects.toThrow('NOT_FOUND');
   });
 });
 

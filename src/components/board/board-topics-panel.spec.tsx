@@ -1,0 +1,152 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { useInfiniteBoardTopicsQuery } from '@/hooks/queries/use-infinite-board-topics-query';
+import type { BoardViewerState } from '@/lib/types/domain/board';
+
+import { BoardTopicsPanel } from './board-topics-panel';
+
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('@/hooks/queries/use-infinite-board-topics-query', () => ({
+  useInfiniteBoardTopicsQuery: vi.fn(),
+}));
+vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({ createTopic: vi.fn() }) }));
+vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
+
+const TOPIC_ID = 'c'.repeat(24);
+const query = vi.mocked(useInfiniteBoardTopicsQuery);
+
+const state = (overrides: Partial<BoardViewerState> = {}): BoardViewerState => ({
+  viewer: {
+    id: 'a'.repeat(24),
+    username: 'ann',
+    isAdmin: false,
+    isModerator: false,
+    isRemoved: false,
+  },
+  unreadAnnouncements: 0,
+  heldMessages: 0,
+  ...overrides,
+});
+
+const moderator = (heldMessages: number): BoardViewerState => {
+  const base = state({ heldMessages });
+
+  return { ...base, viewer: base.viewer && { ...base.viewer, isModerator: true } };
+};
+
+const renderPanel = (
+  viewerState: BoardViewerState | undefined = state(),
+  view: 'announcements' | 'held' | null = null
+) =>
+  render(
+    <BoardTopicsPanel
+      viewerState={viewerState}
+      topicId={TOPIC_ID}
+      openTopicId={TOPIC_ID}
+      view={view}
+    />
+  );
+
+beforeEach(() => {
+  query.mockReset();
+  query.mockReturnValue({
+    data: { pages: [{ rows: [], nextSkip: null }] },
+    isPending: false,
+    isError: false,
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: vi.fn(),
+    refetch: vi.fn(),
+  } as never);
+});
+
+describe('BoardTopicsPanel', () => {
+  it('links to the announcements, keeping the open topic to come back to', () => {
+    renderPanel();
+
+    expect(screen.getByRole('link', { name: 'Announcements' })).toHaveAttribute(
+      'href',
+      `/community?topic=${TOPIC_ID}&view=announcements`
+    );
+  });
+
+  it('counts the announcements the reader has not opened', () => {
+    renderPanel(state({ unreadAnnouncements: 3 }));
+
+    expect(screen.getByRole('link', { name: 'Announcements, 3 unread' })).toBeInTheDocument();
+    expect(screen.getByText('3 unread')).toBeInTheDocument();
+  });
+
+  it('marks the announcements while they are open', () => {
+    renderPanel(state(), 'announcements');
+
+    expect(screen.getByRole('link', { name: 'Announcements' })).toHaveAttribute(
+      'aria-current',
+      'true'
+    );
+  });
+
+  it('shows a moderator the messages awaiting approval', () => {
+    renderPanel(moderator(2));
+
+    expect(screen.getByRole('link', { name: 'Awaiting approval, 2 messages' })).toHaveAttribute(
+      'href',
+      `/community?topic=${TOPIC_ID}&view=held`
+    );
+  });
+
+  it('shows a member no approval queue', () => {
+    renderPanel(state({ heldMessages: 0 }));
+
+    expect(screen.queryByRole('link', { name: /Awaiting approval/ })).not.toBeInTheDocument();
+  });
+
+  it('leads on to what the community has submitted, a page of its own', () => {
+    renderPanel();
+
+    expect(screen.getByRole('link', { name: 'User submitted content' })).toHaveAttribute(
+      'href',
+      '/community/submissions'
+    );
+  });
+
+  it('lists the trending topics first, and the order the reader picks after', async () => {
+    renderPanel();
+
+    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'trending', search: '' });
+    expect(screen.getByRole('button', { name: 'Trending' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Most recent' }));
+
+    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'recent', search: '' });
+    expect(screen.getByRole('button', { name: 'Most recent' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
+  it('narrows the list to what the reader types, once they pause', async () => {
+    renderPanel();
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search topics' }), ' zines ');
+
+    await waitFor(() =>
+      expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'trending', search: 'zines' })
+    );
+  });
+
+  it('opens the form for a new topic from Create', async () => {
+    renderPanel();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Start a topic' })).toBeInTheDocument();
+  });
+});

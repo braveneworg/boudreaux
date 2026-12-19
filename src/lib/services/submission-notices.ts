@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { submissionDeepLink } from '@/lib/community/community-paths';
+import { submissionDeepLink, submissionEditPath } from '@/lib/community/community-paths';
 import { OVERDUE_BUSINESS_DAYS, submissionReportReasonPhrase } from '@/lib/constants/submissions';
 import type { SubmissionReportReason } from '@/lib/constants/submissions';
 import { sendSubmissionEmail } from '@/lib/email/send-submission-email';
@@ -214,7 +214,7 @@ const decisionMessageFor = (
         `Reason: ${submission.rejectionReason ?? 'No reason was recorded.'}`,
         'You can edit it and publish it again.',
       ],
-      action: { label: 'Edit it', url: signedInLink(`/community/${submission.id}/edit`) },
+      action: { label: 'Edit it', url: signedInLink(submissionEditPath(submission.id)) },
     };
   }
 

@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { buildSmsBlastMessage, getSmsOptOutLine } from './sms-blast-message';
+import { buildSmsBlastMessage, getSmsOptOutLine, stripSmsOptOutLine } from './sms-blast-message';
 
 describe('getSmsOptOutLine', () => {
   afterEach(() => {
@@ -35,5 +35,37 @@ describe('buildSmsBlastMessage', () => {
     vi.stubEnv('NEXT_PUBLIC_BASE_URL', 'https://example.com');
     const result = buildSmsBlastMessage('Hello fans');
     expect(result.endsWith('\n\nOpt out: https://example.com/profile')).toBe(true);
+  });
+});
+
+describe('stripSmsOptOutLine', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('returns what the admin wrote from a message as it was sent', () => {
+    vi.stubEnv('NEXT_PUBLIC_BASE_URL', 'https://example.com');
+
+    expect(stripSmsOptOutLine(buildSmsBlastMessage('Doors at 8.\n\nSee you there.'))).toBe(
+      'Doors at 8.\n\nSee you there.'
+    );
+  });
+
+  it('strips a line written when the site had another address', () => {
+    vi.stubEnv('NEXT_PUBLIC_BASE_URL', 'https://example.com');
+
+    expect(stripSmsOptOutLine('Doors at 8.\n\nOpt out: https://old.example.org/profile')).toBe(
+      'Doors at 8.'
+    );
+  });
+
+  it('leaves a message with no opt-out line as it is', () => {
+    expect(stripSmsOptOutLine('Doors at 8.')).toBe('Doors at 8.');
+  });
+
+  it('leaves the words alone when they are not the last line', () => {
+    const message = 'Opt out: https://example.com/profile\n\nDoors at 8.';
+
+    expect(stripSmsOptOutLine(message)).toBe(message);
   });
 });

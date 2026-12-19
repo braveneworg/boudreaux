@@ -46,6 +46,7 @@ import {
   publishSubmissionAction,
   saveSubmissionDraftAction,
 } from '@/lib/actions/submission-actions';
+import { MY_SUBMISSIONS_PATH, submissionEditPath } from '@/lib/community/community-paths';
 import { queuePositionMessage } from '@/lib/community/queue-position-message';
 import {
   MAX_SUBMISSION_LINKS,
@@ -294,7 +295,7 @@ const SentForApproval = ({ id, queuePosition }: SavedSubmission) => (
         <SubmissionLink submissionId={id}>View your submission</SubmissionLink>
       </Button>
       <Button asChild variant="ghost">
-        <Link href="/community/mine">Your submissions</Link>
+        <Link href={MY_SUBMISSIONS_PATH}>Your submissions</Link>
       </Button>
     </div>
   </div>
@@ -478,7 +479,7 @@ const useSubmissionSave = (
     if (submission) {
       router.refresh();
     } else {
-      router.replace(`/community/${saved.id}/edit`);
+      router.replace(submissionEditPath(saved.id));
     }
   };
 

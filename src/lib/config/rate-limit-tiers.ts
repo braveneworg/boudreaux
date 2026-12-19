@@ -232,3 +232,34 @@ export const descriptionLookupLimiter = rateLimit({
   uniqueTokenPerInterval: 500,
 });
 export const DESCRIPTION_LOOKUP_LIMIT = 5;
+
+/**
+ * Message board reads — 300 requests per minute. A reader with a topic open
+ * asks for its messages every ten seconds and for the topic list, the
+ * topic's header and their own counts every thirty: 12 a minute, 18 with a
+ * thread open, and one more read per interval for each further page they
+ * scrolled to. The limit is per address, so it is sized for the readers who
+ * share one (a venue's Wi-Fi, a household, a carrier's gateway): about
+ * twenty-five at rest. The standard public tier would refuse the third. One
+ * past the limit is not shut out: their lists stop refreshing until the
+ * minute turns. The board's search has the search tier.
+ * `rate-limit-tiers.spec.ts` ties this number to the intervals.
+ */
+export const boardReadLimiter = rateLimit({
+  interval: 60 * 1000,
+  uniqueTokenPerInterval: 500,
+});
+export const BOARD_READ_LIMIT = 300;
+
+/**
+ * Message board writes — 60 a minute per member, across starting a topic,
+ * posting, voting, opening the announcements and a moderator's decisions.
+ * Posting and starting a topic have tighter limits of their own, counted in
+ * the database; this one stops a loop of votes, each of which rewrites the
+ * message it is cast on. Keyed by the member's id, not their address.
+ */
+export const boardActionLimiter = rateLimit({
+  interval: 60 * 1000,
+  uniqueTokenPerInterval: 500,
+});
+export const BOARD_ACTION_LIMIT = 60;
