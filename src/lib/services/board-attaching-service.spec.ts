@@ -57,14 +57,26 @@ const named = (user: ReturnType<typeof found> | null, member = boardMemberRecord
 describe('BoardAttachingService.list', () => {
   it('lists the members who may attach, saying who is exempt, without their email', async () => {
     vi.mocked(BoardMemberRepository.findAllowedToAttach).mockResolvedValueOnce([
-      { ...allowed, user: { username: 'fan' } },
-      { ...allowed, attachExemptAt: AT, user: { username: null } },
+      { ...allowed, user: { username: 'fan', role: 'user' } },
+      { ...allowed, attachExemptAt: AT, user: { username: null, role: null } },
     ]);
 
     await expect(BoardAttachingService.list(MODERATOR)).resolves.toEqual([
       { userId: USER_ID, username: 'fan', exempt: false },
       { userId: USER_ID, username: null, exempt: true },
     ]);
+  });
+
+  it.each([
+    ['was made a moderator since', { role: 'MODERATOR' as const }, 'user'],
+    ['was removed from the board since', { removedAt: AT }, 'user'],
+    ['is an admin now', {}, 'admin'],
+  ])('leaves out a member who %s, whose leave decides nothing', async (_what, member, role) => {
+    vi.mocked(BoardMemberRepository.findAllowedToAttach).mockResolvedValueOnce([
+      { ...allowed, ...member, user: { username: 'fan', role } },
+    ]);
+
+    await expect(BoardAttachingService.list(MODERATOR)).resolves.toEqual([]);
   });
 
   it('refuses a member who is not a moderator', async () => {

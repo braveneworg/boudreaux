@@ -5,6 +5,7 @@ import 'server-only';
 
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import type { BoardAttachingRow, BoardViewer } from '@/lib/types/domain/board';
+import type { BoardAttachingMemberRecord } from '@/lib/types/domain/board-records';
 import { DataError } from '@/lib/types/domain/errors';
 import { isAdminRole } from '@/lib/utils/roles';
 
@@ -43,6 +44,14 @@ const allowRefusal = ({ user, member }: NamedBoardUser): string | null => {
 };
 
 /**
+ * Whether a member attaches by a moderator's leave alone. A moderator and an
+ * admin attach without it, and a member removed from the board not at all,
+ * so none of them is listed, whatever their row still says.
+ */
+const attachesByLeave = ({ role, removedAt, user }: BoardAttachingMemberRecord): boolean =>
+  removedAt === null && role !== 'MODERATOR' && !isAdminRole(user.role);
+
+/**
  * Who may attach video and audio to a message (ADR-0034). A moderator lets a
  * member attach and takes that back; what such a member attaches is held for
  * a moderator until an admin, and only an admin, exempts them. Moderators
@@ -50,13 +59,16 @@ const allowRefusal = ({ user, member }: NamedBoardUser): string | null => {
  * moderator and shown as is.
  */
 export class BoardAttachingService {
-  /** The members a moderator let attach, the most recently let first. Moderators only. */
+  /**
+   * The members who attach because a moderator let them, the most recently
+   * let first. Moderators only.
+   */
   static async list(viewer: BoardViewer): Promise<BoardAttachingRow[]> {
     assertModerator(viewer);
 
     const members = await BoardMemberRepository.findAllowedToAttach();
 
-    return members.map(({ userId, attachExemptAt, user }) => ({
+    return members.filter(attachesByLeave).map(({ userId, attachExemptAt, user }) => ({
       userId,
       username: user.username,
       exempt: attachExemptAt !== null,

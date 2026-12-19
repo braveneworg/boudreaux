@@ -6,6 +6,7 @@ import 'server-only';
 import type { BoardMemberRole } from '@/lib/constants/board';
 import { prisma } from '@/lib/prisma';
 import type {
+  BoardAttachingMemberRecord,
   BoardAuthorRecord,
   BoardMemberRecord,
   BoardMemberWithUserRecord,
@@ -22,6 +23,10 @@ const userInclude = {
   user: { select: { username: true } },
 } as const satisfies Prisma.BoardMemberInclude;
 
+const attachingUserInclude = {
+  user: { select: { username: true, role: true } },
+} as const satisfies Prisma.BoardMemberInclude;
+
 // Fail `pnpm run typecheck` if a hand-written record drifts from its payload.
 type _MemberDrift = AssertExact<
   BoardMemberRecord,
@@ -34,6 +39,12 @@ type _WithUserDrift = AssertExact<
   Prisma.BoardMemberGetPayload<{ include: typeof userInclude }>
 >;
 const _withUserDrift: _WithUserDrift = true;
+
+type _AttachingDrift = AssertExact<
+  BoardAttachingMemberRecord,
+  Prisma.BoardMemberGetPayload<{ include: typeof attachingUserInclude }>
+>;
+const _attachingDrift: _AttachingDrift = true;
 
 /**
  * Data-access layer for the `BoardMember` model (ADR-0032): what the board
@@ -75,11 +86,15 @@ export class BoardMemberRepository {
     });
   }
 
-  /** The members a moderator let attach video and audio, the most recently let first. */
-  static async findAllowedToAttach(): Promise<BoardMemberWithUserRecord[]> {
+  /**
+   * Every member a moderator let attach video and audio, the most recently
+   * let first, with their site role: the leave stays on the row of a member
+   * who is removed, or who has since become a moderator or an admin.
+   */
+  static async findAllowedToAttach(): Promise<BoardAttachingMemberRecord[]> {
     return prisma.boardMember.findMany({
       where: isPresent('attachAllowedAt'),
-      include: userInclude,
+      include: attachingUserInclude,
       orderBy: { attachAllowedAt: 'desc' },
     });
   }

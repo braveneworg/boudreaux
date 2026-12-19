@@ -88,7 +88,9 @@ describe('BoardMemberRepository', () => {
 
   describe('findAllowedToAttach', () => {
     it('lists the members a moderator let attach, the most recently let first', async () => {
-      const rows = [{ userId: USER_ID, attachAllowedAt: AT, user: { username: 'ann' } }];
+      const rows = [
+        { userId: USER_ID, attachAllowedAt: AT, user: { username: 'ann', role: 'user' } },
+      ];
       vi.mocked(prisma.boardMember.findMany).mockResolvedValueOnce(rows as never);
 
       await expect(BoardMemberRepository.findAllowedToAttach()).resolves.toBe(rows);
@@ -96,7 +98,7 @@ describe('BoardMemberRepository', () => {
         [
           {
             where: isPresent('attachAllowedAt'),
-            include: { user: { select: { username: true } } },
+            include: { user: { select: { username: true, role: true } } },
             orderBy: { attachAllowedAt: 'desc' },
           },
         ],

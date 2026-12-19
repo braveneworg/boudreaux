@@ -43,6 +43,11 @@ export interface BoardMemberWithUserRecord extends BoardMemberRecord {
   user: { username: string | null };
 }
 
+/** A member a moderator let attach, with the name a list shows and their site role. */
+export interface BoardAttachingMemberRecord extends BoardMemberRecord {
+  user: { username: string | null; role: string | null };
+}
+
 /**
  * What a board read carries of a user. The email is for the server alone
  * (the avatar hash) and never reaches a client.
