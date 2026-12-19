@@ -226,6 +226,16 @@ export class UserRepository {
     await prisma.user.update({ where: { id }, data: { role }, select: { id: true } });
   }
 
+  /** The version of the upload agreement a user accepted; `null` for none, or no such user. */
+  static async findUploadAgreementVersion(id: string): Promise<number | null> {
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: { uploadAgreementVersion: true },
+    });
+
+    return user?.uploadAgreementVersion ?? null;
+  }
+
   /** Record that a user accepted the upload agreement at a version of its wording. */
   static async acceptUploadAgreement(id: string, version: number, at: Date): Promise<void> {
     await prisma.user.update({

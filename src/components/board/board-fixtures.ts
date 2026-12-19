@@ -25,6 +25,7 @@ export const boardViewerFixture = (overrides: Partial<BoardViewer> = {}): BoardV
   isAdmin: false,
   isModerator: false,
   isRemoved: false,
+  attaches: 'never',
   ...overrides,
 });
 
@@ -44,6 +45,7 @@ export const boardMessageFixture = (
   myVote: 0,
   replyCount: 0,
   createdAt: '2026-12-17T15:33:00.000Z',
+  attachment: null,
   ...overrides,
 });
 

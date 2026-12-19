@@ -1,7 +1,11 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { boardMessageViewSchema } from './board-wire-schema';
+import {
+  boardAttachingRowsSchema,
+  boardDraftStateSchema,
+  boardMessageViewSchema,
+} from './board-wire-schema';
 
 const message = {
   id: 'm1',
@@ -17,6 +21,15 @@ const message = {
   myVote: 1,
   replyCount: 0,
   createdAt: '2026-12-17T15:33:00.000Z',
+  attachment: null,
+};
+
+const attachment = {
+  id: 'a1',
+  kind: 'VIDEO',
+  url: '/api/board/attachments/a1/file?part=copy',
+  posterUrl: '/api/board/attachments/a1/file?part=poster',
+  durationSeconds: 12,
 };
 
 describe('boardMessageViewSchema', () => {
@@ -36,5 +49,98 @@ describe('boardMessageViewSchema', () => {
     const hidden = { ...message, author: null, hidden: true, bodyHtml: '' };
 
     expect(boardMessageViewSchema.parse(hidden)).toEqual(hidden);
+  });
+
+  it('takes a message with its attachment', () => {
+    const withVideo = { ...message, attachment };
+
+    expect(boardMessageViewSchema.parse(withVideo)).toEqual(withVideo);
+  });
+
+  it('takes audio, which has no poster and may have no measured length', () => {
+    const withAudio = {
+      ...message,
+      attachment: { ...attachment, kind: 'AUDIO', posterUrl: null, durationSeconds: null },
+    };
+
+    expect(boardMessageViewSchema.parse(withAudio)).toEqual(withAudio);
+  });
+
+  it.each([
+    ['a picture', { kind: 'IMAGE' }],
+    ['an attachment with nowhere to play from', { url: undefined }],
+  ])('refuses %s', (_what, over) => {
+    const sent = { ...message, attachment: { ...attachment, ...over } };
+
+    expect(boardMessageViewSchema.safeParse(sent).success).toBe(false);
+  });
+
+  it('refuses a message that does not say whether it has an attachment', () => {
+    const { attachment: _omitted, ...sent } = message;
+
+    expect(boardMessageViewSchema.safeParse(sent).success).toBe(false);
+  });
+});
+
+describe('boardAttachingRowsSchema', () => {
+  const row = { userId: 'u1', username: 'fan', exempt: false };
+
+  it('takes the members let attach, exempt or not', () => {
+    const rows = [row, { ...row, userId: 'u2', exempt: true }];
+
+    expect(boardAttachingRowsSchema.parse(rows)).toEqual(rows);
+  });
+
+  it('takes a member whose account has no username any more', () => {
+    expect(boardAttachingRowsSchema.parse([{ ...row, username: null }])).toEqual([
+      { ...row, username: null },
+    ]);
+  });
+
+  it('refuses a member with no word on whether they are exempt', () => {
+    expect(boardAttachingRowsSchema.safeParse([{ userId: 'u1', username: 'fan' }]).success).toBe(
+      false
+    );
+  });
+});
+
+describe('boardDraftStateSchema', () => {
+  const draft = {
+    id: 'a1',
+    kind: 'AUDIO',
+    fileName: 'demo.wav',
+    state: 'processing',
+    error: null,
+    progress: { stage: 'encoding', percent: 40, at: '2026-12-19T10:00:00.000Z' },
+  };
+
+  it('takes a member with no draft', () => {
+    const state = { draft: null, agreed: false };
+
+    expect(boardDraftStateSchema.parse(state)).toEqual(state);
+  });
+
+  it('takes a draft that is processing, with where its re-encode stands', () => {
+    const state = { draft, agreed: true };
+
+    expect(boardDraftStateSchema.parse(state)).toEqual(state);
+  });
+
+  it('takes a draft that failed, with why', () => {
+    const failed = { ...draft, state: 'failed', error: 'That video is too long.', progress: null };
+
+    expect(boardDraftStateSchema.parse({ draft: failed, agreed: true }).draft).toEqual(failed);
+  });
+
+  it.each([
+    ['a state the composer does not know', { ...draft, state: 'queued' }],
+    ['a picture', { ...draft, kind: 'IMAGE' }],
+    ['no file name', { ...draft, fileName: undefined }],
+  ])('refuses a draft with %s', (_what, broken) => {
+    expect(boardDraftStateSchema.safeParse({ draft: broken, agreed: true }).success).toBe(false);
+  });
+
+  it('refuses a state with no word on the agreement', () => {
+    expect(boardDraftStateSchema.safeParse({ draft: null }).success).toBe(false);
   });
 });

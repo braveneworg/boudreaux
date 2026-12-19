@@ -26,6 +26,7 @@ const state = (overrides: Partial<BoardViewerState> = {}): BoardViewerState => (
     isAdmin: false,
     isModerator: false,
     isRemoved: false,
+    attaches: 'never',
   },
   unreadAnnouncements: 0,
   heldMessages: 0,
@@ -46,7 +47,7 @@ const admin = (): BoardViewerState => {
 
 const renderPanel = (
   viewerState: BoardViewerState | undefined = state(),
-  view: 'announcements' | 'held' | null = null
+  view: 'announcements' | 'held' | 'attaching' | null = null
 ) =>
   render(
     <BoardTopicsPanel
@@ -103,6 +104,30 @@ describe('BoardTopicsPanel', () => {
       'href',
       `/community?topic=${TOPIC_ID}&view=held`
     );
+  });
+
+  it('shows a moderator the way to who can attach', () => {
+    renderPanel(moderator(0));
+
+    expect(screen.getByRole('link', { name: 'Who can attach' })).toHaveAttribute(
+      'href',
+      `/community?topic=${TOPIC_ID}&view=attaching`
+    );
+  });
+
+  it('marks who can attach while it is open', () => {
+    renderPanel(moderator(0), 'attaching');
+
+    expect(screen.getByRole('link', { name: 'Who can attach' })).toHaveAttribute(
+      'aria-current',
+      'true'
+    );
+  });
+
+  it('shows a member no way to who can attach', () => {
+    renderPanel();
+
+    expect(screen.queryByRole('link', { name: 'Who can attach' })).not.toBeInTheDocument();
   });
 
   it('shows a member no approval queue', () => {

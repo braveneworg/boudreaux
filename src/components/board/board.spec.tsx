@@ -4,6 +4,7 @@
 import { render, screen } from '@testing-library/react';
 
 import { useBoardAnnouncementsQuery } from '@/hooks/queries/use-board-announcements-query';
+import { useBoardAttachingQuery } from '@/hooks/queries/use-board-attaching-query';
 import { useBoardHeldQuery } from '@/hooks/queries/use-board-held-query';
 import { useBoardMessageSearchQuery } from '@/hooks/queries/use-board-message-search-query';
 import { useBoardTopicQuery } from '@/hooks/queries/use-board-topic-query';
@@ -27,6 +28,7 @@ vi.mock('next/navigation', () => ({ useSearchParams: () => searchParams.current 
 vi.mock('@/hooks/queries/use-board-announcements-query', () => ({
   useBoardAnnouncementsQuery: vi.fn(),
 }));
+vi.mock('@/hooks/queries/use-board-attaching-query', () => ({ useBoardAttachingQuery: vi.fn() }));
 vi.mock('@/hooks/queries/use-board-held-query', () => ({ useBoardHeldQuery: vi.fn() }));
 vi.mock('@/hooks/queries/use-board-message-search-query', () => ({
   useBoardMessageSearchQuery: vi.fn(),
@@ -81,6 +83,7 @@ beforeEach(() => {
   );
   vi.mocked(useBoardAnnouncementsQuery).mockReturnValue(answered([]));
   vi.mocked(useBoardHeldQuery).mockReturnValue(answered([]));
+  vi.mocked(useBoardAttachingQuery).mockReturnValue(answered([]));
   vi.mocked(useBoardMessageSearchQuery).mockReturnValue(answered([]));
   topicQuery.mockReset();
   topicQuery.mockImplementation((id) =>
@@ -174,6 +177,15 @@ describe('Board', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: 'Awaiting approval' })
     ).toBeInTheDocument();
+  });
+
+  it('shows a moderator who can attach', () => {
+    vi.mocked(useBoardViewerQuery).mockReturnValue(answered(moderator));
+    at('view=attaching');
+
+    render(<Board defaultTopicId={TOPIC_ID} />);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Who can attach' })).toBeInTheDocument();
   });
 
   it('shows the results of the search the address names', () => {

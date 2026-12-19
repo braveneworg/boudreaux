@@ -14,9 +14,11 @@ describe('boardQueryKeys', () => {
     const { all, viewer, topicLists, topic, messageLists, replyLists, announcements, held } =
       boardQueryKeys;
     const keys = [viewer(), topicLists(), topic('t-1'), messageLists(), replyLists()];
+    const moderators = [held(), boardQueryKeys.attaching()];
+    const own = [announcements(), boardQueryKeys.draftAttachment()];
 
-    expect([...keys, announcements(), held()].map(([root]) => root)).toEqual(
-      Array.from({ length: 7 }, () => all[0])
+    expect([...keys, ...own, ...moderators].map(([root]) => root)).toEqual(
+      Array.from({ length: 9 }, () => all[0])
     );
   });
 
@@ -53,6 +55,10 @@ describe('boardQueryKeys', () => {
       'latest',
       'vinyl',
     ]);
+  });
+
+  it('keeps the members let attach apart from the messages awaiting approval', () => {
+    expect(boardQueryKeys.attaching()).not.toEqual(boardQueryKeys.held());
   });
 
   it('keys a message search by its term in lower case, without the spaces around it', () => {

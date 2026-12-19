@@ -1,12 +1,24 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { BOARD_PATH, boardHref, boardShownTopicId, readBoardLocation } from './board-paths';
+import {
+  BOARD_PATH,
+  boardAttachmentFilePath,
+  boardHref,
+  boardShownTopicId,
+  readBoardLocation,
+} from './board-paths';
 
 const TOPIC_ID = 'c'.repeat(24);
 
 const read = (query: string): ReturnType<typeof readBoardLocation> =>
   readBoardLocation(new URLSearchParams(query));
+
+describe('boardAttachmentFilePath', () => {
+  it.each(['copy', 'poster'] as const)('names an attachment’s %s', (part) => {
+    expect(boardAttachmentFilePath('a1', part)).toBe(`/api/board/attachments/a1/file?part=${part}`);
+  });
+});
 
 describe('boardHref', () => {
   it('is the board itself for no location', () => {
@@ -47,7 +59,7 @@ describe('readBoardLocation', () => {
     expect(read('topic=flexi').topicId).toBeNull();
   });
 
-  it.each(['announcements', 'held'] as const)('reads the %s view', (view) => {
+  it.each(['announcements', 'held', 'attaching'] as const)('reads the %s view', (view) => {
     expect(read(`view=${view}&topic=${TOPIC_ID}`)).toEqual({ topicId: TOPIC_ID, view, q: '' });
   });
 
@@ -90,7 +102,7 @@ describe('boardShownTopicId', () => {
     expect(boardShownTopicId({ topicId: null, view: null }, null)).toBeNull();
   });
 
-  it.each(['announcements', 'held', 'search'] as const)(
+  it.each(['announcements', 'held', 'attaching', 'search'] as const)(
     'is no topic under the %s view, which takes the topic’s place',
     (view) => {
       expect(boardShownTopicId({ topicId: NAMED, view }, FIRST)).toBeNull();

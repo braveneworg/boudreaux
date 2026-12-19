@@ -57,6 +57,14 @@ const message: BoardMessageInTopicRecord = {
   topic: { title: 'Flexi discs' },
 };
 
+const attachment = {
+  id: 'a1',
+  kind: 'AUDIO' as const,
+  url: 'https://cdn.example/media/copy.mp3',
+  posterUrl: null,
+  durationSeconds: 5,
+};
+
 describe('toBoardAuthor', () => {
   it('sends an avatar hash in place of the email', () => {
     expect(toBoardAuthor(ann)).toEqual(annView);
@@ -87,7 +95,7 @@ describe('toBoardTopicRow', () => {
 
 describe('toBoardMessageView', () => {
   it('is what a reader is sent: no email, no plain text, the reader’s own vote', () => {
-    expect(toBoardMessageView(message, -1)).toEqual({
+    expect(toBoardMessageView(message, -1, null)).toEqual({
       id: 'm1',
       topicId: 't1',
       parentId: null,
@@ -101,14 +109,19 @@ describe('toBoardMessageView', () => {
       myVote: -1,
       replyCount: 2,
       createdAt: '2026-12-12T21:14:00.000Z',
+      attachment: null,
     });
+  });
+
+  it('carries the attachment it was posted with', () => {
+    expect(toBoardMessageView(message, 0, attachment).attachment).toBe(attachment);
   });
 });
 
 describe('toBoardMessageInTopicView', () => {
   it('adds the title of the topic the message is in', () => {
-    expect(toBoardMessageInTopicView(message, 0)).toEqual({
-      ...toBoardMessageView(message, 0),
+    expect(toBoardMessageInTopicView(message, 0, attachment)).toEqual({
+      ...toBoardMessageView(message, 0, attachment),
       topicTitle: 'Flexi discs',
     });
   });
@@ -130,6 +143,7 @@ describe('hiddenBoardMessageView', () => {
       myVote: 0,
       replyCount: 2,
       createdAt: '2026-12-12T21:14:00.000Z',
+      attachment: null,
     });
   });
 });

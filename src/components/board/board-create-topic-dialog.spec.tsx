@@ -19,6 +19,7 @@ const member: BoardViewer = {
   isAdmin: false,
   isModerator: false,
   isRemoved: false,
+  attaches: 'never',
 };
 const onOpenChange = vi.fn();
 const onCreated = vi.fn();

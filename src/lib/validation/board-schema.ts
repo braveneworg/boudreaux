@@ -109,11 +109,15 @@ export const boardTopicFormSchema = createBoardTopicInputSchema.extend({
   }),
 });
 
-/** A message to post. `parentId` names the message a reply is under. */
+/**
+ * A message to post. `parentId` names the message a reply is under, and
+ * `attachmentId` the author's draft to post with it.
+ */
 export const postBoardMessageInputSchema = z.object({
   topicId: objectId,
   parentId: objectId.nullable(),
   bodyHtml: z.string().min(1).max(BOARD_BODY_HTML_MAX),
+  attachmentId: objectId.nullable().default(null),
 });
 
 /** A vote to cast: up or down. Casting the vote already held takes it back. */
@@ -131,13 +135,23 @@ export const boardDecisionInputSchema = z.object({
 /** The member a moderator removes from the board, or an admin lets back. */
 export const boardMemberInputSchema = z.object({ userId: objectId });
 
-/** Name the user whose moderator role an admin grants or removes. */
-export const boardModeratorInputSchema = z.object({
+/**
+ * Name a user by username: the one whose moderator role an admin grants or
+ * removes, or whom a moderator lets attach.
+ */
+export const boardUsernameInputSchema = z.object({
   username: z.string().trim().pipe(username),
+});
+
+/** Name the member whose attachments an admin exempts from approval, or stops exempting. */
+export const boardAttachExemptInputSchema = boardUsernameInputSchema.extend({
+  exempt: z.boolean(),
 });
 
 export type CreateBoardTopicInput = z.infer<typeof createBoardTopicInputSchema>;
 export type BoardTopicFormValues = z.infer<typeof boardTopicFormSchema>;
 export type PostBoardMessageInput = z.infer<typeof postBoardMessageInputSchema>;
+/** What the composer sends: a message with no draft need not say so. */
+export type PostBoardMessageRequest = z.input<typeof postBoardMessageInputSchema>;
 export type BoardVoteInput = z.infer<typeof boardVoteInputSchema>;
 export type BoardDecisionInput = z.infer<typeof boardDecisionInputSchema>;

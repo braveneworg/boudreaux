@@ -5,7 +5,7 @@ import { BoardMemberRepository } from '@/lib/repositories/board-member-repositor
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
-import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
+import { boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
 import {
   assertCanTakePart,
@@ -30,24 +30,13 @@ const USER_ID = 'a'.repeat(24);
 const READ_AT = new Date('2026-12-10T00:00:00.000Z');
 const user = { id: USER_ID, username: 'ann', role: 'user' };
 
-const member = (over: Partial<BoardMemberRecord> = {}): BoardMemberRecord => ({
-  id: 'b'.repeat(24),
-  userId: USER_ID,
-  role: 'MEMBER',
-  removedAt: null,
-  removedBy: null,
-  announcementsReadAt: null,
-  createdAt: READ_AT,
-  updatedAt: READ_AT,
-  ...over,
-});
-
 const viewer = (over: Partial<BoardViewer> = {}): BoardViewer => ({
   id: USER_ID,
   username: 'ann',
   isAdmin: false,
   isModerator: false,
   isRemoved: false,
+  attaches: 'never',
   ...over,
 });
 
@@ -61,17 +50,19 @@ describe('BoardViewerService.resolve', () => {
 
   it('makes a member with the moderator role a moderator', async () => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
-      member({ role: 'MODERATOR' })
+      boardMemberRecord({ role: 'MODERATOR' })
     );
 
-    await expect(BoardViewerService.resolve(user)).resolves.toEqual(viewer({ isModerator: true }));
+    await expect(BoardViewerService.resolve(user)).resolves.toEqual(
+      viewer({ isModerator: true, attaches: 'freely' })
+    );
   });
 
   it('makes an admin a moderator by their site role', async () => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(null);
 
     await expect(BoardViewerService.resolve({ ...user, role: 'admin' })).resolves.toEqual(
-      viewer({ isAdmin: true, isModerator: true })
+      viewer({ isAdmin: true, isModerator: true, attaches: 'freely' })
     );
   });
 
@@ -85,12 +76,60 @@ describe('BoardViewerService.resolve', () => {
 
   it('marks a removed member, who then moderates nothing', async () => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
-      member({ role: 'MODERATOR', removedAt: READ_AT })
+      boardMemberRecord({ role: 'MODERATOR', removedAt: READ_AT })
     );
 
     await expect(BoardViewerService.resolve(user)).resolves.toEqual(
       viewer({ isRemoved: true, isModerator: false })
     );
+  });
+
+  it('lets a moderator attach freely', async () => {
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
+      boardMemberRecord({ role: 'MODERATOR' })
+    );
+
+    await expect(BoardViewerService.resolve(user)).resolves.toMatchObject({ attaches: 'freely' });
+  });
+
+  it('lets an admin attach freely', async () => {
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(null);
+
+    await expect(BoardViewerService.resolve({ ...user, role: 'admin' })).resolves.toMatchObject({
+      attaches: 'freely',
+    });
+  });
+
+  it('holds for a moderator what a member a moderator let attach attaches', async () => {
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
+      boardMemberRecord({ attachAllowedAt: READ_AT })
+    );
+
+    await expect(BoardViewerService.resolve(user)).resolves.toMatchObject({ attaches: 'held' });
+  });
+
+  it('lets a member an admin exempted from approval attach freely', async () => {
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
+      boardMemberRecord({ attachAllowedAt: READ_AT, attachExemptAt: READ_AT })
+    );
+
+    await expect(BoardViewerService.resolve(user)).resolves.toMatchObject({ attaches: 'freely' });
+  });
+
+  it('lets a member with an exemption and no leave to attach attach nothing', async () => {
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
+      boardMemberRecord({ attachExemptAt: READ_AT })
+    );
+
+    await expect(BoardViewerService.resolve(user)).resolves.toMatchObject({ attaches: 'never' });
+  });
+
+  it('lets a removed member attach nothing, whatever they were let before', async () => {
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
+      boardMemberRecord({ attachAllowedAt: READ_AT, attachExemptAt: READ_AT, removedAt: READ_AT })
+    );
+
+    await expect(BoardViewerService.resolve(user)).resolves.toMatchObject({ attaches: 'never' });
   });
 
   it('reads a user who has not chosen a username as nameless', async () => {
@@ -115,7 +154,7 @@ describe('BoardViewerService.state', () => {
 
   it('counts the announcements sent since a member last opened them', async () => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
-      member({ announcementsReadAt: READ_AT })
+      boardMemberRecord({ announcementsReadAt: READ_AT })
     );
     vi.mocked(SmsBlastRepository.countSince).mockResolvedValueOnce(2);
 
@@ -148,7 +187,7 @@ describe('BoardViewerService.state', () => {
 
   it('tells a moderator how many messages await approval', async () => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
-      member({ role: 'MODERATOR' })
+      boardMemberRecord({ role: 'MODERATOR' })
     );
     vi.mocked(SmsBlastRepository.countSince).mockResolvedValueOnce(0);
     vi.mocked(BoardModerationRepository.countHeld).mockResolvedValueOnce(3);

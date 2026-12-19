@@ -18,6 +18,19 @@ vi.mock('@/lib/repositories/board-member-repository', () => ({
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findById: vi.fn() },
 }));
+// What moderation does to attachments has a spec of its own.
+vi.mock('./board-attachment-moderation', () => ({
+  boardAttachmentOf: vi.fn(async () => null),
+  withBoardAttachmentPublished: vi.fn(async (_attachment: unknown, approve: () => unknown) =>
+    approve()
+  ),
+  discardBoardAttachment: vi.fn(),
+  withdrawBoardAttachmentsOf: vi.fn(),
+}));
+vi.mock('./board-attachment-views', () => ({
+  boardAttachmentViewOf: vi.fn(),
+  boardAttachmentViewsFor: vi.fn(async () => new Map()),
+}));
 
 const NOW = new Date('2026-12-17T12:00:00.000Z');
 const bob = { id: 'u2', username: 'bob', email: 'bob@example.com' };
@@ -28,6 +41,7 @@ const moderator: BoardViewer = {
   isAdmin: false,
   isModerator: true,
   isRemoved: false,
+  attaches: 'freely',
 };
 const member: BoardViewer = { ...moderator, isModerator: false };
 

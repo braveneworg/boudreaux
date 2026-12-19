@@ -23,8 +23,21 @@ export const BOARD_REPORTED_MEMBERS_PATH = '/admin/community/reported-members';
 /** The admin screen that lists the board's moderators and removed members. */
 export const BOARD_MODERATORS_PATH = '/admin/community/moderators';
 
+/** The files of an attachment a reader can ask for: its re-encoded copy, and a video's frame. */
+export const BOARD_ATTACHMENT_PARTS = ['copy', 'poster'] as const;
+
+export type BoardAttachmentPart = (typeof BOARD_ATTACHMENT_PARTS)[number];
+
+/**
+ * Where an attachment that is not public plays from: an address that asks
+ * who is reading and sends them on to a short-lived link. It stays the same
+ * from one read of the board to the next, so a player is not reloaded.
+ */
+export const boardAttachmentFilePath = (attachmentId: string, part: BoardAttachmentPart): string =>
+  `/api/board/attachments/${attachmentId}/file?part=${part}`;
+
 /** What the board shows in place of a topic. */
-export const BOARD_VIEWS = ['announcements', 'held', 'search'] as const;
+export const BOARD_VIEWS = ['announcements', 'held', 'attaching', 'search'] as const;
 
 export type BoardView = (typeof BOARD_VIEWS)[number];
 

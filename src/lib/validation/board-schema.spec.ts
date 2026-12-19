@@ -107,16 +107,29 @@ describe('createBoardTopicInputSchema', () => {
 
 describe('postBoardMessageInputSchema', () => {
   it('accepts a message, and a reply under another', () => {
-    const reply = { topicId: ID, parentId: ID, bodyHtml: '<p>hi</p>' };
+    const reply = { topicId: ID, parentId: ID, bodyHtml: '<p>hi</p>', attachmentId: null };
 
     expect(postBoardMessageInputSchema.parse(reply)).toEqual(reply);
     expect(postBoardMessageInputSchema.safeParse({ ...reply, parentId: null }).success).toBe(true);
+  });
+
+  it('takes a message that names no draft as one with none', () => {
+    const sent = { topicId: ID, parentId: null, bodyHtml: '<p>hi</p>' };
+
+    expect(postBoardMessageInputSchema.parse(sent).attachmentId).toBeNull();
+  });
+
+  it('accepts the draft to post with a message', () => {
+    const sent = { topicId: ID, parentId: null, bodyHtml: '<p>hi</p>', attachmentId: ID };
+
+    expect(postBoardMessageInputSchema.parse(sent).attachmentId).toBe(ID);
   });
 
   it.each([
     ['a topic that is not an id', { topicId: 'x' }],
     ['no body', { bodyHtml: '' }],
     ['a body far past anything the editor writes', { bodyHtml: 'x'.repeat(40_001) }],
+    ['a draft that is not an id', { attachmentId: 'x' }],
   ])('refuses %s', (_name, over) => {
     expect(
       postBoardMessageInputSchema.safeParse({ topicId: ID, parentId: null, bodyHtml: 'x', ...over })

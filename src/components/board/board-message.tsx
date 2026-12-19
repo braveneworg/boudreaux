@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
+import { BoardAttachmentPlayer } from './board-attachment-player';
 import { BoardAvatar } from './board-avatar';
 import { BoardBody } from './board-body';
 import { BoardHeldNotice } from './board-held-notice';
@@ -27,9 +28,26 @@ interface BoardMessageProps {
 
 type WrittenProps = Pick<BoardMessageProps, 'message' | 'viewer' | 'variant'>;
 
+/** A public message's words, and the video or audio it was posted with. */
+const Posted = ({
+  message: { bodyHtml, attachment, author },
+  variant,
+}: Pick<BoardMessageProps, 'message' | 'variant'>) => (
+  <>
+    <BoardBody html={bodyHtml} className={cn('mt-0.5', variant === 'reply' && 'text-[15px]')} />
+    {attachment !== null && (
+      <BoardAttachmentPlayer
+        attachment={attachment}
+        author={author?.username ?? null}
+        className="mt-2"
+      />
+    )}
+  </>
+);
+
 /** The message's own content: who wrote it, when, and the body or the box that holds it back. */
 const Written = ({ message, viewer, variant }: WrittenProps) => {
-  const { author, status, bodyHtml, createdAt } = message;
+  const { author, status, createdAt } = message;
   const canKick = viewer?.isModerator === true && author !== null && author.id !== viewer.id;
 
   return (
@@ -44,7 +62,7 @@ const Written = ({ message, viewer, variant }: WrittenProps) => {
         {canKick && <BoardKickButton author={author} className="ml-auto" />}
       </header>
       {status === 'APPROVED' ? (
-        <BoardBody html={bodyHtml} className={cn('mt-0.5', variant === 'reply' && 'text-[15px]')} />
+        <Posted message={message} variant={variant} />
       ) : (
         <BoardHeldNotice message={message} viewer={viewer} />
       )}
@@ -53,8 +71,9 @@ const Written = ({ message, viewer, variant }: WrittenProps) => {
 };
 
 /**
- * One message as its reader may see it. A public one shows its votes; one
- * held back shows why in a dashed box; a hidden one is a placeholder with
+ * One message as its reader may see it. A public one shows its votes, and
+ * plays the video or audio it was posted with; one held back shows why in a
+ * dashed box; a hidden one is a placeholder with
  * no author and no words, kept so the replies under it still have a place.
  */
 export const BoardMessage = ({

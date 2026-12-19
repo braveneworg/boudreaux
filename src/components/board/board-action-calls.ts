@@ -11,6 +11,16 @@ import {
   voteBoardMessageAction,
 } from '@/lib/actions/board-actions';
 import {
+  allowBoardAttachingAction,
+  disallowBoardAttachingAction,
+  exemptBoardAttachingAction,
+} from '@/lib/actions/board-attaching-actions';
+import {
+  confirmBoardUploadAction,
+  removeBoardDraftAction,
+  requestBoardUploadAction,
+} from '@/lib/actions/board-attachment-actions';
+import {
   decideBoardMessageAction,
   grantBoardModeratorAction,
   kickBoardMemberAction,
@@ -65,6 +75,12 @@ export interface BoardActionCalls {
   restore: Settled<typeof restoreBoardMemberAction>;
   grantModerator: Settled<typeof grantBoardModeratorAction>;
   removeModerator: Settled<typeof removeBoardModeratorAction>;
+  allowAttaching: Settled<typeof allowBoardAttachingAction>;
+  disallowAttaching: Settled<typeof disallowBoardAttachingAction>;
+  exemptAttaching: Settled<typeof exemptBoardAttachingAction>;
+  requestUpload: Settled<typeof requestBoardUploadAction>;
+  confirmUpload: Settled<typeof confirmBoardUploadAction>;
+  removeDraft: Settled<typeof removeBoardDraftAction>;
   reportAbuse: (
     ...args: Parameters<typeof submitAbuseReportAction>
   ) => Promise<SubmitAbuseReportActionResult | BoardCallFailure>;
@@ -113,6 +129,12 @@ export const boardActionCalls = (notReached: string = NOT_REACHED): BoardActionC
     restore: (input) => settle(() => restoreBoardMemberAction(input)),
     grantModerator: (input) => settle(() => grantBoardModeratorAction(input)),
     removeModerator: (input) => settle(() => removeBoardModeratorAction(input)),
+    allowAttaching: (input) => settle(() => allowBoardAttachingAction(input)),
+    disallowAttaching: (input) => settle(() => disallowBoardAttachingAction(input)),
+    exemptAttaching: (input) => settle(() => exemptBoardAttachingAction(input)),
+    requestUpload: (input) => settle(() => requestBoardUploadAction(input)),
+    confirmUpload: (input) => settle(() => confirmBoardUploadAction(input)),
+    removeDraft: (input) => settle(() => removeBoardDraftAction(input)),
     reportAbuse: (input) => settle(() => submitAbuseReportAction(input)),
   };
 };

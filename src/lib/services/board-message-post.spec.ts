@@ -46,6 +46,12 @@ vi.mock('@/lib/repositories/board-vote-repository', () => ({
 vi.mock('@/lib/repositories/board-member-repository', () => ({
   BoardMemberRepository: { findAuthorsByUsernames: vi.fn() },
 }));
+vi.mock('@/lib/repositories/board-attachment-repository', () => ({
+  BoardAttachmentRepository: { findById: vi.fn(), findByMessageIds: vi.fn(async () => []) },
+}));
+vi.mock('@/lib/services/submission-attachment-store', () => ({
+  attachmentStore: { publicUrl: vi.fn((key: string) => `https://cdn.example/media/${key}`) },
+}));
 
 const NOW = BOARD_FIXTURE_NOW;
 const MINUTE_AGO = new Date('2026-12-17T11:59:00.000Z');
@@ -56,7 +62,7 @@ const message = boardMessageRecord;
 const failureOf = boardFailureOf;
 
 describe('BoardMessageService.post', () => {
-  const input = { topicId: 't1', parentId: null, bodyHtml: '<p>hello</p>' };
+  const input = { topicId: 't1', parentId: null, bodyHtml: '<p>hello</p>', attachmentId: null };
 
   const ready = (): void => {
     vi.mocked(BoardMessageRepository.countByAuthorSince).mockResolvedValueOnce(0);

@@ -6,6 +6,7 @@ import { gateAction } from '@/lib/auth/action-gate';
 import { onBoardChange } from '@/lib/board/board-change-signal';
 import { BoardMessageService } from '@/lib/services/board-message-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
+import type { BoardViewer } from '@/lib/types/domain/board';
 
 import {
   createBoardTopicAction,
@@ -13,6 +14,16 @@ import {
   postBoardMessageAction,
   voteBoardMessageAction,
 } from './board-actions';
+import {
+  allowBoardAttachingAction,
+  disallowBoardAttachingAction,
+  exemptBoardAttachingAction,
+} from './board-attaching-actions';
+import {
+  confirmBoardUploadAction,
+  removeBoardDraftAction,
+  requestBoardUploadAction,
+} from './board-attachment-actions';
 import {
   decideBoardMessageAction,
   grantBoardModeratorAction,
@@ -50,6 +61,21 @@ vi.mock('@/lib/services/board-announcement-service', () => ({
 vi.mock('@/lib/services/board-moderation-service', () => ({
   BoardModerationService: { decide: vi.fn(), kick: vi.fn() },
 }));
+vi.mock('@/lib/services/board-attaching-service', () => ({
+  BoardAttachingService: { allow: vi.fn(), disallow: vi.fn(), setExempt: vi.fn() },
+}));
+vi.mock('@/lib/services/board-attachment-service', () => ({
+  BoardAttachmentService: {
+    requestUpload: vi.fn(),
+    confirmUpload: vi.fn(async () => ({ attachmentId: 'c'.repeat(24) })),
+    runReencode: vi.fn(),
+    removeDraft: vi.fn(),
+  },
+}));
+vi.mock('@/lib/utils/submission-allowances', () => ({
+  allowAttachmentUpload: vi.fn(async () => true),
+}));
+vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('@/lib/services/board-member-service', () => ({
   BoardMemberService: { grantModerator: vi.fn(), removeModerator: vi.fn(), restore: vi.fn() },
 }));
@@ -57,7 +83,14 @@ vi.mock('@/lib/services/board-member-service', () => ({
 const USER_ID = 'a'.repeat(24);
 const ID = 'b'.repeat(24);
 const user = { id: USER_ID, username: 'ann', role: 'admin' };
-const viewer = { id: USER_ID, username: 'ann', isAdmin: true, isModerator: true, isRemoved: false };
+const viewer: BoardViewer = {
+  id: USER_ID,
+  username: 'ann',
+  isAdmin: true,
+  isModerator: true,
+  isRemoved: false,
+  attaches: 'freely',
+};
 
 const topic = { title: 'Flexi discs', description: '', category: 'RECORDS', tags: [] };
 const message = { topicId: ID, parentId: null, bodyHtml: '<p>hi</p>' };
@@ -96,6 +129,20 @@ describe.each([
   ['markBoardAnnouncementsReadAction', markBoardAnnouncementsReadAction, undefined],
   ['grantBoardModeratorAction', grantBoardModeratorAction, { username: 'fan' }],
   ['removeBoardModeratorAction', removeBoardModeratorAction, { username: 'fan' }],
+  ['allowBoardAttachingAction', allowBoardAttachingAction, { username: 'fan' }],
+  ['disallowBoardAttachingAction', disallowBoardAttachingAction, { username: 'fan' }],
+  ['exemptBoardAttachingAction', exemptBoardAttachingAction, { username: 'fan', exempt: true }],
+  [
+    'requestBoardUploadAction',
+    requestBoardUploadAction,
+    { contentType: 'audio/mpeg', fileSize: 2048, acceptAgreement: false },
+  ],
+  [
+    'confirmBoardUploadAction',
+    confirmBoardUploadAction,
+    { uploadKey: `uploads/${ID}/11111111-2222-3333`, fileName: 'take.mp3' },
+  ],
+  ['removeBoardDraftAction', removeBoardDraftAction, { attachmentId: ID }],
 ] as const)('%s, which the next read is soon enough for', (_name, action, input) => {
   it('succeeds', async () => {
     const result = await action(input);

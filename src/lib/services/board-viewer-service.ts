@@ -4,6 +4,7 @@
 import 'server-only';
 
 import { BOARD_ANNOUNCEMENT_LIMIT } from '@/lib/constants/board';
+import type { BoardAttaches } from '@/lib/constants/board-attachments';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
@@ -19,10 +20,29 @@ export interface BoardSessionUser {
 }
 
 /**
+ * How a user who is not removed attaches. A moderator attaches freely. A
+ * member attaches once a moderator has let them, and what they attach is
+ * held unless an admin exempted them: an exemption alone lets them attach
+ * nothing.
+ */
+const attachesOf = (isModerator: boolean, member: BoardMemberRecord | null): BoardAttaches => {
+  if (isModerator) {
+    return 'freely';
+  }
+
+  if (member === null || member.attachAllowedAt === null) {
+    return 'never';
+  }
+
+  return member.attachExemptAt === null ? 'held' : 'freely';
+};
+
+/**
  * A user as the board sees them, from their account and their member row. An
  * admin moderates by their site role; anyone else by the moderator role on
  * their row. A manager approves submissions and moderates nothing here. A
- * removed member moderates nothing, whatever their row says.
+ * removed member moderates nothing and attaches nothing, whatever their row
+ * says.
  */
 const viewerFrom = (
   { id, username, role }: BoardSessionUser,
@@ -30,13 +50,15 @@ const viewerFrom = (
 ): BoardViewer => {
   const isAdmin = isAdminRole(role);
   const isRemoved = member !== null && member.removedAt !== null;
+  const isModerator = !isRemoved && (isAdmin || member?.role === 'MODERATOR');
 
   return {
     id,
     username: username ?? null,
     isAdmin,
-    isModerator: !isRemoved && (isAdmin || member?.role === 'MODERATOR'),
+    isModerator,
     isRemoved,
+    attaches: isRemoved ? 'never' : attachesOf(isModerator, member),
   };
 };
 

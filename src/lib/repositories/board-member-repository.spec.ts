@@ -10,12 +10,18 @@ vi.mock('server-only', () => ({}));
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    boardMember: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
+    boardMember: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      upsert: vi.fn(),
+      updateMany: vi.fn(),
+    },
     user: { findMany: vi.fn() },
   },
 }));
 
 const USER_ID = 'a'.repeat(24);
+const MODERATOR_ID = 'b'.repeat(24);
 const AT = new Date('2026-12-17T09:00:00.000Z');
 
 describe('BoardMemberRepository', () => {
@@ -76,6 +82,85 @@ describe('BoardMemberRepository', () => {
             orderBy: { updatedAt: 'desc' },
           },
         ],
+      ]);
+    });
+  });
+
+  describe('findAllowedToAttach', () => {
+    it('lists the members a moderator let attach, the most recently let first', async () => {
+      const rows = [
+        { userId: USER_ID, attachAllowedAt: AT, user: { username: 'ann', role: 'user' } },
+      ];
+      vi.mocked(prisma.boardMember.findMany).mockResolvedValueOnce(rows as never);
+
+      await expect(BoardMemberRepository.findAllowedToAttach()).resolves.toBe(rows);
+      expect(vi.mocked(prisma.boardMember.findMany).mock.calls).toEqual([
+        [
+          {
+            where: isPresent('attachAllowedAt'),
+            include: { user: { select: { username: true, role: true } } },
+            orderBy: { attachAllowedAt: 'desc' },
+          },
+        ],
+      ]);
+    });
+  });
+
+  describe('allowAttaching', () => {
+    it('stamps who let the member attach and when, creating their row', async () => {
+      await BoardMemberRepository.allowAttaching(USER_ID, MODERATOR_ID, AT);
+
+      expect(vi.mocked(prisma.boardMember.upsert).mock.calls).toEqual([
+        [
+          {
+            where: { userId: USER_ID },
+            create: { userId: USER_ID, attachAllowedAt: AT, attachAllowedBy: MODERATOR_ID },
+            update: { attachAllowedAt: AT, attachAllowedBy: MODERATOR_ID },
+          },
+        ],
+      ]);
+    });
+  });
+
+  describe('disallowAttaching', () => {
+    it('clears the allowance and any exemption, and tolerates a user with no row', async () => {
+      await BoardMemberRepository.disallowAttaching(USER_ID);
+
+      expect(vi.mocked(prisma.boardMember.updateMany).mock.calls).toEqual([
+        [
+          {
+            where: { userId: USER_ID },
+            data: {
+              attachAllowedAt: null,
+              attachAllowedBy: null,
+              attachExemptAt: null,
+              attachExemptBy: null,
+            },
+          },
+        ],
+      ]);
+    });
+  });
+
+  describe('setAttachExempt', () => {
+    it('stamps who exempted the member’s attachments from approval and when', async () => {
+      await BoardMemberRepository.setAttachExempt(USER_ID, { by: MODERATOR_ID, at: AT });
+
+      expect(vi.mocked(prisma.boardMember.updateMany).mock.calls).toEqual([
+        [
+          {
+            where: { userId: USER_ID },
+            data: { attachExemptAt: AT, attachExemptBy: MODERATOR_ID },
+          },
+        ],
+      ]);
+    });
+
+    it('clears the exemption when there is to be none', async () => {
+      await BoardMemberRepository.setAttachExempt(USER_ID, null);
+
+      expect(vi.mocked(prisma.boardMember.updateMany).mock.calls).toEqual([
+        [{ where: { userId: USER_ID }, data: { attachExemptAt: null, attachExemptBy: null } }],
       ]);
     });
   });

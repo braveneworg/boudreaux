@@ -3,18 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import {
-  hiddenBoardMessageView,
-  toBoardMessageInTopicView,
-  toBoardMessageView,
-} from '@/lib/board/board-views';
+import { toBoardMessageView } from '@/lib/board/board-views';
 import {
   BOARD_MESSAGES_PER_MINUTE,
   BOARD_REPLY_LIMIT,
   BOARD_SEARCH_LIMIT,
-  toBoardOwnVote,
 } from '@/lib/constants/board';
-import type { BoardOwnVote, BoardVoteValue } from '@/lib/constants/board';
+import type { BoardVoteValue } from '@/lib/constants/board';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import {
   BoardMessageRepository,
@@ -30,14 +25,21 @@ import type {
   BoardViewer,
   BoardVoteOutcome,
 } from '@/lib/types/domain/board';
-import type {
-  BoardMessageMatch,
-  BoardMessageReader,
-  BoardMessageWithAuthorRecord,
-} from '@/lib/types/domain/board-records';
+import type { BoardMessageMatch } from '@/lib/types/domain/board-records';
 import type { PostBoardMessageInput } from '@/lib/validation/board-schema';
 
+import {
+  isBoardMessageHeld,
+  postableBoardDraft,
+  storeBoardMessage,
+} from './board-attachment-posting';
+import { boardAttachmentViewOf } from './board-attachment-views';
 import { storedBoardBodyOf } from './board-message-body';
+import {
+  boardMessagesInTopicViewsFor,
+  boardMessageViewsFor,
+  boardReaderOf,
+} from './board-reader-views';
 import { assertCanTakePart, BoardRuleError } from './board-rules';
 
 const MINUTE_MS = 60_000;
@@ -47,44 +49,6 @@ const TOPIC_GONE_MESSAGE = 'That topic is no longer here.';
 const NO_REPLY_MESSAGE = 'That message can’t be replied to.';
 const THREAD_FULL_MESSAGE = 'This thread is full. Start a new message in the topic.';
 const MESSAGE_GONE_MESSAGE = 'That message is no longer here.';
-
-const readerOf = (viewer: BoardViewer | null): BoardMessageReader | null =>
-  viewer === null ? null : { id: viewer.id, isModerator: viewer.isModerator };
-
-/** The reader's own vote on each of these messages, by message id. A guest has none. */
-const votesOf = async (
-  messages: { id: string }[],
-  viewer: BoardViewer | null
-): Promise<Map<string, BoardOwnVote>> => {
-  const votes =
-    viewer === null
-      ? []
-      : await BoardVoteRepository.findByUser(
-          viewer.id,
-          messages.map(({ id }) => id)
-        );
-
-  return new Map(votes.map(({ messageId, value }) => [messageId, toBoardOwnVote(value)]));
-};
-
-/**
- * Messages as their reader is sent them, each with the reader's own vote. A
- * message the reader may not see is sent as a placeholder: the page read
- * returns one only when other members' replies sit under it.
- */
-const viewsFor = async (
-  messages: BoardMessageWithAuthorRecord[],
-  viewer: BoardViewer | null
-): Promise<BoardMessageView[]> => {
-  const reader = readerOf(viewer);
-  const mine = await votesOf(messages, viewer);
-
-  return messages.map((message) =>
-    canSeeBoardMessage(message, reader)
-      ? toBoardMessageView(message, mine.get(message.id) ?? 0)
-      : hiddenBoardMessageView(message)
-  );
-};
 
 /** Refuse a reply under anything but a public thread starter of the same topic with room left. */
 const assertCanReplyTo = async (parentId: string, topicId: string): Promise<void> => {
@@ -103,20 +67,15 @@ const assertCanReplyTo = async (parentId: string, topicId: string): Promise<void
   }
 };
 
-/**
- * The public messages a search matches, each with the reader's own vote: a
- * result has the vote buttons a message in its topic has, and one that
- * showed no vote would take the reader's away when they pressed it again.
- */
+/** The public messages a search matches, as the reader is sent them. */
 const found = async (
   match: BoardMessageMatch,
   viewer: BoardViewer | null
-): Promise<BoardMessageInTopicView[]> => {
-  const messages = await BoardMessageRepository.search(match, BOARD_SEARCH_LIMIT);
-  const mine = await votesOf(messages, viewer);
-
-  return messages.map((message) => toBoardMessageInTopicView(message, mine.get(message.id) ?? 0));
-};
+): Promise<BoardMessageInTopicView[]> =>
+  boardMessagesInTopicViewsFor(
+    await BoardMessageRepository.search(match, BOARD_SEARCH_LIMIT),
+    viewer
+  );
 
 /**
  * The board's messages (ADR-0032): reading a topic's, posting one, voting on
@@ -134,12 +93,17 @@ export class BoardMessageService {
     take: number,
     before?: BoardMessageCursor
   ): Promise<BoardMessagePage> {
-    const rows = await BoardMessageRepository.findPage(topicId, readerOf(viewer), take + 1, before);
+    const rows = await BoardMessageRepository.findPage(
+      topicId,
+      boardReaderOf(viewer),
+      take + 1,
+      before
+    );
     const shown = rows.slice(0, take);
     const oldest = shown.at(-1);
 
     return {
-      rows: (await viewsFor(shown, viewer)).toReversed(),
+      rows: (await boardMessageViewsFor(shown, viewer)).toReversed(),
       before:
         rows.length > take && oldest ? { at: oldest.createdAt.toISOString(), id: oldest.id } : null,
     };
@@ -149,22 +113,24 @@ export class BoardMessageService {
   static async replies(parentId: string, viewer: BoardViewer | null): Promise<BoardMessageView[]> {
     const replies = await BoardMessageRepository.findReplies(
       parentId,
-      readerOf(viewer),
+      boardReaderOf(viewer),
       BOARD_REPLY_LIMIT
     );
 
-    return viewsFor(replies, viewer);
+    return boardMessageViewsFor(replies, viewer);
   }
 
   /**
-   * Post a message, or a reply when `parentId` is given. A message with a
-   * link is held for a moderator, unless a moderator wrote it.
+   * Post a message, or a reply when `parentId` is given, with the author's
+   * draft when `attachmentId` names one. A message is held for a moderator
+   * when it carries a link and no moderator wrote it, and when it carries
+   * an attachment whose author's attachments are held.
    *
    * @param now - The moment the posting limit is counted back from.
    */
   static async post(
     viewer: BoardViewer,
-    { topicId, parentId, bodyHtml }: PostBoardMessageInput,
+    { topicId, parentId, bodyHtml, attachmentId }: PostBoardMessageInput,
     now: Date = new Date()
   ): Promise<BoardMessageView> {
     assertCanTakePart(viewer);
@@ -183,16 +149,20 @@ export class BoardMessageService {
       await assertCanReplyTo(parentId, topicId);
     }
 
+    const draft =
+      attachmentId === null ? null : await postableBoardDraft(viewer, attachmentId, parentId);
     const body = await storedBoardBodyOf(bodyHtml);
-    const message = await BoardMessageRepository.create({
-      topicId,
-      authorId: viewer.id,
-      parentId,
-      ...body,
-      status: body.hasLink && !viewer.isModerator ? 'HELD' : 'APPROVED',
-    });
+    const isHeld = isBoardMessageHeld(viewer, body.hasLink, draft !== null);
+    const message = await storeBoardMessage(
+      { topicId, authorId: viewer.id, parentId, ...body, status: isHeld ? 'HELD' : 'APPROVED' },
+      draft
+    );
 
-    return toBoardMessageView(message, 0);
+    return toBoardMessageView(
+      message,
+      0,
+      draft === null ? null : boardAttachmentViewOf(draft, !isHeld)
+    );
   }
 
   /** Cast, take back or switch the member's vote on a public message. */

@@ -1,9 +1,18 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type { BoardViewer } from '@/lib/types/domain/board';
+
 import { boardTakePartRefusal } from './board-take-part';
 
-const member = { id: 'u1', username: 'ann', isAdmin: false, isModerator: false, isRemoved: false };
+const member: BoardViewer = {
+  id: 'u1',
+  username: 'ann',
+  isAdmin: false,
+  isModerator: false,
+  isRemoved: false,
+  attaches: 'never',
+};
 
 describe('boardTakePartRefusal', () => {
   it('refuses nobody who is signed in, named and on the board', () => {

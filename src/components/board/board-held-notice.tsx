@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 
 import { toastBoardFailure } from './board-action-calls';
+import { BoardAttachmentPlayer } from './board-attachment-player';
 import { BoardBody } from './board-body';
 import { BoardConfirm } from './board-confirm';
 import { useBoardActions } from './use-board-actions';
@@ -21,21 +22,30 @@ interface BoardHeldNoticeProps {
   viewer: BoardViewer | null;
 }
 
+/** What held a message, as its readers are told. */
+const heldReason = ({ hasLink, attachment }: BoardMessageView): string => {
+  if (attachment === null) {
+    return 'Has a link.';
+  }
+
+  return hasLink ? 'Has a link and an attachment.' : 'Has an attachment.';
+};
+
 /** Who can see a message that is not public, as its reader is told. */
 const audience = ({ author }: BoardMessageView, viewer: BoardViewer | null): string =>
   author !== null && author.id === viewer?.id ? 'you' : (author?.username ?? 'its author');
 
 /**
  * A message that is not public, in a dashed box that says who can see it.
- * One awaiting approval is seen by its author and the moderators, and says
- * what held it; a moderator gets Approve and Remove under it, and each asks
+ * One awaiting approval is seen by its author and the moderators, says what
+ * held it, and plays the attachment it was posted with; a moderator gets Approve and Remove under it, and each asks
  * before it decides. One a moderator did not approve is seen by its author
  * alone, and says that.
  */
 export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
   const { decide } = useBoardActions();
   const [deciding, setDeciding] = useState(false);
-  const { id, status, bodyHtml } = message;
+  const { id, status, bodyHtml, author, attachment } = message;
   const isHeld = status === 'HELD';
   const who = audience(message, viewer);
 
@@ -55,9 +65,16 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
         {isHeld ? 'Awaiting approval' : 'Not approved'}
       </p>
       <BoardBody html={bodyHtml} className="mt-1.5" />
+      {attachment !== null && (
+        <BoardAttachmentPlayer
+          attachment={attachment}
+          author={author?.username ?? null}
+          className="mt-2"
+        />
+      )}
       <p className="mt-1.5 text-sm text-zinc-800">
         {isHeld
-          ? `Has a link. Only ${who} and moderators can see this until a moderator approves it.`
+          ? `${heldReason(message)} Only ${who} and moderators can see this until a moderator approves it.`
           : `A moderator did not approve this message. Only ${who} can see it.`}
       </p>
       {isHeld && viewer?.isModerator === true && (
@@ -90,7 +107,9 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
               </Button>
             }
             title="Remove this message?"
-            description={`Only ${who} will see it, marked as not approved.`}
+            description={`Only ${who} will see it, marked as not approved.${
+              attachment === null ? '' : ' Its attachment will be deleted.'
+            }`}
             confirmLabel="Remove"
             onConfirm={() => settle('REMOVED')}
           />

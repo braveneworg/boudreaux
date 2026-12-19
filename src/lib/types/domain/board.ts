@@ -9,6 +9,8 @@ import type {
   BoardOwnVote,
   BoardTopicSort,
 } from '@/lib/constants/board';
+import type { BoardAttaches } from '@/lib/constants/board-attachments';
+import type { BoardAttachmentView } from '@/lib/types/domain/board-attachment';
 import type { DataErrorCode } from '@/lib/types/domain/errors';
 
 /**
@@ -32,6 +34,8 @@ export interface BoardViewer {
   isModerator: boolean;
   /** A moderator removed them from the board: they read, and take no part. */
   isRemoved: boolean;
+  /** Whether they may attach video and audio to a message, and whether it is then held. */
+  attaches: BoardAttaches;
 }
 
 /** What the page is told about its viewer, with the counts their rows show. */
@@ -122,6 +126,8 @@ export interface BoardMessageView {
   myVote: BoardOwnVote;
   replyCount: number;
   createdAt: string;
+  /** The video or audio posted with it; `null` for none, and on a hidden message. */
+  attachment: BoardAttachmentView | null;
 }
 
 /** A message with the topic it is in: a search result or a row of the moderators' queue. */
@@ -156,6 +162,14 @@ export interface BoardMemberRow {
   username: string | null;
   role: BoardMemberRole;
   removedAt: string | null;
+}
+
+/** A member a moderator let attach video and audio, as the moderators' list shows them. */
+export interface BoardAttachingRow {
+  userId: string;
+  username: string | null;
+  /** An admin exempted their attachments from approval. */
+  exempt: boolean;
 }
 
 // =============================================================================

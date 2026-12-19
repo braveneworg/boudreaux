@@ -14,7 +14,6 @@ import {
   SUBMISSION_REENCODE_TASK,
 } from '@fakefour/job-contract';
 
-import { isLocalUpload } from '@/lib/actions/upload-local-adapter';
 import { attachmentFileKeys, attachmentStateOf } from '@/lib/community/attachment-state';
 import { getSubmissionReencoderLambdaName } from '@/lib/config/runtime-config';
 import {
@@ -26,8 +25,14 @@ import {
 } from '@/lib/constants/submissions';
 import { SubmissionAttachmentRepository } from '@/lib/repositories/submission-attachment-repository';
 import { SubmissionRepository } from '@/lib/repositories/submission-repository';
+import {
+  attachmentsAvailable,
+  FAKE_REENCODE_DELAY_MS,
+  fakeReencodeData,
+} from '@/lib/services/attachment-reencode';
+import type { ReencodeRequest } from '@/lib/services/attachment-reencode';
 import { jobRunner } from '@/lib/services/job-runner/job-runner';
-import type { JobAdapter, JobDispatch, JobTypes } from '@/lib/services/job-runner/types';
+import type { JobAdapter, JobTypes } from '@/lib/services/job-runner/types';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import {
   isPublishable,
@@ -40,6 +45,7 @@ import type {
   SubmissionAttachmentRecord,
 } from '@/lib/types/domain/submission-attachment';
 import { loggers } from '@/lib/utils/logger';
+import { plainFileName } from '@/lib/utils/plain-file-name';
 import { attachmentProgressSchema } from '@/lib/validation/submission-attachment-schema';
 import type {
   ConfirmAttachmentUploadInput,
@@ -49,7 +55,6 @@ import type {
 import type {
   AttachmentKind,
   SubmissionReencodeData,
-  SubmissionReencodeInput,
   SubmissionReencodeProgressPost,
 } from '@fakefour/job-contract';
 
@@ -82,21 +87,6 @@ const acceptedKindOf = (contentType: string, bytes: number): AttachmentKind => {
 
   return kind;
 };
-
-/** Path separators, control characters and direction overrides have no place in a shown name. */
-const UNSAFE_NAME_CHARACTERS = /[/\\\p{Cc}\p{Cf}]/gu;
-
-/** A file name fit to store and show: a plain name, never a path. */
-const plainFileName = (fileName: string): string =>
-  fileName.replace(UNSAFE_NAME_CHARACTERS, '').trim() || 'file';
-
-/**
- * Whether attachments can be taken at all: the private bucket and the
- * re-encode Lambda are both configured. Under E2E both are stood in for.
- */
-export const attachmentsAvailable = (): boolean =>
-  attachmentStore.isConfigured() &&
-  (isLocalUpload() || getSubmissionReencoderLambdaName() !== undefined);
 
 const assertAvailable = (): void => {
   if (!attachmentsAvailable()) {
@@ -132,9 +122,6 @@ const bestEffort = async (work: () => Promise<void>, what: string): Promise<void
 // The job adapter
 // ---------------------------------------------------------------------------
 
-/** The invoke payload without the runner's dispatch fields. */
-type ReencodeRequest = Omit<SubmissionReencodeInput, keyof JobDispatch>;
-
 /** The re-encode job's types (see the job runner). */
 export interface ReencodeJobTypes extends JobTypes {
   record: SubmissionAttachmentRecord;
@@ -147,51 +134,6 @@ export interface ReencodeJobTypes extends JobTypes {
   checkpoint: Omit<SubmissionReencodeProgressPost, 'jobToken'>;
   progress: AttachmentProgress;
 }
-
-/**
- * Fake-path dwell between the checkpoint and the callback, long enough for
- * the form's poll to show the attachment as processing before it is ready.
- */
-const FAKE_REENCODE_DELAY_MS = 1500;
-
-/** What a real run would have measured, for the local adapter's fake result. */
-const fakeDataFor = ({ kind, copyPrefix }: ReencodeRequest): SubmissionReencodeData => {
-  switch (kind) {
-    case 'IMAGE':
-      return {
-        kind,
-        copyKey: `${copyPrefix}copy.jpg`,
-        cardKey: `${copyPrefix}card.webp`,
-        posterKey: null,
-        copyBytes: 1024,
-        width: 1200,
-        height: 800,
-        durationSeconds: null,
-      };
-    case 'AUDIO':
-      return {
-        kind,
-        copyKey: `${copyPrefix}copy.mp3`,
-        cardKey: null,
-        posterKey: null,
-        copyBytes: 1024,
-        width: null,
-        height: null,
-        durationSeconds: 5,
-      };
-    default:
-      return {
-        kind,
-        copyKey: `${copyPrefix}copy.mp4`,
-        cardKey: `${copyPrefix}card.webp`,
-        posterKey: `${copyPrefix}poster.jpg`,
-        copyBytes: 1024,
-        width: 1280,
-        height: 720,
-        durationSeconds: 5,
-      };
-  }
-};
 
 const prepareReencode = async (
   attachmentId: string
@@ -258,7 +200,7 @@ export const submissionReencodeJob: JobAdapter<ReencodeJobTypes> = {
   fake: {
     delayMs: FAKE_REENCODE_DELAY_MS,
     checkpoint: () => ({ stage: 'encoding', percent: 50 }),
-    result: (payload) => ({ ok: true, data: fakeDataFor(payload) }),
+    result: (payload) => ({ ok: true, data: fakeReencodeData(payload) }),
   },
 
   read: (attachmentId) => SubmissionAttachmentRepository.findById(attachmentId),

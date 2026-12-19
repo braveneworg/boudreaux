@@ -14,6 +14,8 @@ interface BoardPostTarget {
   topicId: string;
   /** The message it answers; `null` for a message of the topic's own. */
   parentId: string | null;
+  /** The member's draft to post with it. A reply carries none. */
+  attachmentId?: string | null;
   /** Called with the message once it is posted. */
   onPosted?: (message: BoardMessageView) => void;
 }
@@ -28,12 +30,18 @@ interface BoardPostTarget {
 export const useBoardPost = ({
   topicId,
   parentId,
+  attachmentId = null,
   onPosted,
 }: BoardPostTarget): ((bodyHtml: string) => Promise<string | null>) => {
   const { post } = useBoardActions();
 
   return async (bodyHtml) => {
-    const result = await post({ topicId, parentId, bodyHtml });
+    const result = await post({
+      topicId,
+      parentId,
+      bodyHtml,
+      ...(attachmentId !== null && { attachmentId }),
+    });
     if (!result.success) {
       return result.error;
     }

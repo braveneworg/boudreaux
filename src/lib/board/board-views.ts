@@ -11,6 +11,7 @@ import type {
   BoardMessageView,
   BoardTopicRow,
 } from '@/lib/types/domain/board';
+import type { BoardAttachmentView } from '@/lib/types/domain/board-attachment';
 import type {
   BoardAuthorRecord,
   BoardMessageInTopicRecord,
@@ -57,10 +58,12 @@ export const toBoardTopicRow = ({
  *
  * @param message - A message the reader may see.
  * @param myVote - The reader's own vote on it: 1, -1, or 0 for none.
+ * @param attachment - What was posted with it, as this reader plays it.
  */
 export const toBoardMessageView = (
   message: BoardMessageWithAuthorRecord,
-  myVote: BoardOwnVote
+  myVote: BoardOwnVote,
+  attachment: BoardAttachmentView | null
 ): BoardMessageView => ({
   id: message.id,
   topicId: message.topicId,
@@ -75,21 +78,23 @@ export const toBoardMessageView = (
   myVote,
   replyCount: message.replyCount,
   createdAt: message.createdAt.toISOString(),
+  attachment,
 });
 
 /** A search result or a queue row: the message, and the title of its topic. */
 export const toBoardMessageInTopicView = (
   message: BoardMessageInTopicRecord,
-  myVote: BoardOwnVote
+  myVote: BoardOwnVote,
+  attachment: BoardAttachmentView | null
 ): BoardMessageInTopicView => ({
-  ...toBoardMessageView(message, myVote),
+  ...toBoardMessageView(message, myVote, attachment),
   topicTitle: message.topic.title,
 });
 
 /**
  * A hidden message that other members replied to, as a placeholder: its
  * place in the topic and its reply count, and nothing of its author, its
- * words or its votes.
+ * words, its votes or its attachment.
  */
 export const hiddenBoardMessageView = ({
   id,
@@ -111,4 +116,5 @@ export const hiddenBoardMessageView = ({
   myVote: 0,
   replyCount,
   createdAt: createdAt.toISOString(),
+  attachment: null,
 });

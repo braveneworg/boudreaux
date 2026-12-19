@@ -5,29 +5,17 @@ import 'server-only';
 
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
-import { UserRepository } from '@/lib/repositories/user-repository';
 import type { BoardMemberRow } from '@/lib/types/domain/board';
-import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
 import { DataError } from '@/lib/types/domain/errors';
-import type { UserRoleRecord } from '@/lib/types/domain/user';
 import { isAdminRole } from '@/lib/utils/roles';
 
-const NO_SUCH_USER_MESSAGE = 'No user has that username.';
+import { withBoardAttachmentsRepublished } from './board-attachment-moderation';
+import { requireBoardUser } from './board-user-lookup';
 
-/** A user by username with their member row, or the refusal for there being no such user. */
-const requireUser = async (
-  username: string
-): Promise<{ user: UserRoleRecord; member: BoardMemberRecord | null }> => {
-  const user = await UserRepository.findRoleByUsername(username);
-  if (!user) {
-    throw new DataError('NOT_FOUND', NO_SUCH_USER_MESSAGE);
-  }
-
-  return { user, member: await BoardMemberRepository.findByUserId(user.id) };
-};
+import type { NamedBoardUser } from './board-user-lookup';
 
 /** Why a user cannot be made a moderator, or `null` when they can. */
-const grantRefusal = (user: UserRoleRecord, member: BoardMemberRecord | null): string | null => {
+const grantRefusal = ({ user, member }: NamedBoardUser): string | null => {
   if (user.banned === true) {
     return 'That account is suspended, so it cannot be made a moderator.';
   }
@@ -67,9 +55,10 @@ export class BoardMemberService {
    * account, an admin, a member removed from the board and a moderator.
    */
   static async grantModerator(username: string): Promise<void> {
-    const { user, member } = await requireUser(username);
+    const named = await requireBoardUser(username);
+    const { user } = named;
 
-    const refusal = grantRefusal(user, member);
+    const refusal = grantRefusal(named);
     if (refusal !== null) {
       throw new DataError('INVALID_INPUT', refusal);
     }
@@ -79,7 +68,7 @@ export class BoardMemberService {
 
   /** Return a moderator to a plain member. Refuses anyone who is not a moderator. */
   static async removeModerator(username: string): Promise<void> {
-    const { user, member } = await requireUser(username);
+    const { user, member } = await requireBoardUser(username);
 
     if (member?.role !== 'MODERATOR') {
       throw new DataError('INVALID_INPUT', 'That user is not a moderator.');
@@ -88,13 +77,18 @@ export class BoardMemberService {
     await BoardMemberRepository.setRole(user.id, 'MEMBER');
   }
 
-  /** Let a removed member back: their messages and topics show again. */
+  /**
+   * Let a removed member back: their messages and topics show again, with
+   * the files of their attachments back on the CDN first.
+   */
   static async restore(userId: string): Promise<void> {
     const member = await BoardMemberRepository.findByUserId(userId);
     if (member === null || member.removedAt === null) {
       throw new DataError('INVALID_INPUT', 'That member is not removed from the board.');
     }
 
-    await BoardModerationRepository.restoreMember(userId);
+    await withBoardAttachmentsRepublished(userId, () =>
+      BoardModerationRepository.restoreMember(userId)
+    );
   }
 }

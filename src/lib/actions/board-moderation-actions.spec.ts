@@ -8,6 +8,7 @@ import { BoardMemberService } from '@/lib/services/board-member-service';
 import { BoardModerationService } from '@/lib/services/board-moderation-service';
 import { BoardForbiddenError } from '@/lib/services/board-rules';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
+import type { BoardViewer } from '@/lib/types/domain/board';
 import { DataError } from '@/lib/types/domain/errors';
 
 import {
@@ -41,12 +42,13 @@ vi.mock('@/lib/services/board-member-service', () => ({
 const USER_ID = 'a'.repeat(24);
 const ID = 'b'.repeat(24);
 const user = { id: USER_ID, username: 'ann', role: 'user' };
-const viewer = {
+const viewer: BoardViewer = {
   id: USER_ID,
   username: 'ann',
   isAdmin: false,
   isModerator: true,
   isRemoved: false,
+  attaches: 'freely',
 };
 const REFUSAL = { success: false as const, error: 'Unauthorized', code: 'FORBIDDEN' as const };
 const MODERATORS_PATH = '/admin/community/moderators';

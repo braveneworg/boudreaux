@@ -8,6 +8,7 @@ import { queryKeys } from '@/lib/query-keys';
 import { BoardMessageService } from '@/lib/services/board-message-service';
 import { BoardTopicService } from '@/lib/services/board-topic-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
+import type { BoardViewer } from '@/lib/types/domain/board';
 
 import { seedBoardPage } from './board-page-data';
 
@@ -25,12 +26,13 @@ vi.mock('@/lib/services/board-message-service', () => ({
 const FIRST = 'a'.repeat(24);
 const NAMED = 'b'.repeat(24);
 const USER = { id: 'c'.repeat(24), username: 'ann', role: 'user' };
-const VIEWER = {
+const VIEWER: BoardViewer = {
   id: USER.id,
   username: 'ann',
   isAdmin: false,
   isModerator: false,
   isRemoved: false,
+  attaches: 'never',
 };
 const GUEST_STATE = {
   viewer: null,

@@ -84,10 +84,11 @@ model User {
   bannedIdentityActions  BannedIdentity[] @relation("BannedIdentityByAdmin")
 
   // Message board (ADR-0032)
-  boardMember   BoardMember?
-  boardTopics   BoardTopic[]
-  boardMessages BoardMessage[]
-  boardVotes    BoardVote[]
+  boardMember      BoardMember?
+  boardTopics      BoardTopic[]
+  boardMessages    BoardMessage[]
+  boardVotes       BoardVote[]
+  boardAttachments BoardAttachment[]
 
   // Indexes for performance
   @@index([role]) // Admin notification fan-out (findAdmins)
@@ -1405,11 +1406,16 @@ model BoardMember {
   removedAt           DateTime? // a moderator removed them from the board
   removedBy           String?         @db.ObjectId
   announcementsReadAt DateTime? // when they last opened the announcements
+  attachAllowedAt     DateTime? // a moderator let them attach video and audio to their messages
+  attachAllowedBy     String?         @db.ObjectId
+  attachExemptAt      DateTime? // an admin exempted their attachments from approval
+  attachExemptBy      String?         @db.ObjectId
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
   @@index([role])
   @@index([removedAt])
+  @@index([attachAllowedAt])
 }
 
 model BoardTopic {
@@ -1432,30 +1438,69 @@ model BoardTopic {
 }
 
 model BoardMessage {
-  id         String             @id @default(auto()) @map("_id") @db.ObjectId
-  topicId    String             @db.ObjectId
-  topic      BoardTopic         @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  authorId   String             @db.ObjectId
-  author     User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  parentId   String?            @db.ObjectId // a reply: the message it answers. Replies have none.
-  bodyHtml   String // sanitized: bold, italic, https links, mentions
-  bodyText   String // the body as plain text; what the search reads
-  hasLink    Boolean            @default(false)
-  status     BoardMessageStatus @default(APPROVED)
-  decidedAt  DateTime? // when a moderator approved or removed it
-  decidedBy  String?            @db.ObjectId
-  hiddenAt   DateTime? // stamped while its author is removed from the board
-  upCount    Int                @default(0)
-  downCount  Int                @default(0)
-  replyCount Int                @default(0) // replies the public sees
-  createdAt  DateTime           @default(now())
-  updatedAt  DateTime           @updatedAt
-  votes      BoardVote[]
+  id          String             @id @default(auto()) @map("_id") @db.ObjectId
+  topicId     String             @db.ObjectId
+  topic       BoardTopic         @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  authorId    String             @db.ObjectId
+  author      User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentId    String?            @db.ObjectId // a reply: the message it answers. Replies have none.
+  bodyHtml    String // sanitized: bold, italic, https links, mentions
+  bodyText    String // the body as plain text; what the search reads
+  hasLink     Boolean            @default(false)
+  status      BoardMessageStatus @default(APPROVED)
+  decidedAt   DateTime? // when a moderator approved or removed it
+  decidedBy   String?            @db.ObjectId
+  hiddenAt    DateTime? // stamped while its author is removed from the board
+  upCount     Int                @default(0)
+  downCount   Int                @default(0)
+  replyCount  Int                @default(0) // replies the public sees
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  votes       BoardVote[]
+  attachments BoardAttachment[] // at most one: the service posts a message with one or none
 
   @@index([topicId, parentId, createdAt])
   @@index([parentId, createdAt])
   @@index([authorId, createdAt])
   @@index([status, createdAt])
+}
+
+enum BoardAttachmentKind {
+  AUDIO
+  VIDEO
+}
+
+// One video or audio file a member attached to a message (ADR-0034). It is
+// uploaded and re-encoded before its message is posted, so `messageId` is
+// unset until then: a member holds at most one such draft. Each row is also
+// one re-encode job, run by the Lambda the submissions' attachments use.
+model BoardAttachment {
+  id                String              @id @default(auto()) @map("_id") @db.ObjectId
+  authorId          String              @db.ObjectId
+  author            User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  messageId         String?             @db.ObjectId // unset until its message is posted
+  message           BoardMessage?       @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  kind              BoardAttachmentKind // the upload's type until the re-encode says what it is
+  fileName          String // as uploaded; shown to its author only
+  uploadKey         String              @unique // the original, in the private bucket
+  uploadBytes       Int
+  uploadType        String
+  copyKey           String? // the re-encoded copy, in the private bucket
+  cardKey           String? // a small picture of a video
+  posterKey         String? // a video's frame at full size
+  copyBytes         Int?
+  width             Int?
+  height            Int?
+  durationSeconds   Int?
+  reencodeStatus    String? // pending | processing | succeeded | failed
+  reencodeError     String?
+  reencodeStartedAt DateTime?
+  reencodeJobToken  String?
+  reencodeProgress  Json?
+  createdAt         DateTime            @default(now())
+
+  @@index([authorId, messageId])
+  @@index([messageId])
 }
 
 // One user's thumbs up (1) or down (-1) on one message. `topicId` is kept

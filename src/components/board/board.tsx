@@ -15,6 +15,7 @@ import type { BoardViewerState } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
 import { BoardAnnouncementsView } from './board-announcements-view';
+import { BoardAttachingView } from './board-attaching-view';
 import { BoardComposerBar } from './board-composer-bar';
 import { BoardHeldQueue } from './board-held-queue';
 import { BoardMainHeader } from './board-main-header';
@@ -61,6 +62,10 @@ const BoardMain = ({
 
   if (view === 'held') {
     return <BoardHeldQueue viewerState={viewerState} topicId={topicId} />;
+  }
+
+  if (view === 'attaching') {
+    return <BoardAttachingView viewerState={viewerState} topicId={topicId} />;
   }
 
   if (view === 'search') {

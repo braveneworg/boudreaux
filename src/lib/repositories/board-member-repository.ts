@@ -6,6 +6,7 @@ import 'server-only';
 import type { BoardMemberRole } from '@/lib/constants/board';
 import { prisma } from '@/lib/prisma';
 import type {
+  BoardAttachingMemberRecord,
   BoardAuthorRecord,
   BoardMemberRecord,
   BoardMemberWithUserRecord,
@@ -17,9 +18,13 @@ import { inTexts, isPresent } from './_internal/where-kit';
 import type { AssertExact } from './_internal/drift';
 import type { Prisma } from '@prisma/client';
 
-/** A member with the name an admin's list shows; never their email. */
+/** A member with the name a list shows; never their email. */
 const userInclude = {
   user: { select: { username: true } },
+} as const satisfies Prisma.BoardMemberInclude;
+
+const attachingUserInclude = {
+  user: { select: { username: true, role: true } },
 } as const satisfies Prisma.BoardMemberInclude;
 
 // Fail `pnpm run typecheck` if a hand-written record drifts from its payload.
@@ -34,6 +39,12 @@ type _WithUserDrift = AssertExact<
   Prisma.BoardMemberGetPayload<{ include: typeof userInclude }>
 >;
 const _withUserDrift: _WithUserDrift = true;
+
+type _AttachingDrift = AssertExact<
+  BoardAttachingMemberRecord,
+  Prisma.BoardMemberGetPayload<{ include: typeof attachingUserInclude }>
+>;
+const _attachingDrift: _AttachingDrift = true;
 
 /**
  * Data-access layer for the `BoardMember` model (ADR-0032): what the board
@@ -72,6 +83,54 @@ export class BoardMemberRepository {
       where: { OR: [{ role: 'MODERATOR' }, isPresent('removedAt')] },
       include: userInclude,
       orderBy: { updatedAt: 'desc' },
+    });
+  }
+
+  /**
+   * Every member a moderator let attach video and audio, the most recently
+   * let first, with their site role: the leave stays on the row of a member
+   * who is removed, or who has since become a moderator or an admin.
+   */
+  static async findAllowedToAttach(): Promise<BoardAttachingMemberRecord[]> {
+    return prisma.boardMember.findMany({
+      where: isPresent('attachAllowedAt'),
+      include: attachingUserInclude,
+      orderBy: { attachAllowedAt: 'desc' },
+    });
+  }
+
+  /** Let a user attach video and audio to their messages. */
+  static async allowAttaching(userId: string, by: string, at: Date): Promise<void> {
+    const allowed = { attachAllowedAt: at, attachAllowedBy: by };
+
+    await prisma.boardMember.upsert({
+      where: { userId },
+      create: { userId, ...allowed },
+      update: allowed,
+    });
+  }
+
+  /** Take a user's leave to attach back, and with it any exemption from approval. */
+  static async disallowAttaching(userId: string): Promise<void> {
+    await prisma.boardMember.updateMany({
+      where: { userId },
+      data: {
+        attachAllowedAt: null,
+        attachAllowedBy: null,
+        attachExemptAt: null,
+        attachExemptBy: null,
+      },
+    });
+  }
+
+  /** Exempt a member's attachments from approval, or with `null` stop exempting them. */
+  static async setAttachExempt(
+    userId: string,
+    exempt: { by: string; at: Date } | null
+  ): Promise<void> {
+    await prisma.boardMember.updateMany({
+      where: { userId },
+      data: { attachExemptAt: exempt?.at ?? null, attachExemptBy: exempt?.by ?? null },
     });
   }
 
