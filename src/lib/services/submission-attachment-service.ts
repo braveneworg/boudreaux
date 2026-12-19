@@ -45,6 +45,7 @@ import type {
   SubmissionAttachmentRecord,
 } from '@/lib/types/domain/submission-attachment';
 import { loggers } from '@/lib/utils/logger';
+import { plainFileName } from '@/lib/utils/plain-file-name';
 import { attachmentProgressSchema } from '@/lib/validation/submission-attachment-schema';
 import type {
   ConfirmAttachmentUploadInput,
@@ -86,13 +87,6 @@ const acceptedKindOf = (contentType: string, bytes: number): AttachmentKind => {
 
   return kind;
 };
-
-/** Path separators, control characters and direction overrides have no place in a shown name. */
-const UNSAFE_NAME_CHARACTERS = /[/\\\p{Cc}\p{Cf}]/gu;
-
-/** A file name fit to store and show: a plain name, never a path. */
-const plainFileName = (fileName: string): string =>
-  fileName.replace(UNSAFE_NAME_CHARACTERS, '').trim() || 'file';
 
 const assertAvailable = (): void => {
   if (!attachmentsAvailable()) {
