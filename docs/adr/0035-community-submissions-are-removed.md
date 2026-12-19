@@ -53,7 +53,8 @@ attachments share with it stays.**
   `SubmissionAttachment`) and their enums stay in `schema.prisma` in this
   version, because a version may not stop writing a shape and remove it at
   once (`prisma/AGENTS.md`, expand then contract). The next version removes
-  them.
+  them. _Shipped 2026-12-19, in the version after v4.504.0, with the E2E
+  helpers for the view events; the collections were left in place._
 - **Stored data is left alone.** The collections and the files in the
   buckets are not deleted by a code change. Deleting them is a separate,
   deliberate step for the owner.
