@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardViewer } from '@/lib/types/domain/board';
+import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
 import type {
   BoardAuthorRecord,
   BoardMemberRecord,
@@ -48,6 +49,34 @@ export const boardMemberRecord = (over: Partial<BoardMemberRecord> = {}): BoardM
   attachExemptBy: null,
   createdAt: BOARD_FIXTURE_NOW,
   updatedAt: BOARD_FIXTURE_NOW,
+  ...over,
+});
+
+/** A stored draft: an audio file whose upload was confirmed and has not been re-encoded. */
+export const boardAttachmentRecord = (
+  over: Partial<BoardAttachmentRecord> = {}
+): BoardAttachmentRecord => ({
+  id: 'c'.repeat(24),
+  authorId: 'a'.repeat(24),
+  messageId: null,
+  kind: 'AUDIO',
+  fileName: 'take.mp3',
+  uploadKey: `uploads/${'a'.repeat(24)}/11111111-2222-3333`,
+  uploadBytes: 2048,
+  uploadType: 'audio/mpeg',
+  copyKey: null,
+  cardKey: null,
+  posterKey: null,
+  copyBytes: null,
+  width: null,
+  height: null,
+  durationSeconds: null,
+  reencodeStatus: null,
+  reencodeError: null,
+  reencodeStartedAt: null,
+  reencodeJobToken: null,
+  reencodeProgress: null,
+  createdAt: BOARD_FIXTURE_NOW,
   ...over,
 });
 
