@@ -46,6 +46,13 @@ type BoardRouteHandler<TParams> = (
 export const boardJson = <T>(body: T, status = 200): NextResponse =>
   NextResponse.json(body, { status, headers: NO_STORE });
 
+/**
+ * Send the caller on to an address, never cached: where a file is depends
+ * on who may see its message, and that changes.
+ */
+export const boardRedirect = (url: string): NextResponse =>
+  new NextResponse(null, { status: 302, headers: { ...NO_STORE, Location: url } });
+
 /** One answer for everything a caller may not read, so an id reveals nothing. */
 export const boardNotFound = (): NextResponse => boardJson({ error: 'Not found' }, 404);
 

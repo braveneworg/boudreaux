@@ -10,7 +10,13 @@ import { BoardForbiddenError } from '@/lib/services/board-rules';
 import { logSecurityEvent } from '@/lib/utils/audit-log';
 import { loggers } from '@/lib/utils/logger';
 
-import { boardCaller, boardJson, boardMemberRoute, boardReadRoute } from './board-route';
+import {
+  boardCaller,
+  boardJson,
+  boardMemberRoute,
+  boardReadRoute,
+  boardRedirect,
+} from './board-route';
 
 vi.mock('server-only', () => ({}));
 
@@ -48,6 +54,18 @@ beforeEach(() => {
   vi.mocked(searchLimiter.check).mockReset();
   vi.mocked(logSecurityEvent).mockClear();
   vi.mocked(loggers.board.error).mockClear();
+});
+
+describe('boardRedirect', () => {
+  it('sends the caller on to an address, and is never cached', () => {
+    const { status, headers } = boardRedirect('https://files.example/copy.mp4?signed');
+
+    expect([status, headers.get('Location'), headers.get('Cache-Control')]).toEqual([
+      302,
+      'https://files.example/copy.mp4?signed',
+      'private, no-store',
+    ]);
+  });
 });
 
 describe('boardJson', () => {
