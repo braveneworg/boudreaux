@@ -133,19 +133,21 @@ export const useBoardAttachmentUpload = (): BoardAttachmentUpload => {
     setError(null);
     setUpload({ fileName: file.name, fraction: 0 });
 
-    const stopped = await sendBoardUpload({
-      file,
-      contentType: accepted.contentType,
-      acceptAgreement,
-      signal: controller.signal,
-      onProgress: (fraction) => setUpload({ fileName: file.name, fraction }),
-    });
-    // Whatever happened, the server may know more now: a draft, an accepted agreement.
-    await queryClient.invalidateQueries({ queryKey: queryKeys.board.draftAttachment() });
-
-    inFlight.current = null;
-    setUpload(null);
-    setError(stopped);
+    try {
+      const stopped = await sendBoardUpload({
+        file,
+        contentType: accepted.contentType,
+        acceptAgreement,
+        signal: controller.signal,
+        onProgress: (fraction) => setUpload({ fileName: file.name, fraction }),
+      });
+      setError(stopped);
+      // Whatever happened, the server may know more now: a draft, an accepted agreement.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.board.draftAttachment() });
+    } finally {
+      inFlight.current = null;
+      setUpload(null);
+    }
   };
 
   const dismiss = (): void => {

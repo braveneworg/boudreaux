@@ -198,6 +198,25 @@ describe('useBoardAttachmentUpload', () => {
     expect(result.current.error).toBeNull();
   });
 
+  it('takes another file after the draft could not be read again', async () => {
+    invalidateQueries.mockRejectedValueOnce(new Error('offline'));
+    const { result } = renderHook(() => useBoardAttachmentUpload());
+    await act(() => result.current.start(song, false).catch(() => undefined));
+
+    await act(() => result.current.start(song, false));
+
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows no file on its way after the draft could not be read again', async () => {
+    invalidateQueries.mockRejectedValueOnce(new Error('offline'));
+    const { result } = renderHook(() => useBoardAttachmentUpload());
+
+    await act(() => result.current.start(song, false).catch(() => undefined));
+
+    expect(result.current.upload).toBeNull();
+  });
+
   it('takes one file at a time', async () => {
     const held = heldPut();
     const { result } = renderHook(() => useBoardAttachmentUpload());
