@@ -15,6 +15,10 @@ import { BoardMessageList } from './board-message-list';
 vi.mock('@/hooks/queries/use-infinite-board-messages-query', () => ({
   useInfiniteBoardMessagesQuery: vi.fn(),
 }));
+// A thread that is shut has read nothing yet.
+vi.mock('@/hooks/queries/use-board-replies-query', () => ({
+  useBoardRepliesQuery: () => ({ data: undefined, isPending: true }),
+}));
 vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({}) }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 

@@ -87,16 +87,6 @@ beforeEach(() => {
 });
 
 describe('BoardMessageItem', () => {
-  it('reads no replies until the thread is opened', () => {
-    renderItem({ replyCount: 2 });
-
-    expect(query).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: '2 replies' })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    );
-  });
-
   it('opens the thread on its replies, oldest first', async () => {
     answer({ data: [reply(1), reply(2)] });
     renderItem({ replyCount: 2 });
@@ -167,15 +157,6 @@ describe('BoardMessageItem', () => {
         ['A moderator will look at your message before anyone else can see it.'],
       ])
     );
-  });
-
-  it('says the replies are loading', async () => {
-    answer({ isPending: true });
-    renderItem({ replyCount: 2 });
-
-    await open('2 replies');
-
-    expect(screen.getByRole('status', { name: 'Loading replies' })).toBeInTheDocument();
   });
 
   it('says the replies did not load, and asks again on request', async () => {

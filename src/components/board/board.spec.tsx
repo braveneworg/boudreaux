@@ -30,6 +30,10 @@ vi.mock('@/hooks/queries/use-board-held-query', () => ({ useBoardHeldQuery: vi.f
 vi.mock('@/hooks/queries/use-board-message-search-query', () => ({
   useBoardMessageSearchQuery: vi.fn(),
 }));
+// A thread that is shut has read nothing yet.
+vi.mock('@/hooks/queries/use-board-replies-query', () => ({
+  useBoardRepliesQuery: () => ({ data: undefined, isPending: true }),
+}));
 vi.mock('@/hooks/queries/use-board-topic-query', () => ({ useBoardTopicQuery: vi.fn() }));
 vi.mock('@/hooks/queries/use-board-viewer-query', () => ({ useBoardViewerQuery: vi.fn() }));
 vi.mock('@/hooks/queries/use-infinite-board-messages-query', () => ({
