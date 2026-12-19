@@ -254,6 +254,11 @@ describe('this repository', () => {
         'changeEmailAction',
         'changeUsernameAction',
         'confirmAttachmentUploadAction',
+        // Who may attach to a message is a board rule, which the attachment
+        // service applies to these three.
+        'confirmBoardUploadAction',
+        'removeBoardDraftAction',
+        'requestBoardUploadAction',
         'createBoardTopicAction',
         'createPlaylistAction',
         // A moderator is a board role the site's gate does not know: these two

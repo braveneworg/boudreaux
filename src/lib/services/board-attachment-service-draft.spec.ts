@@ -142,7 +142,7 @@ describe('BoardAttachmentService.draft', () => {
   });
 
   it('says a member accepted the agreement only at its current version', async () => {
-    repository.findDraftOf.mockResolvedValue(null);
+    repository.findDraftOf.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     vi.mocked(UserRepository.findUploadAgreementVersion)
       .mockResolvedValueOnce(UPLOAD_AGREEMENT_VERSION)
       .mockResolvedValueOnce(UPLOAD_AGREEMENT_VERSION - 1);

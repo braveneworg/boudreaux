@@ -16,6 +16,11 @@ import {
   exemptBoardAttachingAction,
 } from '@/lib/actions/board-attaching-actions';
 import {
+  confirmBoardUploadAction,
+  removeBoardDraftAction,
+  requestBoardUploadAction,
+} from '@/lib/actions/board-attachment-actions';
+import {
   decideBoardMessageAction,
   grantBoardModeratorAction,
   kickBoardMemberAction,
@@ -73,6 +78,9 @@ export interface BoardActionCalls {
   allowAttaching: Settled<typeof allowBoardAttachingAction>;
   disallowAttaching: Settled<typeof disallowBoardAttachingAction>;
   exemptAttaching: Settled<typeof exemptBoardAttachingAction>;
+  requestUpload: Settled<typeof requestBoardUploadAction>;
+  confirmUpload: Settled<typeof confirmBoardUploadAction>;
+  removeDraft: Settled<typeof removeBoardDraftAction>;
   reportAbuse: (
     ...args: Parameters<typeof submitAbuseReportAction>
   ) => Promise<SubmitAbuseReportActionResult | BoardCallFailure>;
@@ -124,6 +132,9 @@ export const boardActionCalls = (notReached: string = NOT_REACHED): BoardActionC
     allowAttaching: (input) => settle(() => allowBoardAttachingAction(input)),
     disallowAttaching: (input) => settle(() => disallowBoardAttachingAction(input)),
     exemptAttaching: (input) => settle(() => exemptBoardAttachingAction(input)),
+    requestUpload: (input) => settle(() => requestBoardUploadAction(input)),
+    confirmUpload: (input) => settle(() => confirmBoardUploadAction(input)),
+    removeDraft: (input) => settle(() => removeBoardDraftAction(input)),
     reportAbuse: (input) => settle(() => submitAbuseReportAction(input)),
   };
 };

@@ -20,6 +20,11 @@ import {
   exemptBoardAttachingAction,
 } from './board-attaching-actions';
 import {
+  confirmBoardUploadAction,
+  removeBoardDraftAction,
+  requestBoardUploadAction,
+} from './board-attachment-actions';
+import {
   decideBoardMessageAction,
   grantBoardModeratorAction,
   kickBoardMemberAction,
@@ -59,6 +64,18 @@ vi.mock('@/lib/services/board-moderation-service', () => ({
 vi.mock('@/lib/services/board-attaching-service', () => ({
   BoardAttachingService: { allow: vi.fn(), disallow: vi.fn(), setExempt: vi.fn() },
 }));
+vi.mock('@/lib/services/board-attachment-service', () => ({
+  BoardAttachmentService: {
+    requestUpload: vi.fn(),
+    confirmUpload: vi.fn(async () => ({ attachmentId: 'c'.repeat(24) })),
+    runReencode: vi.fn(),
+    removeDraft: vi.fn(),
+  },
+}));
+vi.mock('@/lib/utils/submission-allowances', () => ({
+  allowAttachmentUpload: vi.fn(async () => true),
+}));
+vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('@/lib/services/board-member-service', () => ({
   BoardMemberService: { grantModerator: vi.fn(), removeModerator: vi.fn(), restore: vi.fn() },
 }));
@@ -115,6 +132,17 @@ describe.each([
   ['allowBoardAttachingAction', allowBoardAttachingAction, { username: 'fan' }],
   ['disallowBoardAttachingAction', disallowBoardAttachingAction, { username: 'fan' }],
   ['exemptBoardAttachingAction', exemptBoardAttachingAction, { username: 'fan', exempt: true }],
+  [
+    'requestBoardUploadAction',
+    requestBoardUploadAction,
+    { contentType: 'audio/mpeg', fileSize: 2048, acceptAgreement: false },
+  ],
+  [
+    'confirmBoardUploadAction',
+    confirmBoardUploadAction,
+    { uploadKey: `uploads/${ID}/11111111-2222-3333`, fileName: 'take.mp3' },
+  ],
+  ['removeBoardDraftAction', removeBoardDraftAction, { attachmentId: ID }],
 ] as const)('%s, which the next read is soon enough for', (_name, action, input) => {
   it('succeeds', async () => {
     const result = await action(input);
