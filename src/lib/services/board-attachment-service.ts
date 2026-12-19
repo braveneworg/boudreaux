@@ -5,17 +5,12 @@ import 'server-only';
 
 import { randomUUID } from 'node:crypto';
 
-import {
-  attachmentKindForType,
-  attachmentUploadLimitBytes,
-  attachmentUploadPrefix,
-  bareContentType,
-} from '@fakefour/job-contract';
+import { attachmentUploadPrefix, bareContentType } from '@fakefour/job-contract';
 
+import { boardAttachmentKindOrRefusal } from '@/lib/board/board-attachment-rules';
 import { attachmentFileKeys, attachmentStateOf } from '@/lib/community/attachment-state';
-import { BOARD_ATTACHMENT_TYPE_MESSAGE } from '@/lib/constants/board-attachments';
 import type { BoardAttachmentKind } from '@/lib/constants/board-attachments';
-import { attachmentLimitMessage, UPLOAD_AGREEMENT_VERSION } from '@/lib/constants/submissions';
+import { UPLOAD_AGREEMENT_VERSION } from '@/lib/constants/submissions';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import { attachmentsAvailable } from '@/lib/services/attachment-reencode';
@@ -61,22 +56,14 @@ const assertMayAttach = (viewer: BoardViewer): void => {
   }
 };
 
-/**
- * The kind an upload of this type and size is accepted as. Throws the rule it
- * breaks: a type that is neither video nor audio, or a size past its kind's
- * limit.
- */
+/** The kind an upload of this type and size is accepted as. Throws the rule it breaks. */
 const acceptedKindOf = (contentType: string, bytes: number): BoardAttachmentKind => {
-  const kind = attachmentKindForType(contentType);
-  if (kind === null || kind === 'IMAGE') {
-    throw refusal(BOARD_ATTACHMENT_TYPE_MESSAGE);
+  const accepted = boardAttachmentKindOrRefusal(contentType, bytes);
+  if ('refusal' in accepted) {
+    throw refusal(accepted.refusal);
   }
 
-  if (bytes > attachmentUploadLimitBytes(kind)) {
-    throw refusal(attachmentLimitMessage(kind));
-  }
-
-  return kind;
+  return accepted.kind;
 };
 
 /** A cleanup that must never fail the write it follows. */
