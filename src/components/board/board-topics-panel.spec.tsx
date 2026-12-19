@@ -38,6 +38,12 @@ const moderator = (heldMessages: number): BoardViewerState => {
   return { ...base, viewer: base.viewer && { ...base.viewer, isModerator: true } };
 };
 
+const admin = (): BoardViewerState => {
+  const base = state();
+
+  return { ...base, viewer: base.viewer && { ...base.viewer, isAdmin: true, isModerator: true } };
+};
+
 const renderPanel = (
   viewerState: BoardViewerState | undefined = state(),
   view: 'announcements' | 'held' | null = null
@@ -112,6 +118,23 @@ describe('BoardTopicsPanel', () => {
       'href',
       '/community/submissions'
     );
+  });
+
+  it('leads an admin to the moderators and removed members, and to the reported members', () => {
+    renderPanel(admin());
+
+    expect([
+      screen.getByRole('link', { name: 'Moderators and removed members' }).getAttribute('href'),
+      screen.getByRole('link', { name: 'Reported members' }).getAttribute('href'),
+    ]).toEqual(['/admin/community/moderators', '/admin/community/reported-members']);
+  });
+
+  it('leads a moderator who is not an admin to neither: those pages are an admin’s', () => {
+    renderPanel(moderator(0));
+
+    expect(
+      screen.queryByRole('link', { name: /removed members|Reported members/ })
+    ).not.toBeInTheDocument();
   });
 
   it('lists the trending topics first, and the order the reader picks after', async () => {
