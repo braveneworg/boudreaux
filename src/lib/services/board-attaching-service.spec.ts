@@ -11,6 +11,7 @@ import {
 } from '@/test-utils/board-record-fixtures';
 
 import { BoardAttachingService } from './board-attaching-service';
+import { discardBoardDraftOf } from './board-attachment-moderation';
 import { BoardForbiddenError } from './board-rules';
 
 vi.mock('server-only', () => ({}));
@@ -25,6 +26,9 @@ vi.mock('@/lib/repositories/board-member-repository', () => ({
 }));
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findRoleByUsername: vi.fn() },
+}));
+vi.mock('./board-attachment-moderation', () => ({
+  discardBoardDraftOf: vi.fn(async () => undefined),
 }));
 
 const USER_ID = 'a'.repeat(24);
@@ -157,6 +161,14 @@ describe('BoardAttachingService.disallow', () => {
     expect(vi.mocked(BoardMemberRepository.disallowAttaching).mock.calls).toEqual([[USER_ID]]);
   });
 
+  it('discards the draft the member can no longer post', async () => {
+    named(found(), allowed);
+
+    await BoardAttachingService.disallow(MODERATOR, 'fan');
+
+    expect(vi.mocked(discardBoardDraftOf).mock.calls).toEqual([[USER_ID]]);
+  });
+
   it('refuses a member who is not a moderator', async () => {
     await expect(BoardAttachingService.disallow(BOARD_MEMBER_VIEWER, 'fan')).rejects.toBeInstanceOf(
       BoardForbiddenError
@@ -173,7 +185,10 @@ describe('BoardAttachingService.disallow', () => {
         message: 'No moderator has let that user attach.',
       }
     );
-    expect(BoardMemberRepository.disallowAttaching).not.toHaveBeenCalled();
+    expect([
+      vi.mocked(BoardMemberRepository.disallowAttaching).mock.calls,
+      vi.mocked(discardBoardDraftOf).mock.calls,
+    ]).toEqual([[], []]);
   });
 });
 

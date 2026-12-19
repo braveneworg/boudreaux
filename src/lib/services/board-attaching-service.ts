@@ -8,6 +8,7 @@ import type { BoardAttachingRow, BoardViewer } from '@/lib/types/domain/board';
 import { DataError } from '@/lib/types/domain/errors';
 import { isAdminRole } from '@/lib/utils/roles';
 
+import { discardBoardDraftOf } from './board-attachment-moderation';
 import { assertModerator, BoardForbiddenError } from './board-rules';
 import { requireBoardUser } from './board-user-lookup';
 
@@ -79,7 +80,10 @@ export class BoardAttachingService {
     await BoardMemberRepository.allowAttaching(named.user.id, viewer.id, now);
   }
 
-  /** Take a member's leave to attach back, and any exemption with it. Moderators only. */
+  /**
+   * Take a member's leave to attach back, and any exemption with it, and
+   * discard the draft they can no longer post. Moderators only.
+   */
   static async disallow(viewer: BoardViewer, username: string): Promise<void> {
     assertModerator(viewer);
 
@@ -89,6 +93,7 @@ export class BoardAttachingService {
     }
 
     await BoardMemberRepository.disallowAttaching(user.id);
+    await discardBoardDraftOf(user.id);
   }
 
   /**
