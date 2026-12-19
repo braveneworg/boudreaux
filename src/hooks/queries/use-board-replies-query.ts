@@ -12,13 +12,14 @@ import { fetchAndParse } from '@/utils/fetch-and-parse';
 
 /**
  * React Query hook for the replies under one message, oldest first: what a
- * thread reads when it opens.
+ * message reads when its thread is asked for.
  *
  * Asks again every ten seconds while the thread is open and the tab is
- * visible, so a new reply shows without a refresh. Disabled while no thread
- * is open, so a closed thread costs nothing.
+ * visible, so a new reply shows without a refresh. Every message on screen
+ * holds this read, switched off until its thread is asked for, so a thread
+ * that is shut asks the server nothing.
  *
- * @param messageId - The message whose thread is open, or `null`.
+ * @param messageId - The message the thread is under, or `null`.
  * @param options - Caller overrides spread last into `useQuery`; `enabled`
  * can hold a read back but cannot turn it on without a message.
  * @returns The TanStack `useQuery` result; `data` is the replies.
