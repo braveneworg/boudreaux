@@ -21,7 +21,11 @@ vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
-  BoardAttachmentRepository: { findById: vi.fn(), findDraftOf: vi.fn(), remove: vi.fn() },
+  BoardAttachmentRepository: {
+    findById: vi.fn(),
+    findDraftOf: vi.fn(),
+    removeDraft: vi.fn(async () => true),
+  },
 }));
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findUploadAgreementVersion: vi.fn(async () => null) },
@@ -76,7 +80,7 @@ describe('BoardAttachmentService.removeDraft', () => {
 
     await BoardAttachmentService.removeDraft(MEMBER, ATTACHMENT_ID);
 
-    expect([repository.remove.mock.calls, store.deletePrivate.mock.calls]).toEqual([
+    expect([repository.removeDraft.mock.calls, store.deletePrivate.mock.calls]).toEqual([
       [[ATTACHMENT_ID]],
       [[[ready.copyKey, ready.cardKey, ready.posterKey, ready.uploadKey]]],
     ]);
@@ -90,7 +94,7 @@ describe('BoardAttachmentService.removeDraft', () => {
       ATTACHMENT_ID
     );
 
-    expect(repository.remove.mock.calls).toEqual([[ATTACHMENT_ID]]);
+    expect(repository.removeDraft.mock.calls).toEqual([[ATTACHMENT_ID]]);
   });
 
   it.each([
@@ -103,7 +107,17 @@ describe('BoardAttachmentService.removeDraft', () => {
     await expect(
       boardFailureOf(BoardAttachmentService.removeDraft(MEMBER, ATTACHMENT_ID))
     ).resolves.toEqual({ code: 'NOT_FOUND', message: 'Attachment not found.' });
-    expect(repository.remove).not.toHaveBeenCalled();
+    expect(repository.removeDraft).not.toHaveBeenCalled();
+  });
+
+  it('finds nothing to remove, and deletes no file, once a message claimed the draft', async () => {
+    repository.findById.mockResolvedValueOnce(ready);
+    repository.removeDraft.mockResolvedValueOnce(false);
+
+    await expect(
+      boardFailureOf(BoardAttachmentService.removeDraft(MEMBER, ATTACHMENT_ID))
+    ).resolves.toEqual({ code: 'NOT_FOUND', message: 'Attachment not found.' });
+    expect(store.deletePrivate).not.toHaveBeenCalled();
   });
 
   it('refuses while the draft is still processing', async () => {

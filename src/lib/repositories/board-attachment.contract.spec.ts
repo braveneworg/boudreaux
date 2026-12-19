@@ -66,7 +66,20 @@ const wins = (outcomes: boolean[]): number => outcomes.filter(Boolean).length;
 
 beforeAll(async () => {
   // Serial creates: concurrent first writes race the read-back on a fresh collection.
-  for (const name of ['ann', 'bob', 'cat', 'dee', 'eve', 'fay', 'gus', 'hal', 'ivy', 'jon']) {
+  for (const name of [
+    'ann',
+    'bob',
+    'cat',
+    'dee',
+    'eve',
+    'fay',
+    'gus',
+    'hal',
+    'ivy',
+    'jon',
+    'kim',
+    'lou',
+  ]) {
     const { id } = await prisma.user.create({
       data: { email: `${prefix}${name}@example.com`, username: `${prefix}${name}` },
       select: { id: true },
@@ -180,6 +193,23 @@ describe('board attachments (Docker Mongo contract)', () => {
 
     expect(outcomes.map(({ status }) => status).toSorted()).toEqual(['fulfilled', 'rejected']);
     await expect(messagesOf('jon')).resolves.toBe(1);
+  });
+
+  it('removes a draft, and says it did', async () => {
+    const draft = await draftFor('kim');
+
+    await expect(BoardAttachmentRepository.removeDraft(draft)).resolves.toBe(true);
+    await expect(BoardAttachmentRepository.findById(draft)).resolves.toBeNull();
+  });
+
+  it('removes nothing once a message carries the attachment, and says so', async () => {
+    const posted = await draftFor('lou');
+    await post('lou', posted, 'HELD');
+
+    await expect(BoardAttachmentRepository.removeDraft(posted)).resolves.toBe(false);
+    await expect(BoardAttachmentRepository.findById(posted)).resolves.toMatchObject({
+      id: posted,
+    });
   });
 
   it('lets one of two runners begin a pending re-encode', async () => {

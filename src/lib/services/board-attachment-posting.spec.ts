@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type * as BoardWhere from '@/lib/repositories/_internal/board-where';
+import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
@@ -17,11 +19,16 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
-vi.mock('@/lib/repositories/board-message-repository', () => ({
-  BoardMessageRepository: { create: vi.fn() },
-}));
+// The repository is stubbed; the rule for who may see a message is the real one.
+vi.mock('@/lib/repositories/board-message-repository', async () => {
+  const { canSeeBoardMessage } = await vi.importActual<typeof BoardWhere>(
+    '@/lib/repositories/_internal/board-where'
+  );
+
+  return { canSeeBoardMessage, BoardMessageRepository: { create: vi.fn(), findById: vi.fn() } };
+});
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
-  BoardAttachmentRepository: {},
+  BoardAttachmentRepository: { findById: vi.fn() },
 }));
 vi.mock('@/lib/services/submission-attachment-store', () => ({
   attachmentStore: {
@@ -51,7 +58,15 @@ const held: CreateBoardMessageData = { ...data, status: 'HELD' };
 const stored = boardMessageRecord('m9');
 
 const create = vi.mocked(BoardMessageRepository.create);
+const findMessage = vi.mocked(BoardMessageRepository.findById);
+const findAttachment = vi.mocked(BoardAttachmentRepository.findById);
 const store = vi.mocked(attachmentStore);
+
+beforeEach(() => {
+  // As stored after a post that failed: still the member's draft.
+  findAttachment.mockReset().mockResolvedValue(draft);
+  findMessage.mockReset();
+});
 
 describe('isHeldBoardPost', () => {
   const member: BoardViewer = { ...BOARD_MEMBER_VIEWER, attaches: 'held' };
@@ -110,6 +125,15 @@ describe('storeBoardMessage', () => {
 
     await expect(storeBoardMessage(data, draft)).rejects.toThrow('database down');
     expect(store.unpublish.mock.calls).toEqual([[KEYS]]);
+  });
+
+  it('leaves the files of a draft another request posted first', async () => {
+    create.mockRejectedValueOnce(new Error('That attachment is no longer waiting.'));
+    findAttachment.mockResolvedValueOnce({ ...draft, messageId: 'm9' });
+    findMessage.mockResolvedValueOnce(stored);
+
+    await expect(storeBoardMessage(data, draft)).rejects.toThrow('no longer waiting');
+    expect(store.unpublish).not.toHaveBeenCalled();
   });
 
   it('fails with why the message was not stored, even if the files could not be taken back', async () => {

@@ -19,6 +19,7 @@ vi.mock('@/lib/prisma', () => {
     update: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
   };
   const boardMember = { upsert: vi.fn() };
   const models = { boardAttachment, boardMember };
@@ -143,6 +144,23 @@ describe('BoardAttachmentRepository', () => {
       await BoardAttachmentRepository.remove(ID);
 
       expect(attachment.delete.mock.calls).toEqual([[{ where: { id: ID } }]]);
+    });
+  });
+
+  describe('removeDraft', () => {
+    it('deletes the attachment only while no message carries it', async () => {
+      attachment.deleteMany.mockResolvedValueOnce({ count: 1 });
+
+      await expect(BoardAttachmentRepository.removeDraft(ID)).resolves.toBe(true);
+      expect(attachment.deleteMany.mock.calls).toEqual([
+        [{ where: { id: ID, AND: [isUnset('messageId')] } }],
+      ]);
+    });
+
+    it('says it removed nothing when a message carries the attachment', async () => {
+      attachment.deleteMany.mockResolvedValueOnce({ count: 0 });
+
+      await expect(BoardAttachmentRepository.removeDraft(ID)).resolves.toBe(false);
     });
   });
 });

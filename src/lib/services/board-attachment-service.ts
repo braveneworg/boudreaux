@@ -17,24 +17,30 @@ import { attachmentsAvailable } from '@/lib/services/attachment-reencode';
 import { jobRunner } from '@/lib/services/job-runner/job-runner';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
-import type { BoardDraftState, BoardUploadTarget } from '@/lib/types/domain/board-attachment';
-import { loggers } from '@/lib/utils/logger';
+import type {
+  BoardDraftCreate,
+  BoardDraftState,
+  BoardUploadTarget,
+} from '@/lib/types/domain/board-attachment';
 import { plainFileName } from '@/lib/utils/plain-file-name';
 import type {
   ConfirmBoardUploadInput,
   RequestBoardUploadInput,
 } from '@/lib/validation/board-attachment-schema';
 
+import { boardAttachmentCleanup } from './board-attachment-cleanup';
 import { MAY_NOT_ATTACH_MESSAGE } from './board-attachment-posting';
+import {
+  deleteUploadUnlessDrafted,
+  DRAFT_TAKEN_MESSAGE,
+  draftAlreadyMadeFrom,
+} from './board-attachment-uploads';
 import { boardDraftViewOf } from './board-attachment-views';
 import { boardReencodeJob } from './board-reencode-job';
 import { assertCanTakePart, BoardRuleError } from './board-rules';
 
-const logger = loggers.board;
-
 const NOT_SET_UP_MESSAGE = 'Attaching is not set up yet.';
 const AGREEMENT_MESSAGE = 'Accept the upload agreement to attach a file.';
-const DRAFT_TAKEN_MESSAGE = 'You already have an attachment waiting. Post it or remove it first.';
 const WRONG_KEY_MESSAGE = 'That upload is not yours.';
 const NOT_UPLOADED_MESSAGE = 'That upload did not arrive. Try the file again.';
 const NOT_FOUND_MESSAGE = 'Attachment not found.';
@@ -64,17 +70,6 @@ const acceptedKindOf = (contentType: string, bytes: number): BoardAttachmentKind
   }
 
   return accepted.kind;
-};
-
-/** A cleanup that must never fail the write it follows. */
-const bestEffort = async (work: () => Promise<void>, what: string): Promise<void> => {
-  try {
-    await work();
-  } catch (error) {
-    logger.error(`[BoardAttachmentService] ${what} failed`, {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
 };
 
 /**
@@ -127,7 +122,8 @@ export class BoardAttachmentService {
   /**
    * Turn a finished upload into the member's draft and start its re-encode.
    * What the store holds decides the kind and the size, not what the browser
-   * declared. An upload that is refused is deleted.
+   * declared. An upload that is refused is deleted. Confirming one upload
+   * twice answers the same draft, and starts its re-encode once.
    *
    * @throws BoardRuleError naming the broken rule.
    */
@@ -147,8 +143,9 @@ export class BoardAttachmentService {
       throw refusal(NOT_UPLOADED_MESSAGE);
     }
 
+    let created: BoardDraftCreate;
     try {
-      const created = await BoardAttachmentRepository.createDraft(
+      created = await BoardAttachmentRepository.createDraft(
         {
           authorId: viewer.id,
           kind: acceptedKindOf(upload.contentType, upload.bytes),
@@ -159,23 +156,21 @@ export class BoardAttachmentService {
         },
         now
       );
-      if (created.status === 'taken') {
-        throw refusal(DRAFT_TAKEN_MESSAGE);
-      }
-
-      const { id: attachmentId } = created.attachment;
-      await jobRunner.trigger(boardReencodeJob, attachmentId);
-
-      return { attachmentId };
     } catch (error) {
-      // No attachment points at it, so nothing would ever delete it sooner
-      // than the bucket's one-day expiry.
-      await bestEffort(
-        () => attachmentStore.deletePrivate([uploadKey]),
-        'deleting a refused upload'
-      );
+      await deleteUploadUnlessDrafted(viewer.id, uploadKey);
       throw error;
     }
+
+    if (created.status === 'taken') {
+      return { attachmentId: await draftAlreadyMadeFrom(viewer.id, uploadKey) };
+    }
+
+    // From here the upload is the draft's: a draft whose re-encode could not
+    // be started reads as failed, and removing it deletes the upload.
+    const { id: attachmentId } = created.attachment;
+    await jobRunner.trigger(boardReencodeJob, attachmentId);
+
+    return { attachmentId };
   }
 
   /** Run an attachment's re-encode through the job runner. Never throws: it runs in `after()`. */
@@ -185,7 +180,9 @@ export class BoardAttachmentService {
 
   /**
    * Remove the member's draft and its files. Refused while its re-encode is
-   * in flight. A member who may no longer attach can still clear theirs.
+   * in flight. A member who may no longer attach can still clear theirs. A
+   * draft a message claimed while this ran is that message's attachment now:
+   * it is not found, and its files stay.
    *
    * @throws BoardRuleError naming the broken rule.
    */
@@ -199,8 +196,11 @@ export class BoardAttachmentService {
       throw refusal(STILL_PROCESSING_MESSAGE);
     }
 
-    await BoardAttachmentRepository.remove(attachmentId);
-    await bestEffort(
+    if (!(await BoardAttachmentRepository.removeDraft(attachmentId))) {
+      throw new BoardRuleError('NOT_FOUND', NOT_FOUND_MESSAGE);
+    }
+
+    await boardAttachmentCleanup(
       () =>
         attachmentStore.deletePrivate([...attachmentFileKeys(attachment), attachment.uploadKey]),
       'deleting a removed draft’s files'

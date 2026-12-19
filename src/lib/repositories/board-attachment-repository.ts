@@ -110,6 +110,18 @@ export class BoardAttachmentRepository {
   }
 
   /**
+   * Delete an attachment only while it is still a draft, and say whether it
+   * was deleted: one a message claimed in the meantime stays with it.
+   */
+  static async removeDraft(id: string): Promise<boolean> {
+    const { count } = await prisma.boardAttachment.deleteMany({
+      where: { id, AND: [isUnset('messageId')] },
+    });
+
+    return count === 1;
+  }
+
+  /**
    * Mark the re-encode `pending`, recording its start in the same write: the
    * stale window reads an in-flight job with no start as abandoned.
    */

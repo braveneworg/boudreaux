@@ -143,6 +143,9 @@ describe('BoardAttachmentService.confirmUpload', () => {
       () => {
         uploaded();
         repository.createDraft.mockResolvedValueOnce({ status: 'taken' });
+        repository.findDraftOf.mockResolvedValueOnce(
+          boardAttachmentRecord({ uploadKey: `uploads/${USER_ID}/another-upload` })
+        );
       },
     ],
   ])('refuses %s and deletes the upload', async (_what, arrange) => {
@@ -156,6 +159,70 @@ describe('BoardAttachmentService.confirmUpload', () => {
       'INVALID_INPUT',
       [[[UPLOAD_KEY]]],
     ]);
+  });
+
+  it('answers the draft that a second confirm of the same upload already made', async () => {
+    uploaded();
+    repository.createDraft.mockResolvedValueOnce({ status: 'taken' });
+    repository.findDraftOf.mockResolvedValueOnce(
+      boardAttachmentRecord({ id: ATTACHMENT_ID, uploadKey: UPLOAD_KEY })
+    );
+
+    await expect(BoardAttachmentService.confirmUpload(MEMBER, confirmed, NOW)).resolves.toEqual({
+      attachmentId: ATTACHMENT_ID,
+    });
+  });
+
+  it('keeps the upload its draft was made from, and starts no second re-encode, when confirmed twice', async () => {
+    uploaded();
+    repository.createDraft.mockResolvedValueOnce({ status: 'taken' });
+    repository.findDraftOf.mockResolvedValueOnce(
+      boardAttachmentRecord({ id: ATTACHMENT_ID, uploadKey: UPLOAD_KEY })
+    );
+
+    await BoardAttachmentService.confirmUpload(MEMBER, confirmed, NOW);
+
+    expect([store.deletePrivate.mock.calls, vi.mocked(jobRunner.trigger).mock.calls]).toEqual([
+      [],
+      [],
+    ]);
+  });
+
+  it('keeps the upload of a draft whose re-encode could not be started', async () => {
+    uploaded();
+    repository.createDraft.mockResolvedValueOnce({
+      status: 'created',
+      attachment: boardAttachmentRecord({ id: ATTACHMENT_ID, uploadKey: UPLOAD_KEY }),
+    });
+    vi.mocked(jobRunner.trigger).mockRejectedValueOnce(new Error('database down'));
+
+    await expect(BoardAttachmentService.confirmUpload(MEMBER, confirmed, NOW)).rejects.toThrow(
+      'database down'
+    );
+    expect(store.deletePrivate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the upload the member’s draft was made from when a confirm of it fails', async () => {
+    uploaded();
+    repository.createDraft.mockRejectedValueOnce(new Error('database down'));
+    repository.findDraftOf.mockResolvedValueOnce(
+      boardAttachmentRecord({ id: ATTACHMENT_ID, uploadKey: UPLOAD_KEY })
+    );
+
+    await expect(BoardAttachmentService.confirmUpload(MEMBER, confirmed, NOW)).rejects.toThrow(
+      'database down'
+    );
+    expect(store.deletePrivate).not.toHaveBeenCalled();
+  });
+
+  it('deletes the upload when a confirm fails and no draft was made from it', async () => {
+    uploaded();
+    repository.createDraft.mockRejectedValueOnce(new Error('database down'));
+
+    await expect(BoardAttachmentService.confirmUpload(MEMBER, confirmed, NOW)).rejects.toThrow(
+      'database down'
+    );
+    expect(store.deletePrivate.mock.calls).toEqual([[[UPLOAD_KEY]]]);
   });
 
   it('still refuses when the refused upload could not be deleted', async () => {

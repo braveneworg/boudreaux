@@ -3,8 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type * as BoardWhere from '@/lib/repositories/_internal/board-where';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
+import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
-import { boardAttachmentRecord } from '@/test-utils/board-record-fixtures';
+import { boardAttachmentRecord, boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
 import {
   discardBoardDraftOf,
@@ -21,8 +22,11 @@ vi.mock('@/lib/repositories/board-attachment-repository', () => ({
     findByMessageIds: vi.fn(async () => []),
     findApprovedByAuthor: vi.fn(async () => []),
     findDraftOf: vi.fn(async () => null),
-    remove: vi.fn(),
+    removeDraft: vi.fn(async () => true),
   },
+}));
+vi.mock('@/lib/repositories/board-member-repository', () => ({
+  BoardMemberRepository: { findByUserId: vi.fn() },
 }));
 // The repository is stubbed; the rule for who may see a message is the real one.
 vi.mock('@/lib/repositories/board-message-repository', async () => {
@@ -53,25 +57,65 @@ const posted = (id: string) =>
 const one = posted('one');
 const two = posted('two');
 
+const draft = { ...one, messageId: null };
+
 const repository = vi.mocked(BoardAttachmentRepository);
+const findMember = vi.mocked(BoardMemberRepository.findByUserId);
 const store = vi.mocked(attachmentStore);
 
+beforeEach(() => {
+  // After a restore that failed: the member is still removed from the board.
+  findMember.mockReset().mockResolvedValue(boardMemberRecord({ removedAt: new Date(0) }));
+});
+
 describe('discardBoardDraftOf', () => {
-  it('discards the draft a member holds', async () => {
-    repository.findDraftOf.mockResolvedValueOnce({ ...one, messageId: null });
+  it('removes the draft a member holds', async () => {
+    repository.findDraftOf.mockResolvedValueOnce(draft);
 
     await discardBoardDraftOf(USER_ID);
 
-    expect([repository.findDraftOf.mock.calls, repository.remove.mock.calls]).toEqual([
+    expect([repository.findDraftOf.mock.calls, repository.removeDraft.mock.calls]).toEqual([
       [[USER_ID]],
       [['one']],
     ]);
   });
 
+  it('deletes the copies of the draft it removed, and the file it was uploaded as', async () => {
+    repository.findDraftOf.mockResolvedValueOnce(draft);
+
+    await discardBoardDraftOf(USER_ID);
+
+    expect(store.deletePrivate.mock.calls).toEqual([
+      [[...keysOf('one'), `uploads/${USER_ID}/one-upload`]],
+    ]);
+  });
+
+  it('deletes no file of a draft that a message claimed first', async () => {
+    repository.findDraftOf.mockResolvedValueOnce(draft);
+    repository.removeDraft.mockResolvedValueOnce(false);
+
+    await discardBoardDraftOf(USER_ID);
+
+    expect(store.deletePrivate).not.toHaveBeenCalled();
+  });
+
+  it('leaves a draft that is still being processed, whose files are still being written', async () => {
+    repository.findDraftOf.mockResolvedValueOnce({
+      ...draft,
+      copyKey: null,
+      reencodeStatus: 'processing',
+      reencodeStartedAt: new Date(),
+    });
+
+    await discardBoardDraftOf(USER_ID);
+
+    expect(repository.removeDraft).not.toHaveBeenCalled();
+  });
+
   it('does nothing for a member who holds none', async () => {
     await discardBoardDraftOf(USER_ID);
 
-    expect(repository.remove).not.toHaveBeenCalled();
+    expect(repository.removeDraft).not.toHaveBeenCalled();
   });
 
   it('never fails what it follows when the draft could not be read', async () => {
@@ -91,11 +135,11 @@ describe('withdrawBoardAttachmentsOf', () => {
   });
 
   it('discards the draft the member holds', async () => {
-    repository.findDraftOf.mockResolvedValueOnce({ ...one, messageId: null });
+    repository.findDraftOf.mockResolvedValueOnce(draft);
 
     await withdrawBoardAttachmentsOf(USER_ID);
 
-    expect(repository.remove.mock.calls).toEqual([['one']]);
+    expect(repository.removeDraft.mock.calls).toEqual([['one']]);
   });
 
   it('never fails the removal it follows', async () => {
@@ -127,14 +171,39 @@ describe('withBoardAttachmentsRepublished', () => {
     expect(restore).not.toHaveBeenCalled();
   });
 
+  const failing = async (): Promise<void> => {
+    throw new Error('database down');
+  };
+
   it('takes the files off again when the work failed, and fails with why', async () => {
     repository.findApprovedByAuthor.mockResolvedValueOnce([one]);
 
-    await expect(
-      withBoardAttachmentsRepublished(USER_ID, async () => {
-        throw new Error('database down');
-      })
-    ).rejects.toThrow('database down');
+    await expect(withBoardAttachmentsRepublished(USER_ID, failing)).rejects.toThrow(
+      'database down'
+    );
+    expect(store.unpublish.mock.calls).toEqual([[keysOf('one')]]);
+  });
+
+  it('leaves the files of a member who is back all the same, when only what followed failed', async () => {
+    repository.findApprovedByAuthor.mockResolvedValueOnce([one]);
+    findMember.mockResolvedValueOnce(boardMemberRecord({ removedAt: null }));
+
+    await expect(withBoardAttachmentsRepublished(USER_ID, failing)).rejects.toThrow(
+      'database down'
+    );
+    expect(store.unpublish).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['has no member row', async () => null],
+    ['cannot be read', async () => Promise.reject(new Error('down'))],
+  ])('takes the files off when the member %s after the work failed', async (_what, read) => {
+    repository.findApprovedByAuthor.mockResolvedValueOnce([one]);
+    findMember.mockImplementationOnce(read);
+
+    await expect(withBoardAttachmentsRepublished(USER_ID, failing)).rejects.toThrow(
+      'database down'
+    );
     expect(store.unpublish.mock.calls).toEqual([[keysOf('one')]]);
   });
 });

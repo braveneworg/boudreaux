@@ -3,16 +3,19 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { attachmentFileKeys } from '@/lib/community/attachment-state';
+import { attachmentFileKeys, attachmentStateOf } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
-import {
-  BoardMessageRepository,
-  canSeeBoardMessage,
-} from '@/lib/repositories/board-message-repository';
+import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
+import { canSeeBoardMessage } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
 import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
-import { loggers } from '@/lib/utils/logger';
+
+import {
+  answeredYes,
+  boardAttachmentCleanup,
+  takeBackUnlessPublic,
+} from './board-attachment-cleanup';
 
 /**
  * What moderation does to attachments (ADR-0034). The files of a message
@@ -23,19 +26,6 @@ import { loggers } from '@/lib/utils/logger';
  * Everything here that follows a write is best effort: it logs and never
  * throws, so a storage failure cannot undo a decision already made.
  */
-
-const logger = loggers.board;
-
-/** Work that must never fail the write it follows. */
-const bestEffort = async (work: () => Promise<void>, what: string): Promise<void> => {
-  try {
-    await work();
-  } catch (error) {
-    logger.error(`[board attachments] ${what} failed`, {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
 
 const keysOf = (attachments: BoardAttachmentRecord[]): string[] =>
   attachments.flatMap((attachment) => attachmentFileKeys(attachment));
@@ -50,25 +40,10 @@ export const boardAttachmentOf = async (
 };
 
 /**
- * Take an attachment's files back off the CDN after an approval that did
- * not make its message public, unless the message is public all the same:
- * another moderator may have approved it first.
- */
-const takeBackUnlessPublic = (attachment: BoardAttachmentRecord): Promise<void> =>
-  bestEffort(async () => {
-    const message =
-      attachment.messageId === null
-        ? null
-        : await BoardMessageRepository.findById(attachment.messageId);
-    if (message === null || !canSeeBoardMessage(message, null)) {
-      await attachmentStore.unpublish(attachmentFileKeys(attachment));
-    }
-  }, 'taking back an unapproved attachment’s files');
-
-/**
  * Run an approval with the message's attachment on the CDN first, so nothing
  * is approved without its files: a failed publish fails the approval before
- * it is written. The files come off again unless the message became public.
+ * it is written. The files come off again unless the message became public,
+ * by this approval or by another moderator's that came first.
  *
  * @param approve - The write that approves the message; it answers the
  *   message as written, or `null` when it was not held any more.
@@ -81,7 +56,8 @@ export const withBoardAttachmentPublished = async <T extends BoardMessageWithAut
     return approve();
   }
 
-  await attachmentStore.publish(attachmentFileKeys(attachment));
+  const keys = attachmentFileKeys(attachment);
+  await attachmentStore.publish(keys);
 
   let message: T | null = null;
   try {
@@ -90,7 +66,7 @@ export const withBoardAttachmentPublished = async <T extends BoardMessageWithAut
     return message;
   } finally {
     if (message === null || !canSeeBoardMessage(message, null)) {
-      await takeBackUnlessPublic(attachment);
+      await takeBackUnlessPublic(attachment.id, keys);
     }
   }
 };
@@ -100,17 +76,27 @@ export const withBoardAttachmentPublished = async <T extends BoardMessageWithAut
  * attachment is gone, so one that could not be deleted still plays.
  */
 export const discardBoardAttachment = (attachment: BoardAttachmentRecord): Promise<void> =>
-  bestEffort(async () => {
+  boardAttachmentCleanup(async () => {
     await BoardAttachmentRepository.remove(attachment.id);
     await attachmentStore.deletePrivate([...attachmentFileKeys(attachment), attachment.uploadKey]);
   }, 'discarding an attachment');
 
-/** Discard the draft a member holds, if any: they can no longer post it. */
+/**
+ * Discard the draft a member holds, if any: they can no longer post it. A
+ * draft whose re-encode is in flight is left, since its files are still
+ * being written and would outlive it; it cannot be posted either, and its
+ * author can remove it once it has settled. A draft a message claimed in
+ * the meantime is that message's attachment now, and keeps its files.
+ */
 export const discardBoardDraftOf = (userId: string): Promise<void> =>
-  bestEffort(async () => {
+  boardAttachmentCleanup(async () => {
     const draft = await BoardAttachmentRepository.findDraftOf(userId);
-    if (draft !== null) {
-      await discardBoardAttachment(draft);
+    if (draft === null || attachmentStateOf(draft).state === 'processing') {
+      return;
+    }
+
+    if (await BoardAttachmentRepository.removeDraft(draft.id)) {
+      await attachmentStore.deletePrivate([...attachmentFileKeys(draft), draft.uploadKey]);
     }
   }, 'discarding a member’s draft');
 
@@ -120,17 +106,26 @@ export const discardBoardDraftOf = (userId: string): Promise<void> =>
  * is discarded.
  */
 export const withdrawBoardAttachmentsOf = async (userId: string): Promise<void> => {
-  await bestEffort(async () => {
+  await boardAttachmentCleanup(async () => {
     const attachments = await BoardAttachmentRepository.findApprovedByAuthor(userId);
     await attachmentStore.unpublish(keysOf(attachments));
   }, 'taking a removed member’s files off the CDN');
   await discardBoardDraftOf(userId);
 };
 
+/** Whether the member is, as stored now, on the board and not removed from it. */
+const isOnTheBoard = async (userId: string): Promise<boolean> => {
+  const member = await BoardMemberRepository.findByUserId(userId);
+
+  return member !== null && member.removedAt === null;
+};
+
 /**
  * Let a member back with their attachments: the files of their approved
  * messages go back on the CDN first, so no message shows again without its
- * attachment, and come off again if letting them back failed.
+ * attachment. They come off again if letting them back failed, unless the
+ * member is back all the same: the write that shows their messages can hold
+ * while what follows it fails.
  *
  * @param restore - The write that shows the member's messages again.
  */
@@ -144,10 +139,15 @@ export const withBoardAttachmentsRepublished = async (
   try {
     await restore();
   } catch (error) {
-    await bestEffort(
-      () => attachmentStore.unpublish(keys),
-      'taking back a member’s files after a failed restore'
-    );
+    await boardAttachmentCleanup(async () => {
+      const isBack = await answeredYes(
+        () => isOnTheBoard(userId),
+        'reading whether a member is back on the board'
+      );
+      if (!isBack) {
+        await attachmentStore.unpublish(keys);
+      }
+    }, 'taking back a member’s files after a failed restore');
     throw error;
   }
 };

@@ -13,8 +13,8 @@ import type {
   BoardMessageWithAuthorRecord,
   CreateBoardMessageData,
 } from '@/lib/types/domain/board-records';
-import { loggers } from '@/lib/utils/logger';
 
+import { takeBackUnlessPublic } from './board-attachment-cleanup';
 import { BoardRuleError } from './board-rules';
 
 /**
@@ -22,8 +22,6 @@ import { BoardRuleError } from './board-rules';
  * draft may be posted, and the order its files and its message are written
  * in.
  */
-
-const logger = loggers.board;
 
 export const MAY_NOT_ATTACH_MESSAGE = 'A moderator has to let you attach video and audio first.';
 const NOT_ON_REPLY_MESSAGE = 'A reply can’t carry an attachment. Start a new message in the topic.';
@@ -78,8 +76,10 @@ export const isHeldBoardPost = (
 /**
  * Store a message, and make a draft its attachment when it has one. A
  * message that is public at once has its files published first, so no
- * reader is ever sent an attachment that is not on the CDN yet; they are
- * taken back if the message could not be stored.
+ * reader is ever sent an attachment that is not on the CDN yet. They are
+ * taken back if the message could not be stored, unless the draft is on a
+ * public message all the same: of two requests that post one draft, the one
+ * that lost must not take away what the other published.
  */
 export const storeBoardMessage = async (
   data: CreateBoardMessageData,
@@ -99,11 +99,7 @@ export const storeBoardMessage = async (
     return await BoardMessageRepository.create(data, draft.id);
   } catch (error) {
     if (isPublic) {
-      await attachmentStore.unpublish(keys).catch((cleanupError: unknown) => {
-        logger.error('[board] taking back an unposted attachment’s files failed', {
-          error: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
-        });
-      });
+      await takeBackUnlessPublic(draft.id, keys);
     }
 
     throw error;

@@ -21,7 +21,7 @@ vi.mock('@/lib/repositories/board-attachment-repository', () => ({
   BoardAttachmentRepository: {
     findByMessageIds: vi.fn(async () => []),
     findApprovedByAuthor: vi.fn(async () => []),
-    findDraftOf: vi.fn(async () => null),
+    findById: vi.fn(),
     remove: vi.fn(),
   },
 }));
@@ -55,6 +55,11 @@ const one = posted('one');
 
 const repository = vi.mocked(BoardAttachmentRepository);
 const store = vi.mocked(attachmentStore);
+
+beforeEach(() => {
+  // What a take-back reads afresh: the attachment, on its message.
+  repository.findById.mockReset().mockResolvedValue(one);
+});
 
 describe('boardAttachmentOf', () => {
   it('finds the attachment a message was posted with', async () => {
