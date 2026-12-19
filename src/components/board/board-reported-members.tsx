@@ -14,19 +14,18 @@ import { useInfiniteReportedUsersQuery } from '@/hooks/queries/use-infinite-repo
 import { useDebounce } from '@/hooks/use-debounce';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
-import {
-  kickBoardMemberAction,
-  restoreBoardMemberAction,
-} from '@/lib/actions/board-moderation-actions';
 import { queryKeys } from '@/lib/query-keys';
 import {
   REPORTED_USERS_SEARCH_MAX,
   type ReportedUserDto,
 } from '@/lib/validation/abuse-report-schema';
 
+import { boardActionCalls, toastBoardFailure } from './board-action-calls';
 import { BoardTime } from './board-time';
 
 const NOT_SENT = 'That did not go through. Check your connection and try again.';
+
+const calls = boardActionCalls(NOT_SENT);
 
 interface ReportedMemberRowProps {
   member: ReportedUserDto;
@@ -118,11 +117,9 @@ export const BoardReportedMembers = () => {
     const name = username ?? 'This member';
     setIsWorking(true);
     try {
-      const result = removedFromBoard
-        ? await restoreBoardMemberAction({ userId })
-        : await kickBoardMemberAction({ userId });
+      const result = await (removedFromBoard ? calls.restore({ userId }) : calls.kick({ userId }));
       if (!result.success) {
-        toast.error(result.error);
+        toastBoardFailure(result);
         return;
       }
 
@@ -130,8 +127,6 @@ export const BoardReportedMembers = () => {
         removedFromBoard ? `${name} is back on the board.` : `${name} is removed from the board.`
       );
       await queryClient.invalidateQueries({ queryKey: queryKeys.abuseReports.all });
-    } catch {
-      toast.error(NOT_SENT);
     } finally {
       setIsWorking(false);
     }

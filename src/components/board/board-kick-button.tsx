@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import type { BoardAuthor } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
+import { toastBoardFailure } from './board-action-calls';
 import { useBoardActions } from './use-board-actions';
 
 interface BoardKickButtonProps {
@@ -43,7 +44,7 @@ export const BoardKickButton = ({ author, className }: BoardKickButtonProps) => 
     if (result.success) {
       toast.success(`${name} was removed from the board.`);
     } else {
-      toast.error(result.error);
+      toastBoardFailure(result);
     }
   };
 

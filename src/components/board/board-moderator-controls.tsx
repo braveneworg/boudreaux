@@ -22,19 +22,17 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useHydrated } from '@/hooks/use-hydrated';
-import {
-  grantBoardModeratorAction,
-  removeBoardModeratorAction,
-  restoreBoardMemberAction,
-} from '@/lib/actions/board-moderation-actions';
-import type { BoardActionResult, BoardMemberRow } from '@/lib/types/domain/board';
+import type { BoardMemberRow } from '@/lib/types/domain/board';
 import { boardUsernameFormSchema } from '@/lib/validation/board-form-schema';
 import type {
   BoardUsernameFormInput,
   BoardUsernameFormValues,
 } from '@/lib/validation/board-form-schema';
 
+import { boardActionCalls, toastBoardFailure } from './board-action-calls';
 import { BoardModeratorList, BoardRemovedList } from './board-moderator-lists';
+
+import type { BoardCallFailure, BoardCallResult } from './board-action-calls';
 
 export interface BoardModeratorControlsProps {
   /** Every moderator and every member removed from the board. */
@@ -42,6 +40,8 @@ export interface BoardModeratorControlsProps {
 }
 
 const NOT_SENT = 'That did not go through. Check your connection and try again.';
+
+const calls = boardActionCalls(NOT_SENT);
 
 /**
  * Where an admin says who moderates the message board, and lets a member
@@ -62,28 +62,26 @@ export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps)
 
   /**
    * Run a change. A refusal, or a request that never arrived, goes to
-   * `refused`; a success is said and the list read again. The buttons are
-   * freed whichever way it ends.
+   * `refused`, saying what is wrong with the username when the action said
+   * so. A success is said and the list read again. The buttons are freed
+   * whichever way it ends.
    */
   const run = async <T,>(
-    change: () => Promise<BoardActionResult<T>>,
+    change: () => Promise<BoardCallResult<T>>,
     done: string,
-    refused: (reason: string) => void
+    refused: (failure: BoardCallFailure) => void
   ): Promise<boolean> => {
     setIsWorking(true);
     try {
       const result = await change();
       if (!result.success) {
-        refused(result.fieldErrors?.username?.at(0) ?? result.error);
+        refused({ ...result, error: result.fieldErrors?.username?.at(0) ?? result.error });
         return false;
       }
 
       toast.success(done);
       router.refresh();
       return true;
-    } catch {
-      refused(NOT_SENT);
-      return false;
     } finally {
       setIsWorking(false);
     }
@@ -91,9 +89,9 @@ export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps)
 
   const grant = async ({ username }: BoardUsernameFormValues): Promise<void> => {
     const granted = await run(
-      () => grantBoardModeratorAction({ username }),
+      () => calls.grantModerator({ username }),
       `${username} is now a moderator.`,
-      (message) => form.setError('username', { type: 'server', message })
+      ({ error }) => form.setError('username', { type: 'server', message: error })
     );
     if (granted) {
       form.reset();
@@ -140,9 +138,9 @@ export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps)
           isWorking={isWorking}
           onRemove={(username) =>
             void run(
-              () => removeBoardModeratorAction({ username }),
+              () => calls.removeModerator({ username }),
               `${username} is no longer a moderator.`,
-              toast.error
+              toastBoardFailure
             )
           }
         />
@@ -155,9 +153,9 @@ export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps)
           isWorking={isWorking}
           onRestore={({ userId, username }) =>
             void run(
-              () => restoreBoardMemberAction({ userId }),
+              () => calls.restore({ userId }),
               `${username ?? 'This member'} is back on the board.`,
-              toast.error
+              toastBoardFailure
             )
           }
         />

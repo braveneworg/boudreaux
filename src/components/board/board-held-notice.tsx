@@ -6,11 +6,11 @@
 import { useState } from 'react';
 
 import { Clock } from 'lucide-react';
-import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 
+import { toastBoardFailure } from './board-action-calls';
 import { BoardBody } from './board-body';
 import { useBoardActions } from './use-board-actions';
 
@@ -41,7 +41,7 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
     const result = await decide({ messageId: id, status: decision });
     setDeciding(false);
     if (!result.success) {
-      toast.error(result.error);
+      toastBoardFailure(result);
     }
   };
 
