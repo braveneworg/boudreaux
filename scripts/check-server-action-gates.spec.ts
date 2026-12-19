@@ -29,7 +29,6 @@ describe('this repository', () => {
       'src/lib/actions/contact-action.ts',
       'src/lib/actions/create-purchase-checkout-session-action.ts',
       'src/lib/actions/create-purchase-session-action.ts',
-      'src/lib/actions/file-submission-report-action.ts',
       'src/lib/actions/get-featured-artists.ts',
       'src/lib/actions/signin-action.ts',
       'src/lib/actions/signup-action.ts',
@@ -54,7 +53,6 @@ describe('this repository', () => {
         'exemptBoardAttachingAction',
         'changeEmailAction',
         'changeUsernameAction',
-        'confirmAttachmentUploadAction',
         // Who may attach to a message is a board rule, which the attachment
         // service applies to these three.
         'confirmBoardUploadAction',
@@ -67,36 +65,17 @@ describe('this repository', () => {
         'decideBoardMessageAction',
         'kickBoardMemberAction',
         'deletePlaylistAction',
-        'deleteSubmissionAction',
         'generatePlaylistCoverUploadUrlsAction',
         'getCollectionAction',
         'markBoardAnnouncementsReadAction',
         'postBoardMessageAction',
-        'publishSubmissionAction',
-        'removeAttachmentAction',
         'removePlaylistItemAction',
         'reorderPlaylistItemsAction',
-        'requestAttachmentUploadAction',
-        'saveSubmissionDraftAction',
-        'setSubmissionListedAction',
         'submitAbuseReportAction',
         'updatePlaylistAction',
         'updateProfileAction',
         'voteBoardMessageAction',
       ].sort()
     );
-  });
-
-  it('gates exactly these exports as approver', () => {
-    const approver = report.exports
-      .filter(({ access }) => access === 'approver')
-      .map(({ name }) => name)
-      .sort();
-
-    expect(approver).toEqual([
-      'approveSubmissionAction',
-      'markSubmissionReportHandledAction',
-      'rejectSubmissionAction',
-    ]);
   });
 });

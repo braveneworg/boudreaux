@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
-import { attachmentLimitMessage } from '@/lib/constants/submissions';
+import { attachmentLimitMessage } from '@/lib/constants/board-attachments';
 import { queryKeys } from '@/lib/query-keys';
 import type { BoardDraftAttachment, BoardDraftState } from '@/lib/types/domain/board-attachment';
 

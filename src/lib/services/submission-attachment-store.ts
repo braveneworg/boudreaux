@@ -21,11 +21,12 @@ import { loggers } from '@/lib/utils/logger';
 import { getS3BucketName, getS3Client } from '@/lib/utils/s3-client';
 
 /**
- * Where a submission's attachment files are kept and served from (ADR-0027).
- * Uploads and re-encoded copies sit in a private bucket the CDN cannot read;
- * approving a submission copies its files to the media bucket, and taking it
- * offline deletes them there. One port, an S3 adapter, and a local adapter
- * for E2E, where there is no bucket.
+ * Where a board message's attachment files are kept and served from
+ * (ADR-0027, ADR-0034). Uploads and re-encoded copies sit in a private bucket
+ * the CDN cannot read; a message that becomes public has its files copied to
+ * the media bucket, and one that stops being public has them deleted there.
+ * One port, an S3 adapter, and a local adapter for E2E, where there is no
+ * bucket.
  */
 
 const logger = loggers.s3;
@@ -62,9 +63,9 @@ export interface AttachmentStore {
   presignUpload: (target: UploadTarget) => Promise<string>;
   /** What was uploaded at a key, or `null` when nothing is there. */
   headUpload: (key: string) => Promise<StoredUpload | null>;
-  /** A short-lived link to a private copy, for its owner or an approver. */
+  /** A short-lived link to a private copy, for its uploader or a board moderator. */
   previewUrl: (copyKey: string) => Promise<string>;
-  /** The CDN address a copy is served at while its submission is approved. */
+  /** The CDN address a copy is served at while its message is public. */
   publicUrl: (copyKey: string) => string;
   /** Copy private files to the media bucket. All of them, or none. */
   publish: (copyKeys: string[]) => Promise<void>;
@@ -168,7 +169,7 @@ const s3Store: AttachmentStore = {
         )
       );
     } catch (error) {
-      // All or none: a half-published submission must not look approved.
+      // All or none: a message must never play half its files.
       await deleteFrom(media, copyKeys.map(publishedAttachmentKey)).catch((cleanupError) => {
         logger.error('[attachment store] cleanup after a failed publish failed', cleanupError);
       });

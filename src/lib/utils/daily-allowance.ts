@@ -10,8 +10,8 @@ import { getRedisClient } from './upstash-redis';
 
 /**
  * An allowance counted over a rolling 24 hours: so many of something per
- * key. The submission limits are built on it (reports, approver notices,
- * attachment uploads), each as a named tier.
+ * key. The board's daily attachment upload limit is built on it, as a named
+ * tier.
  */
 
 const WINDOW = '24 h' as const;

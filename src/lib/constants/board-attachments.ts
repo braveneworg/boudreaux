@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { attachmentUploadLimitBytes } from '@fakefour/job-contract';
 
 /**
  * What the message board's attachments share between the server and the
@@ -35,3 +36,24 @@ export const BOARD_ATTACHMENT_TYPE_MESSAGE =
  * author is waiting on it.
  */
 export const BOARD_DRAFT_POLL_MS = 3_000;
+
+const BYTES_PER_MEGABYTE = 1024 * 1024;
+
+/** What a member is told a kind's upload limit is. */
+export const attachmentLimitMessage = (kind: BoardAttachmentKind): string => {
+  const megabytes = attachmentUploadLimitBytes(kind) / BYTES_PER_MEGABYTE;
+
+  return kind === 'AUDIO'
+    ? `An audio file can be up to ${megabytes} MB.`
+    : `A video can be up to ${megabytes} MB.`;
+};
+
+/**
+ * The version of {@link UPLOAD_AGREEMENT_WORDING}. Any change to the wording
+ * is a new version, and every user is asked to accept it again.
+ */
+export const UPLOAD_AGREEMENT_VERSION = 1;
+
+/** The upload agreement a member accepts before their first file. */
+export const UPLOAD_AGREEMENT_WORDING =
+  "I won't post anything that harms this community: no hate speech, harassment or threats. Everything I post is my own, or I have the explicit permission of everyone who owns it to share it here.";

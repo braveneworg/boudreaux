@@ -8,7 +8,6 @@ import { getCookieCache, getSessionCookie } from 'better-auth/cookies';
 
 import { legacySubmissionResponse } from '@/lib/community/legacy-submission-url';
 import { legacyReleaseId, legacyReleaseResponse } from '@/lib/legacy-release-url';
-import { isApproverRole } from '@/lib/utils/roles';
 
 // Must match `advanced.cookiePrefix` in src/lib/auth.ts.
 const COOKIE_PREFIX = 'boudreaux';
@@ -27,20 +26,15 @@ const PUBLIC_ROUTES = [
   /^\/success\/.*/, // /success/* with wildcard
   /^\/api\/auth/, // better-auth API routes
   /^\/api\/health/, // Health check endpoint should be public
-  // The message board, and any one segment under it: the community page at
-  // /community/submissions, or a path the router has no page for. Open to
-  // read, and matched only so that the addresses submissions used to have
-  // can be redirected. The pages that need an account lie deeper.
+  // The message board, and any one segment under it: a path the router has
+  // no page for. Open to read, and matched only so that the addresses
+  // submissions had can be redirected.
   /^\/community$/,
   /^\/community\/[^/]+$/,
 ];
 
 const PRIVATE_ROUTES = [
   /^\/profile/, // /profile and sub-routes
-  // The community pages that need an account: the form, the owner's list
-  // and a submission's edit page. Only a signed-in user makes a submission.
-  /^\/community\/submissions\/(submit|mine)$/,
-  /^\/community\/submissions\/[^/]+\/edit$/,
 ];
 
 const isPublicRoute = (pathname: string): boolean =>
@@ -97,12 +91,6 @@ const resolveCachedRole = async (request: NextRequest): Promise<string | undefin
   return typeof role === 'string' ? role : undefined;
 };
 
-const APPROVER_SECTION = '/admin/community';
-
-/** Whether a path is the approver section or a page under it, and not a sibling that shares its prefix. */
-const isApproverSection = (pathname: string): boolean =>
-  pathname === APPROVER_SECTION || pathname.startsWith(`${APPROVER_SECTION}/`);
-
 /**
  * Role-based authorization for `/admin` routes. Returns a response when the
  * request must be short-circuited (403), or `null` to allow it. Assumes a
@@ -112,9 +100,7 @@ const isApproverSection = (pathname: string): boolean =>
  * definitive non-admin role. On a cache miss (`undefined` — cache expired,
  * absent, or unreadable) it falls through and lets the authoritative
  * server-side `withAdmin` check decide, so a valid admin is never hard-denied at
- * the edge just because the cache wasn't populated. A cached manager role is
- * let through to the approver section alone; everywhere else under `/admin` it
- * is a non-admin role like any other.
+ * the edge just because the cache wasn't populated.
  */
 const handleAdminAuthorization = async (
   request: NextRequest,
@@ -123,13 +109,6 @@ const handleAdminAuthorization = async (
   const userRole = await resolveCachedRole(request);
   // Admin via cache, or cache miss → allow through (authoritative check follows).
   if (userRole === 'admin' || userRole === undefined) {
-    return null;
-  }
-
-  // The approver section is the one part of the admin area a manager reaches
-  // (ADR-0025). Its pages make the authoritative check, the managers screen
-  // for admin access included.
-  if (isApproverSection(pathname) && isApproverRole(userRole)) {
     return null;
   }
 
@@ -160,9 +139,9 @@ export default async function middleware(request: NextRequest) {
   // Presence-only check at the edge — cheap, no DB hit.
   const hasSession = Boolean(getSessionCookie(request, { cookiePrefix: COOKIE_PREFIX }));
 
-  // An address submissions had before the message board took /community: a
-  // 308 to where it lives now. Asked before any gate, so a signed-out
-  // visitor to the old form is asked to sign in at the new address.
+  // An address community submissions had: a 308 to the message board.
+  // Asked before any gate, so nobody is sent to sign in for a page that is
+  // gone.
   const movedSubmission = legacySubmissionResponse(request);
   if (movedSubmission !== null) {
     return movedSubmission;
@@ -209,15 +188,11 @@ export const config = {
      * Match authentication-protected routes explicitly. /videos is public
      * (like /releases) and deliberately unmatched.
      * - /releases/:releaseId, the public legacy release URL (not a gate)
-     * - /community, /community/:id and /community/:id/edit, the addresses
-     *   submissions had before the message board took /community (not a
-     *   gate): each is redirected here to where it lives now. /community
-     *   itself is the message board, redirected only with the community
-     *   page's old query (?submission=, ?user=). The second pattern also
-     *   matches /community/submissions, the public community page. Both go
-     *   on untouched.
-     * - /community/submissions/submit, /mine and /:id/edit, the form, the
-     *   owner's list and a submission's edit page, which need an account
+     * - /community, /community/:id, /community/:id/edit and
+     *   /community/submissions/:path*, the addresses community submissions
+     *   had (not a gate): each is redirected here to the message board.
+     *   /community itself is the message board, redirected only with the
+     *   old community page's query (?submission=, ?user=).
      * - /profile and all sub-routes
      * - /admin and all sub-routes
      * - /api/admin and all sub-routes
@@ -226,9 +201,7 @@ export const config = {
     '/community',
     '/community/:id',
     '/community/:id/edit',
-    '/community/submissions/submit',
-    '/community/submissions/mine',
-    '/community/submissions/:id/edit',
+    '/community/submissions/:path*',
     '/profile',
     '/profile/:path*',
     '/admin',

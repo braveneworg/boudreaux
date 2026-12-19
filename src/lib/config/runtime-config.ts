@@ -63,8 +63,9 @@ export const getCloudFrontDistributionId = (): string | undefined =>
   valueOf(process.env.CLOUDFRONT_DISTRIBUTION_ID);
 
 /**
- * The private bucket that holds submission uploads and their re-encoded
- * copies (ADR-0027); undefined switches attachments off.
+ * The private bucket that holds attachment uploads and their re-encoded
+ * copies (ADR-0027, ADR-0034); undefined switches attachments off. The
+ * variable keeps the name it had when community submissions used it.
  */
 export const getSubmissionUploadsBucket = (): string | undefined =>
   valueOf(process.env.SUBMISSION_UPLOADS_BUCKET);

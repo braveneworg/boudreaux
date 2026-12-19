@@ -6,16 +6,9 @@ import { CONSTANTS } from '@/lib/constants';
 /**
  * What a role admits, in one client-safe place: the action gate, the admin
  * layout and the navigation all ask here, so the server and the menu never
- * disagree about who an approver is.
+ * disagree about who an admin is.
  */
 
 /** Whether a role is the admin role. */
 export const isAdminRole = (role: string | null | undefined): boolean =>
   role === CONSTANTS.ROLES.ADMIN;
-
-/**
- * Whether a role may approve submissions: an admin, or a manager, who is an
- * approver and nothing more (ADR-0025).
- */
-export const isApproverRole = (role: string | null | undefined): boolean =>
-  role === CONSTANTS.ROLES.ADMIN || role === CONSTANTS.ROLES.MANAGER;

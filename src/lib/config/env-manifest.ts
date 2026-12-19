@@ -112,7 +112,7 @@ export const FEATURE_GROUPS: readonly FeatureGroupSpec[] = [
   },
   {
     id: 'submissionUploads',
-    feature: 'Attachments on community submissions (uploads are refused)',
+    feature: 'Video and audio on message board messages (uploads are refused)',
     requires: ['SUBMISSION_UPLOADS_BUCKET', 'SUBMISSION_REENCODER_LAMBDA_NAME'],
   },
 ];
@@ -179,7 +179,7 @@ export const ENV_MANIFEST: readonly EnvVarSpec[] = [
   runtime(
     'SUBMISSION_UPLOADS_BUCKET',
     'optional',
-    'Private bucket for submission uploads and their re-encoded copies (ADR-0027).'
+    'Private bucket for attachment uploads and their re-encoded copies (ADR-0027, ADR-0034).'
   ),
   runtime(
     'SUBMISSION_REENCODER_LAMBDA_NAME',

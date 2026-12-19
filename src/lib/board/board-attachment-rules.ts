@@ -3,9 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { attachmentKindForType, attachmentUploadLimitBytes } from '@fakefour/job-contract';
 
-import { BOARD_ATTACHMENT_TYPE_MESSAGE } from '@/lib/constants/board-attachments';
-import type { BoardAttachmentKind } from '@/lib/constants/board-attachments';
-import { attachmentLimitMessage } from '@/lib/constants/submissions';
+import {
+  attachmentLimitMessage,
+  BOARD_ATTACHMENT_TYPE_MESSAGE,
+  type BoardAttachmentKind,
+} from '@/lib/constants/board-attachments';
 
 /**
  * Which files a board message can carry (ADR-0034), as the server holds it

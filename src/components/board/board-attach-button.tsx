@@ -9,7 +9,7 @@ import type { ChangeEvent } from 'react';
 import { Paperclip } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { UPLOAD_AGREEMENT_WORDING } from '@/lib/constants/submissions';
+import { UPLOAD_AGREEMENT_WORDING } from '@/lib/constants/board-attachments';
 
 import { BoardConfirm } from './board-confirm';
 

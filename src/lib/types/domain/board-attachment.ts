@@ -3,7 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardAttachmentKind } from '@/lib/constants/board-attachments';
 import type { Json } from '@/lib/types/domain/shared';
-import type { AttachmentProgress, AttachmentState } from '@/lib/types/domain/submission-attachment';
+
+import type { ReencodeProgressStage } from '@fakefour/job-contract';
 
 /**
  * Domain types for the video and audio attached to board messages
@@ -96,4 +97,20 @@ export interface BoardDraftState {
   draft: BoardDraftAttachment | null;
   /** Whether the member accepted the current upload agreement. */
   agreed: boolean;
+}
+
+/** Where to upload one file, and the key to confirm it with. */
+export interface AttachmentUploadTarget {
+  uploadUrl: string;
+  uploadKey: string;
+}
+
+/** Where an attachment stands, as a screen shows it. */
+export type AttachmentState = 'processing' | 'ready' | 'failed';
+
+/** A stored re-encode checkpoint, as the status view surfaces it. */
+export interface AttachmentProgress {
+  stage: ReencodeProgressStage;
+  percent?: number;
+  at: string;
 }

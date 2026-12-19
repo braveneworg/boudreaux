@@ -136,13 +136,10 @@ describe('BoardTopicsPanel', () => {
     expect(screen.queryByRole('link', { name: /Awaiting approval/ })).not.toBeInTheDocument();
   });
 
-  it('leads on to what the community has submitted, a page of its own', () => {
+  it('leads a member to no page off the board', () => {
     renderPanel();
 
-    expect(screen.getByRole('link', { name: 'User submitted content' })).toHaveAttribute(
-      'href',
-      '/community/submissions'
-    );
+    expect(screen.queryByRole('link', { name: /User submitted content/ })).not.toBeInTheDocument();
   });
 
   it('leads an admin to the moderators and removed members, and to the reported members', () => {

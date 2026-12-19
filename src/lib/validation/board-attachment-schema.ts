@@ -1,17 +1,19 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { attachmentUploadKey } from '@fakefour/job-contract';
+import { attachmentUploadKey, REENCODE_PROGRESS_STAGES } from '@fakefour/job-contract';
 import { z } from 'zod';
 
 import { objectId } from './primitives';
-import { ATTACHMENT_FILE_NAME_MAX } from './submission-attachment-schema';
 
 /**
  * Wire schemas for attaching video and audio to a board message (ADR-0034).
  * They bound what arrives; which types and sizes are accepted, and who may
  * attach, belong to the attachment service.
  */
+
+/** The longest file name kept for an attachment. */
+export const ATTACHMENT_FILE_NAME_MAX = 200;
 
 /** What the composer sends to ask for somewhere to upload one file. */
 export const requestBoardUploadSchema = z.object({
@@ -33,3 +35,10 @@ export type ConfirmBoardUploadInput = z.infer<typeof confirmBoardUploadSchema>;
 
 /** What the composer sends to remove the member's draft. */
 export const removeBoardDraftSchema = z.object({ attachmentId: objectId });
+
+/** A stored re-encode checkpoint: the posted one plus the server's stamp. */
+export const attachmentProgressSchema = z.object({
+  stage: z.enum(REENCODE_PROGRESS_STAGES),
+  percent: z.number().int().min(0).max(100).optional(),
+  at: z.string(),
+});

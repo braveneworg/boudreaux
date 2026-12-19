@@ -10,15 +10,18 @@ import { attachmentUploadPrefix, bareContentType } from '@fakefour/job-contract'
 import { boardAttachmentKindOrRefusal } from '@/lib/board/board-attachment-rules';
 import { attachmentFileKeys, attachmentStateOf } from '@/lib/community/attachment-state';
 import type { BoardAttachmentKind } from '@/lib/constants/board-attachments';
-import { UPLOAD_AGREEMENT_VERSION } from '@/lib/constants/submissions';
+import { UPLOAD_AGREEMENT_VERSION } from '@/lib/constants/board-attachments';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import { attachmentsAvailable } from '@/lib/services/attachment-reencode';
 import { jobRunner } from '@/lib/services/job-runner/job-runner';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
-import type { BoardDraftCreate, BoardDraftState } from '@/lib/types/domain/board-attachment';
-import type { AttachmentUploadTarget } from '@/lib/types/domain/submission-attachment';
+import type {
+  BoardDraftCreate,
+  BoardDraftState,
+  AttachmentUploadTarget,
+} from '@/lib/types/domain/board-attachment';
 import { plainFileName } from '@/lib/utils/plain-file-name';
 import type {
   ConfirmBoardUploadInput,

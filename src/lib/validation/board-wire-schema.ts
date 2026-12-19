@@ -18,7 +18,7 @@ import type {
   BoardViewerState,
 } from '@/lib/types/domain/board';
 import type { BoardAttachmentView, BoardDraftState } from '@/lib/types/domain/board-attachment';
-import { attachmentProgressSchema } from '@/lib/validation/submission-attachment-schema';
+import { attachmentProgressSchema } from '@/lib/validation/board-attachment-schema';
 
 /**
  * What the message board's routes answer with (ADR-0032), as the client

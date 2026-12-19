@@ -65,7 +65,6 @@ export {
 } from './video-enrichment';
 
 export {
-  ATTACHMENT_ACCEPTED_TYPES,
   ATTACHMENT_CARD_WIDTH,
   ATTACHMENT_IMAGE_MAX_EDGE,
   ATTACHMENT_IMAGE_QUALITY,

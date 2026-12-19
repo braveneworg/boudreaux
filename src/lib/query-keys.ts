@@ -206,19 +206,6 @@ export const queryKeys = {
     dateImages: (tourId: string, tourDateId: string) =>
       [...queryKeys.tours.all, 'dateImages', tourId, tourDateId] as const,
   },
-  submissions: {
-    all: ['submissions'] as const,
-    /** A submission's attachments, polled while any is still processing. */
-    attachments: (id: string) => [...queryKeys.submissions.all, 'attachments', id] as const,
-    /** One submission as its reader may see it: what the submission modal shows. */
-    detail: (id: string) => [...queryKeys.submissions.all, 'detail', id] as const,
-    /** The community page's full list, by the `?user=` username it is narrowed to. */
-    listedInfinite: (user = '') =>
-      [...queryKeys.submissions.all, 'listedInfinite', user.trim()] as const,
-    /** The community page's search, by normalised term. */
-    search: (term: string) =>
-      [...queryKeys.submissions.all, 'search', term.trim().toLowerCase()] as const,
-  },
   /** The users reported for abuse, as the admins' list shows them. */
   abuseReports: {
     /** The root: invalidate it after a reported user's standing changes. */

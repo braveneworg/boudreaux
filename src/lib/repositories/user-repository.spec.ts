@@ -245,50 +245,6 @@ describe('UserRepository', () => {
     });
   });
 
-  describe('findApprovers', () => {
-    it('queries every admin and manager with the notification fields and the role', async () => {
-      const rows = [
-        { id: 'm1', email: 'm1@x.com', username: 'manager1', phone: null, role: 'manager' },
-      ];
-      findManyMock.mockResolvedValue(rows);
-
-      await expect(UserRepository.findApprovers()).resolves.toBe(rows);
-      expect(findManyMock.mock.calls).toEqual([
-        [
-          {
-            where: { role: { in: ['admin', 'manager'] } },
-            select: {
-              id: true,
-              email: true,
-              username: true,
-              phone: true,
-              allowSmsNotifications: true,
-              role: true,
-            },
-          },
-        ],
-      ]);
-    });
-  });
-
-  describe('findManagers', () => {
-    it('lists the managers by username', async () => {
-      const rows = [{ id: 'm1', username: 'manager1', email: 'm1@x.com' }];
-      findManyMock.mockResolvedValue(rows);
-
-      await expect(UserRepository.findManagers()).resolves.toBe(rows);
-      expect(findManyMock.mock.calls).toEqual([
-        [
-          {
-            where: { role: 'manager' },
-            select: { id: true, username: true, email: true },
-            orderBy: { username: 'asc' },
-          },
-        ],
-      ]);
-    });
-  });
-
   describe('findRoleByUsername', () => {
     it('reads the role and ban flag of the user with that username', async () => {
       const row = { id: 'u1', username: 'fan', role: 'user', banned: false };
@@ -302,17 +258,6 @@ describe('UserRepository', () => {
             select: { id: true, username: true, role: true, banned: true },
           },
         ],
-      ]);
-    });
-  });
-
-  describe('setRole', () => {
-    it('writes the role on that user', async () => {
-      updateMock.mockResolvedValue({ id: 'u1' });
-
-      await expect(UserRepository.setRole('u1', 'manager')).resolves.toBeUndefined();
-      expect(updateMock.mock.calls).toEqual([
-        [{ where: { id: 'u1' }, data: { role: 'manager' }, select: { id: true } }],
       ]);
     });
   });

@@ -427,21 +427,8 @@ describe('proxy middleware', () => {
       expect(result).toEqual({ type: 'next' });
     });
 
-    it.each(['/admin/community', '/admin/community/507f1f77bcf86cd799439011'])(
-      'allows a manager into the approver section at %s',
-      async (path) => {
-        signedIn();
-        withCachedRole('manager');
-        const request = createMockRequest(path);
-
-        const result = await middleware(request as unknown as NextRequest);
-
-        expect(result).toEqual({ type: 'next' });
-      }
-    );
-
-    it.each(['/admin', '/admin/releases', '/admin/community-archive'])(
-      'returns 403 for a manager at %s, outside the approver section',
+    it.each(['/admin', '/admin/releases', '/admin/community/moderators'])(
+      'returns 403 at %s for a user who still holds the retired manager role',
       async (path) => {
         signedIn();
         withCachedRole('manager');
@@ -453,10 +440,10 @@ describe('proxy middleware', () => {
       }
     );
 
-    it('returns 403 for a plain user at the approver section', async () => {
+    it('returns 403 for a plain user at the board admin pages', async () => {
       signedIn();
       withCachedRole('user');
-      const request = createMockRequest('/admin/community');
+      const request = createMockRequest('/admin/community/moderators');
 
       const result = await middleware(request as unknown as NextRequest);
 
@@ -535,24 +522,36 @@ describe('proxy middleware', () => {
     });
   });
 
-  describe('the addresses submissions used to have', () => {
+  describe('the addresses submissions had', () => {
     const SUBMISSION_PATH = '/community/0123456789abcdef01234567';
 
-    it.each([SUBMISSION_PATH, '/community/submit', '/community/mine', `${SUBMISSION_PATH}/edit`])(
-      'answers %s for a signed-out visitor before any auth gate',
-      async (pathname) => {
-        signedOut();
-        legacySubmissionResponse.mockReturnValueOnce({ type: 'moved-submission' });
-        const request = createMockRequest(pathname);
+    it.each([
+      SUBMISSION_PATH,
+      '/community/submit',
+      `${SUBMISSION_PATH}/edit`,
+      '/community/submissions/mine',
+      `/community/submissions${SUBMISSION_PATH.slice('/community'.length)}/edit`,
+    ])('answers %s for a signed-out visitor before any auth gate', async (pathname) => {
+      signedOut();
+      legacySubmissionResponse.mockReturnValueOnce({ type: 'moved-submission' });
+      const request = createMockRequest(pathname);
 
-        const result = await middleware(request as unknown as NextRequest);
+      const result = await middleware(request as unknown as NextRequest);
 
-        expect(legacySubmissionResponse.mock.calls).toEqual([[request]]);
-        expect(result).toEqual({ type: 'moved-submission' });
-        // The redirect is the legacy module's own; no auth gate made one.
-        expect(NextResponse.redirect).not.toHaveBeenCalled();
-      }
-    );
+      expect([legacySubmissionResponse.mock.calls, result]).toEqual([
+        [[request]],
+        { type: 'moved-submission' },
+      ]);
+    });
+
+    it('sends nobody to sign in on the way', async () => {
+      signedOut();
+      legacySubmissionResponse.mockReturnValueOnce({ type: 'moved-submission' });
+
+      await middleware(createMockRequest('/community/submissions/mine') as unknown as NextRequest);
+
+      expect(NextResponse.redirect).not.toHaveBeenCalled();
+    });
 
     it('answers a signed-in visitor the same way', async () => {
       signedIn();
@@ -564,52 +563,17 @@ describe('proxy middleware', () => {
       expect(result).toEqual({ type: 'moved-submission' });
     });
 
-    it.each(['/community', '/community/submissions', '/community/typo'])(
-      'lets a signed-out visitor on to %s, which has not moved and needs no account',
+    it.each(['/community', '/community/typo'])(
+      'lets a signed-out visitor on to %s, which needs no account',
       async (pathname) => {
         signedOut();
         const request = createMockRequest(pathname);
 
         const result = await middleware(request as unknown as NextRequest);
 
-        expect(NextResponse.redirect).not.toHaveBeenCalled();
         expect(result).toEqual({ type: 'next' });
       }
     );
-  });
-
-  describe('the community pages that need an account', () => {
-    const EDIT_PATH = '/community/submissions/0123456789abcdef01234567/edit';
-    const PRIVATE_PATHS = [
-      '/community/submissions/submit',
-      '/community/submissions/mine',
-      EDIT_PATH,
-    ];
-
-    it.each(PRIVATE_PATHS)(
-      'sends a signed-out visitor from %s to sign in, and back afterwards',
-      async (pathname) => {
-        signedOut();
-        const request = createMockRequest(pathname);
-
-        const result = await middleware(request as unknown as NextRequest);
-
-        const redirectCall = vi.mocked(NextResponse.redirect).mock.calls[0]?.[0] as URL;
-        expect(redirectCall.pathname).toBe('/signin');
-        expect(redirectCall.searchParams.get('callbackUrl')).toBe(pathname);
-        expect(result).toMatchObject({ type: 'redirect' });
-      }
-    );
-
-    it.each(PRIVATE_PATHS)('lets a signed-in visitor through to %s', async (pathname) => {
-      signedIn();
-      const request = createMockRequest(pathname);
-
-      const result = await middleware(request as unknown as NextRequest);
-
-      expect(NextResponse.redirect).not.toHaveBeenCalled();
-      expect(result).toEqual({ type: 'next' });
-    });
   });
 
   describe('session cookie presence', () => {
@@ -656,19 +620,20 @@ describe('proxy config', () => {
     expect(config.matcher).not.toContain('/releases');
   });
 
-  it('matches the addresses submissions used to have, the message board’s among them', () => {
+  it('matches the addresses submissions had, the message board’s among them', () => {
     // /community with the old query was a submission’s deep link.
-    expect(config.matcher).toContain('/community');
-    expect(config.matcher).toContain('/community/:id');
-    expect(config.matcher).toContain('/community/:id/edit');
-    expect(config.matcher).not.toContain('/community/:path*');
+    expect(config.matcher).toEqual(
+      expect.arrayContaining([
+        '/community',
+        '/community/:id',
+        '/community/:id/edit',
+        '/community/submissions/:path*',
+      ])
+    );
   });
 
-  it('matches the community pages that need an account, and no other under them', () => {
-    expect(config.matcher).toContain('/community/submissions/submit');
-    expect(config.matcher).toContain('/community/submissions/mine');
-    expect(config.matcher).toContain('/community/submissions/:id/edit');
-    expect(config.matcher).not.toContain('/community/submissions/:path*');
+  it('matches nothing else under the message board', () => {
+    expect(config.matcher).not.toContain('/community/:path*');
   });
 
   it('excludes the public videos routes so the proxy never gates them', () => {
