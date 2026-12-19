@@ -15,8 +15,11 @@ import { Flag } from 'lucide-react';
 import { BoardReportedMembers } from '@/components/board/board-reported-members';
 import { SectionHeader } from '@/components/ui/section-header';
 import { ZinePanel } from '@/components/ui/zine-panel';
-import { BOARD_MODERATORS_PATH } from '@/lib/actions/board-action-helpers';
-import { BOARD_PATH, BOARD_REPORTED_MEMBERS_PATH } from '@/lib/board/board-paths';
+import {
+  BOARD_MODERATORS_PATH,
+  BOARD_PATH,
+  BOARD_REPORTED_MEMBERS_PATH,
+} from '@/lib/board/board-paths';
 import { requireApprover } from '@/lib/community/community-session';
 
 import type { Metadata } from 'next';

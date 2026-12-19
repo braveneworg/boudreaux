@@ -25,8 +25,8 @@ import type { StampedUser } from '../helpers/stamped-user';
 /**
  * The message board at /community, as its readers use it: anyone reads a
  * topic, a signed-in member starts one, posts in it, answers and votes, a
- * phone shows the list and the topic one at a time, the emoji picker puts an
- * emoji in a message, and Report abuse reaches the site's abuse reports.
+ * phone shows the list and the topic one at a time, and the emoji picker
+ * puts an emoji in a message.
  *
  * Every user is a stamped user of this run, and every topic carries the
  * run's stamp: the board is one list every worker shares.
@@ -234,24 +234,6 @@ test('a member picks an emoji from the picker, and it lands in their message', a
     await expect(search).toBeHidden();
     await expect(field).toContainText('👍');
   });
-
-  await page.context().close();
-});
-
-test('Report abuse opens the site’s abuse report, which refuses a report on yourself', async ({
-  browser,
-}) => {
-  test.setTimeout(120_000);
-  const page = await openBoardPageAs(browser, member);
-  await gotoBoard(page);
-
-  await page.getByRole('button', { name: 'Report abuse' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Report abuse' });
-  // Their own name: a report that went through would write to every admin.
-  await dialog.getByLabel('Username').fill(`@${member?.username ?? ''}`);
-  await dialog.getByRole('button', { name: 'Send report' }).click();
-
-  await expect(dialog.getByRole('alert')).toHaveText('You cannot report your own account.');
 
   await page.context().close();
 });

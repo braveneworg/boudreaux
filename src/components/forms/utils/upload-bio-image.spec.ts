@@ -9,6 +9,7 @@ import type { ArtistBioImageRecord } from '@/lib/types/domain/artist';
 import { warn } from '@/lib/utils/console-logger';
 import { uploadFilesToS3 } from '@/lib/utils/direct-upload';
 import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
+import { staleActionError } from '@/test-utils/stale-action-error';
 
 import { uploadBioImage } from './upload-bio-image';
 
@@ -83,15 +84,9 @@ describe('uploadBioImage', () => {
   });
 
   describe('stale server action (tab older than the deployed build)', () => {
-    const staleError = (): Error => {
-      const error = new Error('Server Action "abc" was not found on the server.');
-      error.name = 'UnrecognizedActionError';
-      return error;
-    };
-
     it('presign rejects: notifies, returns the reload message, skips the rest', async () => {
       vi.mocked(notifyIfStaleServerAction).mockReturnValue(true);
-      const error = staleError();
+      const error = staleActionError();
       getPresignedMock.mockRejectedValue(error);
 
       const result = await uploadBioImage(makeFile('p.jpg', 'image/jpeg', 10), {
@@ -112,7 +107,7 @@ describe('uploadBioImage', () => {
         data: [{ uploadUrl: 'https://s3.example.com/upload', s3Key: S3_KEY, cdnUrl: CDN_URL }],
       });
       uploadFilesMock.mockResolvedValue([{ success: true, s3Key: S3_KEY, cdnUrl: CDN_URL }]);
-      createBioImageMock.mockRejectedValue(staleError());
+      createBioImageMock.mockRejectedValue(staleActionError());
 
       const result = await uploadBioImage(makeFile('p.jpg', 'image/jpeg', 10), {
         artistId: ARTIST_ID,

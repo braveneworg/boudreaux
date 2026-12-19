@@ -16,7 +16,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps['theme']}
-      className="toaster group"
+      // A modal dialog turns pointer events off for everything outside it.
+      // A toast raised from inside one (the reload toast, most of all) has
+      // to stay pressable, so the toaster turns them back on for itself.
+      className="toaster group pointer-events-auto"
       style={
         {
           '--normal-text': 'var(--popover-foreground)',

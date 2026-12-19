@@ -38,13 +38,18 @@ export const openBoardPageAs = async (
 };
 
 /**
- * Go to a place on the board and wait until it answers a click. The server
- * sends the board whole, so its buttons are on screen before their handlers
- * are attached, and a click in that gap is lost.
+ * Wait until the board answers a click. The server sends the board whole,
+ * so its buttons are on screen before their handlers are attached, and a
+ * click in that gap is lost.
  */
+export const expectBoardReady = async (page: Page): Promise<void> => {
+  await expect(page.locator('[data-board][data-hydrated="true"]')).toBeVisible();
+};
+
+/** Go to a place on the board and wait until it answers a click. */
 export const gotoBoard = async (page: Page, path = '/community'): Promise<void> => {
   await page.goto(path);
-  await expect(page.locator('[data-board][data-hydrated="true"]')).toBeVisible();
+  await expectBoardReady(page);
 };
 
 /** The open topic's messages. */
@@ -138,6 +143,24 @@ export const seedBoardReply = async (
     where: { id: topicId },
     data: { replyCount: { increment: 1 } },
   });
+};
+
+/**
+ * Say yes to the question the board asks before it approves or removes a
+ * message, removes a member, takes a moderator's role back, or sends a
+ * report of abuse, and wait until the question has gone.
+ *
+ * The question stays up until its action has settled, so what the caller
+ * reads next is the outcome. Waiting matters for more than timing: while the
+ * question is up, everything behind it is hidden from role queries, and a
+ * `toBeHidden()` on the page beneath passes without anything having happened.
+ *
+ * @param confirmLabel - The words on the question's button that goes ahead.
+ */
+export const confirmBoardQuestion = async (page: Page, confirmLabel: string): Promise<void> => {
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: confirmLabel, exact: true }).click();
+  await expect(question).toBeHidden();
 };
 
 /**

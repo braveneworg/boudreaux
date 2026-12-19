@@ -5,6 +5,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { BoardMemberRow } from '@/lib/types/domain/board';
+import { pressAndConfirm } from '@/test-utils/press-and-confirm';
 
 import { boardModeratorFixture, boardRemovedMemberFixture } from './board-fixtures';
 import { BoardModeratorList, BoardRemovedList } from './board-moderator-lists';
@@ -53,10 +54,39 @@ describe('BoardModeratorList', () => {
     expect(within(list).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('asks to take the role back by username', async () => {
+  it('asks before taking the role back, saying what the moderator loses', async () => {
     renderList([moderator('tapehiss')]);
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove tapehiss as a moderator' }));
+
+    expect(
+      screen.getByRole('alertdialog', { name: 'Remove tapehiss as a moderator?' })
+    ).toHaveAccessibleDescription(
+      'They will no longer approve messages or remove members. You can make them a moderator again.'
+    );
+  });
+
+  it('takes no role back for the question being asked', async () => {
+    renderList([moderator('tapehiss')]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove tapehiss as a moderator' }));
+
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it('takes no role back when the admin cancels', async () => {
+    renderList([moderator('tapehiss')]);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove tapehiss as a moderator' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it('takes the role back by username once the admin says yes', async () => {
+    renderList([moderator('tapehiss')]);
+
+    await pressAndConfirm('Remove tapehiss as a moderator', 'Remove moderator');
 
     expect(onRemove.mock.calls).toEqual([['tapehiss']]);
   });

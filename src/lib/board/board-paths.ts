@@ -20,6 +20,9 @@ export const BOARD_PATH = '/community';
  */
 export const BOARD_REPORTED_MEMBERS_PATH = '/admin/community/reported-members';
 
+/** The admin screen that lists the board's moderators and removed members. */
+export const BOARD_MODERATORS_PATH = '/admin/community/moderators';
+
 /** What the board shows in place of a topic. */
 export const BOARD_VIEWS = ['announcements', 'held', 'search'] as const;
 

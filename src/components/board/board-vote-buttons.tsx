@@ -13,6 +13,7 @@ import { boardTakePartRefusal } from '@/lib/board/board-take-part';
 import type { BoardVoteValue } from '@/lib/constants/board';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 
+import { toastBoardFailure } from './board-action-calls';
 import { useBoardActions } from './use-board-actions';
 
 interface BoardVoteButtonsProps {
@@ -47,7 +48,7 @@ export const BoardVoteButtons = ({ message, viewer }: BoardVoteButtonsProps) => 
     const result = await vote({ messageId: id, value });
     setCasting(false);
     if (!result.success) {
-      toast.error(result.error);
+      toastBoardFailure(result);
     }
   };
 

@@ -10,6 +10,7 @@ import {
   BOARD_E2E_DATABASE_URL,
   BOARD_LONG_AGO,
   boardTopicPath,
+  confirmBoardQuestion,
   deleteBoardUsers,
   gotoBoard,
   openBoardPageAs,
@@ -102,6 +103,7 @@ test('an admin removes a reported member from the board, and lets them back', as
 
   await test.step('the admin removes them, and they can no longer write', async () => {
     await row.getByRole('button', { name: `Remove ${name} from the board` }).click();
+    await confirmBoardQuestion(adminPage, 'Remove from the board');
 
     await expect(adminPage.getByText(`${name} is removed from the board.`)).toBeVisible();
     await expect(row.getByText('Removed from the board')).toBeVisible();
