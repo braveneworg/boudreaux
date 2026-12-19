@@ -40,7 +40,7 @@ describe('AdminNav', () => {
     });
   });
 
-  it('links the Community section to the approver section', () => {
+  it('links the Community section to the board admin pages', () => {
     mockPathname = '/admin';
     render(<AdminNav />);
 
@@ -48,13 +48,6 @@ describe('AdminNav', () => {
       'href',
       '/admin/community'
     );
-  });
-
-  it('renders only the sections it is given, for a reader who reaches fewer', () => {
-    mockPathname = '/admin/community';
-    render(<AdminNav hrefs={['/admin/releases']} />);
-
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Releases']);
   });
 
   it('renders the links in importance order, releases first', () => {

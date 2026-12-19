@@ -12,9 +12,11 @@ import { FAKE_REENCODE_DELAY_MS, fakeReencodeData } from '@/lib/services/attachm
 import type { ReencodeRequest } from '@/lib/services/attachment-reencode';
 import type { JobAdapter, JobTypes } from '@/lib/services/job-runner/types';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
-import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
-import type { AttachmentProgress } from '@/lib/types/domain/submission-attachment';
-import { attachmentProgressSchema } from '@/lib/validation/submission-attachment-schema';
+import type {
+  BoardAttachmentRecord,
+  AttachmentProgress,
+} from '@/lib/types/domain/board-attachment';
+import { attachmentProgressSchema } from '@/lib/validation/board-attachment-schema';
 
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
 

@@ -165,6 +165,18 @@ describe('boardBodyText', () => {
       'Rain & shine again here'
     );
   });
+
+  it('keeps a word whole across a bold or italic boundary', () => {
+    expect(boardBodyText('<p>re<strong>cord</strong>ed <em>li</em>ve</p>')).toBe('recorded live');
+  });
+
+  it('reads an encoded character as the character it stands for', () => {
+    expect(boardBodyText('<p>a &amp; b &lt; c</p>')).toBe('a & b < c');
+  });
+
+  it('is empty for markup with no text', () => {
+    expect(boardBodyText('<p></p><p><br /></p>')).toBe('');
+  });
 });
 
 describe('boardBodyHasLink', () => {

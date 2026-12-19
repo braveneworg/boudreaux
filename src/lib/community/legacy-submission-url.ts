@@ -3,113 +3,66 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The addresses submissions used to have, answered by the proxy.
+ * The addresses community submissions had, answered by the proxy now that
+ * the feature is gone. Links to them are in sent emails and shared posts,
+ * so each is answered with a permanent redirect to the message board, which
+ * took `/community` (ADR-0032), rather than a 404:
  *
- * A submission first had a page of its own at `/community/<id>`; ADR-0030
- * made it a deep link on the community page. Then the message board took
- * `/community` (ADR-0032) and the community page, its form, the owner's
- * list and the edit pages moved under `/community/submissions`. Links to
- * the old addresses are in sent emails and shared posts, so each is
- * answered with a permanent redirect to where it lives now:
+ * - `/community/submissions` and every page under it
+ * - `/community/<id>`, `/community/<id>/edit`, `/community/submit` and
+ *   `/community/mine`, the addresses before the board took `/community`
+ * - `/community?submission=<id>` and `/community?user=<name>`, the old
+ *   community page's query on what is now the board's own address
  *
- * - `/community/<id>` to `/community/submissions?submission=<id>`
- * - `/community/submit` to `/community/submissions/submit`
- * - `/community/mine` to `/community/submissions/mine`
- * - `/community/<id>/edit` to `/community/submissions/<id>/edit`
- *
- * - `/community?submission=<id>` to `/community/submissions?submission=<id>`
- * - `/community?user=<name>` to `/community/submissions?user=<name>`
- *
- * The last two are the message board's own address with the community
- * page's old query. The proxy answers them rather than the board's page: a
- * page under the root loading boundary can only redirect in the browser,
- * after it has answered 200, and a shared link's preview needs the 308.
- *
- * Edge-safe: nothing here reads the database. Whether the id names a
- * submission its reader may see is the destination's question.
+ * The proxy answers them rather than a page: a page under the root loading
+ * boundary can only redirect in the browser, after it has answered 200,
+ * and a shared link's preview needs the 308. Edge-safe: nothing here reads
+ * the database.
  */
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { BOARD_PATH } from '@/lib/board/board-paths';
-import {
-  MY_SUBMISSIONS_PATH,
-  SUBMISSION_PARAM,
-  SUBMISSIONS_PATH,
-  SUBMIT_PATH,
-  submissionDeepLink,
-  submissionEditPath,
-} from '@/lib/community/community-paths';
 import { isValidObjectId } from '@/lib/utils/validation/object-id';
 
-// One path segment after `/community` — never the message board itself.
-const COMMUNITY_SEGMENT_PATH = /^\/community\/([^/]+)$/;
+const SUBMISSIONS_SECTION = '/community/submissions';
 
-// A submission's old edit page.
-const OLD_EDIT_PATH = /^\/community\/([^/]+)\/edit$/;
+// A submission's first page, and its first edit page.
+const OLD_SUBMISSION_PATH = /^\/community\/([^/]+)(\/edit)?$/;
 
-/** The static pages that sat directly under `/community`, and where each lives now. */
-const MOVED_PAGES = new Map([
-  ['submit', SUBMIT_PATH],
-  ['mine', MY_SUBMISSIONS_PATH],
-]);
+// The form and the owner's list, before they moved under /submissions.
+const OLD_STATIC_PAGES = new Set(['submit', 'mine']);
 
-/** The segment in a `/community/<segment>` path, or `null` for any other path. */
-const communityPageSegment = (pathname: string): string | null =>
-  COMMUNITY_SEGMENT_PATH.exec(pathname)?.[1] ?? null;
+// The old community page's query: a deep link to a submission, or a user filter.
+const OLD_QUERY = ['submission', 'user'] as const;
 
-/**
- * Where an address submissions used to have lives now, or `null` for a
- * path that was never one of them. Only an id is taken for a submission: a
- * static page added under `/community` is never mistaken for one.
- */
-export const movedSubmissionPath = (pathname: string): string | null => {
-  const editId = OLD_EDIT_PATH.exec(pathname)?.[1];
-  if (editId !== undefined) {
-    return isValidObjectId(editId) ? submissionEditPath(editId) : null;
+/** Whether a path is an address community submissions had. */
+export const wasSubmissionAddress = (pathname: string): boolean => {
+  if (pathname === SUBMISSIONS_SECTION || pathname.startsWith(`${SUBMISSIONS_SECTION}/`)) {
+    return true;
   }
 
-  const segment = communityPageSegment(pathname);
-  if (segment === null) {
-    return null;
+  const match = OLD_SUBMISSION_PATH.exec(pathname);
+  if (match === null) {
+    return false;
   }
 
-  return (
-    MOVED_PAGES.get(segment) ?? (isValidObjectId(segment) ? submissionDeepLink(segment) : null)
-  );
+  const [, segment, edit] = match;
+  return isValidObjectId(segment) || (edit === undefined && OLD_STATIC_PAGES.has(segment));
 };
 
-// The community page's two parameters, in the order its addresses were built.
-const MOVED_PARAMS = ['user', SUBMISSION_PARAM] as const;
+const hasOldQuery = (searchParams: URLSearchParams): boolean =>
+  OLD_QUERY.some((name) => Boolean(searchParams.get(name)));
 
 /**
- * Where a `/community` address with the community page's old query lives
- * now: the old deep link and the old user filter, on the submissions page.
- * `null` for the message board's own address, whatever else its query
- * holds. Nothing but the two parameters is carried over.
- */
-export const movedCommunityQuery = (searchParams: URLSearchParams): string | null => {
-  const query = new URLSearchParams();
-
-  MOVED_PARAMS.forEach((name) => {
-    const value = searchParams.get(name);
-    if (value) {
-      query.set(name, value);
-    }
-  });
-
-  return query.size === 0 ? null : `${SUBMISSIONS_PATH}?${query.toString()}`;
-};
-
-/**
- * The proxy's answer for an address submissions used to have: a `308` to
- * where it lives now, carrying nothing else of the old query. `null` for
- * any other address, which the proxy goes on to handle.
+ * The proxy's answer for an address submissions had: a `308` to the
+ * message board, carrying nothing of the old query. `null` for any other
+ * address, which the proxy goes on to handle.
  */
 export const legacySubmissionResponse = (request: NextRequest): NextResponse | null => {
   const { pathname, searchParams } = request.nextUrl;
-  const movedTo =
-    pathname === BOARD_PATH ? movedCommunityQuery(searchParams) : movedSubmissionPath(pathname);
+  const moved =
+    pathname === BOARD_PATH ? hasOldQuery(searchParams) : wasSubmissionAddress(pathname);
 
-  return movedTo === null ? null : NextResponse.redirect(new URL(movedTo, request.nextUrl), 308);
+  return moved ? NextResponse.redirect(new URL(BOARD_PATH, request.nextUrl), 308) : null;
 };

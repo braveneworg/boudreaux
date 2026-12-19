@@ -25,7 +25,6 @@ const stats: AdminStats = {
   notifications: { activeSlots: 2 },
   tours: { total: 5, upcomingDates: 8 },
   videos: { total: 6, published: 4, draft: 2 },
-  submissions: { awaiting: 0, openReports: 0 },
 };
 
 describe('DashboardCharts', () => {
@@ -49,7 +48,6 @@ describe('DashboardCharts', () => {
       notifications: { activeSlots: 0 },
       tours: { total: 0, upcomingDates: 0 },
       videos: { total: 0, published: 0, draft: 0 },
-      submissions: { awaiting: 0, openReports: 0 },
     };
 
     expect(() => render(<DashboardCharts stats={empty} />)).not.toThrow();

@@ -78,11 +78,11 @@ _In_ `src/app/api/`.
 _In_ `src/lib/decorators/`.
 
 **action gate** — the one access check a **Server Action** crosses:
-`gateAction('signed-in' | 'approver' | 'admin')`, or `runAdminEntityAction`,
+`gateAction('signed-in' | 'admin')`, or `runAdminEntityAction`,
 which crosses it as `'admin'`. In order, it refuses a request with no session
 or no user id (`UNAUTHENTICATED`), a banned account (`BANNED`), and a role the
-access asked for does not admit (`FORBIDDEN`): `'admin'` admits an admin,
-`'approver'` an admin or a **manager**. A refusal resolves as
+access asked for does not admit (`FORBIDDEN`): `'admin'` admits an admin
+alone. A refusal resolves as
 `{ success: false, error, code }`, never a throw, and each action returns it in
 its own result type. The route **decorators** apply the same rule
 (`refusalFor`) and answer with their HTTP responses. A `'use server'` module
@@ -381,9 +381,7 @@ _Avoid_: release datetime, upload date.
 
 **draft** — a Video row that has not been published, created the moment its
 upload completes so that later work has a row to attach to. A draft may lack a
-release date and a description. The word also names a **submission** its
-owner has saved and not yet published (a **draft submission**): only its
-owner sees it.
+release date and a description.
 
 **go-live moment** — the instant a published Video becomes visible to the
 public, recorded when an admin publishes it. It is distinct from the
@@ -561,182 +559,26 @@ Tour's images are not served either. No public page shows tour date images.
 _Defined in_ `src/lib/services/tours/tour-images/`.
 _Avoid_: tour photo, `Image` (the release image table), bio image.
 
-**submission** — one titled piece of user submitted content: a user's title
-and category over an ordered list of zero or more **attachments**. It is the
-unit a card shows, a view counts and an **approver** approves. No part of it
-reaches the public, by a listing or by its link, until one has approved it. A
-submission is never a **Video**, whatever its category: it is not in the
-label's catalog and no catalog surface shows it.
-_Avoid_: content, post, upload (the act), Video (the label's catalog).
-
-**attachment** — one file a user uploaded to a **submission**: a video, an
-audio file or an image, kept in the order uploaded. The category belongs to
-the submission, never to an attachment, so one submission may mix kinds. A
-submission holds at most ten. A **message** that starts a thread may carry
-one, a video or an audio file and never an image; see
+**attachment** — one video or audio file a **member** uploaded, carried by a
+**message** that starts a thread: at most one each, never an image; see
 [ADR-0034](docs/adr/0034-a-board-message-carries-one-re-encoded-video-or-audio-file.md).
 _Avoid_: upload, media, asset, file (any stored object).
 
 **re-encoded copy** — the fresh file written from an **attachment**'s decoded
 picture and sound, carrying nothing else from the upload. It is the only form
-of an attachment an approver reviews or anyone is served; the uploaded original
-is never given out, and a submission cannot be published while any of its
-attachments lacks one. The size limits a user meets are on the upload (a
-photo up to 20 MB, audio up to 50 MB, a video up to 500 MB and ten minutes);
-what is kept is smaller by construction: a photo at most 2560 px on its long
-side at quality 70, a video at 720p.
+of an attachment a **board moderator** hears or anyone is served; the
+uploaded original is never given out, and a message carries an attachment
+only once it has one. The size limits a member meets are on the upload
+(audio up to 50 MB, a video up to 500 MB and ten minutes); what is kept is
+smaller by construction: a video at 720p.
 _Avoid_: transcode, sanitized file, scan (nothing is scanned).
 
-**about** — the owner's note on a **submission**, in bold and italic only:
-what is shown beside the work, and the only body text a search reads.
-_Avoid_: description (a Video's prose), blurb (a Release's listing copy),
-caption.
-
-**writing** — the work itself in a writings **submission**, when it is typed
-rather than photographed: headings, bold, italic and links. Only the writings
-category has one; its links count toward the submission's ten outbound links,
-and no search reads it. A writings submission may be published with a writing
-or an attachment; every other submission needs an attachment.
-_Avoid_: body, text, content.
-
-**upload agreement** — a user's recorded promise, given before their first
-upload, to post nothing harmful and only what is theirs to share or shared
+**upload agreement** — a member's recorded promise, given before their first
+**attachment**, to post nothing harmful and only what is theirs to share or shared
 with its owner's explicit permission. It is held on the account with its date
 and the version of the wording agreed to, and is asked again only when that
 wording changes.
 _Avoid_: terms (the signup terms and conditions), consent, attestation.
-
-**card picture** — the one picture that stands for a **submission** wherever
-it appears as a card or a shared-link preview: its first image attachment,
-else a frame from its first video attachment, else a tile naming its
-category. It is derived, never chosen by the owner.
-_Avoid_: cover (a Release's art), poster (a Video's chosen frame), thumbnail.
-
-**unapproved submission** — a **submission** no approver has approved in its
-present form: a draft, one **awaiting approval**, or a **rejected** one. A
-user may hold at most five at once; approved submissions are not counted.
-
-**awaiting approval** — a **submission** its owner has published and no
-approver has yet approved in its present form: open to its owner and to
-approvers, and to
-no one else, by a listing or by its link. Publishing a submission asks for
-approval; it never makes the submission public by itself.
-_Avoid_: pending (an async job state), in review, published (as a synonym for
-public).
-
-**approver** — a user who may approve or reject **submissions**: an admin or
-a **manager**.
-
-**manager** — a user an admin has made an **approver** and nothing more: the
-submissions queue is all of the admin area a manager reaches. An admin
-grants and removes the role. A manager cannot approve or reject a submission
-of their own; an admin can.
-_Avoid_: moderator, staff, editor.
-
-**queue position** — how many **submissions** **awaiting approval** were
-published before a given one. Its owner sees it as a count ahead, or as next
-in line at zero, beside the usual reply time of two to five business days.
-It is a count, never a promise of order.
-_Avoid_: requests (they are submissions), ticket number, ETA.
-
-**approved submission** — a **submission** an approver approved in its present
-form; it is either **listed** or **unlisted**. Approval covers the content the
-approver saw: any edit to that content returns the submission to **awaiting
-approval** and takes it offline until it is approved again. Switching between
-listed and unlisted is not such an edit.
-
-**public submission** — a **submission** the public may open: approved, with
-an owner who is not banned. A ban takes every submission its owner holds
-offline without changing any of them, and they return when the ban ends.
-Only a public submission is ever **listed** or reachable as **unlisted**.
-_Avoid_: live (a Video state), visible, published.
-
-**rejected submission** — a **submission** an approver refused, before or
-after approval, with a written reason its owner can read: offline, seen only
-by its owner and approvers. Its owner may edit and publish it again, which
-returns it to **awaiting approval**, or delete it. An approver's refusal is
-always a rejection, never a silent delete.
-_Avoid_: declined, removed, taken down (refusing an approved submission is
-still a rejection), banned (an account state).
-
-**submission report** — a complaint anyone, signed in or not, files against a
-**public submission**: a reason (harmful, not theirs to post, other) with an
-optional note and contact email. It informs approvers and changes nothing by
-itself; only an approver's rejection takes a submission offline. It records
-what was said and never who said it: the contact email, when one is left, is
-read by admins only and erased after 90 days.
-_Avoid_: abuse report (filed against a **member**), flag, takedown.
-
-**open report** — a **submission report** no approver has marked handled.
-Marking one handled records who and when and changes nothing else; rejecting
-a submission handles every open report on it. The approver section's Reported
-tab lists the submissions that hold one. A **manager** is never shown the
-reports against a submission of their own.
-_Avoid_: pending (an async job state), unresolved, ticket.
-
-**listed submission** — an approved **submission** its owner chose to show:
-it appears on the User Submitted Content page, in that page's search and on
-its owner's public list. The owner's choice decides where an approved
-submission appears, never whether it is reachable.
-
-**community page** — `/community/submissions`, the public page headed "User
-Submitted Content": its search, both **submission rows** and the full list of
-**listed submissions**. A submission opens over it, in the **submission
-modal**, and is never a page of its own. It sits beneath the **message
-board**, which holds `/community` and which the menu calls Community; the
-board's topic panel links to it.
-_Avoid_: USC page, feed, gallery, community (the menu entry, which opens the
-message board).
-
-**submission modal** — how a **submission** is opened, wherever it is
-clicked: over the page the visitor is on, as a centred dialog on a wide
-screen and a drawer rising from the bottom on a phone. A card, a search
-result, a row of the owner's list and the form's "View your submission" all
-open it in place, and the address does not change. It shows what that reader
-may see: the public a **public submission**, its owner and approvers any,
-with their status line and controls. A submission the reader may not open
-gets one answer whatever the reason. The approver's review page, where the
-decision is made, stays a page. See
-[ADR-0030](docs/adr/0030-a-submission-opens-in-a-modal-not-a-page.md).
-_Avoid_: submission page, detail page, lightbox (an enlarged image).
-
-**submission deep link** — `/community/submissions?submission=<id>`: a
-submission's permalink, the **community page** with the **submission modal**
-open on it. It holds the id and nothing else, never the title or the owner's
-username, so no edit or rename breaks a shared link. It is what the share
-row copies, what the approval email links, the href of every opener for a
-click the browser keeps, and where the two addresses a submission had before
-redirect: `/community/<id>` and `/community?submission=<id>`. Closing the
-modal it opened removes the parameter from the address, so back and refresh
-do not reopen it.
-
-**submission row** — one of the two fixed sets the **community page**
-leads with, **Most Recent** and **Trending**: at most twelve **listed
-submissions** each, looping rather than fetching more. A row takes nothing
-out of the full list beneath it, which holds every listed submission, newest
-first; a row with nothing in it is not shown. Most Recent orders by first
-approval, so neither an old upload date nor a re-approval moves a submission;
-Trending orders by **views** over the last thirty days, newer first on a tie,
-and holds only submissions with at least five views in that time.
-_Avoid_: feed, carousel (the banner's), featured (a release credit).
-
-**view** — one viewer opening a **submission** in the **submission modal**,
-counted at most once per viewer, per submission, per day (the UTC day). The
-viewer is a signed-in user or a guest, identified as a guest **download
-subject** is. The owner's and approvers' openings are never counted, and a
-card shown in a row, a list or a search is not a view. A view is counted by
-the modal in the browser, so a link preview or a crawler, which only renders
-the page beneath, is never one; it is kept for thirty
-days without a record of who the viewer was, and then deleted. One address
-adds at most five guest views to one submission in a day. In code a stored
-view is a **view event**, because `SubmissionView` already names what a
-reader is shown of a submission. See
-[ADR-0029](docs/adr/0029-a-view-is-a-row-that-lives-as-long-as-it-counts.md).
-_Avoid_: play, hit, impression.
-
-**unlisted submission** — an approved **submission** its owner chose not to
-show: on no listing and in no search, but open to anyone who holds its link.
-_Avoid_: private (a stranger with the link can open it), hidden.
 
 **message board** — `/community`, the page the menu calls Community: the
 **topics** in one panel, the open topic's **messages** in the other, and the
@@ -745,7 +587,7 @@ the address, so a topic can be linked. What others write shows on an open
 board as it comes in, without a reload. See
 [ADR-0032](docs/adr/0032-the-community-is-a-message-board-that-polls.md) and
 [ADR-0033](docs/adr/0033-the-board-is-told-when-to-read-again.md).
-_Avoid_: forum, chat, community page (the submissions' listing).
+_Avoid_: forum, chat, community page.
 
 **member** — a signed-in user with a username, who may take part on the
 **message board**: start a **topic**, write a **message**, reply and vote.
@@ -774,14 +616,14 @@ moment it is written until a **board moderator** approves or removes it. Its
 author and the moderators see it, labelled "Awaiting approval"; to everyone
 else it does not exist, and it counts nowhere. A moderator's own message is
 never held. One a moderator removes loses its attachment.
-_Avoid_: pending (an async job state), awaiting approval as a noun (a
-**submission** state), flagged.
+_Avoid_: pending (an async job state), awaiting approval as a noun,
+flagged.
 
 **board moderator** — a **member** an admin has trusted to approve **held
 messages** and to remove members from the **message board**. The role is the
 board's own: it reaches nothing else on the site, and admins moderate
 without it.
-_Avoid_: approver, manager (both decide on **submissions**), mod.
+_Avoid_: approver, manager (roles the site no longer has), mod.
 
 **can attach** — said of a **member** who may post a video or an audio
 **attachment** with a **message**. A **board moderator** and an admin always
@@ -801,8 +643,8 @@ posted. It is re-encoded while it waits, and goes with the first **message**
 that starts a thread they post once it is ready; one posted sooner goes
 without it. It is gone if they remove it or can no longer attach. A member
 holds one at a time.
-_Avoid_: pending upload, draft on its own (a Video row, and a
-**submission** not yet published, are drafts too).
+_Avoid_: pending upload, draft on its own (a Video row not yet published is
+a **draft**).
 
 **removed member** — a **member** a **board moderator** took off the
 **message board**. They can still read; they cannot take part, and what they
@@ -814,7 +656,7 @@ _Avoid_: banned (a suspended account, site-wide), kicked, blocked.
 **abuse report** — a complaint a **member** files against another member, by
 username, from the **message board**. It writes to every admin and changes
 nothing by itself. Admins see who was reported and never who reported them.
-_Avoid_: submission report (filed against a **public submission**), flag.
+_Avoid_: flag, takedown.
 
 **reported member** — a **member** with at least one **abuse report**
 against them. An admin may make them a **removed member**, or leave them be.

@@ -85,42 +85,6 @@ export const playlistCoverUploadLimiter = rateLimit({
 export const PLAYLIST_COVER_UPLOAD_LIMIT = 10;
 
 /**
- * User-keyed presigned-URL minting for submission attachments — 60 requests
- * per minute. One request per file, and a submission holds at most ten, so
- * this is several submissions' worth of files a minute.
- */
-export const attachmentUploadLimiter = rateLimit({
-  interval: 60 * 1000,
-  uniqueTokenPerInterval: 500,
-});
-export const ATTACHMENT_UPLOAD_LIMIT = 60;
-
-/**
- * Address-keyed attempts to file a submission report — 10 requests per
- * minute. The action needs no account, and each attempt costs a session read
- * and a verification call; this stands in front of both. The limits on what
- * a reporter may file are the report service's.
- */
-export const submissionReportAttemptLimiter = rateLimit({
-  interval: 60 * 1000,
-  uniqueTokenPerInterval: 500,
-});
-export const SUBMISSION_REPORT_ATTEMPT_LIMIT = 10;
-
-/**
- * Address-keyed view beacons of an opened submission — 10 requests per
- * minute, the download routes' number. The route takes no account, and each
- * call can resolve a guest identity as a download does; this stands in front
- * of that. A reader opens far fewer submissions a minute than this, and one
- * past it loses a count, never a page.
- */
-export const submissionViewLimiter = rateLimit({
-  interval: 60 * 1000,
-  uniqueTokenPerInterval: 500,
-});
-export const SUBMISSION_VIEW_LIMIT = 10;
-
-/**
  * Attachment re-encode completion callback (server-to-server) — 60 requests
  * per minute. One POST per attachment plus Lambda retries; ten attachments
  * can finish together, and their Lambdas may share an egress address.

@@ -11,7 +11,7 @@ import { gateAction } from '@/lib/auth/action-gate';
 import { BoardAttachmentService } from '@/lib/services/board-attachment-service';
 import { BoardRuleError } from '@/lib/services/board-rules';
 import type { BoardActionResult } from '@/lib/types/domain/board';
-import type { AttachmentUploadTarget } from '@/lib/types/domain/submission-attachment';
+import type { AttachmentUploadTarget } from '@/lib/types/domain/board-attachment';
 import { allowAttachmentUpload } from '@/lib/utils/submission-allowances';
 import {
   confirmBoardUploadSchema,

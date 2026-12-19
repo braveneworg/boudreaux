@@ -131,9 +131,11 @@ test('someone who is not an admin gets neither the page nor its list', async ({ 
 
   // One of two refusals, and which depends on the session cookie's cache:
   // once it holds the role the proxy answers 403 before any page renders,
-  // and until then the page's own gate answers not-found.
+  // and until then the admin layout's gate refuses into the error boundary.
   await expect(
-    userPage.getByText('Forbidden').or(userPage.getByRole('img', { name: 'page not found' }))
+    userPage
+      .getByText('Forbidden')
+      .or(userPage.getByRole('heading', { name: 'Something went wrong' }))
   ).toBeVisible();
   expect((await userPage.request.get('/api/admin/reported-users')).status()).toBe(403);
 });

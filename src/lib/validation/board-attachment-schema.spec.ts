@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import {
+  attachmentProgressSchema,
   confirmBoardUploadSchema,
   removeBoardDraftSchema,
   requestBoardUploadSchema,
@@ -51,5 +52,29 @@ describe('removeBoardDraftSchema', () => {
 
   it('refuses anything that is not an id', () => {
     expect(removeBoardDraftSchema.safeParse({ attachmentId: 'nope' }).success).toBe(false);
+  });
+});
+
+describe('attachmentProgressSchema', () => {
+  it('accepts a stored checkpoint', () => {
+    const stored = { stage: 'encoding', percent: 40, at: '2026-11-11T12:00:00.000Z' };
+
+    expect(attachmentProgressSchema.safeParse(stored).success).toBe(true);
+  });
+
+  it('accepts a checkpoint without a percentage', () => {
+    const stored = { stage: 'probing', at: '2026-11-11T12:00:00.000Z' };
+
+    expect(attachmentProgressSchema.safeParse(stored).success).toBe(true);
+  });
+
+  it('refuses a stage it does not know', () => {
+    const stored = { stage: 'thinking', at: '2026-11-11T12:00:00.000Z' };
+
+    expect(attachmentProgressSchema.safeParse(stored).success).toBe(false);
+  });
+
+  it('refuses a missing checkpoint', () => {
+    expect(attachmentProgressSchema.safeParse(null).success).toBe(false);
   });
 });

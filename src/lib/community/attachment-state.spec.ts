@@ -1,13 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import {
-  attachmentFailureCopy,
-  attachmentFileKeys,
-  attachmentStateOf,
-  cardPictureOf,
-  unreadyAttachmentsMessage,
-} from './attachment-state';
+import { attachmentFailureCopy, attachmentFileKeys, attachmentStateOf } from './attachment-state';
 
 import type { AttachmentStateSource } from './attachment-state';
 
@@ -17,7 +11,7 @@ const MINUTE = 60_000;
 const ago = (minutes: number): Date => new Date(NOW.getTime() - minutes * MINUTE);
 
 const attachment = (overrides: Partial<AttachmentStateSource> = {}): AttachmentStateSource => ({
-  kind: 'IMAGE',
+  kind: 'VIDEO',
   uploadKey: 'uploads/s/u',
   copyKey: 'copies/s/a/copy.jpg',
   cardKey: 'copies/s/a/card.webp',
@@ -114,62 +108,6 @@ describe('attachmentFailureCopy', () => {
     expect(attachmentFailureCopy(null)).toBe(
       'Something went wrong while processing this file. Remove it and upload it again.'
     );
-  });
-});
-
-describe('unreadyAttachmentsMessage', () => {
-  it('is null when every attachment is ready', () => {
-    expect(unreadyAttachmentsMessage([attachment(), attachment()])).toBeNull();
-  });
-
-  it('is null for a submission without attachments', () => {
-    expect(unreadyAttachmentsMessage([])).toBeNull();
-  });
-
-  it('asks to wait while one is processing', () => {
-    expect(unreadyAttachmentsMessage([attachment(), processing()])).toBe(
-      'Wait until every attachment has finished processing.'
-    );
-  });
-
-  it('asks for a failed one to be removed', () => {
-    expect(unreadyAttachmentsMessage([attachment(), failed()])).toBe(
-      'Remove the attachment that failed, or upload it again.'
-    );
-  });
-
-  it('names the failure first when one failed and another is processing', () => {
-    expect(unreadyAttachmentsMessage([processing(), failed()])).toBe(
-      'Remove the attachment that failed, or upload it again.'
-    );
-  });
-});
-
-describe('cardPictureOf', () => {
-  const image = attachment({ cardKey: 'copies/s/image/card.webp' });
-  const video = attachment({ kind: 'VIDEO', cardKey: 'copies/s/video/card.webp' });
-  const audio = attachment({ kind: 'AUDIO', cardKey: null });
-
-  it('is the first image attachment', () => {
-    expect(cardPictureOf([audio, video, image])).toBe('copies/s/image/card.webp');
-  });
-
-  it('is the first video when there is no image', () => {
-    expect(cardPictureOf([audio, video])).toBe('copies/s/video/card.webp');
-  });
-
-  it('is none for audio alone', () => {
-    expect(cardPictureOf([audio])).toBeNull();
-  });
-
-  it('is none for no attachments', () => {
-    expect(cardPictureOf([])).toBeNull();
-  });
-
-  it('skips an image that is not ready', () => {
-    const unready = processing({ kind: 'IMAGE' });
-
-    expect(cardPictureOf([unready, video])).toBe('copies/s/video/card.webp');
   });
 });
 

@@ -9,13 +9,13 @@ import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-r
 import { canSeeBoardMessage } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type {
+  AttachmentProgress,
   BoardAttachmentRecord,
   BoardAttachmentView,
   BoardDraftAttachment,
 } from '@/lib/types/domain/board-attachment';
 import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
-import type { AttachmentProgress } from '@/lib/types/domain/submission-attachment';
-import { attachmentProgressSchema } from '@/lib/validation/submission-attachment-schema';
+import { attachmentProgressSchema } from '@/lib/validation/board-attachment-schema';
 
 /**
  * A board attachment as one reader is shown it (ADR-0034). The files of a

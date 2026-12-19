@@ -175,20 +175,15 @@ describe('checkServerActionGates', () => {
     ]);
   });
 
-  it('classifies an export that crosses the gate as an approver', () => {
+  it('flags a gate call with an access the gate does not take', () => {
     writeFile(
       'src/lib/actions/approve-thing-action.ts',
       serverModule("export const approveThingAction = async () => gateAction('approver');\n")
     );
 
-    const { exports, violations } = checkServerActionGates(root);
-
-    expect(exports).toContainEqual({
-      file: 'src/lib/actions/approve-thing-action.ts',
-      name: 'approveThingAction',
-      access: 'approver',
-    });
-    expect(violations).toEqual([]);
+    expect(checkServerActionGates(root).violations).toEqual([
+      "src/lib/actions/approve-thing-action.ts: approveThingAction must call gateAction with 'admin' or 'signed-in' as a string literal",
+    ]);
   });
 
   it('flags a gate call whose access is not a string literal', () => {
@@ -201,7 +196,7 @@ describe('checkServerActionGates', () => {
     );
 
     expect(checkServerActionGates(root).violations).toEqual([
-      "src/lib/actions/dynamic-action.ts: dynamicAction must call gateAction with 'admin', 'approver' or 'signed-in' as a string literal",
+      "src/lib/actions/dynamic-action.ts: dynamicAction must call gateAction with 'admin' or 'signed-in' as a string literal",
     ]);
   });
 });

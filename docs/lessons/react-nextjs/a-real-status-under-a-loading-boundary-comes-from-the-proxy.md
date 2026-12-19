@@ -58,7 +58,6 @@ submissions if they aren't signed in". The E2E step that covered it used
   the session.
 - Prove it from the response, not the address bar:
   `page.request.get(path, { maxRedirects: 0 })` and assert `307` and the
-  `location` header. `community-submissions.spec.ts` does.
-- When a path shares a matcher pattern with a public page (the form and a
-  submission's page are both one segment under `/community`), ask the
-  private rule first.
+  `location` header. `community-old-addresses.spec.ts` does, for a 308.
+- When a path shares a matcher pattern with a public page (two pages one
+  segment under the same prefix), ask the private rule first.

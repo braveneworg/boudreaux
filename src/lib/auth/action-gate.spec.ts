@@ -81,29 +81,7 @@ describe('gateAction', () => {
     await expect(gateAction('signed-in')).resolves.toEqual({ success: true, session: member });
   });
 
-  it('passes a manager for approver access', async () => {
-    vi.mocked(auth).mockResolvedValueOnce(manager);
-
-    await expect(gateAction('approver')).resolves.toEqual({ success: true, session: manager });
-  });
-
-  it('passes an admin for approver access', async () => {
-    vi.mocked(auth).mockResolvedValueOnce(admin);
-
-    await expect(gateAction('approver')).resolves.toEqual({ success: true, session: admin });
-  });
-
-  it('refuses a user without an approver role as FORBIDDEN', async () => {
-    vi.mocked(auth).mockResolvedValueOnce(member);
-
-    await expect(gateAction('approver')).resolves.toEqual({
-      success: false,
-      error: 'Unauthorized',
-      code: 'FORBIDDEN',
-    });
-  });
-
-  it('refuses a manager for admin access as FORBIDDEN', async () => {
+  it('refuses a user who still holds the retired manager role for admin access as FORBIDDEN', async () => {
     vi.mocked(auth).mockResolvedValueOnce(manager);
 
     await expect(gateAction('admin')).resolves.toEqual({
@@ -113,12 +91,12 @@ describe('gateAction', () => {
     });
   });
 
-  it('refuses a banned manager as BANNED, not FORBIDDEN', async () => {
+  it('refuses a banned user as BANNED, not FORBIDDEN', async () => {
     vi.mocked(auth).mockResolvedValueOnce(
-      sessionFor({ id: 'manager-1', role: 'manager', banned: true })
+      sessionFor({ id: 'member-1', role: 'user', banned: true })
     );
 
-    await expect(gateAction('approver')).resolves.toEqual({
+    await expect(gateAction('admin')).resolves.toEqual({
       success: false,
       error: 'Account suspended',
       code: 'BANNED',
@@ -142,14 +120,6 @@ describe('gateAction', () => {
 describe('refusalFor', () => {
   it('refuses a role of null for admin access as FORBIDDEN', () => {
     expect(refusalFor(sessionFor({ id: 'user-1', role: null }), 'admin')).toBe('FORBIDDEN');
-  });
-
-  it('refuses a role of null for approver access as FORBIDDEN', () => {
-    expect(refusalFor(sessionFor({ id: 'user-1', role: null }), 'approver')).toBe('FORBIDDEN');
-  });
-
-  it.each(['admin', 'manager'])('passes the %s role for approver access', (role) => {
-    expect(refusalFor(sessionFor({ id: 'approver-1', role }), 'approver')).toBeNull();
   });
 
   it.each([false, null])('passes an admin whose banned flag is %s', (banned) => {

@@ -70,7 +70,7 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: 'Community',
     href: '/admin/community',
     icon: Inbox,
-    help: 'Approve or reject user submitted content, and choose who else may.',
+    help: "Choose the message board's moderators, and see who members have reported.",
   },
   {
     label: 'Tours',

@@ -66,19 +66,8 @@ const buildTiles = (stats: AdminStats): Record<string, StatTile> => ({
   },
   '/admin/community': {
     href: '/admin/community',
-    primary: `${stats.submissions.awaiting}`,
-    secondary: 'awaiting approval',
-    // A report takes nothing down by itself (ADR-0025), so an open one must
-    // not sit unseen: the tile names how many there are.
-    ...(stats.submissions.openReports > 0 && {
-      warning: {
-        href: '/admin/community?status=reported',
-        text:
-          stats.submissions.openReports === 1
-            ? '1 open report'
-            : `${stats.submissions.openReports} open reports`,
-      },
-    }),
+    primary: '—',
+    secondary: 'moderators and reported members',
   },
   '/admin/tours': {
     href: '/admin/tours',

@@ -102,11 +102,6 @@ const UPLOAD_TYPES: ReadonlyArray<{ kind: AttachmentKind; types: readonly string
   },
 ];
 
-/** Every accepted upload type, for a file picker's `accept`. */
-export const ATTACHMENT_ACCEPTED_TYPES: readonly string[] = UPLOAD_TYPES.flatMap(
-  ({ types }) => types
-);
-
 /**
  * A content type without its parameters, lower-cased: the form an upload's
  * type is compared, signed and stored in.

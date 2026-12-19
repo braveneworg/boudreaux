@@ -3,12 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { resetDailyAllowancesForTesting } from './daily-allowance';
 import { resetRedisFallbackForTesting } from './redis-fallback';
-import {
-  allowApproverNotice,
-  allowAttachmentUpload,
-  APPROVER_NOTICES_PER_OWNER,
-  ATTACHMENT_UPLOADS_PER_OWNER,
-} from './submission-allowances';
+import { allowAttachmentUpload, ATTACHMENT_UPLOADS_PER_OWNER } from './submission-allowances';
 
 vi.mock('server-only', () => ({}));
 
@@ -66,12 +61,6 @@ beforeEach(() => {
 
 describe.each([
   [
-    'allowApproverNotice',
-    allowApproverNotice,
-    'submission:approver-notice',
-    APPROVER_NOTICES_PER_OWNER,
-  ],
-  [
     'allowAttachmentUpload',
     allowAttachmentUpload,
     'submission:attachment-upload',
@@ -109,18 +98,5 @@ describe.each([
 
     await expect(allow(OWNER)).resolves.toBe(true);
     expect(limit).not.toHaveBeenCalled();
-  });
-});
-
-describe('the two allowances', () => {
-  it('are counted apart: a spent one leaves the other', async () => {
-    limit.mockResolvedValueOnce(denied()).mockResolvedValueOnce(allowed());
-
-    await expect(allowApproverNotice(OWNER)).resolves.toBe(false);
-    await expect(allowAttachmentUpload(OWNER)).resolves.toBe(true);
-    expect(built.map(({ prefix }) => prefix)).toEqual([
-      'submission:approver-notice',
-      'submission:attachment-upload',
-    ]);
   });
 });

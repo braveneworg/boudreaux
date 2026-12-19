@@ -30,12 +30,13 @@ Rules:
   that merely shares the prefix (`/admin/community-archive`).
 - In E2E, a first request is not proof. A stamped user's first request has
   no cookie cache; make a second request to the section after any page load
-  before trusting it. `community-submissions.spec.ts` returns to the queue
-  after visiting other admin routes.
+  before trusting it: return to the section after visiting another admin
+  route.
 - Do not assert which of the two refusals a non-admin gets on an admin
   route. Before the cache is written it is the admin layout's error page;
   after, the proxy's 403. Assert either, with `locator.or()`.
 - A layout does not render again on a client-side navigation between its
   pages, so a section a lesser role may enter must not share the admin
-  layout. `src/app/(approver)/admin/community/` is its own route group, and
-  each page there asks for its own access.
+  layout: give it its own route group, and have each page there ask for its
+  own access. (The approver section was one, until the manager role was
+  retired in ADR-0035.)

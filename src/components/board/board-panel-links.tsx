@@ -5,19 +5,10 @@
 
 import Link from 'next/link';
 
-import {
-  ArrowUpRight,
-  Flag,
-  Images,
-  Megaphone,
-  Paperclip,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowUpRight, Flag, Megaphone, Paperclip, ShieldAlert, ShieldCheck } from 'lucide-react';
 
 import { BOARD_MODERATORS_PATH, BOARD_REPORTED_MEMBERS_PATH } from '@/lib/board/board-paths';
 import type { BoardView } from '@/lib/board/board-paths';
-import { SUBMISSIONS_PATH } from '@/lib/community/community-paths';
 import { cn } from '@/lib/utils';
 
 import { BoardLink } from './use-board-location';
@@ -55,19 +46,11 @@ const ADMIN_PAGES: PanelPage[] = [
   { href: BOARD_REPORTED_MEMBERS_PATH, label: 'Reported members', Icon: Flag },
 ];
 
-/** The community page, where the submissions are. */
-const SUBMISSIONS_PAGE: PanelPage = {
-  href: SUBMISSIONS_PATH,
-  label: 'User submitted content',
-  Icon: Images,
-};
-
 /**
  * The rows above the topics: the announcements with a count of the unread
  * ones, for a moderator the messages awaiting approval and who can attach
- * video and audio, for an admin the
- * pages where moderators are named and a removed member is let back, and
- * the way on to the community page, where the submissions are.
+ * video and audio, and for an admin the pages where moderators are named
+ * and a removed member is let back.
  */
 export const BoardPanelLinks = ({ topicId, view, unread, held, isAdmin }: BoardPanelLinksProps) => (
   <>
@@ -107,7 +90,7 @@ export const BoardPanelLinks = ({ topicId, view, unread, held, isAdmin }: BoardP
         <span className="flex-1">Who can attach</span>
       </BoardLink>
     )}
-    {[...(isAdmin ? ADMIN_PAGES : []), SUBMISSIONS_PAGE].map(({ href, label, Icon }) => (
+    {(isAdmin ? ADMIN_PAGES : []).map(({ href, label, Icon }) => (
       <Link key={href} href={href} className={cn(ROW_CLASS, 'bg-white')}>
         <Icon aria-hidden="true" className="size-5 shrink-0" />
         <span className="flex-1">{label}</span>

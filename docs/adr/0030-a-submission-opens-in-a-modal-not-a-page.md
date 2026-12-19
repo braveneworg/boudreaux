@@ -1,6 +1,6 @@
 # ADR-0030: A submission opens in a modal, not a page
 
-- **Status**: Accepted
+- **Status**: Superseded by [ADR-0035](0035-community-submissions-are-removed.md); was Accepted
 - **Date**: 2026-11-15
 
 ## Context

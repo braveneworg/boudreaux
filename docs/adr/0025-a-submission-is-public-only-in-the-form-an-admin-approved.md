@@ -1,6 +1,6 @@
 # ADR-0025: A submission is public only in the form an admin approved
 
-- **Status**: Accepted
+- **Status**: Superseded by [ADR-0035](0035-community-submissions-are-removed.md); was Accepted
 - **Date**: 2026-11-11
 
 ## Context

@@ -14,7 +14,7 @@
  * the board's routes.
  *
  * In a route group of its own so that its loading state is the board's
- * alone, and not that of the submissions pages under `/community`.
+ * alone.
  */
 import { notFound } from 'next/navigation';
 

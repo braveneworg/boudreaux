@@ -3,10 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { ATTACHMENT_MAX_VIDEO_SECONDS } from '@fakefour/job-contract';
 
-import type {
-  AttachmentState,
-  SubmissionAttachmentRecord,
-} from '@/lib/types/domain/submission-attachment';
+import type { AttachmentState, BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
 import {
   resolveStaleJobView,
   STALE_JOB_TIMEOUT_MESSAGE,
@@ -14,15 +11,15 @@ import {
 } from '@/utils/async-job-lifecycle';
 
 /**
- * What an attachment's stored columns mean (ADR-0026): where its re-encode
- * stands, what an owner is told when it failed, whether a submission's
- * attachments are all fit to publish, and which one is its card picture.
+ * What an attachment's stored columns mean (ADR-0026, ADR-0034): where its
+ * re-encode stands, what its author is told when it failed, and which files
+ * it wrote.
  * Pure: no store, no database, safe on either side of the client boundary.
  */
 
 /** The columns these rules read. */
 export type AttachmentStateSource = Pick<
-  SubmissionAttachmentRecord,
+  BoardAttachmentRecord,
   | 'kind'
   | 'uploadKey'
   | 'copyKey'
@@ -36,9 +33,6 @@ export type AttachmentStateSource = Pick<
 const GENERIC_FAILURE =
   'Something went wrong while processing this file. Remove it and upload it again.';
 const TIMED_OUT = 'Processing took too long. Remove it and upload it again.';
-
-export const PROCESSING_MESSAGE = 'Wait until every attachment has finished processing.';
-export const FAILED_MESSAGE = 'Remove the attachment that failed, or upload it again.';
 
 /** What an owner reads for a failure. A reason it does not know is never shown raw. */
 export const attachmentFailureCopy = (reason: string | null): string => {
@@ -87,48 +81,6 @@ export const attachmentStateOf = ({
   }
 
   return { state: 'failed', error: attachmentFailureCopy(error) };
-};
-
-/**
- * What keeps a submission's attachments from being published or approved:
- * one failed, one still processing, or `null` when every one has its
- * re-encoded copy. A failure is named first, because waiting will not fix it.
- */
-export const unreadyAttachmentState = (
-  attachments: AttachmentStateSource[]
-): Exclude<AttachmentState, 'ready'> | null => {
-  const states = attachments.map((attachment) => attachmentStateOf(attachment).state);
-
-  if (states.includes('failed')) {
-    return 'failed';
-  }
-
-  return states.includes('processing') ? 'processing' : null;
-};
-
-/** {@link unreadyAttachmentState} as the owner is told it; `null` when all are ready. */
-export const unreadyAttachmentsMessage = (attachments: AttachmentStateSource[]): string | null => {
-  const unready = unreadyAttachmentState(attachments);
-
-  if (unready === null) {
-    return null;
-  }
-
-  return unready === 'failed' ? FAILED_MESSAGE : PROCESSING_MESSAGE;
-};
-
-/**
- * The card picture's private key: the first ready image, else the first
- * ready video, else none. Derived, never chosen by the owner.
- */
-export const cardPictureOf = (attachments: AttachmentStateSource[]): string | null => {
-  const pictured = attachments.filter(
-    (attachment) => attachment.cardKey !== null && attachmentStateOf(attachment).state === 'ready'
-  );
-  const chosen =
-    pictured.find(({ kind }) => kind === 'IMAGE') ?? pictured.find(({ kind }) => kind === 'VIDEO');
-
-  return chosen?.cardKey ?? null;
 };
 
 /** Every file a re-encode wrote for an attachment, as private keys. */
