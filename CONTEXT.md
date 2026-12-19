@@ -572,7 +572,9 @@ _Avoid_: content, post, upload (the act), Video (the label's catalog).
 **attachment** — one file a user uploaded to a **submission**: a video, an
 audio file or an image, kept in the order uploaded. The category belongs to
 the submission, never to an attachment, so one submission may mix kinds. A
-submission holds at most ten.
+submission holds at most ten. A **message** that starts a thread may carry
+one, a video or an audio file and never an image; see
+[ADR-0034](docs/adr/0034-a-board-message-carries-one-re-encoded-video-or-audio-file.md).
 _Avoid_: upload, media, asset, file (any stored object).
 
 **re-encoded copy** — the fresh file written from an **attachment**'s decoded
@@ -766,11 +768,12 @@ thread. Threads are one level deep: a reply is answered by another reply in
 the same thread, which holds at most 100.
 _Avoid_: comment, sub-thread.
 
-**held message** — a **message** that carries a link, from the moment it is
-written until a **board moderator** approves or removes it. Its author and
-the moderators see it, labelled "Awaiting approval"; to everyone else it
-does not exist, and it counts nowhere. A moderator's own message is never
-held.
+**held message** — a **message** that carries a link, or an **attachment**
+from a member whose attachments are not **exempt from approval**, from the
+moment it is written until a **board moderator** approves or removes it. Its
+author and the moderators see it, labelled "Awaiting approval"; to everyone
+else it does not exist, and it counts nowhere. A moderator's own message is
+never held. One a moderator removes loses its attachment.
 _Avoid_: pending (an async job state), awaiting approval as a noun (a
 **submission** state), flagged.
 
@@ -780,11 +783,31 @@ board's own: it reaches nothing else on the site, and admins moderate
 without it.
 _Avoid_: approver, manager (both decide on **submissions**), mod.
 
+**can attach** — said of a **member** who may post a video or an audio
+**attachment** with a **message**. A **board moderator** and an admin always
+can. Any other member can once a moderator has let them, by name, and until
+a moderator takes that back. What they attach makes a **held message**,
+unless they are **exempt from approval**.
+_Avoid_: uploader, contributor, verified (nothing was checked).
+
+**exempt from approval** — said of a **member** who **can attach** and whose
+attachments an admin, and only an admin, has excused from being held: a
+message of theirs with one is public at once. It ends when their leave to
+attach is taken back. A link in their message still holds it.
+_Avoid_: trusted, whitelisted, auto-approved.
+
+**draft attachment** — the one file a **member** has uploaded and not yet
+posted. It is re-encoded while it waits, goes with their next **message**
+that starts a thread, and is gone if they remove it or can no longer attach.
+A member holds one at a time.
+_Avoid_: pending upload, draft (a Video row, or a **submission** not yet
+published).
+
 **removed member** — a **member** a **board moderator** took off the
 **message board**. They can still read; they cannot take part, and what they
-wrote is hidden from everyone else: a **message** others replied to stays as
-a placeholder with no author and no words. An admin can let them back, and
-everything returns.
+wrote is hidden from everyone else, its **attachments** with it: a
+**message** others replied to stays as a placeholder with no author and no
+words. An admin can let them back, and everything returns.
 _Avoid_: banned (a suspended account, site-wide), kicked, blocked.
 
 **abuse report** — a complaint a **member** files against another member, by
