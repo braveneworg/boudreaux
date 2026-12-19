@@ -8,6 +8,7 @@ import 'server-only';
 import { revalidatePath } from 'next/cache';
 
 import { gateAction } from '@/lib/auth/action-gate';
+import { BOARD_MODERATORS_PATH } from '@/lib/board/board-paths';
 import { BoardMemberService } from '@/lib/services/board-member-service';
 import { BoardModerationService } from '@/lib/services/board-moderation-service';
 import type { BoardActionResult, BoardMessageView } from '@/lib/types/domain/board';
@@ -17,11 +18,7 @@ import {
   boardModeratorInputSchema,
 } from '@/lib/validation/board-schema';
 
-import {
-  BOARD_MODERATORS_PATH,
-  runBoardAction,
-  runValidatedBoardAction,
-} from './board-action-helpers';
+import { runBoardAction, runValidatedBoardAction } from './board-action-helpers';
 
 /**
  * Server Actions for moderating the message board (ADR-0032). Each one
