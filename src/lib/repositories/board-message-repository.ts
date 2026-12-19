@@ -13,6 +13,7 @@ import type {
   BoardTopicActivity,
   CreateBoardMessageData,
 } from '@/lib/types/domain/board-records';
+import { DataError } from '@/lib/types/domain/errors';
 
 import { BOARD_WRITE_ATTEMPTS, recountAround } from './_internal/board-counts';
 import {
@@ -28,12 +29,33 @@ import {
   boardThreadStartersFor,
 } from './_internal/board-where';
 import { runQuery } from './_internal/map-prisma-error';
-import { containsText } from './_internal/where-kit';
+import { containsText, isUnset } from './_internal/where-kit';
 import { retryOnWriteConflict } from './_internal/write-conflict';
 
 import type { Prisma } from '@prisma/client';
 
 export { canSeeBoardMessage } from './_internal/board-where';
+
+const DRAFT_GONE_MESSAGE = 'That attachment is no longer waiting.';
+
+/**
+ * Make an author's draft the attachment of a message just stored, inside the
+ * transaction that stored it. The write matches only a draft, so the caller
+ * need not have read it, and throwing here stores neither.
+ */
+const postDraftWith = async (
+  tx: Pick<typeof prisma, 'boardAttachment'>,
+  attachmentId: string,
+  { id: messageId, authorId }: { id: string; authorId: string }
+): Promise<void> => {
+  const { count } = await tx.boardAttachment.updateMany({
+    where: { id: attachmentId, authorId, AND: [isUnset('messageId')] },
+    data: { messageId },
+  });
+  if (count !== 1) {
+    throw new DataError('NOT_FOUND', DRAFT_GONE_MESSAGE);
+  }
+};
 
 /**
  * Data-access layer for the messages a reader loads and a member writes
@@ -46,13 +68,26 @@ export class BoardMessageRepository {
    * Store a message. One that is public at once is counted on its topic, and
    * on the message it replies to, in the same transaction; writers racing on
    * one topic run again in turn.
+   *
+   * @param attachmentId - The author's draft to post with it. The same
+   *   transaction makes the draft the message's, so neither is stored
+   *   without the other, and a draft posted twice at once is posted once.
+   * @throws DataError `NOT_FOUND` when the draft is no longer one: already
+   *   posted, removed, or not the author's.
    */
-  static async create(data: CreateBoardMessageData): Promise<BoardMessageWithAuthorRecord> {
+  static async create(
+    data: CreateBoardMessageData,
+    attachmentId: string | null = null
+  ): Promise<BoardMessageWithAuthorRecord> {
     return retryOnWriteConflict(
       () =>
         runQuery(() =>
           prisma.$transaction(async (tx) => {
             const message = await tx.boardMessage.create({ data, include: boardAuthorInclude });
+            if (attachmentId !== null) {
+              await postDraftWith(tx, attachmentId, message);
+            }
+
             if (message.status === 'APPROVED') {
               await recountAround(tx, message);
             }

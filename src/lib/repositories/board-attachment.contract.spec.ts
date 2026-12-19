@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { BoardMessageStatus } from '@/lib/constants/board';
 import { prisma } from '@/lib/prisma';
 import type { CreateBoardAttachmentData } from '@/lib/types/domain/board-attachment';
+import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
 
 import { BoardAttachmentRepository } from './board-attachment-repository';
 import { BoardMessageRepository } from './board-message-repository';
@@ -41,27 +42,31 @@ const draftFor = async (name: string): Promise<string> => {
   return created.attachment.id;
 };
 
-/** Post a draft with a new message of its author's, as the message repository will. */
-const post = async (name: string, attachmentId: string, status: BoardMessageStatus) => {
-  const { id: messageId } = await BoardMessageRepository.create({
-    topicId,
-    authorId: idOf(name),
-    parentId: null,
-    bodyHtml: '<p>contract</p>',
-    bodyText: `${prefix}text`,
-    hasLink: false,
-    status,
-  });
-  await prisma.boardAttachment.update({ where: { id: attachmentId }, data: { messageId } });
+const messageBy = (name: string, status: BoardMessageStatus): CreateBoardMessageData => ({
+  topicId,
+  authorId: idOf(name),
+  parentId: null,
+  bodyHtml: '<p>contract</p>',
+  bodyText: `${prefix}text`,
+  hasLink: false,
+  status,
+});
 
-  return messageId;
+/** Post a draft with a new message of its author's. */
+const post = async (name: string, attachmentId: string, status: BoardMessageStatus) => {
+  const { id } = await BoardMessageRepository.create(messageBy(name, status), attachmentId);
+
+  return id;
 };
+
+const messagesOf = (name: string): Promise<number> =>
+  prisma.boardMessage.count({ where: { authorId: idOf(name) } });
 
 const wins = (outcomes: boolean[]): number => outcomes.filter(Boolean).length;
 
 beforeAll(async () => {
   // Serial creates: concurrent first writes race the read-back on a fresh collection.
-  for (const name of ['ann', 'bob', 'cat', 'dee', 'eve', 'fay', 'gus']) {
+  for (const name of ['ann', 'bob', 'cat', 'dee', 'eve', 'fay', 'gus', 'hal', 'ivy', 'jon']) {
     const { id } = await prisma.user.create({
       data: { email: `${prefix}${name}@example.com`, username: `${prefix}${name}` },
       select: { id: true },
@@ -146,6 +151,35 @@ describe('board attachments (Docker Mongo contract)', () => {
     const found = await BoardAttachmentRepository.findApprovedByAuthor(idOf('dee'));
 
     expect(found.map(({ id }) => id)).toEqual([approved]);
+  });
+
+  it('stores no message for a draft that was already posted', async () => {
+    const draft = await draftFor('hal');
+    await post('hal', draft, 'HELD');
+
+    await expect(post('hal', draft, 'HELD')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(messagesOf('hal')).resolves.toBe(1);
+  });
+
+  it('stores no message for another member’s draft', async () => {
+    const theirs = await draftFor('ivy');
+
+    await expect(post('hal', theirs, 'HELD')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(BoardAttachmentRepository.findDraftOf(idOf('ivy'))).resolves.toMatchObject({
+      id: theirs,
+    });
+  });
+
+  it('posts a draft once when its author posts it twice at once', async () => {
+    const draft = await draftFor('jon');
+
+    const outcomes = await Promise.allSettled([
+      post('jon', draft, 'APPROVED'),
+      post('jon', draft, 'APPROVED'),
+    ]);
+
+    expect(outcomes.map(({ status }) => status).toSorted()).toEqual(['fulfilled', 'rejected']);
+    await expect(messagesOf('jon')).resolves.toBe(1);
   });
 
   it('lets one of two runners begin a pending re-encode', async () => {
