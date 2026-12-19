@@ -6,6 +6,7 @@ import { gateAction } from '@/lib/auth/action-gate';
 import { onBoardChange } from '@/lib/board/board-change-signal';
 import { BoardMessageService } from '@/lib/services/board-message-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
+import type { BoardViewer } from '@/lib/types/domain/board';
 
 import {
   createBoardTopicAction,
@@ -57,7 +58,14 @@ vi.mock('@/lib/services/board-member-service', () => ({
 const USER_ID = 'a'.repeat(24);
 const ID = 'b'.repeat(24);
 const user = { id: USER_ID, username: 'ann', role: 'admin' };
-const viewer = { id: USER_ID, username: 'ann', isAdmin: true, isModerator: true, isRemoved: false };
+const viewer: BoardViewer = {
+  id: USER_ID,
+  username: 'ann',
+  isAdmin: true,
+  isModerator: true,
+  isRemoved: false,
+  attaches: 'freely',
+};
 
 const topic = { title: 'Flexi discs', description: '', category: 'RECORDS', tags: [] };
 const message = { topicId: ID, parentId: null, bodyHtml: '<p>hi</p>' };

@@ -4,6 +4,7 @@
 import { z } from 'zod';
 
 import { BOARD_ACCENTS, BOARD_CATEGORIES, BOARD_MESSAGE_STATUSES } from '@/lib/constants/board';
+import { BOARD_ATTACHES } from '@/lib/constants/board-attachments';
 import type {
   BoardAnnouncement,
   BoardAuthor,
@@ -107,6 +108,7 @@ export const boardViewerStateSchema = z.object({
       isAdmin: z.boolean(),
       isModerator: z.boolean(),
       isRemoved: z.boolean(),
+      attaches: z.enum(BOARD_ATTACHES),
     })
     .nullable(),
   unreadAnnouncements: z.number(),

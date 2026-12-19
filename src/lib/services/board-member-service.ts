@@ -5,26 +5,13 @@ import 'server-only';
 
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
-import { UserRepository } from '@/lib/repositories/user-repository';
 import type { BoardMemberRow } from '@/lib/types/domain/board';
 import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
 import { DataError } from '@/lib/types/domain/errors';
 import type { UserRoleRecord } from '@/lib/types/domain/user';
 import { isAdminRole } from '@/lib/utils/roles';
 
-const NO_SUCH_USER_MESSAGE = 'No user has that username.';
-
-/** A user by username with their member row, or the refusal for there being no such user. */
-const requireUser = async (
-  username: string
-): Promise<{ user: UserRoleRecord; member: BoardMemberRecord | null }> => {
-  const user = await UserRepository.findRoleByUsername(username);
-  if (!user) {
-    throw new DataError('NOT_FOUND', NO_SUCH_USER_MESSAGE);
-  }
-
-  return { user, member: await BoardMemberRepository.findByUserId(user.id) };
-};
+import { requireBoardUser } from './board-user-lookup';
 
 /** Why a user cannot be made a moderator, or `null` when they can. */
 const grantRefusal = (user: UserRoleRecord, member: BoardMemberRecord | null): string | null => {
@@ -67,7 +54,7 @@ export class BoardMemberService {
    * account, an admin, a member removed from the board and a moderator.
    */
   static async grantModerator(username: string): Promise<void> {
-    const { user, member } = await requireUser(username);
+    const { user, member } = await requireBoardUser(username);
 
     const refusal = grantRefusal(user, member);
     if (refusal !== null) {
@@ -79,7 +66,7 @@ export class BoardMemberService {
 
   /** Return a moderator to a plain member. Refuses anyone who is not a moderator. */
   static async removeModerator(username: string): Promise<void> {
-    const { user, member } = await requireUser(username);
+    const { user, member } = await requireBoardUser(username);
 
     if (member?.role !== 'MODERATOR') {
       throw new DataError('INVALID_INPUT', 'That user is not a moderator.');

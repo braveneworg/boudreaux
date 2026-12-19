@@ -4,6 +4,7 @@
 import type { BoardViewer } from '@/lib/types/domain/board';
 import type {
   BoardAuthorRecord,
+  BoardMemberRecord,
   BoardMessageWithAuthorRecord,
   BoardTopicWithCreatorRecord,
 } from '@/lib/types/domain/board-records';
@@ -30,7 +31,25 @@ export const BOARD_MEMBER_VIEWER: BoardViewer = {
   isAdmin: false,
   isModerator: false,
   isRemoved: false,
+  attaches: 'never',
 };
+
+/** The stored member row of a user in good standing: no role, not removed, no leave to attach. */
+export const boardMemberRecord = (over: Partial<BoardMemberRecord> = {}): BoardMemberRecord => ({
+  id: 'b'.repeat(24),
+  userId: 'a'.repeat(24),
+  role: 'MEMBER',
+  removedAt: null,
+  removedBy: null,
+  announcementsReadAt: null,
+  attachAllowedAt: null,
+  attachAllowedBy: null,
+  attachExemptAt: null,
+  attachExemptBy: null,
+  createdAt: BOARD_FIXTURE_NOW,
+  updatedAt: BOARD_FIXTURE_NOW,
+  ...over,
+});
 
 /** A stored, approved message by Bob. The last character of its id sets its second. */
 export const boardMessageRecord = (

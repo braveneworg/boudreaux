@@ -6,7 +6,7 @@ import { BoardModerationRepository } from '@/lib/repositories/board-moderation-r
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
-import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
+import { boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
 import { BoardAnnouncementService } from './board-announcement-service';
 import { BoardMemberService } from './board-member-service';
@@ -33,18 +33,6 @@ vi.mock('@/lib/repositories/sms-blast-repository', () => ({
 const USER_ID = 'a'.repeat(24);
 const AT = new Date('2026-12-10T00:00:00.000Z');
 
-const row = (over: Partial<BoardMemberRecord> = {}): BoardMemberRecord => ({
-  id: 'b'.repeat(24),
-  userId: USER_ID,
-  role: 'MEMBER',
-  removedAt: null,
-  removedBy: null,
-  announcementsReadAt: null,
-  createdAt: AT,
-  updatedAt: AT,
-  ...over,
-});
-
 const found = (over: { role?: string | null; banned?: boolean | null } = {}) => ({
   id: USER_ID,
   username: 'fan',
@@ -62,8 +50,8 @@ const failureOf = async (promise: Promise<unknown>): Promise<{ code?: string; me
 describe('BoardMemberService.list', () => {
   it('lists the moderators and the removed members, without their email', async () => {
     vi.mocked(BoardMemberRepository.findModeratorsAndRemoved).mockResolvedValueOnce([
-      { ...row({ role: 'MODERATOR' }), user: { username: 'fan' } },
-      { ...row({ removedAt: AT }), user: { username: null } },
+      { ...boardMemberRecord({ role: 'MODERATOR' }), user: { username: 'fan' } },
+      { ...boardMemberRecord({ removedAt: AT }), user: { username: null } },
     ]);
 
     await expect(BoardMemberService.list()).resolves.toEqual([
@@ -108,10 +96,15 @@ describe('BoardMemberService.grantModerator', () => {
     [
       'a member removed from the board',
       found(),
-      row({ removedAt: AT }),
+      boardMemberRecord({ removedAt: AT }),
       'That user was removed from the board. Let them back first.',
     ],
-    ['a moderator', found(), row({ role: 'MODERATOR' }), 'That user is already a moderator.'],
+    [
+      'a moderator',
+      found(),
+      boardMemberRecord({ role: 'MODERATOR' }),
+      'That user is already a moderator.',
+    ],
   ])('refuses %s', async (_name, user, member, message) => {
     vi.mocked(UserRepository.findRoleByUsername).mockResolvedValueOnce(user);
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(member);
@@ -127,7 +120,9 @@ describe('BoardMemberService.grantModerator', () => {
 describe('BoardMemberService.removeModerator', () => {
   it('returns a moderator to a plain member', async () => {
     vi.mocked(UserRepository.findRoleByUsername).mockResolvedValueOnce(found());
-    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(row({ role: 'MODERATOR' }));
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
+      boardMemberRecord({ role: 'MODERATOR' })
+    );
 
     await BoardMemberService.removeModerator('fan');
 
@@ -147,7 +142,9 @@ describe('BoardMemberService.removeModerator', () => {
 
 describe('BoardMemberService.restore', () => {
   it('lets a removed member back', async () => {
-    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(row({ removedAt: AT }));
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
+      boardMemberRecord({ removedAt: AT })
+    );
 
     await BoardMemberService.restore(USER_ID);
 
@@ -155,7 +152,7 @@ describe('BoardMemberService.restore', () => {
   });
 
   it.each([
-    ['a member who is not removed', row()],
+    ['a member who is not removed', boardMemberRecord()],
     ['a user with no member row', null],
   ])('refuses %s', async (_name, member) => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(member);
@@ -175,6 +172,7 @@ describe('BoardAnnouncementService', () => {
     isAdmin: false,
     isModerator: false,
     isRemoved: false,
+    attaches: 'never',
   };
   const blast = (id: string, createdAt: Date) => ({
     id,
@@ -189,7 +187,7 @@ describe('BoardAnnouncementService', () => {
 
   it('lists what was sent, without the opt-out line or who sent it', async () => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
-      row({ announcementsReadAt: AT })
+      boardMemberRecord({ announcementsReadAt: AT })
     );
     vi.mocked(SmsBlastRepository.findRecent).mockResolvedValueOnce([
       blast('b2', new Date('2026-12-11T00:00:00.000Z')),

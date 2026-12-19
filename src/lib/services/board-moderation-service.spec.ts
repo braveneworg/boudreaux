@@ -28,6 +28,7 @@ const moderator: BoardViewer = {
   isAdmin: false,
   isModerator: true,
   isRemoved: false,
+  attaches: 'freely',
 };
 const member: BoardViewer = { ...moderator, isModerator: false };
 

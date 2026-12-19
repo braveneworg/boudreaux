@@ -8,7 +8,7 @@ import { BoardMessageService } from '@/lib/services/board-message-service';
 import { BoardForbiddenError, BoardRuleError } from '@/lib/services/board-rules';
 import { BoardTopicService } from '@/lib/services/board-topic-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
-import type { BoardVoteOutcome } from '@/lib/types/domain/board';
+import type { BoardViewer, BoardVoteOutcome } from '@/lib/types/domain/board';
 import { DataError } from '@/lib/types/domain/errors';
 
 import {
@@ -41,12 +41,13 @@ vi.mock('@/lib/services/board-announcement-service', () => ({
 const USER_ID = 'a'.repeat(24);
 const ID = 'b'.repeat(24);
 const user = { id: USER_ID, username: 'ann', role: 'user' };
-const viewer = {
+const viewer: BoardViewer = {
   id: USER_ID,
   username: 'ann',
   isAdmin: false,
   isModerator: false,
   isRemoved: false,
+  attaches: 'never',
 };
 
 const REFUSAL = {

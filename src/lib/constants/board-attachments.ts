@@ -1,0 +1,21 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/**
+ * What the message board's attachments share between the server and the
+ * browser (ADR-0034): who may attach, and what happens to what they attach.
+ */
+
+/**
+ * How a signed-in user attaches video and audio to a message:
+ *
+ * - `never`: they may not. Any member a moderator has not let attach.
+ * - `held`: they may, and a message of theirs that carries an attachment is
+ *   held until a moderator approves it. A member a moderator let attach.
+ * - `freely`: they may, and it is public at once. A moderator, an admin, and
+ *   a member an admin exempted from approval.
+ */
+export const BOARD_ATTACHES = ['never', 'held', 'freely'] as const;
+
+export type BoardAttaches = (typeof BOARD_ATTACHES)[number];

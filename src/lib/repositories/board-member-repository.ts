@@ -17,7 +17,7 @@ import { inTexts, isPresent } from './_internal/where-kit';
 import type { AssertExact } from './_internal/drift';
 import type { Prisma } from '@prisma/client';
 
-/** A member with the name an admin's list shows; never their email. */
+/** A member with the name a list shows; never their email. */
 const userInclude = {
   user: { select: { username: true } },
 } as const satisfies Prisma.BoardMemberInclude;
@@ -72,6 +72,50 @@ export class BoardMemberRepository {
       where: { OR: [{ role: 'MODERATOR' }, isPresent('removedAt')] },
       include: userInclude,
       orderBy: { updatedAt: 'desc' },
+    });
+  }
+
+  /** The members a moderator let attach video and audio, the most recently let first. */
+  static async findAllowedToAttach(): Promise<BoardMemberWithUserRecord[]> {
+    return prisma.boardMember.findMany({
+      where: isPresent('attachAllowedAt'),
+      include: userInclude,
+      orderBy: { attachAllowedAt: 'desc' },
+    });
+  }
+
+  /** Let a user attach video and audio to their messages. */
+  static async allowAttaching(userId: string, by: string, at: Date): Promise<void> {
+    const allowed = { attachAllowedAt: at, attachAllowedBy: by };
+
+    await prisma.boardMember.upsert({
+      where: { userId },
+      create: { userId, ...allowed },
+      update: allowed,
+    });
+  }
+
+  /** Take a user's leave to attach back, and with it any exemption from approval. */
+  static async disallowAttaching(userId: string): Promise<void> {
+    await prisma.boardMember.updateMany({
+      where: { userId },
+      data: {
+        attachAllowedAt: null,
+        attachAllowedBy: null,
+        attachExemptAt: null,
+        attachExemptBy: null,
+      },
+    });
+  }
+
+  /** Exempt a member's attachments from approval, or with `null` stop exempting them. */
+  static async setAttachExempt(
+    userId: string,
+    exempt: { by: string; at: Date } | null
+  ): Promise<void> {
+    await prisma.boardMember.updateMany({
+      where: { userId },
+      data: { attachExemptAt: exempt?.at ?? null, attachExemptBy: exempt?.by ?? null },
     });
   }
 

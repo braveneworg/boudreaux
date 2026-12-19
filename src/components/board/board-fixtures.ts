@@ -25,6 +25,7 @@ export const boardViewerFixture = (overrides: Partial<BoardViewer> = {}): BoardV
   isAdmin: false,
   isModerator: false,
   isRemoved: false,
+  attaches: 'never',
   ...overrides,
 });
 

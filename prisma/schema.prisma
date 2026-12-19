@@ -1405,11 +1405,16 @@ model BoardMember {
   removedAt           DateTime? // a moderator removed them from the board
   removedBy           String?         @db.ObjectId
   announcementsReadAt DateTime? // when they last opened the announcements
+  attachAllowedAt     DateTime? // a moderator let them attach video and audio to their messages
+  attachAllowedBy     String?         @db.ObjectId
+  attachExemptAt      DateTime? // an admin exempted their attachments from approval
+  attachExemptBy      String?         @db.ObjectId
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
   @@index([role])
   @@index([removedAt])
+  @@index([attachAllowedAt])
 }
 
 model BoardTopic {

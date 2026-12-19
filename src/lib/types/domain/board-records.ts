@@ -28,11 +28,17 @@ export interface BoardMemberRecord {
   removedAt: Date | null;
   removedBy: string | null;
   announcementsReadAt: Date | null;
+  /** When a moderator let them attach video and audio; `null` when none has. */
+  attachAllowedAt: Date | null;
+  attachAllowedBy: string | null;
+  /** When an admin exempted their attachments from approval; `null` when none has. */
+  attachExemptAt: Date | null;
+  attachExemptBy: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
-/** A member with the name an admin's list shows. Never their email. */
+/** A member with the name a list shows. Never their email. */
 export interface BoardMemberWithUserRecord extends BoardMemberRecord {
   user: { username: string | null };
 }

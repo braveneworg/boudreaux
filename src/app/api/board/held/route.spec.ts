@@ -8,6 +8,7 @@ import { auth } from '@/auth';
 import { BoardModerationService } from '@/lib/services/board-moderation-service';
 import { BoardForbiddenError } from '@/lib/services/board-rules';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
+import type { BoardViewer } from '@/lib/types/domain/board';
 import { logSecurityEvent } from '@/lib/utils/audit-log';
 
 import { GET } from './route';
@@ -43,12 +44,13 @@ vi.mock('@/lib/services/board-moderation-service', () => ({
 const USER_ID = 'a'.repeat(24);
 const account = { id: USER_ID, username: 'ann', role: 'user', email: 'ann@example.com' };
 const user = { id: USER_ID, username: 'ann', role: 'user' };
-const viewer = {
+const viewer: BoardViewer = {
   id: USER_ID,
   username: 'ann',
   isAdmin: false,
   isModerator: false,
   isRemoved: false,
+  attaches: 'never',
 };
 const session = vi.mocked(auth);
 const resolve = vi.mocked(BoardViewerService.resolve);

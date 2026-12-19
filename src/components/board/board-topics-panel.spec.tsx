@@ -26,6 +26,7 @@ const state = (overrides: Partial<BoardViewerState> = {}): BoardViewerState => (
     isAdmin: false,
     isModerator: false,
     isRemoved: false,
+    attaches: 'never',
   },
   unreadAnnouncements: 0,
   heldMessages: 0,
