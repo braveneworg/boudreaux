@@ -1,0 +1,141 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
+
+import { useBoardAttachingQuery } from '@/hooks/queries/use-board-attaching-query';
+
+import { BoardAttachingView } from './board-attaching-view';
+import { TOPIC_ID, boardViewerFixture, boardViewerStateFixture } from './board-fixtures';
+
+const actions = vi.hoisted(() => ({
+  allowAttaching: vi.fn(),
+  disallowAttaching: vi.fn(),
+  exemptAttaching: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/hooks/queries/use-board-attaching-query', () => ({ useBoardAttachingQuery: vi.fn() }));
+vi.mock('./use-board-actions', () => ({ useBoardActions: () => actions }));
+
+const query = vi.mocked(useBoardAttachingQuery);
+const refetch = vi.fn();
+const DONE = { success: true as const, data: { username: 'fan' } };
+
+const state = (overrides: object): never =>
+  ({ data: undefined, isPending: false, isError: false, refetch, ...overrides }) as never;
+
+const moderator = boardViewerStateFixture({
+  viewer: boardViewerFixture({ isModerator: true, attaches: 'freely' }),
+});
+
+const renderView = (viewerState = moderator) =>
+  render(<BoardAttachingView viewerState={viewerState} topicId={TOPIC_ID} />);
+
+/** Type a username into the form and send it. */
+const letAttach = async (username: string): Promise<void> => {
+  await userEvent.type(screen.getByRole('textbox', { name: 'Username' }), username);
+  await userEvent.click(screen.getByRole('button', { name: 'Let attach' }));
+};
+
+beforeEach(() => {
+  query.mockReset();
+  refetch.mockReset();
+  Object.values(actions).forEach((action) => action.mockReset().mockResolvedValue(DONE));
+  vi.mocked(toast.success).mockReset();
+  vi.mocked(toast.error).mockReset();
+  query.mockReturnValue(state({ data: [] }));
+});
+
+describe('BoardAttachingView', () => {
+  it('shows a member nothing, and reads nothing for them', () => {
+    renderView(boardViewerStateFixture());
+
+    expect(screen.getByText('Only moderators can see who can attach.')).toBeInTheDocument();
+    expect(query.mock.calls.at(-1)?.[0]).toMatchObject({ enabled: false });
+  });
+
+  it('gives a member no form to let anyone attach', () => {
+    renderView(boardViewerStateFixture());
+
+    expect(screen.queryByRole('button', { name: 'Let attach' })).not.toBeInTheDocument();
+  });
+
+  it('says the list is loading', () => {
+    query.mockReturnValue(state({ isPending: true }));
+
+    renderView();
+
+    expect(screen.getByRole('status', { name: 'Loading who can attach' })).toBeInTheDocument();
+  });
+
+  it('says the list did not load, and asks again on request', async () => {
+    query.mockReturnValue(state({ isError: true }));
+
+    renderView();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Who can attach did not load.');
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says no member can attach yet, and that moderators always can', () => {
+    renderView();
+
+    expect(screen.getByText('No member can attach yet')).toBeInTheDocument();
+    expect(screen.getByText(/Moderators and admins always can/)).toBeInTheDocument();
+  });
+
+  it('lets the named user attach, and says so', async () => {
+    renderView();
+
+    await letAttach('fan');
+
+    expect(actions.allowAttaching.mock.calls).toEqual([['fan']]);
+    expect(vi.mocked(toast.success).mock.calls).toEqual([['fan can now attach.']]);
+  });
+
+  it('forgives the @ a pasted username carries', async () => {
+    renderView();
+
+    await letAttach('@fan');
+
+    expect(actions.allowAttaching.mock.calls).toEqual([['fan']]);
+  });
+
+  it('empties the form once the user is let attach', async () => {
+    renderView();
+
+    await letAttach('fan');
+
+    expect(screen.getByRole('textbox', { name: 'Username' })).toHaveValue('');
+  });
+
+  it('asks for a username before it sends anything', async () => {
+    renderView();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Let attach' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a username.');
+    expect(actions.allowAttaching).not.toHaveBeenCalled();
+  });
+
+  it('says under the field why the named user was refused, and keeps what was typed', async () => {
+    actions.allowAttaching.mockResolvedValueOnce({
+      success: false,
+      error: 'That user can already attach.',
+      code: 'INVALID_INPUT',
+      fieldErrors: { username: ['That user can already attach.'] },
+    });
+    renderView();
+
+    await letAttach('fan');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('That user can already attach.');
+    expect(screen.getByRole('textbox', { name: 'Username' })).toHaveValue('fan');
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+});

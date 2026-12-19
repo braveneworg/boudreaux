@@ -24,7 +24,7 @@ export const BOARD_REPORTED_MEMBERS_PATH = '/admin/community/reported-members';
 export const BOARD_MODERATORS_PATH = '/admin/community/moderators';
 
 /** What the board shows in place of a topic. */
-export const BOARD_VIEWS = ['announcements', 'held', 'search'] as const;
+export const BOARD_VIEWS = ['announcements', 'held', 'attaching', 'search'] as const;
 
 export type BoardView = (typeof BOARD_VIEWS)[number];
 

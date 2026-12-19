@@ -27,6 +27,15 @@ export interface BoardActions {
   vote: (input: BoardVoteInput) => Promise<BoardCallResult<BoardVoteOutcome>>;
   decide: (input: BoardDecisionInput) => Promise<BoardCallResult<BoardMessageView>>;
   kick: (userId: string) => Promise<BoardCallResult<{ userId: string }>>;
+  /** Let the member with a username attach video and audio. */
+  allowAttaching: (username: string) => Promise<BoardCallResult<{ username: string }>>;
+  /** Take that leave back, and any exemption with it. */
+  disallowAttaching: (username: string) => Promise<BoardCallResult<{ username: string }>>;
+  /** Exempt what the member attaches from approval, or stop exempting it. */
+  exemptAttaching: (
+    username: string,
+    exempt: boolean
+  ) => Promise<BoardCallResult<{ username: string }>>;
   markAnnouncementsRead: () => Promise<BoardCallResult>;
 }
 
@@ -58,6 +67,9 @@ export const useBoardActions = (): BoardActions => {
     vote: (input) => run(() => calls.vote(input)),
     decide: (input) => run(() => calls.decide(input)),
     kick: (userId) => run(() => calls.kick({ userId })),
+    allowAttaching: (username) => run(() => calls.allowAttaching({ username })),
+    disallowAttaching: (username) => run(() => calls.disallowAttaching({ username })),
+    exemptAttaching: (username, exempt) => run(() => calls.exemptAttaching({ username, exempt })),
     markAnnouncementsRead: () => run(() => calls.markAnnouncementsRead()),
   };
 };

@@ -47,7 +47,7 @@ describe('readBoardLocation', () => {
     expect(read('topic=flexi').topicId).toBeNull();
   });
 
-  it.each(['announcements', 'held'] as const)('reads the %s view', (view) => {
+  it.each(['announcements', 'held', 'attaching'] as const)('reads the %s view', (view) => {
     expect(read(`view=${view}&topic=${TOPIC_ID}`)).toEqual({ topicId: TOPIC_ID, view, q: '' });
   });
 
@@ -90,7 +90,7 @@ describe('boardShownTopicId', () => {
     expect(boardShownTopicId({ topicId: null, view: null }, null)).toBeNull();
   });
 
-  it.each(['announcements', 'held', 'search'] as const)(
+  it.each(['announcements', 'held', 'attaching', 'search'] as const)(
     'is no topic under the %s view, which takes the topic’s place',
     (view) => {
       expect(boardShownTopicId({ topicId: NAMED, view }, FIRST)).toBeNull();

@@ -5,7 +5,15 @@
 
 import Link from 'next/link';
 
-import { ArrowUpRight, Flag, Images, Megaphone, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Flag,
+  Images,
+  Megaphone,
+  Paperclip,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
 
 import { BOARD_MODERATORS_PATH, BOARD_REPORTED_MEMBERS_PATH } from '@/lib/board/board-paths';
 import type { BoardView } from '@/lib/board/board-paths';
@@ -56,7 +64,8 @@ const SUBMISSIONS_PAGE: PanelPage = {
 
 /**
  * The rows above the topics: the announcements with a count of the unread
- * ones, for a moderator the messages awaiting approval, for an admin the
+ * ones, for a moderator the messages awaiting approval and who can attach
+ * video and audio, for an admin the
  * pages where moderators are named and a removed member is let back, and
  * the way on to the community page, where the submissions are.
  */
@@ -86,6 +95,16 @@ export const BoardPanelLinks = ({ topicId, view, unread, held, isAdmin }: BoardP
         <ShieldAlert aria-hidden="true" className="size-5 shrink-0" />
         <span className="flex-1">Awaiting approval</span>
         <span className={BADGE_CLASS}>{held}</span>
+      </BoardLink>
+    )}
+    {held !== null && (
+      <BoardLink
+        to={{ topicId, view: 'attaching' }}
+        current={view === 'attaching'}
+        className={cn(ROW_CLASS, 'bg-white')}
+      >
+        <Paperclip aria-hidden="true" className="size-5 shrink-0" />
+        <span className="flex-1">Who can attach</span>
       </BoardLink>
     )}
     {[...(isAdmin ? ADMIN_PAGES : []), SUBMISSIONS_PAGE].map(({ href, label, Icon }) => (
