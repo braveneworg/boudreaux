@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.502.0] - 2026-12-19
+
+### Added
+
+- feat(board): ✨ show new messages as they come in (#965)
+
+### Fixed
+
+- fix(db): 🐛 retry an aborted transaction; isolate free download guest (#968)
+
 ## [4.501.0] - 2026-12-19
 
 ### Added
