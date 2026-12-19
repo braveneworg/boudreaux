@@ -24,3 +24,7 @@ export type BoardAttaches = (typeof BOARD_ATTACHES)[number];
 export const BOARD_ATTACHMENT_KINDS = ['AUDIO', 'VIDEO'] as const;
 
 export type BoardAttachmentKind = (typeof BOARD_ATTACHMENT_KINDS)[number];
+
+/** What a member is told about a file that is neither video nor audio. */
+export const BOARD_ATTACHMENT_TYPE_MESSAGE =
+  'That kind of file is not accepted. Attach a video or an audio file.';

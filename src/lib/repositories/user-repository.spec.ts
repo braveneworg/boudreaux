@@ -317,6 +317,26 @@ describe('UserRepository', () => {
     });
   });
 
+  describe('findUploadAgreementVersion', () => {
+    it('reads only the version the user accepted', async () => {
+      findUniqueMock.mockResolvedValue({ uploadAgreementVersion: 1 });
+
+      await expect(UserRepository.findUploadAgreementVersion('u1')).resolves.toBe(1);
+      expect(findUniqueMock.mock.calls).toEqual([
+        [{ where: { id: 'u1' }, select: { uploadAgreementVersion: true } }],
+      ]);
+    });
+
+    it.each([
+      ['a user who accepted none', { uploadAgreementVersion: null }],
+      ['no such user', null],
+    ])('answers null for %s', async (_who, stored) => {
+      findUniqueMock.mockResolvedValue(stored);
+
+      await expect(UserRepository.findUploadAgreementVersion('u1')).resolves.toBeNull();
+    });
+  });
+
   describe('acceptUploadAgreement', () => {
     it('records the version accepted and when', async () => {
       const at = new Date('2026-11-11T12:00:00.000Z');
