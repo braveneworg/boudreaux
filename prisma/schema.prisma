@@ -66,19 +66,10 @@ model User {
   uploadAgreementAt      DateTime?
   uploadAgreementVersion Int?
 
-  // Live chat feature (009-live-chat). The chat was removed (ADR-0032) and
-  // no code reads these fields. They stay for one release with the three
-  // Chat* models below, and are dropped in the next.
-  chatMessages ChatMessage[]
-  chatUsers    ChatUser[]
-
   // Abuse reporting feature (010-chat-abuse-reporting)
   abuseReportsAgainst    AbuseReport[]    @relation("AbuseReportTarget")
   abuseReportsByReporter AbuseReport[]    @relation("AbuseReportReporter")
   bannedIdentities       BannedIdentity[]
-  hiddenChatMessages     ChatMessage[]    @relation("ChatMessageHiddenByAdmin")
-  pinnedChatMessages     ChatMessage[]    @relation("ChatMessagePinnedByAdmin")
-  chatUserDisableActions ChatUser[]       @relation("ChatUserDisabledByAdmin")
   bannedIdentityActions  BannedIdentity[] @relation("BannedIdentityByAdmin")
 
   // Message board (ADR-0032)
@@ -931,67 +922,6 @@ model SiteSettings {
   updatedAt DateTime @updatedAt
 }
 
-// Live Chat (009-live-chat)
-//
-// REMOVED FROM THE CODE (ADR-0032): the message board replaced the chat, and
-// nothing reads or writes ChatMessage, ChatUser or ChatRateLimitLog. The
-// models, and the User fields that point at them, stay for one release so
-// the version before can be rolled back to; the next release drops them.
-
-model ChatMessage {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId    String   @db.ObjectId
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  body      String
-  reactions Json     @default("[]") // { emoji: string; userIds: string[] }[]
-  createdAt DateTime @default(now())
-
-  // Abuse reporting (010-chat-abuse-reporting). `hiddenReason` distinguishes
-  // hides caused by the author being disabled ("user_disabled") from hides
-  // applied per-message by an admin ("admin_flagged"). Only "user_disabled"
-  // hides clear automatically when the author is re-enabled.
-  hiddenAt        DateTime?
-  hiddenByAdminId String?   @db.ObjectId
-  hiddenByAdmin   User?     @relation("ChatMessageHiddenByAdmin", fields: [hiddenByAdminId], references: [id])
-  hiddenReason    String? // "user_disabled" | "admin_flagged"
-
-  // Admin-pinned announcements. Up to 3 messages can be pinned at once;
-  // the limit is enforced in the action layer. `pinnedAt` is the time the
-  // admin clicked pin (used to order the pinned strip); a null/absent
-  // value means the message is in the regular chat stream.
-  pinnedAt        DateTime?
-  pinnedByAdminId String?   @db.ObjectId
-  pinnedByAdmin   User?     @relation("ChatMessagePinnedByAdmin", fields: [pinnedByAdminId], references: [id])
-
-  @@index([createdAt(sort: Desc)])
-  @@index([userId])
-  @@index([hiddenAt])
-  @@index([pinnedAt])
-}
-
-model ChatUser {
-  id           String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId       String   @unique @db.ObjectId
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fingerprint  String
-  ipAddress    String
-  messageCount Int      @default(0)
-  flagged      Boolean  @default(false)
-  disabled     Boolean  @default(false)
-  lastSeenAt   DateTime @updatedAt
-  createdAt    DateTime @default(now())
-
-  // Abuse reporting (010-chat-abuse-reporting). Captures the admin who
-  // disabled the user and when, for audit + per-message re-enable logic.
-  disabledAt        DateTime?
-  disabledByAdminId String?   @db.ObjectId
-  disabledByAdmin   User?     @relation("ChatUserDisabledByAdmin", fields: [disabledByAdminId], references: [id])
-  disabledReason    String?
-
-  @@index([flagged])
-  @@index([disabled])
-}
-
 // Abuse reporting feature (010-chat-abuse-reporting).
 //
 // Anonymous-to-admins but identified-to-system: `reporterId` and
@@ -1030,18 +960,6 @@ model BannedIdentity {
   @@index([email])
   @@index([fingerprintHash])
   @@index([userId])
-}
-
-model ChatRateLimitLog {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  fingerprint String
-  ipAddress   String
-  attemptedAt DateTime @default(now())
-
-  @@index([attemptedAt])
-  // Rolling-window breach count (countByFingerprintSince): fingerprint filter +
-  // attemptedAt range. Prefix also serves fingerprint-only lookups.
-  @@index([fingerprint, attemptedAt])
 }
 
 // Admin SMS blast history (announcements feature).

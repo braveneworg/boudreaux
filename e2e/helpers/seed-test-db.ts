@@ -805,10 +805,6 @@ const seedTestDatabase = async () => {
     await prisma.videoProducer.deleteMany({});
     await prisma.abuseReport.deleteMany({});
     await prisma.smsBlast.deleteMany({});
-    // The live chat is gone; its models stay for one release. These two
-    // lines clear what an earlier run left, and go when the models do.
-    await prisma.chatMessage.deleteMany({});
-    await prisma.chatUser.deleteMany({});
     await prisma.bannedIdentity.deleteMany({});
     await prisma.releaseDigitalFormatFile.deleteMany({});
     await prisma.releaseDigitalFormat.deleteMany({});
