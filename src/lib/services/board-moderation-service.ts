@@ -6,6 +6,7 @@ import 'server-only';
 import { toBoardMessageInTopicView, toBoardMessageView } from '@/lib/board/board-views';
 import { BOARD_HELD_LIMIT } from '@/lib/constants/board';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
+import { canSeeBoardMessage } from '@/lib/repositories/board-message-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import type {
@@ -13,8 +14,16 @@ import type {
   BoardMessageView,
   BoardViewer,
 } from '@/lib/types/domain/board';
+import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
 import { isAdminRole } from '@/lib/utils/roles';
 
+import {
+  boardAttachmentOf,
+  discardBoardAttachment,
+  withBoardAttachmentPublished,
+  withdrawBoardAttachmentsOf,
+} from './board-attachment-moderation';
+import { boardAttachmentViewOf, boardAttachmentViewsFor } from './board-attachment-views';
 import { assertModerator, BoardRuleError } from './board-rules';
 
 const DECIDED_MESSAGE = 'That message is not awaiting approval any more.';
@@ -38,13 +47,21 @@ export class BoardModerationService {
 
     const messages = await BoardModerationRepository.findHeld(BOARD_HELD_LIMIT);
 
-    return messages.map((message) => toBoardMessageInTopicView(message, 0));
+    const attachments = await boardAttachmentViewsFor(messages);
+
+    return messages.map((message) =>
+      toBoardMessageInTopicView(message, 0, attachments.get(message.id) ?? null)
+    );
   }
 
   /**
    * Approve a held message, which makes it public, or remove it, which
    * leaves it to its author alone. Refuses a message another moderator
    * already decided.
+   *
+   * An approved message's attachment is on the CDN before the approval is
+   * written, and comes off again if the message did not become public. A
+   * removed message's attachment is deleted.
    */
   static async decide(
     viewer: BoardViewer,
@@ -54,23 +71,40 @@ export class BoardModerationService {
   ): Promise<BoardMessageView> {
     assertModerator(viewer);
 
-    const message = await BoardModerationRepository.decide(messageId, {
-      status,
-      decidedBy: viewer.id,
-      decidedAt: now,
-    });
+    const attachment = await boardAttachmentOf(messageId);
+    const write = (): Promise<BoardMessageWithAuthorRecord | null> =>
+      BoardModerationRepository.decide(messageId, {
+        status,
+        decidedBy: viewer.id,
+        decidedAt: now,
+      });
+    const message =
+      status === 'APPROVED' ? await withBoardAttachmentPublished(attachment, write) : await write();
     if (message === null) {
       throw new BoardRuleError('NOT_FOUND', DECIDED_MESSAGE);
     }
 
-    return toBoardMessageView(message, 0);
+    if (status === 'REMOVED' && attachment !== null) {
+      await discardBoardAttachment(attachment);
+
+      return toBoardMessageView(message, 0, null);
+    }
+
+    return toBoardMessageView(
+      message,
+      0,
+      attachment === null
+        ? null
+        : boardAttachmentViewOf(attachment, canSeeBoardMessage(message, null))
+    );
   }
 
   /**
    * Remove a member from the board: they can still read it, they take no
-   * part, and every message of theirs is hidden. Refuses the moderator
-   * themselves, an admin and another moderator. Removing a member who is
-   * already removed changes nothing.
+   * part, and every message of theirs is hidden, so the files of their
+   * attachments come off the CDN. Refuses the moderator themselves, an admin
+   * and another moderator. Removing a member who is already removed changes
+   * nothing.
    */
   static async kick(viewer: BoardViewer, userId: string, now: Date = new Date()): Promise<void> {
     assertModerator(viewer);
@@ -96,5 +130,6 @@ export class BoardModerationService {
     }
 
     await BoardModerationRepository.removeMember(userId, viewer.id, now);
+    await withdrawBoardAttachmentsOf(userId);
   }
 }

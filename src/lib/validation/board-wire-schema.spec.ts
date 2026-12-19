@@ -17,6 +17,15 @@ const message = {
   myVote: 1,
   replyCount: 0,
   createdAt: '2026-12-17T15:33:00.000Z',
+  attachment: null,
+};
+
+const attachment = {
+  id: 'a1',
+  kind: 'VIDEO',
+  url: '/api/board/attachments/a1/file?part=copy',
+  posterUrl: '/api/board/attachments/a1/file?part=poster',
+  durationSeconds: 12,
 };
 
 describe('boardMessageViewSchema', () => {
@@ -36,6 +45,36 @@ describe('boardMessageViewSchema', () => {
     const hidden = { ...message, author: null, hidden: true, bodyHtml: '' };
 
     expect(boardMessageViewSchema.parse(hidden)).toEqual(hidden);
+  });
+
+  it('takes a message with its attachment', () => {
+    const withVideo = { ...message, attachment };
+
+    expect(boardMessageViewSchema.parse(withVideo)).toEqual(withVideo);
+  });
+
+  it('takes audio, which has no poster and may have no measured length', () => {
+    const withAudio = {
+      ...message,
+      attachment: { ...attachment, kind: 'AUDIO', posterUrl: null, durationSeconds: null },
+    };
+
+    expect(boardMessageViewSchema.parse(withAudio)).toEqual(withAudio);
+  });
+
+  it.each([
+    ['a picture', { kind: 'IMAGE' }],
+    ['an attachment with nowhere to play from', { url: undefined }],
+  ])('refuses %s', (_what, over) => {
+    const sent = { ...message, attachment: { ...attachment, ...over } };
+
+    expect(boardMessageViewSchema.safeParse(sent).success).toBe(false);
+  });
+
+  it('refuses a message that does not say whether it has an attachment', () => {
+    const { attachment: _omitted, ...sent } = message;
+
+    expect(boardMessageViewSchema.safeParse(sent).success).toBe(false);
   });
 });
 

@@ -10,6 +10,7 @@ import type {
   BoardTopicSort,
 } from '@/lib/constants/board';
 import type { BoardAttaches } from '@/lib/constants/board-attachments';
+import type { BoardAttachmentView } from '@/lib/types/domain/board-attachment';
 import type { DataErrorCode } from '@/lib/types/domain/errors';
 
 /**
@@ -125,6 +126,8 @@ export interface BoardMessageView {
   myVote: BoardOwnVote;
   replyCount: number;
   createdAt: string;
+  /** The video or audio posted with it; `null` for none, and on a hidden message. */
+  attachment: BoardAttachmentView | null;
 }
 
 /** A message with the topic it is in: a search result or a row of the moderators' queue. */

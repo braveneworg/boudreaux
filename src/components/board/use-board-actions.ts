@@ -11,7 +11,7 @@ import type {
   BoardDecisionInput,
   BoardVoteInput,
   CreateBoardTopicInput,
-  PostBoardMessageInput,
+  PostBoardMessageRequest,
 } from '@/lib/validation/board-schema';
 
 import { boardActionCalls } from './board-action-calls';
@@ -23,7 +23,7 @@ const calls = boardActionCalls();
 /** Everything a reader can do on the board. Each resolves to the action's result and never throws. */
 export interface BoardActions {
   createTopic: (input: CreateBoardTopicInput) => Promise<BoardCallResult<BoardTopicRow>>;
-  post: (input: PostBoardMessageInput) => Promise<BoardCallResult<BoardMessageView>>;
+  post: (input: PostBoardMessageRequest) => Promise<BoardCallResult<BoardMessageView>>;
   vote: (input: BoardVoteInput) => Promise<BoardCallResult<BoardVoteOutcome>>;
   decide: (input: BoardDecisionInput) => Promise<BoardCallResult<BoardMessageView>>;
   kick: (userId: string) => Promise<BoardCallResult<{ userId: string }>>;

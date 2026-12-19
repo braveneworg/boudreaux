@@ -4,7 +4,7 @@
 import { z } from 'zod';
 
 import { BOARD_ACCENTS, BOARD_CATEGORIES, BOARD_MESSAGE_STATUSES } from '@/lib/constants/board';
-import { BOARD_ATTACHES } from '@/lib/constants/board-attachments';
+import { BOARD_ATTACHES, BOARD_ATTACHMENT_KINDS } from '@/lib/constants/board-attachments';
 import type {
   BoardAnnouncement,
   BoardAttachingRow,
@@ -17,6 +17,7 @@ import type {
   BoardTopicView,
   BoardViewerState,
 } from '@/lib/types/domain/board';
+import type { BoardAttachmentView } from '@/lib/types/domain/board-attachment';
 
 /**
  * What the message board's routes answer with (ADR-0032), as the client
@@ -58,6 +59,14 @@ export const boardTopicViewSchema = z.object({
   participantCount: z.number(),
 }) satisfies z.ZodType<BoardTopicView>;
 
+const attachmentSchema = z.object({
+  id: z.string(),
+  kind: z.enum(BOARD_ATTACHMENT_KINDS),
+  url: z.string(),
+  posterUrl: z.string().nullable(),
+  durationSeconds: z.number().nullable(),
+}) satisfies z.ZodType<BoardAttachmentView>;
+
 const messageShape = {
   id: z.string(),
   topicId: z.string(),
@@ -72,6 +81,7 @@ const messageShape = {
   myVote: z.union([z.literal(1), z.literal(-1), z.literal(0)]),
   replyCount: z.number(),
   createdAt: z.string(),
+  attachment: attachmentSchema.nullable(),
 };
 
 export const boardMessageViewSchema = z.object(messageShape) satisfies z.ZodType<BoardMessageView>;

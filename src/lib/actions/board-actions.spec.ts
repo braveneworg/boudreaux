@@ -142,7 +142,9 @@ describe('postBoardMessageAction', () => {
     vi.mocked(BoardMessageService.post).mockResolvedValueOnce(view as never);
 
     await expect(postBoardMessageAction(message)).resolves.toEqual({ success: true, data: view });
-    expect(vi.mocked(BoardMessageService.post).mock.calls).toEqual([[viewer, message]]);
+    expect(vi.mocked(BoardMessageService.post).mock.calls).toEqual([
+      [viewer, { ...message, attachmentId: null }],
+    ]);
   });
 
   it('lands a rule on the field it names', async () => {

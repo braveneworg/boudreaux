@@ -30,13 +30,13 @@ import type {
   RequestBoardUploadInput,
 } from '@/lib/validation/board-attachment-schema';
 
+import { MAY_NOT_ATTACH_MESSAGE } from './board-attachment-posting';
 import { boardDraftViewOf } from './board-attachment-views';
 import { boardReencodeJob } from './board-reencode-job';
 import { assertCanTakePart, BoardRuleError } from './board-rules';
 
 const logger = loggers.board;
 
-const MAY_NOT_ATTACH_MESSAGE = 'A moderator has to let you attach video and audio first.';
 const NOT_SET_UP_MESSAGE = 'Attaching is not set up yet.';
 const AGREEMENT_MESSAGE = 'Accept the upload agreement to attach a file.';
 const DRAFT_TAKEN_MESSAGE = 'You already have an attachment waiting. Post it or remove it first.';
