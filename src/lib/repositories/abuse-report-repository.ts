@@ -16,8 +16,6 @@ interface CreateAbuseReportData {
 }
 
 interface ListReportedUsersParams {
-  /** Only count reports whose `createdAt` is within this many days. `null` = all-time. */
-  windowDays: number | null;
   /**
    * Case-insensitive username/email filter. Pushed into the `groupBy` `where`
    * via the `reportedUser` relation so the database only groups matching
@@ -32,7 +30,8 @@ export interface ReportedUserSummary {
   email: string;
   reportCount: number;
   latestReportedAt: Date;
-  chatDisabled: boolean;
+  /** A moderator has removed them from the message board. */
+  removedFromBoard: boolean;
 }
 
 /**
@@ -95,13 +94,9 @@ export class AbuseReportRepository {
    * report timestamp. Excludes any reporter-identifying fields.
    */
   static async listReportedUsers({
-    windowDays,
     search,
   }: ListReportedUsersParams): Promise<ReportedUserSummary[]> {
     const where: Prisma.AbuseReportWhereInput = {};
-    if (windowDays !== null) {
-      where.createdAt = { gte: new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000) };
-    }
     const term = search?.trim();
     if (term) {
       where.reportedUser = {
@@ -125,7 +120,7 @@ export class AbuseReportRepository {
         id: true,
         username: true,
         email: true,
-        chatUsers: { select: { disabled: true } },
+        boardMember: { select: { removedAt: true } },
       },
     });
     const userById = new Map(users.map((u) => [u.id, u]));
@@ -140,7 +135,7 @@ export class AbuseReportRepository {
           email: u.email,
           reportCount: g._count._all,
           latestReportedAt: g._max.createdAt ?? new Date(0),
-          chatDisabled: u.chatUsers.some((cu) => cu.disabled),
+          removedFromBoard: Boolean(u.boardMember?.removedAt),
         } satisfies ReportedUserSummary;
       })
       .filter((row): row is ReportedUserSummary => row !== null)

@@ -7,12 +7,12 @@ import { prisma } from '@/lib/prisma';
 
 import { ArtistRepository } from './artist-repository';
 import { BannerNotificationRepository } from './banner-notification-repository';
+import { BoardMemberRepository } from './board-member-repository';
 import { PlaylistRepository } from './playlist-repository';
 import { ProducerRepository } from './producer-repository';
 import { ReleaseRepository } from './release-repository';
 import { TourRepository } from './tours/tour-repository';
 import { VenueRepository } from './tours/venue-repository';
-import { UserRepository } from './user-repository';
 import { VideoRepository } from './video-repository';
 
 // Contract: on a real MongoDB, the site's searches read what was typed as
@@ -104,22 +104,12 @@ describe('the site’s searches read a term as text (Docker Mongo contract)', ()
     });
   });
 
-  describe('the username lookups', () => {
-    it('complete a prefix as typed: a dot is a dot', async () => {
+  describe('the username lookup', () => {
+    it('resolves whole usernames, whatever the case, and nothing a pattern would', async () => {
       expect(
-        await usernames(UserRepository.searchByUsernamePrefix(`${prefix}A.`, NOBODY, 5))
-      ).toEqual(['a.c']);
-    });
-
-    it('complete a prefix that holds a parenthesis', async () => {
-      expect(
-        await usernames(UserRepository.searchByUsernamePrefix(`${prefix}(`, NOBODY, 5))
-      ).toEqual(['(x']);
-    });
-
-    it('resolve whole usernames, whatever the case, and nothing a pattern would', async () => {
-      expect(
-        await usernames(UserRepository.findByUsernames([`${prefix}A.C`, `${prefix}(X`], NOBODY))
+        await usernames(
+          BoardMemberRepository.findAuthorsByUsernames([`${prefix}A.C`, `${prefix}(X`])
+        )
       ).toEqual(['(x', 'a.c']);
     });
   });

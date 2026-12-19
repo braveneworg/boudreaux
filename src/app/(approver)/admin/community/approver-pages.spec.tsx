@@ -318,6 +318,25 @@ describe('QueuePage', () => {
     );
   });
 
+  it('leads an admin to the members reported for abuse', async () => {
+    vi.mocked(SubmissionService.listQueue).mockResolvedValueOnce({ rows: [], total: 0 });
+
+    await open({}, 'admin');
+
+    expect(screen.getByRole('link', { name: 'Reported members' })).toHaveAttribute(
+      'href',
+      '/admin/community/reported-members'
+    );
+  });
+
+  it('shows a manager no link to the reported members', async () => {
+    vi.mocked(SubmissionService.listQueue).mockResolvedValueOnce({ rows: [], total: 0 });
+
+    await open({}, 'manager');
+
+    expect(screen.queryByRole('link', { name: 'Reported members' })).not.toBeInTheDocument();
+  });
+
   it('shows a manager no link to the board’s moderators', async () => {
     vi.mocked(SubmissionService.listQueue).mockResolvedValueOnce({ rows: [], total: 0 });
 

@@ -158,15 +158,14 @@ describe('BoardModerationService.kick', () => {
     });
   });
 
-  it('refuses to remove an admin', async () => {
+  it('refuses to remove an admin, and says it is because they are one', async () => {
     target('admin');
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(null);
 
     await expect(failureOf(BoardModerationService.kick(moderator, 'u2', NOW))).resolves.toEqual({
       name: 'BoardRuleError',
       code: 'INVALID_INPUT',
-      message:
-        'A moderator can’t be removed from the board. An admin has to take the role away first.',
+      message: 'An admin can’t be removed from the board.',
     });
     expect(BoardModerationRepository.removeMember).not.toHaveBeenCalled();
   });

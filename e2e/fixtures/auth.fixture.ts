@@ -14,12 +14,10 @@ import type { Page } from '@playwright/test';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const USER_STORAGE_STATE = path.join(__dirname, '../.auth/user.json');
 const ADMIN_STORAGE_STATE = path.join(__dirname, '../.auth/admin.json');
-const BANNED_STORAGE_STATE = path.join(__dirname, '../.auth/banned.json');
 
 interface AuthFixtures {
   userPage: Page;
   adminPage: Page;
-  bannedPage: Page;
   signOutPage: Page;
 }
 
@@ -30,8 +28,6 @@ interface AuthFixtures {
  *
  * - `userPage`: A Page pre-loaded with a regular user session cookie.
  * - `adminPage`: A Page pre-loaded with an admin user session cookie.
- * - `bannedPage`: A Page for the dedicated banned user (chat-disabled +
- *   admin-plugin `banned`). Never reuse the shared users for ban tests.
  *
  * Every context, the built-in one included, answers the production CDN
  * locally (`routeCdn`), so no spec waits on the live CDN.
@@ -55,16 +51,6 @@ const test = base.extend<AuthFixtures>({
   adminPage: async ({ browser }, provide) => {
     const context = await browser.newContext({
       storageState: ADMIN_STORAGE_STATE,
-    });
-    await routeCdn(context);
-    const page = await context.newPage();
-    await provide(page);
-    await context.close();
-  },
-
-  bannedPage: async ({ browser }, provide) => {
-    const context = await browser.newContext({
-      storageState: BANNED_STORAGE_STATE,
     });
     await routeCdn(context);
     const page = await context.newPage();

@@ -61,8 +61,8 @@ export const SignupPage = ({ socialProviders }: SignupPageProps) => {
   const isSignupPath = path === '/signup';
   const magicLinkError = magicLinkErrorMessage(searchParams.get('error'));
 
-  // If the user is already signed in (e.g. clicked a chat-mention email
-  // link in a tab that already has a session), bounce them to the
+  // If the user is already signed in (e.g. followed an emailed link in a
+  // tab that already has a session), bounce them to the
   // callback URL — defaulting to the landing page when none was given.
   useEffect(() => {
     if (status !== 'authenticated') return;

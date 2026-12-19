@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useEditorState } from '@tiptap/react';
 import { AtSign, Bold, Italic, Link2, Smile } from 'lucide-react';
 
-import { ChatEmojiPicker } from '@/components/chat/chat-emoji-picker';
+import { BoardEmojiPicker } from '@/components/board/board-emoji-picker';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -87,7 +87,7 @@ export const BoardEditorToolbar = ({ editor, variant, mentionNames }: BoardEdito
       >
         <Italic aria-hidden="true" className={icon} />
       </Button>
-      <ChatEmojiPicker
+      <BoardEmojiPicker
         trigger={
           <Button type="button" variant="ghost" aria-label="Emoji" className={tool}>
             <Smile aria-hidden="true" className={icon} />

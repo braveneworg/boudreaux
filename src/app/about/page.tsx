@@ -17,7 +17,6 @@ export default function AboutPage() {
     <PageContainer>
       <ContentContainer>
         <ZinePanel
-          chat
           accent="pink"
           breadcrumbs={[{ anchorText: 'About', url: '/about', isActive: true }]}
         >

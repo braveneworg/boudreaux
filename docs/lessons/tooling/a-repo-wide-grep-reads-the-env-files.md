@@ -13,6 +13,13 @@ from `.env.example` (an empty placeholder) and no secret, but only because
 for a name they do contain would have printed a live value into the
 transcript.
 
+On 2026-12-18 it happened again, through a subagent. Two reviewers were
+started on the same branch. One prompt carried the exclusion written out;
+the other said only "never grep any `.env*` file". The second composed its
+own `git grep -n -i -E 'pusher' -- . ':!CHANGELOG.md' …`, left the env files
+in, and printed eight lines of `.env.example`. A prohibition is not a
+pathspec: an agent adds the exclusions it was handed and no others.
+
 Rules:
 
 - Search named directories (`src scripts e2e .github stripe-webhook`) or
@@ -23,5 +30,8 @@ Rules:
 - `git grep` searches tracked files only, so it skips the gitignored `.env`
   and `.env.local`; it still reads the tracked `.env.example`, which the
   deny rules block, so add `-- ':!.env*'`.
+- A prompt that sends a subagent searching the tree carries the exclusion
+  itself, ready to paste: `-- . ':!.env*' ':!**/.env*'`. Telling it not to
+  grep the env files is not enough.
 - If a value from one of them appears, stop and report it for rotation
   (hard constraint 2), even when it looks like a placeholder.

@@ -91,7 +91,7 @@ Set these under **Repo → Settings → Secrets and variables → Actions**
 | `BIO_GENERATOR_LAMBDA_NAME` | **variable** | `deploy.yml`               | Injected into the app's prod env; falls back to `fakefour-bio-generator` if unset |
 
 The existing app deploy already relies on a long list of secrets (`AWS_ACCESS_KEY_ID`,
-`DATABASE_URL`, `S3_BUCKET`, `NEXT_PUBLIC_CDN_DOMAIN`, Stripe/Pusher/email, etc.) — those
+`DATABASE_URL`, `S3_BUCKET`, `NEXT_PUBLIC_CDN_DOMAIN`, Stripe/email, etc.) — those
 are unchanged by this branch.
 
 ---

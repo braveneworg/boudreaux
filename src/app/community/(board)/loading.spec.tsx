@@ -21,10 +21,4 @@ describe('the message board’s loading state', () => {
       'xl:h-[calc(100dvh-8rem)]'
     );
   });
-
-  it('keeps the live chat’s floating button away, as the board does', () => {
-    const { container } = render(<BoardLoading />);
-
-    expect(container.firstElementChild).toHaveAttribute('data-board');
-  });
 });

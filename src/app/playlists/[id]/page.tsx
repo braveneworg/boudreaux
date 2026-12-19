@@ -70,7 +70,7 @@ export default async function PlaylistDetailPage({ params }: PlaylistDetailPageP
     <HydrationBoundary state={dehydrate(queryClient)}>
       <PageContainer>
         <ContentContainer>
-          <ZinePanel chat accent="kraft" breadcrumbs={breadcrumbItems}>
+          <ZinePanel accent="kraft" breadcrumbs={breadcrumbItems}>
             <ZineHeading level={1}>{detail.title}</ZineHeading>
             <PlaylistDetailContent playlistId={id} />
           </ZinePanel>

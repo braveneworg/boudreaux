@@ -39,7 +39,7 @@ vi.mock('@/hooks/queries/use-infinite-board-topics-query', () => ({
   useInfiniteBoardTopicsQuery: vi.fn(),
 }));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAction: vi.fn() }));
-vi.mock('@/components/chat/chat-emoji-picker', () => ({ ChatEmojiPicker: () => null }));
+vi.mock('@/components/board/board-emoji-picker', () => ({ BoardEmojiPicker: () => null }));
 vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({}) }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
@@ -82,7 +82,7 @@ beforeEach(() => {
 });
 
 describe('Board', () => {
-  it('marks the page as the board, which the live chat’s floating button reads to stay out of its way', () => {
+  it('marks the page as the board, which the end-to-end tests look for', () => {
     const { container } = render(<Board defaultTopicId={TOPIC_ID} />);
 
     expect(container.firstElementChild).toHaveAttribute('data-board');

@@ -3,7 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
-import { objectId, username } from './primitives';
+import { paginatedResponseSchema } from './pagination-schema';
+import { username } from './primitives';
 
 /**
  * Payload for the public "Report abuse (anonymously)" submission.
@@ -20,38 +21,44 @@ export const submitAbuseReportSchema = z.object({
 
 export type SubmitAbuseReportInput = z.infer<typeof submitAbuseReportSchema>;
 
+/** How many reported users one page holds, and what the route sends when none is asked for. */
+export const REPORTED_USERS_PAGE_SIZE = 24;
+
+/** The most reported users one request may ask for. */
+const REPORTED_USERS_MAX_TAKE = 100;
+
+/** The longest search the reported-users list accepts; its search box holds no more. */
+export const REPORTED_USERS_SEARCH_MAX = 100;
+
 /**
- * Admin action: disable a user from chat with audit metadata. The
- * `reason` is optional but encouraged — it shows up in the admin
- * audit log and is hashed into the disable record for future review.
+ * The query of `GET /api/admin/reported-users`: part of a username or an
+ * email, where the page starts and how long it is. The numbers arrive as
+ * text in the address and are read as numbers.
  */
-export const disableChatUserSchema = z.object({
-  userId: objectId,
-  reason: z.string().trim().max(500).optional(),
+export const reportedUsersQuerySchema = z.object({
+  search: z.string().trim().max(REPORTED_USERS_SEARCH_MAX).optional(),
+  skip: z.coerce.number().int().min(0).default(0),
+  take: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(REPORTED_USERS_MAX_TAKE)
+    .default(REPORTED_USERS_PAGE_SIZE),
 });
 
-export type DisableChatUserInput = z.infer<typeof disableChatUserSchema>;
-
-export const enableChatUserSchema = z.object({
-  userId: objectId,
+/** A reported user as an admin sees them. Who reported them is never in it. */
+export const reportedUserDtoSchema = z.object({
+  userId: z.string(),
+  username: z.string().nullable(),
+  email: z.string(),
+  reportCount: z.number(),
+  latestReportedAt: z.string(),
+  removedFromBoard: z.boolean(),
 });
 
-export type EnableChatUserInput = z.infer<typeof enableChatUserSchema>;
+export type ReportedUserDto = z.infer<typeof reportedUserDtoSchema>;
 
-/** Admin action: per-message hide/unhide. */
-export const toggleMessageHiddenSchema = z.object({
-  messageId: objectId,
-  hidden: z.boolean(),
-});
+/** One page of reported users, as `GET /api/admin/reported-users` answers. */
+export const reportedUsersResponseSchema = paginatedResponseSchema(reportedUserDtoSchema);
 
-export type ToggleMessageHiddenInput = z.infer<typeof toggleMessageHiddenSchema>;
-
-/** Admin action: ban an identity (email + optional fingerprint). */
-export const banIdentitySchema = z.object({
-  userId: objectId.nullish(),
-  email: z.string().trim().toLowerCase().email('Must be a valid email'),
-  fingerprintHash: z.string().min(1).max(128).nullish(),
-  reason: z.string().trim().max(500).optional(),
-});
-
-export type BanIdentityInput = z.infer<typeof banIdentitySchema>;
+export type ReportedUsersResponse = z.infer<typeof reportedUsersResponseSchema>;

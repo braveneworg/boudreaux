@@ -219,7 +219,7 @@ export const auth = betterAuth({
     },
     session: {
       create: {
-        // Ban-evasion gate (010-chat-abuse-reporting): reject session creation
+        // Ban-evasion gate: reject session creation
         // for any userId/email matching an active BannedIdentity. Returning
         // `false` is the better-auth clean-rejection idiom — it aborts the
         // session create without treating it as an unexpected error.

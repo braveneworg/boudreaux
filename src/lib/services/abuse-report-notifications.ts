@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { BOARD_REPORTED_MEMBERS_PATH } from '@/lib/board/board-paths';
 import { sendAbuseReportNotificationEmail } from '@/lib/email/send-abuse-report-notification';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import { getSmsService } from '@/lib/services/get-sms-service';
@@ -27,14 +28,14 @@ export const dispatchAbuseReportNotifications = async (input: DispatchInput): Pr
   const admins = await UserRepository.findAdmins();
 
   if (admins.length === 0) {
-    loggers.chat.warn(
+    loggers.abuseReports.warn(
       '[dispatchAbuseReportNotifications] no admins found; skipping notification fan-out'
     );
     return;
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://fakefourrecords.com';
-  const smsBody = `[boudreaux] Abuse report submitted against @${input.reportedUsername}. Log in to review: ${baseUrl}/admin/chat`;
+  const smsBody = `[boudreaux] Abuse report submitted against @${input.reportedUsername}. Log in to review: ${baseUrl}${BOARD_REPORTED_MEMBERS_PATH}`;
   const sms = getSmsService();
 
   // Email + SMS run per-admin in parallel; one admin's failure does not
@@ -50,7 +51,7 @@ export const dispatchAbuseReportNotifications = async (input: DispatchInput): Pr
         recipientUsername,
         reportedUsername: input.reportedUsername,
       }).catch((error) => {
-        loggers.chat.error(
+        loggers.abuseReports.error(
           `[dispatchAbuseReportNotifications] email failed for ${admin.email}`,
           error
         );
@@ -63,13 +64,13 @@ export const dispatchAbuseReportNotifications = async (input: DispatchInput): Pr
               .send(admin.phone, smsBody, { transactional: true })
               .then((result) => {
                 if (!result.ok) {
-                  loggers.chat.error(
+                  loggers.abuseReports.error(
                     `[dispatchAbuseReportNotifications] SMS failed for admin ${admin.id}: ${result.error}`
                   );
                 }
               })
               .catch((error) => {
-                loggers.chat.error(
+                loggers.abuseReports.error(
                   `[dispatchAbuseReportNotifications] SMS threw for admin ${admin.id}`,
                   error
                 );

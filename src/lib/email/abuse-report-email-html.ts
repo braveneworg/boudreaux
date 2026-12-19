@@ -7,7 +7,7 @@ export interface AbuseReportEmailData {
   recipientUsername: string;
   /** Username of the user the report was filed against. */
   reportedUsername: string;
-  /** Deep-link to the admin chat moderation view (or sign-in CTA). */
+  /** Where the admin reviews the report: the reported members page, through sign-in. */
   moderationUrl: string;
 }
 
@@ -88,7 +88,7 @@ export const buildAbuseReportEmailHtml = (data: AbuseReportEmailData): string =>
           <tr>
             <td style="padding: 24px 32px;">
               <p style="margin: 0 0 16px; color: #27272a; font-size: 14px; line-height: 1.6;">
-                Reporter identity is intentionally withheld. Open the moderation view to review the user's recent messages.
+                Reporter identity is intentionally withheld. Open the reported members list to decide whether they stay on the message board.
               </p>
               <a href="${data.moderationUrl}" style="display: inline-block; background-color: #18181b; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 14px; font-weight: 600;">Log in to moderate</a>
             </td>

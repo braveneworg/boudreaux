@@ -9,7 +9,6 @@ import {
   isPresent,
   isUnset,
   isUnsetOr,
-  startsWithText,
 } from './where-kit';
 
 describe('where-kit', () => {
@@ -48,16 +47,6 @@ describe('where-kit', () => {
 
     it('leaves spaces, hyphens and other ordinary punctuation alone', () => {
       expect(containsText('lo-fi tape, no. 2!').contains).toBe('lo-fi tape, no\\. 2!');
-    });
-  });
-
-  describe('startsWithText', () => {
-    it('matches a plain prefix as it is, whatever the case', () => {
-      expect(startsWithText('ad')).toEqual({ startsWith: 'ad', mode: 'insensitive' });
-    });
-
-    it('escapes what a regular expression would read as syntax', () => {
-      expect(startsWithText('a.(').startsWith).toBe('a\\.\\(');
     });
   });
 

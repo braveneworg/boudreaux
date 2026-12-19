@@ -9,8 +9,8 @@ import userEvent from '@testing-library/user-event';
 import { BoardEditor } from './board-editor';
 
 // The real picker loads its emoji on demand; one emoji is enough to write with.
-vi.mock('@/components/chat/chat-emoji-picker', () => ({
-  ChatEmojiPicker: ({
+vi.mock('@/components/board/board-emoji-picker', () => ({
+  BoardEmojiPicker: ({
     trigger,
     onSelect,
   }: {

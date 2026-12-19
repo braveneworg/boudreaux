@@ -231,7 +231,7 @@ Complete list of all environment variables the application uses:
 - `AUTH_SECRET` - Authentication secret (32+ chars)
 - `EMAIL_FROM` - SES-verified sender address
 - `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_REGION` - SES + S3
-- (see `env-manifest.ts` for the full required list: Stripe, Pusher, Upstash,
+- (see `env-manifest.ts` for the full required list: Stripe, Upstash,
   Cloudflare, bio-generator Lambda, etc.)
 
 ### Optional (Has defaults or gracefully degrades)

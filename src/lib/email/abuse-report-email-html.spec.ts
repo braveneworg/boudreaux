@@ -8,7 +8,7 @@ describe('buildAbuseReportEmailHtml', () => {
   const data = {
     recipientUsername: 'admin1',
     reportedUsername: 'troll',
-    moderationUrl: 'https://example.com/signin?callbackUrl=%2Fadmin%2Fchat',
+    moderationUrl: 'https://example.com/signin?callbackUrl=%2Fadmin%2Fcommunity%2Freported-members',
   };
 
   it('includes the recipient username in the greeting', () => {
@@ -21,8 +21,17 @@ describe('buildAbuseReportEmailHtml', () => {
 
   it('renders the moderation CTA href', () => {
     const html = buildAbuseReportEmailHtml(data);
-    expect(html).toContain('href="https://example.com/signin?callbackUrl=%2Fadmin%2Fchat"');
+    expect(html).toContain(
+      'href="https://example.com/signin?callbackUrl=%2Fadmin%2Fcommunity%2Freported-members"'
+    );
     expect(html).toContain('Log in to moderate');
+  });
+
+  // The page it links to lists reported members; it shows none of their messages.
+  it('says what the linked page is for: deciding whether they stay on the board', () => {
+    expect(buildAbuseReportEmailHtml(data)).toContain(
+      'Open the reported members list to decide whether they stay on the message board'
+    );
   });
 
   it('escapes HTML in the reported username', () => {

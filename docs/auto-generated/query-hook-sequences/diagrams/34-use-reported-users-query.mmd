@@ -1,32 +1,35 @@
-%% useInfiniteReportedUsersQuery — admin reported-users list (infinite, validated, no-store)
+%% useInfiniteReportedUsersQuery — admin reported-members list (infinite, validated, no-store)
 sequenceDiagram
     autonumber
     actor A as Admin
-    participant C as ReportedUsersTable<br/>(admin/chat)
+    participant C as BoardReportedMembers<br/>(admin/community/reported-members)
     participant H as useInfiniteReportedUsersQuery<br/>(useInfiniteQuery, keepPreviousData)
-    participant Q as fetchReportedUsersPage queryFn
+    participant Q as fetchReportedUsers queryFn
     participant P as parseResponse
-    participant R as GET /api/admin/chat/reported-users<br/>(withAdmin, force-dynamic)
-    participant SV as ChatAdminService.listReportedUsers
+    participant R as GET /api/admin/reported-users<br/>(withAdmin, force-dynamic)
+    participant SV as AbuseReportService.listReportedUsers
     participant AR as AbuseReportRepository.listReportedUsers
     participant DB as Prisma · MongoDB
-    participant V as paginatedResponseSchema<br/>(reportedUserDtoSchema)
+    participant V as reportedUsersResponseSchema<br/>(validation/abuse-report-schema)
     participant RC as QueryCache.onError
-    C->>H: useInfiniteReportedUsersQuery({ windowDays, search })
-    H->>Q: fetchReportedUsersPage(params, skip=pageParam, signal)
-    Q->>R: fetch('.../reported-users?skip&take=24&windowDays&search', {cache:'no-store', signal})
+    C->>H: useInfiniteReportedUsersQuery(search)
+    H->>Q: fetchReportedUsers(search, skip=pageParam, signal)
+    Q->>R: fetch('/api/admin/reported-users?skip&take=24&search', {cache:'no-store', signal})
     alt not authenticated / not admin
         R-->>Q: 401 / 403
-        Q-->>H: throw Error('Failed to load reported users')
+        Q-->>H: throw Error('The reported members could not be loaded.')
+    else query refused by reportedUsersQuerySchema
+        R-->>Q: 400
+        Q-->>H: throw Error('The reported members could not be loaded.')
     else admin ok
-        R->>SV: listReportedUsers({windowDays,search,skip,take})
-        SV->>AR: listReportedUsers({ windowDays })
-        AR->>DB: abuseReport.groupBy(reportedUserId, _count, _max createdAt) + user.findMany
+        R->>SV: listReportedUsers({search,skip,take})
+        SV->>AR: listReportedUsers({ search })
+        AR->>DB: abuseReport.groupBy(reportedUserId, _count, _max createdAt) + user.findMany (with boardMember.removedAt)
         DB-->>AR: grouped + users
-        AR-->>SV: ReportedUserSummary[] (global, sorted)
-        SV->>SV: in-memory search filter + skip/take slice → nextSkip
+        AR-->>SV: ReportedUserSummary[] (searched in the database, sorted newest first)
+        SV->>SV: skip/take slice → nextSkip
         SV-->>R: { rows, nextSkip }
-        R->>R: map ReportedUserDto[] (no reporter identity)
+        R->>R: map ReportedUserDto[] (removedFromBoard, no reporter identity)
         R-->>Q: 200 { rows, nextSkip }
         Q->>P: parseResponse(url, schema, body)
         P->>V: safeParse(body)

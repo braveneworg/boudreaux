@@ -12,7 +12,6 @@ export default function TermsAndConditionsPage() {
     <PageContainer>
       <ContentContainer>
         <ZinePanel
-          chat
           accent="kraft"
           breadcrumbs={[
             { anchorText: 'Legal', url: '', isActive: false, isLink: false },

@@ -3,7 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { AbuseReportRepository } from '@/lib/repositories/abuse-report-repository';
+import {
+  AbuseReportRepository,
+  type ReportedUserSummary,
+} from '@/lib/repositories/abuse-report-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import {
   checkAbuseReportRateLimit,
@@ -24,6 +27,19 @@ interface SubmitAbuseReportInput {
   reportedUsername: string;
   /** Server-side request fingerprint hash (see visitor-fingerprint.ts). */
   reporterFingerprint: string | null;
+}
+
+interface ListReportedUsersInput {
+  /** Part of a username or an email, case ignored. */
+  search?: string;
+  skip: number;
+  take: number;
+}
+
+/** One page of reported users, and where the next page starts (`null`: none). */
+export interface ReportedUsersPage {
+  rows: ReportedUserSummary[];
+  nextSkip: number | null;
 }
 
 /**
@@ -52,7 +68,7 @@ export class AbuseReportService {
     if (!reportedUser) {
       // Log for admin audit but tell the caller everything's fine — no
       // enumeration oracle. Caller still sees the "thank you" confirmation.
-      loggers.chat.warn(
+      loggers.abuseReports.warn(
         `[AbuseReportService] report against unknown username "${username}" by reporter ${input.reporterId}`
       );
       return { ok: true };
@@ -82,10 +98,31 @@ export class AbuseReportService {
         reporterFingerprint: input.reporterFingerprint,
       });
     } catch (error) {
-      loggers.chat.error('[AbuseReportService] failed to persist abuse report', error);
+      loggers.abuseReports.error('[AbuseReportService] failed to persist abuse report', error);
       return { ok: false, code: 'unknown_error' };
     }
 
     return { ok: true };
+  }
+
+  /**
+   * One page of the users who have been reported, the most recently reported
+   * first, for the admins who decide what to do about them. Who reported them
+   * is not in it.
+   *
+   * The repository groups the reports in the database, filtered by `search`
+   * there, and returns every group: MongoDB cannot page a `groupBy` cleanly.
+   * The page is cut here. There is one row per reported user, so the list is
+   * short.
+   */
+  static async listReportedUsers({
+    search,
+    skip,
+    take,
+  }: ListReportedUsersInput): Promise<ReportedUsersPage> {
+    const matches = await AbuseReportRepository.listReportedUsers({ search });
+    const end = skip + take;
+
+    return { rows: matches.slice(skip, end), nextSkip: end < matches.length ? end : null };
   }
 }

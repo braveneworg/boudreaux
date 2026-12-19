@@ -177,40 +177,6 @@ describe('UserRepository', () => {
     });
   });
 
-  describe('searchByUsernamePrefix', () => {
-    it('queries by case-insensitive prefix, excludes the caller and caps results', async () => {
-      const rows = [{ id: 'u1', username: 'alice' }];
-      findManyMock.mockResolvedValue(rows);
-
-      await expect(UserRepository.searchByUsernamePrefix('al', 'me', 8)).resolves.toBe(rows);
-      expect(findManyMock).toHaveBeenCalledWith({
-        where: {
-          username: { startsWith: 'al', mode: 'insensitive' },
-          NOT: { id: 'me' },
-        },
-        select: { id: true, username: true },
-        take: 8,
-        orderBy: { username: 'asc' },
-      });
-    });
-  });
-
-  describe('findByUsernames', () => {
-    it('queries by the supplied usernames and excludes the author', async () => {
-      const rows = [{ id: 'u1', username: 'alice', email: 'a@x.com' }];
-      findManyMock.mockResolvedValue(rows);
-
-      await expect(UserRepository.findByUsernames(['alice'], 'author-1')).resolves.toBe(rows);
-      expect(findManyMock).toHaveBeenCalledWith({
-        where: {
-          username: { in: ['alice'], mode: 'insensitive' },
-          NOT: { id: 'author-1' },
-        },
-        select: { id: true, username: true, email: true },
-      });
-    });
-  });
-
   describe('findUsernamesByIds', () => {
     it('reads only the id and username of the named users', async () => {
       const rows = [{ id: 'u1', username: 'alice' }];

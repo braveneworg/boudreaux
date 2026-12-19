@@ -5,7 +5,6 @@ import 'server-only';
 
 import { ArtistRepository } from '@/lib/repositories/artist-repository';
 import { BannerNotificationRepository } from '@/lib/repositories/banner-notification-repository';
-import { ChatUserRepository } from '@/lib/repositories/chat-user-repository';
 import { FeaturedArtistRepository } from '@/lib/repositories/featured-artist-repository';
 import { ReleaseRepository } from '@/lib/repositories/release-repository';
 import { SubmissionReportRepository } from '@/lib/repositories/submission-report-repository';
@@ -26,7 +25,6 @@ export interface AdminStats {
   featuredArtists: { total: number };
   artists: { total: number; published: number };
   notifications: { activeSlots: number };
-  chat: { flaggedUsers: number; disabledUsers: number };
   tours: { total: number; upcomingDates: number };
   videos: { total: number; published: number; draft: number };
   /**
@@ -51,8 +49,6 @@ export class AdminStatsService {
       artistsTotal,
       artistsPublished,
       activeSlots,
-      flaggedUsers,
-      disabledUsers,
       toursTotal,
       upcomingDates,
       videosTotal,
@@ -67,8 +63,6 @@ export class AdminStatsService {
       ArtistRepository.count(),
       ArtistRepository.count({ published: true }),
       BannerNotificationRepository.countActive(),
-      ChatUserRepository.countFlagged(),
-      ChatUserRepository.countDisabled(),
       TourRepository.count(),
       TourDateRepository.countUpcoming(),
       VideoRepository.count(),
@@ -88,7 +82,6 @@ export class AdminStatsService {
       featuredArtists: { total: featuredTotal },
       artists: { total: artistsTotal, published: artistsPublished },
       notifications: { activeSlots },
-      chat: { flaggedUsers, disabledUsers },
       tours: { total: toursTotal, upcomingDates },
       videos: {
         total: videosTotal,

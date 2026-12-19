@@ -229,47 +229,6 @@ describe('queryKeys', () => {
     });
   });
 
-  describe('chat', () => {
-    it('should return all key', () => {
-      expect(queryKeys.chat.all).toEqual(['chat']);
-    });
-
-    it('should return messages key extending all', () => {
-      const key = queryKeys.chat.messages();
-      expect(key).toEqual(['chat', 'messages']);
-    });
-
-    it('should return pinned key extending all', () => {
-      const key = queryKeys.chat.pinned();
-      expect(key).toEqual(['chat', 'pinned']);
-    });
-
-    it('should return adminUsers key with page, perPage and sort params', () => {
-      const key = queryKeys.chat.adminUsers({
-        page: 2,
-        perPage: 50,
-        sortBy: 'createdAt',
-        sortDirection: 'desc',
-      });
-      expect(key).toEqual(['chat', 'adminUsers', 2, 50, 'createdAt', 'desc']);
-    });
-
-    it('should return mentionSearch key with query', () => {
-      const key = queryKeys.chat.mentionSearch('ali');
-      expect(key).toEqual(['chat', 'mentionSearch', 'ali']);
-    });
-
-    it('should return me key extending all', () => {
-      const key = queryKeys.chat.me();
-      expect(key).toEqual(['chat', 'me']);
-    });
-
-    it('should return userMessages key with userId', () => {
-      const key = queryKeys.chat.userMessages('u-123');
-      expect(key).toEqual(['chat', 'userMessages', 'u-123']);
-    });
-  });
-
   describe('videos', () => {
     it('should return all key', () => {
       expect(queryKeys.videos.all).toEqual(['videos']);
@@ -427,20 +386,19 @@ describe('queryKeys', () => {
     it('normalizes the tours infinite key search term', () => {
       expect(queryKeys.tours.infinite('Summer')).toEqual(['tours', 'infinite', 'summer']);
     });
+  });
 
-    it('builds the reported-users infinite key with window and search', () => {
-      expect(queryKeys.chat.reportedUsersInfinite({ windowDays: 30, search: 'Spammer' })).toEqual([
-        'chat',
-        'reportedUsersInfinite',
-        30,
+  describe('abuseReports', () => {
+    it('keys the reported users by their search, case and outer spaces ignored', () => {
+      expect(queryKeys.abuseReports.reportedUsers('  Spammer ')).toEqual([
+        'abuseReports',
+        'reportedUsers',
         'spammer',
       ]);
-      expect(queryKeys.chat.reportedUsersInfinite({ windowDays: null })).toEqual([
-        'chat',
-        'reportedUsersInfinite',
-        'all',
-        '',
-      ]);
+    });
+
+    it('keys the unsearched list under an empty search', () => {
+      expect(queryKeys.abuseReports.reportedUsers()).toEqual(['abuseReports', 'reportedUsers', '']);
     });
   });
 });

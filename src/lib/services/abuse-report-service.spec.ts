@@ -7,6 +7,7 @@ vi.mock('server-only', () => ({}));
 
 const findUniqueMock = vi.fn();
 const createReportMock = vi.fn();
+const listReportedUsersMock = vi.fn();
 const rateLimitMock = vi.fn();
 
 vi.mock('@/lib/repositories/user-repository', () => ({
@@ -16,6 +17,7 @@ vi.mock('@/lib/repositories/user-repository', () => ({
 vi.mock('@/lib/repositories/abuse-report-repository', () => ({
   AbuseReportRepository: {
     create: createReportMock,
+    listReportedUsers: listReportedUsersMock,
   },
 }));
 
@@ -120,5 +122,52 @@ describe('AbuseReportService.submit', () => {
     });
 
     expect(result).toEqual({ ok: false, code: 'unknown_error' });
+  });
+});
+
+describe('AbuseReportService.listReportedUsers', () => {
+  const summary = (userId: string) => ({
+    userId,
+    username: userId,
+    email: `${userId}@example.com`,
+    reportCount: 1,
+    latestReportedAt: new Date('2026-01-01'),
+    removedFromBoard: false,
+  });
+
+  beforeEach(() => {
+    listReportedUsersMock.mockReset();
+  });
+
+  it('asks for every reported user when nothing is searched for', async () => {
+    listReportedUsersMock.mockResolvedValue([]);
+
+    await AbuseReportService.listReportedUsers({ skip: 0, take: 24 });
+
+    expect(listReportedUsersMock).toHaveBeenCalledWith({ search: undefined });
+  });
+
+  it('passes the search term on to the repository', async () => {
+    listReportedUsersMock.mockResolvedValue([]);
+
+    await AbuseReportService.listReportedUsers({ search: 'SPAM', skip: 0, take: 24 });
+
+    expect(listReportedUsersMock).toHaveBeenCalledWith({ search: 'SPAM' });
+  });
+
+  it('returns the requested page and where the next one starts', async () => {
+    listReportedUsersMock.mockResolvedValue([summary('u1'), summary('u2'), summary('u3')]);
+
+    const result = await AbuseReportService.listReportedUsers({ skip: 0, take: 2 });
+
+    expect(result).toEqual({ rows: [summary('u1'), summary('u2')], nextSkip: 2 });
+  });
+
+  it('says there is no next page on the last one', async () => {
+    listReportedUsersMock.mockResolvedValue([summary('u1'), summary('u2')]);
+
+    const result = await AbuseReportService.listReportedUsers({ skip: 2, take: 2 });
+
+    expect(result).toEqual({ rows: [], nextSkip: null });
   });
 });

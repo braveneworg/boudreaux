@@ -19,7 +19,6 @@ export const SuccessContainer = ({ email }: { email: string }) => {
     <PageContainer>
       <ContentContainer>
         <ZinePanel
-          chat
           accent="kraft"
           breadcrumbs={[
             { anchorText: isSignupPath ? 'Sign Up' : 'Sign In', url: '#', isActive: true },

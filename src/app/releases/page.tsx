@@ -176,7 +176,7 @@ export default async function ReleasesPage({ searchParams }: ReleasesPageProps) 
     <HydrationBoundary state={dehydrate(queryClient)}>
       <PageContainer>
         <ContentContainer>
-          <ZinePanel chat accent="cyan" breadcrumbs={breadcrumbItems}>
+          <ZinePanel accent="cyan" breadcrumbs={breadcrumbItems}>
             <ReleasesContent
               artist={artist}
               artistName={artistName}

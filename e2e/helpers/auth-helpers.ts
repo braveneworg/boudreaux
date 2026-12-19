@@ -26,7 +26,6 @@ export interface TestUser {
   lastName?: string;
   emailVerified?: boolean;
   banned?: boolean;
-  banReason?: string;
   image?: string | null;
   phone?: string | null;
   addressLine1?: string | null;

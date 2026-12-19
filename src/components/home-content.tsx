@@ -65,7 +65,7 @@ export const HomeContent = () => {
       <BannerCarousel banners={banners} rotationInterval={rotationInterval} />
       <BannerStrip banners={banners} rotationInterval={rotationInterval} />
       <ContentContainer>
-        <ZinePanel chat accent="yellow">
+        <ZinePanel accent="yellow">
           <div className="mb-8">
             {/* The search and the wordmark share this column so the wordmark's
                 left edge sits on the search box's left edge at every column

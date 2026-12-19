@@ -114,5 +114,21 @@ address, keeps itself current by polling, and has a moderation of its own.**
   page of Trending; a board far busier than this one needs a stored score.
 - Messages cannot carry images. The owner's brief asks for them, held like
   links; they are not built, and how they are stored is not decided here.
-- The live chat is still in the codebase. Deleting it is its own change,
-  after the board is approved.
+- The live chat's code, its Pusher settings and its three packages were
+  removed in the change after the board's. Its three models (`ChatMessage`,
+  `ChatUser`, `ChatRateLimitLog`) stay in the schema for one more release
+  and are dropped in the next, so the version before can still be rolled
+  back to. No code reads or writes them in between.
+- A rollback to a version that still has the chat needs the six Pusher
+  values, which the host no longer gets from `main`. Start that rollback
+  from the target version's tag, so its own workflow passes them, and keep
+  the six repository secrets until the models are dropped.
+- Someone whose chat was disabled does not start out removed from the
+  board. The list of users reported for abuse moved to the board's admin,
+  at `/admin/community/reported-members`, where an admin removes a reported
+  member from the board or lets them back.
+- Nothing adds a banned identity any more, or lifts one: the chat's admin
+  screen was the one place that did either. The check at sign-in still reads
+  the existing ones, by account and email, so a ban in force stays in force
+  until its row is changed in the database. Bans by browser fingerprint were
+  checked only by the chat and are no longer checked at all.

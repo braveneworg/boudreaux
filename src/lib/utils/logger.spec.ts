@@ -161,14 +161,14 @@ describe('Logger', () => {
 
     it('enables debug for modules listed in LOG_DEBUG_MODULES', async () => {
       vi.stubEnv('NODE_ENV', 'production');
-      vi.stubEnv('LOG_DEBUG_MODULES', ' CHAT , PRESIGNED_URLS ');
+      vi.stubEnv('LOG_DEBUG_MODULES', ' BOARD , PRESIGNED_URLS ');
       const { createLogger } = await importLogger();
-      createLogger('CHAT');
+      createLogger('BOARD');
       createLogger('S3');
 
-      const chatOptions = harness.createdOptions.find((o) => o.defaultMeta.module === 'CHAT');
+      const boardOptions = harness.createdOptions.find((o) => o.defaultMeta.module === 'BOARD');
       const s3Options = harness.createdOptions.find((o) => o.defaultMeta.module === 'S3');
-      expect(chatOptions?.level).toBe('debug');
+      expect(boardOptions?.level).toBe('debug');
       expect(s3Options?.level).toBe('info');
     });
   });
@@ -524,17 +524,17 @@ describe('Logger', () => {
 
     it('resets to env-configured levels including LOG_DEBUG_MODULES', async () => {
       vi.stubEnv('NODE_ENV', 'production');
-      vi.stubEnv('LOG_DEBUG_MODULES', 'CHAT');
+      vi.stubEnv('LOG_DEBUG_MODULES', 'BOARD');
       const { createLogger, setRuntimeLogLevel, getLogLevelState } = await importLogger();
-      createLogger('CHAT');
+      createLogger('BOARD');
       createLogger('S3');
 
       setRuntimeLogLevel('warn');
-      expect(harness.instances.CHAT.level).toBe('warn');
+      expect(harness.instances.BOARD.level).toBe('warn');
       expect(harness.instances.S3.level).toBe('warn');
 
       setRuntimeLogLevel(null);
-      expect(harness.instances.CHAT.level).toBe('debug');
+      expect(harness.instances.BOARD.level).toBe('debug');
       expect(harness.instances.S3.level).toBe('info');
       expect(getLogLevelState().override).toBeNull();
     });

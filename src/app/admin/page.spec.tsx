@@ -35,7 +35,6 @@ const stats: AdminStats = {
   featuredArtists: { total: 3 },
   artists: { total: 20, published: 12 },
   notifications: { activeSlots: 2 },
-  chat: { flaggedUsers: 4, disabledUsers: 1 },
   tours: { total: 5, upcomingDates: 8 },
   videos: { total: 6, published: 4, draft: 2 },
   submissions: { awaiting: 9, openReports: 0 },

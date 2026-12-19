@@ -65,7 +65,7 @@ export const TourDetail = ({ tour }: TourDetailProps) => {
 
   return (
     <div className="space-y-6">
-      <ZinePanel chat accent="tan" contentClassName="space-y-6" breadcrumbs={breadcrumbItems}>
+      <ZinePanel accent="tan" contentClassName="space-y-6" breadcrumbs={breadcrumbItems}>
         {/* Back button */}
         <div>
           <Button asChild variant="ghost" size="sm">

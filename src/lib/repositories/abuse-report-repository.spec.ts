@@ -109,16 +109,16 @@ describe('AbuseReportRepository.listReportedUsers', () => {
   it('returns [] when no reports exist (skips the user lookup)', async () => {
     vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue([] as never);
 
-    const result = await AbuseReportRepository.listReportedUsers({ windowDays: null });
+    const result = await AbuseReportRepository.listReportedUsers({});
 
     expect(result).toEqual([]);
     expect(prisma.user.findMany).not.toHaveBeenCalled();
   });
 
-  it('uses an empty where clause when windowDays is null (all-time)', async () => {
+  it('groups the reports of all time when nothing is searched for', async () => {
     vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue([] as never);
 
-    await AbuseReportRepository.listReportedUsers({ windowDays: null });
+    await AbuseReportRepository.listReportedUsers({});
 
     expect(prisma.abuseReport.groupBy).toHaveBeenCalledWith({
       by: ['reportedUserId'],
@@ -128,27 +128,10 @@ describe('AbuseReportRepository.listReportedUsers', () => {
     });
   });
 
-  it('builds a createdAt gte clause from windowDays', async () => {
-    vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue([] as never);
-    const fixedNow = new Date('2026-05-14T00:00:00Z').getTime();
-    vi.spyOn(Date, 'now').mockReturnValue(fixedNow);
-
-    await AbuseReportRepository.listReportedUsers({ windowDays: 7 });
-
-    expect(prisma.abuseReport.groupBy).toHaveBeenCalledWith({
-      by: ['reportedUserId'],
-      where: {
-        createdAt: { gte: new Date(fixedNow - 7 * 24 * 60 * 60 * 1000) },
-      },
-      _count: { _all: true },
-      _max: { createdAt: true },
-    });
-  });
-
   it('pushes the search term into the where via the reportedUser relation', async () => {
     vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue([] as never);
 
-    await AbuseReportRepository.listReportedUsers({ windowDays: null, search: '  SPAM  ' });
+    await AbuseReportRepository.listReportedUsers({ search: '  SPAM  ' });
 
     expect(prisma.abuseReport.groupBy).toHaveBeenCalledWith({
       by: ['reportedUserId'],
@@ -165,33 +148,10 @@ describe('AbuseReportRepository.listReportedUsers', () => {
     });
   });
 
-  it('combines the window and search filters in the same where clause', async () => {
-    vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue([] as never);
-    const fixedNow = new Date('2026-05-14T00:00:00Z').getTime();
-    vi.spyOn(Date, 'now').mockReturnValue(fixedNow);
-
-    await AbuseReportRepository.listReportedUsers({ windowDays: 7, search: 'bob' });
-
-    expect(prisma.abuseReport.groupBy).toHaveBeenCalledWith({
-      by: ['reportedUserId'],
-      where: {
-        createdAt: { gte: new Date(fixedNow - 7 * 24 * 60 * 60 * 1000) },
-        reportedUser: {
-          OR: [
-            { username: { contains: 'bob', mode: 'insensitive' } },
-            { email: { contains: 'bob', mode: 'insensitive' } },
-          ],
-        },
-      },
-      _count: { _all: true },
-      _max: { createdAt: true },
-    });
-  });
-
   it('ignores a blank/whitespace-only search term', async () => {
     vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue([] as never);
 
-    await AbuseReportRepository.listReportedUsers({ windowDays: null, search: '   ' });
+    await AbuseReportRepository.listReportedUsers({ search: '   ' });
 
     expect(prisma.abuseReport.groupBy).toHaveBeenCalledWith({
       by: ['reportedUserId'],
@@ -201,7 +161,7 @@ describe('AbuseReportRepository.listReportedUsers', () => {
     });
   });
 
-  it('joins users, computes chatDisabled, and sorts newest-first', async () => {
+  it('joins each group to its user and sorts the newest report first', async () => {
     vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue([
       {
         reportedUserId: 'user-1',
@@ -219,25 +179,74 @@ describe('AbuseReportRepository.listReportedUsers', () => {
         id: 'user-1',
         username: 'alice',
         email: 'alice@example.com',
-        chatUsers: [{ disabled: false }],
       },
       {
         id: 'user-2',
         username: 'bob',
         email: 'bob@example.com',
-        chatUsers: [{ disabled: true }, { disabled: false }],
       },
     ] as never);
 
-    const result = await AbuseReportRepository.listReportedUsers({ windowDays: null });
+    const result = await AbuseReportRepository.listReportedUsers({});
 
     expect(result).toHaveLength(2);
     expect(result[0].userId).toBe('user-2');
-    expect(result[0].chatDisabled).toBe(true);
     expect(result[0].reportCount).toBe(1);
     expect(result[1].userId).toBe('user-1');
-    expect(result[1].chatDisabled).toBe(false);
     expect(result[1].reportCount).toBe(3);
+  });
+
+  it('says who has been removed from the message board', async () => {
+    vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue(
+      ['user-1', 'user-2', 'user-3'].map((reportedUserId) => ({
+        reportedUserId,
+        _count: { _all: 1 },
+        _max: { createdAt: new Date('2026-05-01T00:00:00Z') },
+      })) as never
+    );
+    vi.mocked(prisma.user.findMany).mockResolvedValue([
+      {
+        id: 'user-1',
+        username: 'alice',
+        email: 'alice@example.com',
+        boardMember: { removedAt: new Date('2026-06-01T00:00:00Z') },
+      },
+      {
+        id: 'user-2',
+        username: 'bob',
+        email: 'bob@example.com',
+        boardMember: { removedAt: null },
+      },
+      { id: 'user-3', username: 'cy', email: 'cy@example.com', boardMember: null },
+    ] as never);
+
+    const result = await AbuseReportRepository.listReportedUsers({});
+
+    expect(Object.fromEntries(result.map((row) => [row.userId, row.removedFromBoard]))).toEqual({
+      'user-1': true,
+      'user-2': false,
+      'user-3': false,
+    });
+  });
+
+  it('reads who each reported user is and their removal from the board, and nothing more', async () => {
+    vi.mocked(prisma.abuseReport.groupBy).mockResolvedValue([
+      {
+        reportedUserId: 'user-1',
+        _count: { _all: 1 },
+        _max: { createdAt: new Date('2026-05-01T00:00:00Z') },
+      },
+    ] as never);
+    vi.mocked(prisma.user.findMany).mockResolvedValue([] as never);
+
+    await AbuseReportRepository.listReportedUsers({});
+
+    expect(vi.mocked(prisma.user.findMany).mock.calls.at(-1)?.[0]?.select).toEqual({
+      id: true,
+      username: true,
+      email: true,
+      boardMember: { select: { removedAt: true } },
+    });
   });
 
   it('drops grouped rows whose user is missing (deleted user)', async () => {
@@ -258,11 +267,10 @@ describe('AbuseReportRepository.listReportedUsers', () => {
         id: 'user-1',
         username: 'alice',
         email: 'alice@example.com',
-        chatUsers: [],
       },
     ] as never);
 
-    const result = await AbuseReportRepository.listReportedUsers({ windowDays: null });
+    const result = await AbuseReportRepository.listReportedUsers({});
 
     expect(result).toHaveLength(1);
     expect(result[0].userId).toBe('user-1');
@@ -281,11 +289,10 @@ describe('AbuseReportRepository.listReportedUsers', () => {
         id: 'user-1',
         username: 'alice',
         email: 'alice@example.com',
-        chatUsers: [],
       },
     ] as never);
 
-    const result = await AbuseReportRepository.listReportedUsers({ windowDays: null });
+    const result = await AbuseReportRepository.listReportedUsers({});
 
     expect(result[0].latestReportedAt).toEqual(new Date(0));
   });

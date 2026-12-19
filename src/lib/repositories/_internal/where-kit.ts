@@ -84,12 +84,6 @@ export const containsText = (term: string): { contains: string; mode: 'insensiti
   mode: 'insensitive',
 });
 
-/** "Starts with this text": a prefix someone is typing. */
-export const startsWithText = (prefix: string): { startsWith: string; mode: 'insensitive' } => ({
-  startsWith: asText(prefix),
-  mode: 'insensitive',
-});
-
 /** "Is this text, whatever the case": a name looked up or checked for a duplicate. */
 export const equalsText = (value: string): { equals: string; mode: 'insensitive' } => ({
   equals: asText(value),

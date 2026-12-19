@@ -14,7 +14,6 @@ export default function CookiesPolicyPage() {
     <PageContainer>
       <ContentContainer>
         <ZinePanel
-          chat
           accent="kraft"
           breadcrumbs={[
             { anchorText: 'Legal', url: '', isActive: false, isLink: false },

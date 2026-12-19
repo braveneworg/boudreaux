@@ -212,17 +212,6 @@ export const TARGETS: QueryTarget[] = [
     sort: { releasedOn: -1 },
     acceptableLeadingFields: ['releasedOn'],
   },
-  {
-    // chat-rate-limit-log-repository.ts countByFingerprintSince — equality on
-    // fingerprint + range on attemptedAt → compound [fingerprint, attemptedAt].
-    label: 'ChatRateLimitLog.countByFingerprintSince',
-    collection: 'ChatRateLimitLog',
-    filter: {
-      fingerprint: 'probe-fingerprint',
-      attemptedAt: { $gte: { $date: '2026-06-17T00:00:00Z' } },
-    },
-    acceptableLeadingFields: ['fingerprint'],
-  },
 
   // --- slow-query hardening pass (2026-07-14) ---
   // Four indexes that close a genuine gap (the query was NOT index-served

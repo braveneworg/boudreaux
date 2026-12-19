@@ -17,7 +17,7 @@ Hi ${data.recipientUsername},
 
 A community member has submitted an abuse report against @${data.reportedUsername}.
 
-Reporter identity is intentionally withheld. Open the moderation view to review the user's recent messages:
+Reporter identity is intentionally withheld. Open the reported members list to decide whether they stay on the message board:
 
 ${data.moderationUrl}
 

@@ -2,14 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import {
-  banIdentitySchema,
-  disableChatUserSchema,
-  enableChatUserSchema,
+  REPORTED_USERS_PAGE_SIZE,
+  REPORTED_USERS_SEARCH_MAX,
+  reportedUsersQuerySchema,
+  reportedUsersResponseSchema,
   submitAbuseReportSchema,
-  toggleMessageHiddenSchema,
 } from './abuse-report-schema';
-
-const VALID_ID = '5f9d5b7a3b9d4f5a3b9d4f5a';
 
 describe('submitAbuseReportSchema', () => {
   it('accepts a trimmed username', () => {
@@ -42,75 +40,66 @@ describe('submitAbuseReportSchema', () => {
   });
 });
 
-describe('disableChatUserSchema', () => {
-  it('accepts a valid ObjectId with optional reason', () => {
-    const result = disableChatUserSchema.safeParse({ userId: VALID_ID, reason: 'spam' });
-    expect(result.success).toBe(true);
-  });
-
-  it('accepts without a reason', () => {
-    const result = disableChatUserSchema.safeParse({ userId: VALID_ID });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects a malformed id', () => {
-    const result = disableChatUserSchema.safeParse({ userId: 'not-an-id' });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects reasons over 500 chars', () => {
-    const result = disableChatUserSchema.safeParse({
-      userId: VALID_ID,
-      reason: 'a'.repeat(501),
+describe('reportedUsersQuerySchema', () => {
+  it('asks for the first page when the address says nothing', () => {
+    expect(reportedUsersQuerySchema.parse({})).toEqual({
+      skip: 0,
+      take: REPORTED_USERS_PAGE_SIZE,
     });
-    expect(result.success).toBe(false);
+  });
+
+  it('reads the numbers of an address, which arrive as text, and trims the search', () => {
+    expect(reportedUsersQuerySchema.parse({ search: ' spam ', skip: '48', take: '10' })).toEqual({
+      search: 'spam',
+      skip: 48,
+      take: 10,
+    });
+  });
+
+  it('accepts a search as long as the search box holds', () => {
+    const search = 'a'.repeat(REPORTED_USERS_SEARCH_MAX);
+
+    expect(reportedUsersQuerySchema.safeParse({ search }).success).toBe(true);
+  });
+
+  it('refuses a longer search', () => {
+    const search = 'a'.repeat(REPORTED_USERS_SEARCH_MAX + 1);
+
+    expect(reportedUsersQuerySchema.safeParse({ search }).success).toBe(false);
+  });
+
+  it.each([
+    ['a start before the first row', { skip: '-1' }],
+    ['a start that is not a whole number', { skip: '1.5' }],
+    ['a page of nothing', { take: '0' }],
+    ['a page of more than a hundred', { take: '101' }],
+    ['a page size that is not a number', { take: 'many' }],
+  ])('refuses %s', (_what, query) => {
+    expect(reportedUsersQuerySchema.safeParse(query).success).toBe(false);
   });
 });
 
-describe('enableChatUserSchema', () => {
-  it('accepts a valid id', () => {
-    expect(enableChatUserSchema.safeParse({ userId: VALID_ID }).success).toBe(true);
+describe('reportedUsersResponseSchema', () => {
+  const row = {
+    userId: 'u1',
+    username: null,
+    email: 'someone@example.com',
+    reportCount: 2,
+    latestReportedAt: '2026-12-01T10:00:00.000Z',
+    removedFromBoard: false,
+  };
+
+  it('accepts a page of reported users and where the next one starts', () => {
+    const page = { rows: [row], nextSkip: 24 };
+
+    expect(reportedUsersResponseSchema.parse(page)).toEqual(page);
   });
 
-  it('rejects an empty id', () => {
-    expect(enableChatUserSchema.safeParse({ userId: '' }).success).toBe(false);
-  });
-});
+  it('refuses a row that does not say whether they are removed from the board', () => {
+    const { removedFromBoard: _removedFromBoard, ...withoutIt } = row;
 
-describe('toggleMessageHiddenSchema', () => {
-  it('accepts a valid id with hidden=true', () => {
-    expect(toggleMessageHiddenSchema.safeParse({ messageId: VALID_ID, hidden: true }).success).toBe(
-      true
-    );
-  });
-
-  it('rejects a non-boolean hidden flag', () => {
     expect(
-      toggleMessageHiddenSchema.safeParse({ messageId: VALID_ID, hidden: 'yes' }).success
+      reportedUsersResponseSchema.safeParse({ rows: [withoutIt], nextSkip: null }).success
     ).toBe(false);
-  });
-});
-
-describe('banIdentitySchema', () => {
-  it('accepts a valid email + optional fingerprint', () => {
-    const result = banIdentitySchema.safeParse({
-      email: 'Banned@Example.com',
-      fingerprintHash: 'abc',
-    });
-    expect(result.success).toBe(true);
-    const data = result.success ? result.data : null;
-    expect(data?.email).toBe('banned@example.com');
-  });
-
-  it('rejects malformed emails', () => {
-    expect(banIdentitySchema.safeParse({ email: 'not-an-email' }).success).toBe(false);
-  });
-
-  it('accepts a null fingerprint', () => {
-    const result = banIdentitySchema.safeParse({
-      email: 'banned@example.com',
-      fingerprintHash: null,
-    });
-    expect(result.success).toBe(true);
   });
 });

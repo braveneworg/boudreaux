@@ -20,7 +20,6 @@ import type {
 } from '@/lib/types/domain/user';
 
 import { userWhere } from './_internal/user-where';
-import { inTexts, startsWithText } from './_internal/where-kit';
 
 import type { AssertExact } from './_internal/drift';
 import type { Prisma } from '@prisma/client';
@@ -137,43 +136,6 @@ export class UserRepository {
    */
   static async updateProfile(id: string, data: UpdateUserProfileData): Promise<User> {
     return prisma.user.update({ where: { id }, data, include: userFullInclude }) as Promise<User>;
-  }
-
-  /**
-   * Case-insensitive username prefix search, excluding the caller.
-   * Capped at `take` rows and ordered by username ascending.
-   */
-  static async searchByUsernamePrefix(
-    prefix: string,
-    excludeUserId: string,
-    take: number
-  ): Promise<UserUsernameRecord[]> {
-    return prisma.user.findMany({
-      where: {
-        username: startsWithText(prefix),
-        NOT: { id: excludeUserId },
-      },
-      select: { id: true, username: true },
-      take,
-      orderBy: { username: 'asc' },
-    });
-  }
-
-  /**
-   * Resolve a list of usernames to user rows (case-insensitive),
-   * excluding the author so self-mentions don't match.
-   */
-  static async findByUsernames(
-    usernames: string[],
-    excludeUserId: string
-  ): Promise<UserContactRecord[]> {
-    return prisma.user.findMany({
-      where: {
-        username: inTexts(usernames),
-        NOT: { id: excludeUserId },
-      },
-      select: { id: true, username: true, email: true },
-    });
   }
 
   /** The username of each named user, for a list that holds only their ids. */

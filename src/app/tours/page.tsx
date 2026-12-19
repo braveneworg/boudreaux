@@ -49,7 +49,7 @@ export default async function ToursPage() {
     <HydrationBoundary state={dehydrate(queryClient)}>
       <PageContainer>
         <ContentContainer>
-          <ZinePanel chat accent="tan" breadcrumbs={breadcrumbItems}>
+          <ZinePanel accent="tan" breadcrumbs={breadcrumbItems}>
             <div className="mb-8 space-y-2">
               <ImageHeading
                 src="/media/headings/TOURS.webp"

@@ -68,7 +68,9 @@ model User {
   uploadAgreementAt      DateTime?
   uploadAgreementVersion Int?
 
-  // Live chat feature (009-live-chat)
+  // Live chat feature (009-live-chat). The chat was removed (ADR-0032) and
+  // no code reads these fields. They stay for one release with the three
+  // Chat* models below, and are dropped in the next.
   chatMessages ChatMessage[]
   chatUsers    ChatUser[]
 
@@ -931,6 +933,11 @@ model SiteSettings {
 }
 
 // Live Chat (009-live-chat)
+//
+// REMOVED FROM THE CODE (ADR-0032): the message board replaced the chat, and
+// nothing reads or writes ChatMessage, ChatUser or ChatRateLimitLog. The
+// models, and the User fields that point at them, stay for one release so
+// the version before can be rolled back to; the next release drops them.
 
 model ChatMessage {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
@@ -1005,7 +1012,8 @@ model AbuseReport {
   @@index([createdAt])
 }
 
-// Active ban records used by the disabled-user UX + signup/login gate.
+// Ban records, read by the check at sign-in. Nothing in the app adds or
+// lifts one since the live chat's admin screen was removed (ADR-0032).
 // `email` is stored lowercased. `fingerprintHash` is the SHA-256 produced
 // by visitor-fingerprint.ts (UA + Accept-Language + IP /24).
 model BannedIdentity {

@@ -237,6 +237,9 @@ const QueueFrame = ({ slug, page, total, reportedCount, isAdmin, children }: Que
             <Link href={`${QUEUE_PATH}/moderators`} className="underline underline-offset-4">
               Board moderators
             </Link>
+            <Link href={`${QUEUE_PATH}/reported-members`} className="underline underline-offset-4">
+              Reported members
+            </Link>
           </span>
         )}
       </nav>

@@ -21,8 +21,8 @@ const post = vi.hoisted(() => vi.fn());
 vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({ post }) }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() } }));
 // The real picker loads its emoji on demand; one emoji is enough to write with.
-vi.mock('@/components/chat/chat-emoji-picker', () => ({
-  ChatEmojiPicker: ({
+vi.mock('@/components/board/board-emoji-picker', () => ({
+  BoardEmojiPicker: ({
     trigger,
     onSelect,
   }: {

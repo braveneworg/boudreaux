@@ -11,7 +11,7 @@ component → the hook (`useQuery` / `useInfiniteQuery`) → the fetch helper
 repository layer → Prisma · MongoDB → response validation → and back to the
 component, **including every error and alternate path**.
 
-All 34 diagrams are rendered to a single landscape, grayscale PDF:
+All 27 diagrams are rendered to a single landscape, grayscale PDF:
 [query-hook-sequences.pdf](query-hook-sequences.pdf). The Mermaid source for
 each diagram lives in [diagrams/](diagrams/). Project conventions referenced
 throughout come from [CLAUDE.md](../../../CLAUDE.md).
@@ -49,7 +49,7 @@ diagram:
 | **Validated**      | a `Zod schema` participant + `safeParse` step + `QueryCache.onError` | Malformed payloads fail loudly at the boundary and are reported as contract drift.             |
 | **Unchecked cast** | `response.json() as T` note, no schema participant                   | No runtime validation; a malformed payload surfaces silently downstream and is never reported. |
 
-As of the latest Zod-validation refactor, **all 34 hooks use the Validated
+As of the latest Zod-validation refactor, **all 27 hooks use the Validated
 pattern** — the Unchecked-cast row above is historical and no diagram still
 depicts it. See the [coverage section](#validation-coverage) below.
 
@@ -69,7 +69,7 @@ depicts it. See the [coverage section](#validation-coverage) below.
 
 **Banners & system** 24. [useBannersQuery](#24-usebannersquery) · 25. [useNotificationBannerSearchQuery](#25-usenotificationbannersearchquery) · 26. [useCdnStatusQuery](#26-usecdnstatusquery) · 27. [useHealthStatusQuery](#27-usehealthstatusquery)
 
-**Chat & moderation** 28. [useChatMeQuery](#28-usechatmequery) · 29. [useInfiniteChatMessagesQuery](#29-useinfinitechatmessagesquery) · 30. [useChatPinnedMessagesQuery](#30-usechatpinnedmessagesquery) · 31. [useMentionSearchQuery](#31-usementionsearchquery) · 32. [useChatAdminUsersQuery](#32-usechatadminusersquery) · 33. [useInfiniteAdminUserMessagesQuery](#33-useinfiniteadminusermessagesquery) · 34. [useInfiniteReportedUsersQuery](#34-useinfinitereportedusersquery)
+**Moderation** 34. [useInfiniteReportedUsersQuery](#34-useinfinitereportedusersquery)
 
 Appendix: [Validation coverage](#validation-coverage) · [Regenerating the PDF](#regenerating-the-pdf)
 
@@ -199,43 +199,21 @@ Appendix: [Validation coverage](#validation-coverage) · [Regenerating the PDF](
 
 ---
 
-## Chat & moderation
+## Moderation
 
-> **All seven chat/admin hooks now validate their responses** — each runs the fetched body through `parseResponse` against its named Zod schema (drift throws `ResponseValidationError`, reported via `QueryCache.onError`), all fetch with `cache: 'no-store'`, and live updates arrive via Pusher rather than polling.
-
-### 28. useChatMeQuery
-
-**Validated.** Polls `/api/chat/me` (`withAuth`, `force-dynamic`) to learn whether the viewer is chat-blocked; the route runs `ChatUserRepository.findByUserId` and `BanEvasionService.check` in parallel and returns only `{ blocked }` (ban reasons never leak). `staleTime: 60s`, refetch on focus; `ChatBody` gates it via `enabled`. Validates the body with `parseResponse` against `chatMeResponseSchema` (drift throws `ResponseValidationError`); throws `Error('Failed to load chat status')` on non-OK. PDF page 28.
-
-### 29. useInfiniteChatMessagesQuery
-
-**Validated.** `useInfiniteQuery` over `/api/chat/messages` (`withAuth`); page 1 is the newest 20, each `fetchNextPage` requests an older `{ cursorCreatedAt, cursorId }` slice via `ChatService.listRecent` → `ChatMessageRepository.findRecent` (excludes hidden + disabled/banned authors). Flattens oldest→newest, caps in-memory history at 200. Validates each page with `parseResponse` against `chatMessagesPageSchema` (an array of `chatMessageDtoSchema`, drift throws `ResponseValidationError`); throws `Error('Failed to load chat messages')` on non-OK. PDF page 29.
-
-### 30. useChatPinnedMessagesQuery
-
-**Validated.** Loads the pinned-announcement strip from `/api/chat/pinned` (`withAuth`) → `ChatService.listPinned` → `ChatMessageRepository.findPinned`. `staleTime: 30s`, refetch on focus; live pin/unpin patches this cache via the `messagePinChanged` Pusher event. Validates the body with `parseResponse` against `pinnedResponseSchema` (an array of `chatMessageDtoSchema`, drift throws `ResponseValidationError`); throws `Error('Failed to load pinned messages')` on non-OK. PDF page 30.
-
-### 31. useMentionSearchQuery
-
-**Validated.** Powers the chat `@`-mention autocomplete via `/api/chat/mention-search?q=` (`withAuth`, `server-only`) → `ChatMentionService.searchByPrefix` (`user.findMany` `startsWith`, excluding the caller). Uses an **inline** `queryFn`, trims the prefix to 32 chars, `cache: 'no-store'`, `staleTime: 30s`, gated on `trimmed.length > 0` (consumer debounces 200ms). Validates the body with `parseResponse` against `mentionSearchResponseSchema` (drift throws `ResponseValidationError`); throws `Error('Mention search failed')` on non-OK. PDF page 31.
-
-### 32. useChatAdminUsersQuery
-
-**Validated.** Fetches a paginated, sortable page of `ChatUser` moderation rows from `/api/admin/chat/users` (`withAdmin`) → `ChatAdminService.listChatUsers` → `ChatUserRepository.findManyPaginated` + `count`. `page`/`sortBy`/`sortDirection` are in the key. Validates the body with `parseResponse` against `listChatUsersResultSchema` (drift throws `ResponseValidationError`); throws `Error('Failed to load chat users')` on non-OK (incl. admin 401/403). PDF page 32.
-
-### 33. useInfiniteAdminUserMessagesQuery
-
-**Validated.** `useInfiniteQuery` paginating one user's full chat history (including hidden, for audit) from `/api/admin/chat/users/{userId}/messages` (`withAdmin`) → `ChatAdminService.listUserMessages` → `ChatMessageRepository.findByUserIdForAdmin` (page size 25, computes `nextSkip`). Validates each page with `parseResponse` against `adminUserMessagesResponseSchema` (drift throws `ResponseValidationError`); throws `Error('Failed to load user messages')` on non-OK. PDF page 33.
+> Diagrams 28 to 33 documented the live chat's hooks and were removed with it
+> ([ADR-0032](../../adr/0032-the-community-is-a-message-board-that-polls.md)).
+> The numbers of the other diagrams are unchanged, so the numbering has gaps.
 
 ### 34. useInfiniteReportedUsersQuery
 
-**Validated.** `useInfiniteQuery` over `/api/admin/chat/reported-users` (`withAdmin`) paging users grouped by abuse-report count; the route fetches a globally-sorted `AbuseReportRepository.listReportedUsers` (`abuseReport.groupBy` + `user.findMany`) then applies the `search` filter and `skip`/`take=24` slice in memory. `windowDays`/`search` in the key, `keepPreviousData`; reporter identity omitted from the DTO. Validates each page with `parseResponse` against `paginatedResponseSchema(reportedUserDtoSchema)` (drift throws `ResponseValidationError`); throws `Error('Failed to load reported users')` on non-OK. PDF page 34.
+**Validated.** `useInfiniteQuery` over `/api/admin/reported-users` (`withAdmin`) paging the users reported for abuse, the most recently reported first, each with whether a moderator has removed them from the message board. The route validates `search`, `skip` and `take` with Zod (400 otherwise) and calls `AbuseReportService.listReportedUsers`, which asks `AbuseReportRepository.listReportedUsers` (`abuseReport.groupBy` + `user.findMany`, the search applied in the database) for every group and cuts the `skip`/`take=24` page in memory. The search is in the query key, `keepPreviousData` holds the last rows while a new search loads, and each page is validated with `fetchAndParse` against `reportedUsersResponseSchema`; the query and the response schemas both live in `src/lib/validation/abuse-report-schema.ts`. Reporter identity is never returned.
 
 ---
 
 ## Validation coverage
 
-The diagrams make one cross-cutting fact visible: **all 34 hooks now have a
+The diagrams make one cross-cutting fact visible: **all 27 hooks now have a
 runtime validation boundary** (and contract-drift telemetry). Every hook runs
 its fetched response through `fetchAndParse` (or, for the manual-fetch hooks,
 a direct `parseResponse`) against a named Zod schema — a shape mismatch throws
@@ -243,16 +221,16 @@ a direct `parseResponse`) against a named Zod schema — a shape mismatch throws
 `/api/client-errors`. **None remain as an unchecked `response.json() as T`
 cast.**
 
-All 34, by domain:
+All 27, by domain:
 
 - **Releases & catalog:** useInfiniteReleasesQuery, useInfinitePublishedReleasesQuery, useReleaseListQuery, useReleaseQuery, useReleaseDigitalFormatsQuery, useReleaseUserStatusQuery
 - **Artists & featured:** useInfiniteArtistsQuery, useArtistListQuery, useArtistBySlugQuery, useInfinitePublishedArtistsQuery, useArtistNavSearchQuery, useInfiniteFeaturedArtistsQuery, useActiveFeaturedArtistsQuery
 - **Downloads & commerce:** useDownloadQuotaQuery, useFreeDownloadStatusQuery, useDownloadAnalyticsQuery, useCollectionQuery
 - **Tours & venues:** useInfiniteToursQuery, useTourQuery, useTourDatesQuery, useVenueSearchQuery, useVenueDetailQuery
 - **Banners & system:** useBannersQuery, useNotificationBannerSearchQuery, useCdnStatusQuery, useHealthStatusQuery
-- **Chat & moderation:** useChatMeQuery, useInfiniteChatMessagesQuery, useChatPinnedMessagesQuery, useMentionSearchQuery, useChatAdminUsersQuery, useInfiniteAdminUserMessagesQuery, useInfiniteReportedUsersQuery
+- **Moderation:** useInfiniteReportedUsersQuery
 
-The final 16 (the manual-fetch and chat/admin hooks) were brought into this set
+The last of them (the manual-fetch hooks and the reported-users hook) were brought into this set
 by the most recent Zod-validation refactor; there are no remaining unchecked
 candidates.
 
@@ -270,7 +248,7 @@ cd docs/auto-generated/query-hook-sequences
 node build.mjs   # writes diagrams/*.mmd, the .html, and query-hook-sequences.pdf
 ```
 
-`build.mjs` renders each diagram with `mermaid.render()` and **asserts all 34
+`build.mjs` renders each diagram with `mermaid.render()` and **asserts all 27
 SVGs are produced** before printing, so a Mermaid syntax error fails the build
 loudly instead of emitting blank pages.
 

@@ -19,7 +19,7 @@ const NO_CACHE_HEADERS = {
 
 /**
  * Redis is reported but never decides the status code: it only backs
- * rate limits and mention emails, and both fail open without it.
+ * rate limits, and they fail open without it.
  */
 const redisFields = ({
   status,
