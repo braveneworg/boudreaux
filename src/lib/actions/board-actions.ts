@@ -50,7 +50,7 @@ export const createBoardTopicAction = async (
 
   return runBoardAction(
     gate.session,
-    { schema: createBoardTopicInputSchema, input, fallback: TOPIC_FAILED },
+    { schema: createBoardTopicInputSchema, input, fallback: TOPIC_FAILED, signalsChange: true },
     (viewer, topic) => BoardTopicService.create(viewer, topic)
   );
 };
@@ -67,7 +67,7 @@ export const postBoardMessageAction = async (
 
   return runBoardAction(
     gate.session,
-    { schema: postBoardMessageInputSchema, input, fallback: POST_FAILED },
+    { schema: postBoardMessageInputSchema, input, fallback: POST_FAILED, signalsChange: true },
     (viewer, message) => BoardMessageService.post(viewer, message)
   );
 };
@@ -84,7 +84,7 @@ export const voteBoardMessageAction = async (
 
   return runBoardAction(
     gate.session,
-    { schema: boardVoteInputSchema, input, fallback: VOTE_FAILED },
+    { schema: boardVoteInputSchema, input, fallback: VOTE_FAILED, signalsChange: false },
     (viewer, { messageId, value }) => BoardMessageService.vote(viewer, messageId, value)
   );
 };
@@ -96,7 +96,7 @@ export const markBoardAnnouncementsReadAction = async (): Promise<BoardActionRes
 
   return runBoardAction(
     gate.session,
-    { schema: noInput, input: undefined, fallback: READ_FAILED },
+    { schema: noInput, input: undefined, fallback: READ_FAILED, signalsChange: false },
     async (viewer) => {
       await BoardAnnouncementService.markRead(viewer);
 

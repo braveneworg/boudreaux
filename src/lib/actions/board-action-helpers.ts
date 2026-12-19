@@ -4,6 +4,7 @@
 import 'server-only';
 
 import type { ServerSession } from '@/lib/auth/get-server-session';
+import { signalBoardChange } from '@/lib/board/board-change-signal';
 import { BOARD_ACTION_LIMIT, boardActionLimiter } from '@/lib/config/rate-limit-tiers';
 import { BoardForbiddenError, BoardRuleError } from '@/lib/services/board-rules';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
@@ -100,7 +101,10 @@ export const boardFailureFromError = (
   return { success: false, error: fallback, code: collapsedCodeOf(error) };
 };
 
-/** What an action hands the runners below: its input, its shape and its failure message. */
+/**
+ * What an action hands the runners below: its input, its shape, its failure
+ * message, and whether its success is news to every reader.
+ */
 interface BoardActionInput<S extends z.ZodType> {
   /** The shape the action's input must have. */
   schema: S;
@@ -108,14 +112,24 @@ interface BoardActionInput<S extends z.ZodType> {
   input: unknown;
   /** The message for a failure that is not a rule. */
   fallback: string;
+  /**
+   * Whether a success tells every open board to read again at once. For
+   * what adds or takes away topics and messages. Anything else (a vote, a
+   * role, a reader's own marker) waits for the boards' next read: each
+   * signal makes every open board ask again, against the read limit its
+   * address shares.
+   */
+  signalsChange: boolean;
 }
 
 /**
- * Validate an action's input, run its work, and map whatever it threw. For
- * an admin's actions, where the action gate alone decides who may act.
+ * Validate an action's input, run its work, signal the open boards when the
+ * action says its success changes what readers see, and map whatever the
+ * work threw. Work that throws signals nothing. For an admin's actions,
+ * where the action gate alone decides who may act.
  */
 export const runValidatedBoardAction = async <S extends z.ZodType, T>(
-  { schema, input, fallback }: BoardActionInput<S>,
+  { schema, input, fallback, signalsChange }: BoardActionInput<S>,
   work: (data: z.infer<S>) => Promise<T>
 ): Promise<BoardActionResult<T>> => {
   const parsed = schema.safeParse(input);
@@ -124,7 +138,12 @@ export const runValidatedBoardAction = async <S extends z.ZodType, T>(
   }
 
   try {
-    return { success: true, data: await work(parsed.data) };
+    const data = await work(parsed.data);
+    if (signalsChange) {
+      signalBoardChange();
+    }
+
+    return { success: true, data };
   } catch (error) {
     return boardFailureFromError(error, fallback);
   }
@@ -154,7 +173,8 @@ const isPastActionLimit = async (userId: string): Promise<boolean> => {
  * board's own rules (a username, not removed, a moderator) on every call.
  *
  * @param session - The session the action's gate admitted.
- * @param action - The action's input, its shape and its failure message.
+ * @param action - The action's input, its shape, its failure message and
+ *   whether its success signals the open boards.
  * @param work - The service call, given the viewer and the validated input.
  */
 export const runBoardAction = async <S extends z.ZodType, T>(
