@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 
 import { devices } from '@playwright/test';
@@ -30,8 +31,15 @@ import { openReleaseDeepLink } from '../helpers/release-deep-link';
  * choice is incidental.
  */
 
-// Apply Pixel 7 mobile emulation for this free-download flow.
-test.use({ ...devices['Pixel 7'] });
+// Apply Pixel 7 mobile emulation for this free-download flow. The user
+// agent carries a run's own id: a guest without a cookie is recognised by a
+// fingerprint of user agent, language and IP, and free-download-cap.spec.ts
+// emulates the same phone with a guest it has capped. Sharing a fingerprint,
+// a parallel worker's capped guest became this "first-time" visitor.
+test.use({
+  ...devices['Pixel 7'],
+  userAgent: `${devices['Pixel 7'].userAgent} e2e-free-download/${randomUUID()}`,
+});
 
 const E2E_DATABASE_URL =
   process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
