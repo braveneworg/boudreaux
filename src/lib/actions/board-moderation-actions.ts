@@ -15,10 +15,10 @@ import type { BoardActionResult, BoardMessageView } from '@/lib/types/domain/boa
 import {
   boardDecisionInputSchema,
   boardMemberInputSchema,
-  boardModeratorInputSchema,
+  boardUsernameInputSchema,
 } from '@/lib/validation/board-schema';
 
-import { runBoardAction, runValidatedBoardAction } from './board-action-helpers';
+import { onBoardUsername, runBoardAction, runValidatedBoardAction } from './board-action-helpers';
 
 /**
  * Server Actions for moderating the message board (ADR-0032). Each one
@@ -36,12 +36,6 @@ const DECISION_FAILED = 'We could not record that decision. Please try again.';
 const KICK_FAILED = 'We could not remove that member. Please try again.';
 const ROLE_FAILED = 'We could not change that role. Please try again.';
 const RESTORE_FAILED = 'We could not let that member back. Please try again.';
-
-/** A refusal about a named user lands on the one field the admin's form has. */
-const onUsername = <T>(result: BoardActionResult<T>): BoardActionResult<T> =>
-  result.success || result.fieldErrors !== undefined
-    ? result
-    : { ...result, fieldErrors: { username: [result.error] } };
 
 /**
  * Approve a held message, so everyone can read it, or remove it, so only
@@ -87,9 +81,9 @@ const changeModerator = async (
   input: unknown,
   change: (username: string) => Promise<void>
 ): Promise<BoardActionResult<{ username: string }>> =>
-  onUsername(
+  onBoardUsername(
     await runValidatedBoardAction(
-      { schema: boardModeratorInputSchema, input, fallback: ROLE_FAILED, signalsChange: false },
+      { schema: boardUsernameInputSchema, input, fallback: ROLE_FAILED, signalsChange: false },
       async ({ username }) => {
         await change(username);
         revalidatePath(BOARD_MODERATORS_PATH);

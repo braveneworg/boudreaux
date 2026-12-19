@@ -10,6 +10,11 @@ import {
   voteBoardMessageAction,
 } from '@/lib/actions/board-actions';
 import {
+  allowBoardAttachingAction,
+  disallowBoardAttachingAction,
+  exemptBoardAttachingAction,
+} from '@/lib/actions/board-attaching-actions';
+import {
   decideBoardMessageAction,
   grantBoardModeratorAction,
   kickBoardMemberAction,
@@ -30,6 +35,11 @@ vi.mock('@/lib/actions/board-actions', () => ({
   markBoardAnnouncementsReadAction: vi.fn(),
   postBoardMessageAction: vi.fn(),
   voteBoardMessageAction: vi.fn(),
+}));
+vi.mock('@/lib/actions/board-attaching-actions', () => ({
+  allowBoardAttachingAction: vi.fn(),
+  disallowBoardAttachingAction: vi.fn(),
+  exemptBoardAttachingAction: vi.fn(),
 }));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
   decideBoardMessageAction: vi.fn(),
@@ -59,6 +69,9 @@ const ACTION_OF: Record<keyof BoardActionCalls, ActionMock> = {
   restore: vi.mocked(restoreBoardMemberAction),
   grantModerator: vi.mocked(grantBoardModeratorAction),
   removeModerator: vi.mocked(removeBoardModeratorAction),
+  allowAttaching: vi.mocked(allowBoardAttachingAction),
+  disallowAttaching: vi.mocked(disallowBoardAttachingAction),
+  exemptAttaching: vi.mocked(exemptBoardAttachingAction),
   reportAbuse: vi.mocked(submitAbuseReportAction),
 };
 

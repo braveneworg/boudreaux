@@ -131,9 +131,17 @@ export const boardDecisionInputSchema = z.object({
 /** The member a moderator removes from the board, or an admin lets back. */
 export const boardMemberInputSchema = z.object({ userId: objectId });
 
-/** Name the user whose moderator role an admin grants or removes. */
-export const boardModeratorInputSchema = z.object({
+/**
+ * Name a user by username: the one whose moderator role an admin grants or
+ * removes, or whom a moderator lets attach.
+ */
+export const boardUsernameInputSchema = z.object({
   username: z.string().trim().pipe(username),
+});
+
+/** Name the member whose attachments an admin exempts from approval, or stops exempting. */
+export const boardAttachExemptInputSchema = boardUsernameInputSchema.extend({
+  exempt: z.boolean(),
 });
 
 export type CreateBoardTopicInput = z.infer<typeof createBoardTopicInputSchema>;

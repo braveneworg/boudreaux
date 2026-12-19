@@ -15,6 +15,11 @@ import {
   voteBoardMessageAction,
 } from './board-actions';
 import {
+  allowBoardAttachingAction,
+  disallowBoardAttachingAction,
+  exemptBoardAttachingAction,
+} from './board-attaching-actions';
+import {
   decideBoardMessageAction,
   grantBoardModeratorAction,
   kickBoardMemberAction,
@@ -50,6 +55,9 @@ vi.mock('@/lib/services/board-announcement-service', () => ({
 }));
 vi.mock('@/lib/services/board-moderation-service', () => ({
   BoardModerationService: { decide: vi.fn(), kick: vi.fn() },
+}));
+vi.mock('@/lib/services/board-attaching-service', () => ({
+  BoardAttachingService: { allow: vi.fn(), disallow: vi.fn(), setExempt: vi.fn() },
 }));
 vi.mock('@/lib/services/board-member-service', () => ({
   BoardMemberService: { grantModerator: vi.fn(), removeModerator: vi.fn(), restore: vi.fn() },
@@ -104,6 +112,9 @@ describe.each([
   ['markBoardAnnouncementsReadAction', markBoardAnnouncementsReadAction, undefined],
   ['grantBoardModeratorAction', grantBoardModeratorAction, { username: 'fan' }],
   ['removeBoardModeratorAction', removeBoardModeratorAction, { username: 'fan' }],
+  ['allowBoardAttachingAction', allowBoardAttachingAction, { username: 'fan' }],
+  ['disallowBoardAttachingAction', disallowBoardAttachingAction, { username: 'fan' }],
+  ['exemptBoardAttachingAction', exemptBoardAttachingAction, { username: 'fan', exempt: true }],
 ] as const)('%s, which the next read is soon enough for', (_name, action, input) => {
   it('succeeds', async () => {
     const result = await action(input);

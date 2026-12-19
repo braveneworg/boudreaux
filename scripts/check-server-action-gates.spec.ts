@@ -246,6 +246,11 @@ describe('this repository', () => {
     expect(signedIn).toEqual(
       [
         'addPlaylistItemAction',
+        // Who may attach is the moderators' to say, and the exemption an
+        // admin's: the attaching service refuses everyone else.
+        'allowBoardAttachingAction',
+        'disallowBoardAttachingAction',
+        'exemptBoardAttachingAction',
         'changeEmailAction',
         'changeUsernameAction',
         'confirmAttachmentUploadAction',

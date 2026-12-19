@@ -149,6 +149,15 @@ export const runValidatedBoardAction = async <S extends z.ZodType, T>(
   }
 };
 
+/**
+ * A refusal about a named user lands on the one field a username form has.
+ * Being refused the action itself is not about that user, and stays off it.
+ */
+export const onBoardUsername = <T>(result: BoardActionResult<T>): BoardActionResult<T> =>
+  result.success || result.fieldErrors !== undefined || result.code === 'FORBIDDEN'
+    ? result
+    : { ...result, fieldErrors: { username: [result.error] } };
+
 const TOO_FAST: BoardActionResult<never> = {
   success: false,
   error: 'You are doing that very fast. Wait a minute, then try again.',
