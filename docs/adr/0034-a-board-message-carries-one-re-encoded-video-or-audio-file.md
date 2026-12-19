@@ -38,8 +38,10 @@ message is public.**
 
 - **Who can attach.** A board moderator and an admin always can. A
   moderator lets a member attach by naming them, in the board's "Who can
-  attach" view, and takes that back there. A member asks a moderator in
-  words, on the board; nothing in the software takes the request.
+  attach" view, and takes that back there. The view lists who attaches by
+  that leave: not a moderator or an admin, who attach without it, and not a
+  member removed from the board. A member asks a moderator in words, on the
+  board; nothing in the software takes the request.
 - **Held unless exempt.** A message that carries an attachment from a
   member a moderator let attach is a held message: any moderator approves
   or removes it. An admin, and only an admin, exempts a member, and what
@@ -51,9 +53,12 @@ message is public.**
   carries video or audio.
 - **A file is a draft attachment before it is posted.** The browser puts
   the file in the private bucket by a presigned upload and confirms it,
-  which starts its re-encode. A member holds one draft at a time. Their
-  next message is posted with it: the message's own transaction claims the
-  draft, so it is posted once however many requests carry its id.
+  which starts its re-encode. A member holds one draft at a time. The
+  first message they post once it is ready carries it: the message's own
+  transaction claims the draft, so it is posted once however many requests
+  carry its id. A message posted sooner goes without it, and the row under
+  the message field says so; a file on its way never holds a message back.
+  Confirming one upload twice answers the same draft.
 - **The upload agreement applies.** A member who has not accepted it is
   asked to when they pick their first file, and nothing is uploaded unless
   they agree.
@@ -69,7 +74,10 @@ message is public.**
   that write did not make the message public. Removing a member from the
   board takes the files of their messages off the CDN, and letting them
   back puts the files there first. Removing a held message deletes its
-  attachment. Taking a member's leave to attach back discards their draft.
+  attachment. Taking a member's leave to attach back, or removing them
+  from the board, discards their draft, unless it is still being
+  processed: its files are still being written, so it stays, unposted,
+  until its author removes it.
 - **A message that is not public plays from a board address.**
   `GET /api/board/attachments/[id]/file` sends whoever may see the message
   on to the file: a short-lived signed link to the private copy, or the CDN
@@ -87,6 +95,10 @@ message is public.**
 - **Attachments on replies.** A thread is one level deep and set small; a
   player in every reply changes what a thread is, and each one is another
   file for a moderator to hear.
+- **Hold a message back until its file is ready.** The first build did:
+  the composer sent the draft with every message, and the server refused
+  one that was not ready. A member whose video was processing could then
+  start no thread in any topic, for as long as it took.
 - **Several attachments on one message**, as a submission holds ten. The
   submission's page was built around its attachments. A message is words.
 - **A second re-encoder for the board.** It would be a second copy of the
@@ -111,9 +123,15 @@ message is public.**
 - Approving a message with an attachment copies its files before the
   decision is written. A copy that fails fails the approval, and the
   message stays held.
-- Two moderators can decide on one message at the same moment. The one
-  whose approval was not written takes the files back only if the message
-  is not public after all.
+- Two moderators can decide on one message at the same moment, and two
+  requests can post one draft. The one whose write did not hold takes the
+  files back only if the message is not public after all, read afresh.
+  Letting a member back does the same. When that cannot be read the files
+  come off: a public message that will not play is the lesser fault.
+- A moderator decides only on a held message, so no single public message
+  can be taken down (ADR-0032). What a moderator or an exempt member
+  attaches stays up until its author is removed from the board, and a
+  moderator or an admin cannot be removed.
 - Taking a removed member's files off the CDN is best effort: a storage
   failure is logged and the removal stands. No page shows the files, but an
   address someone kept would still answer until they are taken off.

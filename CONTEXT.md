@@ -797,11 +797,12 @@ attach is taken back. A link in their message still holds it.
 _Avoid_: trusted, whitelisted, auto-approved.
 
 **draft attachment** — the one file a **member** has uploaded and not yet
-posted. It is re-encoded while it waits, goes with their next **message**
-that starts a thread, and is gone if they remove it or can no longer attach.
-A member holds one at a time.
-_Avoid_: pending upload, draft (a Video row, or a **submission** not yet
-published).
+posted. It is re-encoded while it waits, and goes with the first **message**
+that starts a thread they post once it is ready; one posted sooner goes
+without it. It is gone if they remove it or can no longer attach. A member
+holds one at a time.
+_Avoid_: pending upload, draft on its own (a Video row, and a
+**submission** not yet published, are drafts too).
 
 **removed member** — a **member** a **board moderator** took off the
 **message board**. They can still read; they cannot take part, and what they
