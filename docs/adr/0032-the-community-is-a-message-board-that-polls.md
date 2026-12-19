@@ -2,6 +2,10 @@
 
 - **Status**: Accepted (the owner approved the build on 2026-12-18; the
   address and the announcements were the owner's choices on 2026-12-17)
+  Amended by
+  [ADR-0033](0033-the-board-is-told-when-to-read-again.md) on 2026-12-19:
+  the board still polls as described here, and is now also told when to
+  read again, so "nothing is pushed" no longer holds.
 - **Date**: 2026-12-18
 
 ## Context
