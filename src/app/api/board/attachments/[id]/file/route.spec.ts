@@ -95,15 +95,16 @@ describe('GET /api/board/attachments/[id]/file', () => {
     await expect(response.json()).resolves.toEqual({ error: 'Not found' });
   });
 
-  it.each([
-    ['an id that is not one', 'nope', '?part=copy'],
-    ['a suspended account', ID, '?part=copy'],
-  ])('answers not found for %s, and reads nothing', async (what, id, query) => {
-    if (what === 'a suspended account') {
-      vi.mocked(auth).mockResolvedValueOnce({ user: { id: USER_ID, banned: true } } as never);
-    }
+  it('answers not found for an id that is not one, and reads nothing', async () => {
+    const response = await get('nope', '?part=copy');
 
-    const response = await get(id, query);
+    expect([response.status, fileUrl.mock.calls]).toEqual([404, []]);
+  });
+
+  it('answers not found for a suspended account, and reads nothing', async () => {
+    vi.mocked(auth).mockResolvedValueOnce({ user: { id: USER_ID, banned: true } } as never);
+
+    const response = await get(ID, '?part=copy');
 
     expect([response.status, fileUrl.mock.calls]).toEqual([404, []]);
   });
