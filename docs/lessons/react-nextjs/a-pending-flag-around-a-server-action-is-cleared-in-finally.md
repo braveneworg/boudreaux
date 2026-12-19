@@ -41,6 +41,11 @@ try {
 }
 ```
 
+The `finally` is what this lesson is about and it still stands. The bare
+`catch` in that snippet did not last: it blamed the connection for a page
+that was only older than the deploy, and on 2026-12-19 the page's calls
+moved to `boardActionCalls`, which never rejects, so the `catch` went.
+
 ## Rules
 
 - A flag set before an awaited call is cleared in `finally`, never on the
@@ -49,7 +54,10 @@ try {
   `mockRejectedValueOnce`: it asserts the control is enabled again and that
   the user is told the request did not go through.
 - Prefer one wrapper that turns a rejection into the action's failure
-  shape, as `useBoardActions` does, over a `try` at every call site.
+  shape over a `try` at every call site. The board's is
+  `boardActionCalls`, since 2026-12-19: `useBoardActions` and the
+  moderators page both call through it
+  ([a caught Server Action failure may be a stale page](a-caught-server-action-failure-may-be-a-stale-page.md)).
 - React Hook Form's `isSubmitting` already ends when the submit handler
   throws or resolves. A form's own submit button can rely on it; other
   buttons that share the pending state cannot.

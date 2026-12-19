@@ -3,13 +3,20 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 
 import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
 import type { SubmitAbuseReportActionResult } from '@/lib/actions/submit-abuse-report-action';
+import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
+import { reloadToastCall, staleActionError } from '@/test-utils/stale-action-error';
 
 import { BoardReportDialog } from './board-report-dialog';
 
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAction: vi.fn() }));
+// The dialog reaches the report through `boardActionCalls`, which also holds the board's own actions.
+vi.mock('@/lib/actions/board-actions', () => ({}));
+vi.mock('@/lib/actions/board-moderation-actions', () => ({}));
 
 const report = vi.mocked(submitAbuseReportAction);
 
@@ -41,6 +48,7 @@ const submit = async (username: string): Promise<void> => {
 
 beforeEach(() => {
   report.mockReset();
+  vi.mocked(toast.error).mockReset();
 });
 
 describe('BoardReportDialog', () => {
@@ -98,5 +106,15 @@ describe('BoardReportDialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The report was not sent. Try again.'
     );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('tells a reader whose page is older than the deploy to reload, with a button that does', async () => {
+    report.mockRejectedValueOnce(staleActionError());
+
+    await submit('ann');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(STALE_PAGE_MESSAGE);
+    expect(vi.mocked(toast.error).mock.calls).toEqual([reloadToastCall()]);
   });
 });

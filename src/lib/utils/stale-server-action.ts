@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * What the admin reads when a Server Action call fails because the open tab
- * predates the deployed build. Reloading picks up the new action ids.
+ * What a reader is told when a Server Action call fails because the open
+ * tab predates the deployed build. Reloading picks up the new action ids.
  */
 export const STALE_PAGE_MESSAGE =
   'This page is out of date after a deploy. Reload the page and try again.';

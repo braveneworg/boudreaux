@@ -26,13 +26,15 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
-import type { SubmitAbuseReportActionResult } from '@/lib/actions/submit-abuse-report-action';
 import { boardUsernameFormSchema } from '@/lib/validation/board-form-schema';
 import type {
   BoardUsernameFormInput,
   BoardUsernameFormValues,
 } from '@/lib/validation/board-form-schema';
+
+import { boardActionCalls } from './board-action-calls';
+
+import type { AbuseReportRefusal } from './board-action-calls';
 
 interface BoardReportDialogProps {
   open: boolean;
@@ -41,12 +43,12 @@ interface BoardReportDialogProps {
 
 const NOT_SENT = 'The report was not sent. Try again.';
 
-type ReportRefusal = Extract<SubmitAbuseReportActionResult, { success: false }>;
+const calls = boardActionCalls(NOT_SENT);
 
 /** Why a report was refused, in the reader's words. */
-const refusalMessage = ({ error, retryAfterSeconds, fieldErrors }: ReportRefusal): string => {
+const refusalMessage = ({ error, retryAfterSeconds, fieldErrors }: AbuseReportRefusal): string => {
   const wait = retryAfterSeconds === undefined ? 'a little while' : `${retryAfterSeconds} seconds`;
-  const messages = new Map<ReportRefusal['error'], string>([
+  const messages = new Map<AbuseReportRefusal['error'], string>([
     ['rate_limited', `You reported someone a moment ago. Try again in ${wait}.`],
     ['self_report', 'You cannot report your own account.'],
     ['unauthorized', 'Sign in to report abuse.'],
@@ -78,17 +80,18 @@ export const BoardReportDialog = ({ open, onOpenChange }: BoardReportDialogProps
     onOpenChange(next);
   };
 
+  const refuse = (message: string): void => form.setError('username', { type: 'server', message });
+
   const submit = async ({ username }: BoardUsernameFormValues): Promise<void> => {
-    const result = await submitAbuseReportAction({ reportedUsername: username }).catch(() => null);
-    if (result?.success) {
+    const result = await calls.reportAbuse({ reportedUsername: username });
+    if (result.success) {
       setSent(true);
       return;
     }
 
-    form.setError('username', {
-      type: 'server',
-      message: result === null ? NOT_SENT : refusalMessage(result),
-    });
+    // A call that threw comes back already in words, a stale page's with
+    // the toast that reloads it. The report's own refusals are worded here.
+    refuse('code' in result ? result.error : refusalMessage(result));
   };
 
   return (
