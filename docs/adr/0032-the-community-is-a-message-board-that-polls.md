@@ -126,7 +126,9 @@ address, keeps itself current by polling, and has a moderation of its own.**
 - A rollback to a version that still has the chat needs the six Pusher
   values, which the host no longer gets from `main`. Start that rollback
   from the target version's tag, so its own workflow passes them, and keep
-  the six repository secrets until the models are dropped.
+  the six repository secrets until the models are dropped. _The models were
+  dropped 2026-12-19, in the version after v4.504.0; the collections were
+  left in place. Once that version is live, the secrets may go._
 - Someone whose chat was disabled does not start out removed from the
   board. The list of users reported for abuse moved to the board's admin,
   at `/admin/community/reported-members`, where an admin removes a reported

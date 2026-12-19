@@ -7,7 +7,7 @@ import { PrismaClient } from '@prisma/client';
 
 import { E2E_AUTH_SECRET } from './auth-constants';
 import { createStorageState } from './auth-helpers';
-import { ensureModelCollections, ensureViewKeyIndex } from './e2e-collections';
+import { ensureModelCollections } from './e2e-collections';
 
 import type { TestUser } from './auth-helpers';
 
@@ -792,9 +792,6 @@ const seedTestDatabase = async () => {
     // races the write that would create one.
     await ensureModelCollections(prisma);
 
-    // The one unique index a spec leans on: a view's once-a-day rule.
-    await ensureViewKeyIndex(prisma);
-
     // Clear all collections in dependency-safe order. Playlist items reference
     // Playlist and Playlist references User, so both go before the users.
     // Video-enrichment join + suggestion rows reference Video (and VideoArtist
@@ -808,10 +805,6 @@ const seedTestDatabase = async () => {
     await prisma.videoProducer.deleteMany({});
     await prisma.abuseReport.deleteMany({});
     await prisma.smsBlast.deleteMany({});
-    // The live chat is gone; its models stay for one release. These two
-    // lines clear what an earlier run left, and go when the models do.
-    await prisma.chatMessage.deleteMany({});
-    await prisma.chatUser.deleteMany({});
     await prisma.bannedIdentity.deleteMany({});
     await prisma.releaseDigitalFormatFile.deleteMany({});
     await prisma.releaseDigitalFormat.deleteMany({});
