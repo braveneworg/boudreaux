@@ -19,3 +19,8 @@
 export const BOARD_ATTACHES = ['never', 'held', 'freely'] as const;
 
 export type BoardAttaches = (typeof BOARD_ATTACHES)[number];
+
+/** What a message can carry: video or audio, never a picture. */
+export const BOARD_ATTACHMENT_KINDS = ['AUDIO', 'VIDEO'] as const;
+
+export type BoardAttachmentKind = (typeof BOARD_ATTACHMENT_KINDS)[number];
