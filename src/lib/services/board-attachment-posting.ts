@@ -67,7 +67,7 @@ export const postableBoardDraft = async (
  * Whether a message waits for a moderator: one with a link that no moderator
  * wrote, and one with an attachment whose author's attachments are held.
  */
-export const isHeldBoardPost = (
+export const isBoardMessageHeld = (
   { isModerator, attaches }: BoardViewer,
   hasLink: boolean,
   hasAttachment: boolean

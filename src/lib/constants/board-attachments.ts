@@ -32,6 +32,6 @@ export const BOARD_ATTACHMENT_TYPE_MESSAGE =
 /**
  * How often the composer asks where a processing draft stands. A re-encode
  * takes seconds for audio and up to minutes for video, and only its
- * uploader is waiting on it.
+ * author is waiting on it.
  */
 export const BOARD_DRAFT_POLL_MS = 3_000;

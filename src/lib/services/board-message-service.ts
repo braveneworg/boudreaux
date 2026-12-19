@@ -28,7 +28,11 @@ import type {
 import type { BoardMessageMatch } from '@/lib/types/domain/board-records';
 import type { PostBoardMessageInput } from '@/lib/validation/board-schema';
 
-import { isHeldBoardPost, postableBoardDraft, storeBoardMessage } from './board-attachment-posting';
+import {
+  isBoardMessageHeld,
+  postableBoardDraft,
+  storeBoardMessage,
+} from './board-attachment-posting';
 import { boardAttachmentViewOf } from './board-attachment-views';
 import { storedBoardBodyOf } from './board-message-body';
 import {
@@ -148,7 +152,7 @@ export class BoardMessageService {
     const draft =
       attachmentId === null ? null : await postableBoardDraft(viewer, attachmentId, parentId);
     const body = await storedBoardBodyOf(bodyHtml);
-    const isHeld = isHeldBoardPost(viewer, body.hasLink, draft !== null);
+    const isHeld = isBoardMessageHeld(viewer, body.hasLink, draft !== null);
     const message = await storeBoardMessage(
       { topicId, authorId: viewer.id, parentId, ...body, status: isHeld ? 'HELD' : 'APPROVED' },
       draft

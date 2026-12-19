@@ -13,7 +13,7 @@ import {
   boardMessageRecord,
 } from '@/test-utils/board-record-fixtures';
 
-import { isHeldBoardPost, storeBoardMessage } from './board-attachment-posting';
+import { isBoardMessageHeld, storeBoardMessage } from './board-attachment-posting';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/utils/logger', () => ({
@@ -68,7 +68,7 @@ beforeEach(() => {
   findMessage.mockReset();
 });
 
-describe('isHeldBoardPost', () => {
+describe('isBoardMessageHeld', () => {
   const member: BoardViewer = { ...BOARD_MEMBER_VIEWER, attaches: 'held' };
   const exempt: BoardViewer = { ...member, attaches: 'freely' };
   const moderator: BoardViewer = { ...exempt, isModerator: true };
@@ -82,7 +82,7 @@ describe('isHeldBoardPost', () => {
     ['an exempt member’s attachment with a link beside it', exempt, [true, true], true],
     ['a moderator’s attachment with a link beside it', moderator, [true, true], false],
   ] as const)('answers for %s', (_what, viewer, [hasLink, hasAttachment], isHeld) => {
-    expect(isHeldBoardPost(viewer, hasLink, hasAttachment)).toBe(isHeld);
+    expect(isBoardMessageHeld(viewer, hasLink, hasAttachment)).toBe(isHeld);
   });
 });
 
