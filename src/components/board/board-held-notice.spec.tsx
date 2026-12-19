@@ -131,3 +131,52 @@ describe('BoardHeldNotice, a message a moderator did not approve', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('BoardHeldNotice, a held message with an attachment', () => {
+  const attachment = {
+    id: 'a1',
+    kind: 'AUDIO' as const,
+    url: '/api/board/attachments/a1/file?part=copy',
+    posterUrl: null,
+    durationSeconds: 61,
+  };
+  const renderWith = (hasLink: boolean): void => {
+    render(
+      <BoardHeldNotice
+        message={boardMessageFixture({ status: 'HELD', hasLink, attachment })}
+        viewer={moderator}
+      />
+    );
+  };
+
+  it.each([
+    ['an attachment alone', false, 'Has an attachment.'],
+    ['a link beside it', true, 'Has a link and an attachment.'],
+  ])('says what held a message with %s', (_what, hasLink, reason) => {
+    renderWith(hasLink);
+
+    expect(
+      screen.getByText(
+        `${reason} Only ann and moderators can see this until a moderator approves it.`
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('plays the attachment for whoever may see the message', () => {
+    renderWith(false);
+
+    expect(screen.getByLabelText('Audio from ann')).toHaveAttribute('src', attachment.url);
+  });
+
+  it('says before removing that the attachment is deleted', async () => {
+    renderWith(false);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+    expect(
+      screen.getByRole('alertdialog', { name: 'Remove this message?' })
+    ).toHaveAccessibleDescription(
+      'Only ann will see it, marked as not approved. Its attachment will be deleted.'
+    );
+  });
+});

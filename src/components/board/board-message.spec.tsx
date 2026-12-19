@@ -48,6 +48,29 @@ describe('BoardMessage', () => {
     expect(within(message).getByText('Rain damage is just provenance.')).toBeInTheDocument();
   });
 
+  it('plays what a message was posted with, under its words', () => {
+    renderMessage({
+      attachment: {
+        id: 'a1',
+        kind: 'AUDIO',
+        url: 'https://cdn.example/media/submissions/u1/a1/copy.mp3',
+        posterUrl: null,
+        durationSeconds: 61,
+      },
+    });
+
+    expect(within(screen.getByRole('article')).getByLabelText('Audio from ann')).toHaveAttribute(
+      'src',
+      'https://cdn.example/media/submissions/u1/a1/copy.mp3'
+    );
+  });
+
+  it('shows no player for a message posted with nothing', () => {
+    renderMessage();
+
+    expect(screen.queryByLabelText(/^(Audio|Video) from/)).not.toBeInTheDocument();
+  });
+
   it('counts the votes and marks the reader’s own', () => {
     renderMessage({ upCount: 12, downCount: 1, myVote: 1 });
 

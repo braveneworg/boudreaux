@@ -551,11 +551,15 @@
       }
     },
     {
-      // A submission's audio attachment is a file a user uploaded; no caption
-      // track exists for it, and an empty `<track>` would claim one. The rule
-      // cannot be met truthfully for this one player, so it is off for this
-      // file alone. Every other player on the site is built by video.js.
-      "files": ["src/components/community/submission-attachment-gallery.tsx"],
+      // A submission's audio attachment, and a board message's, is a file a
+      // user uploaded; no caption track exists for it, and an empty `<track>`
+      // would claim one. The rule cannot be met truthfully for these two
+      // players, so it is off for their files alone. Every other player on
+      // the site is built by video.js.
+      "files": [
+        "src/components/community/submission-attachment-gallery.tsx",
+        "src/components/board/board-attachment-player.tsx"
+      ],
       "rules": {
         "jsx-a11y/media-has-caption": "off"
       }
