@@ -9,6 +9,7 @@ import type { BoardViewer } from '@/lib/types/domain/board';
 import { boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
 import { BoardAnnouncementService } from './board-announcement-service';
+import { withBoardAttachmentsRepublished } from './board-attachment-moderation';
 import { BoardMemberService } from './board-member-service';
 
 vi.mock('server-only', () => ({}));
@@ -25,6 +26,11 @@ vi.mock('@/lib/repositories/board-moderation-repository', () => ({
 }));
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findRoleByUsername: vi.fn() },
+}));
+vi.mock('./board-attachment-moderation', () => ({
+  withBoardAttachmentsRepublished: vi.fn(async (_userId: string, restore: () => Promise<void>) =>
+    restore()
+  ),
 }));
 vi.mock('@/lib/repositories/sms-blast-repository', () => ({
   SmsBlastRepository: { findRecent: vi.fn() },
@@ -149,6 +155,20 @@ describe('BoardMemberService.restore', () => {
     await BoardMemberService.restore(USER_ID);
 
     expect(vi.mocked(BoardModerationRepository.restoreMember).mock.calls).toEqual([[USER_ID]]);
+  });
+
+  it('shows their messages again only with their attachments back on the CDN', async () => {
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
+      boardMemberRecord({ removedAt: AT })
+    );
+    vi.mocked(withBoardAttachmentsRepublished).mockResolvedValueOnce(undefined);
+
+    await BoardMemberService.restore(USER_ID);
+
+    expect([
+      vi.mocked(withBoardAttachmentsRepublished).mock.calls.map(([userId]) => userId),
+      vi.mocked(BoardModerationRepository.restoreMember).mock.calls,
+    ]).toEqual([[USER_ID], []]);
   });
 
   it.each([

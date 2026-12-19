@@ -11,6 +11,7 @@ import { DataError } from '@/lib/types/domain/errors';
 import type { UserRoleRecord } from '@/lib/types/domain/user';
 import { isAdminRole } from '@/lib/utils/roles';
 
+import { withBoardAttachmentsRepublished } from './board-attachment-moderation';
 import { requireBoardUser } from './board-user-lookup';
 
 /** Why a user cannot be made a moderator, or `null` when they can. */
@@ -75,13 +76,18 @@ export class BoardMemberService {
     await BoardMemberRepository.setRole(user.id, 'MEMBER');
   }
 
-  /** Let a removed member back: their messages and topics show again. */
+  /**
+   * Let a removed member back: their messages and topics show again, with
+   * the files of their attachments back on the CDN first.
+   */
   static async restore(userId: string): Promise<void> {
     const member = await BoardMemberRepository.findByUserId(userId);
     if (member === null || member.removedAt === null) {
       throw new DataError('INVALID_INPUT', 'That member is not removed from the board.');
     }
 
-    await BoardModerationRepository.restoreMember(userId);
+    await withBoardAttachmentsRepublished(userId, () =>
+      BoardModerationRepository.restoreMember(userId)
+    );
   }
 }
