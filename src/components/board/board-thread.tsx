@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useBoardRepliesQuery } from '@/hooks/queries/use-board-replies-query';
+import type { useBoardRepliesQuery } from '@/hooks/queries/use-board-replies-query';
 import { boardTakePartRefusal } from '@/lib/board/board-take-part';
 import { BOARD_REPLY_LIMIT } from '@/lib/constants/board';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
@@ -20,9 +20,17 @@ interface BoardThreadProps {
   viewer: BoardViewer | null;
   /** The usernames the reply field's mention button offers. */
   mentionNames: string[];
+  /**
+   * The read of the thread's replies. The message makes it, since it opens
+   * the thread once they are read.
+   */
+  repliesQuery: Pick<
+    ReturnType<typeof useBoardRepliesQuery>,
+    'data' | 'isPending' | 'isError' | 'refetch'
+  >;
 }
 
-type ReplyFieldProps = BoardThreadProps & { replyCount: number };
+type ReplyFieldProps = Omit<BoardThreadProps, 'repliesQuery'> & { replyCount: number };
 
 /** Who a thread answers, as its labels name them. */
 const answered = ({ author }: BoardMessageView): string => `@${author?.username ?? 'member'}`;
@@ -58,11 +66,11 @@ const ReplyField = ({ parent, viewer, mentionNames, replyCount }: ReplyFieldProp
 /**
  * The replies under one message, oldest first, with the field for a new
  * one. Threads are one level deep: a reply is answered by another reply in
- * the same thread. The replies are read when the thread is opened and kept
- * current while it stays open.
+ * the same thread. It opens with its replies read, or failed to load; while
+ * they are asked for again it says so in their place.
  */
-export const BoardThread = ({ parent, viewer, mentionNames }: BoardThreadProps) => {
-  const { data, isPending, isError, refetch } = useBoardRepliesQuery(parent.id);
+export const BoardThread = ({ parent, viewer, mentionNames, repliesQuery }: BoardThreadProps) => {
+  const { data, isPending, isError, refetch } = repliesQuery;
   const replies = data ?? [];
   // Only a public message takes replies: one hidden with its author keeps the ones it has.
   const takesReplies = parent.status === 'APPROVED' && !parent.hidden;
