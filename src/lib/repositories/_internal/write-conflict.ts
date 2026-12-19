@@ -5,6 +5,22 @@
 /** Prisma's code for a transaction that lost a write conflict and may be retried. */
 const WRITE_CONFLICT_CODE = 'P2034';
 
+/**
+ * Prisma's code for a failure of the transaction itself, such as its commit.
+ * It covers a transaction that ran out of time too, which is not retried.
+ */
+const TRANSACTION_API_CODE = 'P2028';
+
+/**
+ * How MongoDB words a transaction it has already aborted (NoSuchTransaction).
+ * Like a write conflict it is a TransientTransactionError: nothing was
+ * written, and the whole transaction may run again. Prisma passes on neither
+ * that label nor MongoDB's code 251, only the server's words in its message,
+ * so the words are what is matched; none of Prisma's own P2028 messages
+ * (an expired, closed or unknown transaction) contain them.
+ */
+const ABORTED_TRANSACTION = /has been aborted/;
+
 /** The string `code` of an error-like value, if it has one. */
 const codeOf = (value: unknown): string | undefined =>
   typeof value === 'object' &&
@@ -14,15 +30,22 @@ const codeOf = (value: unknown): string | undefined =>
     ? (value as { code: string }).code
     : undefined;
 
+/** Whether one error-like value is a commit MongoDB refused as already aborted. */
+const isAbortedTransaction = (value: unknown): boolean =>
+  codeOf(value) === TRANSACTION_API_CODE &&
+  value instanceof Error &&
+  ABORTED_TRANSACTION.test(value.message);
+
 /**
- * Whether a thrown value is a lost write conflict. The data-error extension
- * and `runQuery` wrap Prisma's error in a `DataError` (code `UNKNOWN`), so the
+ * Whether a thrown value is a lost write conflict, or a transaction MongoDB
+ * aborted before Prisma committed it. The data-error extension and
+ * `runQuery` wrap Prisma's error in a `DataError` (code `UNKNOWN`), so the
  * Prisma code is looked for along the `cause` chain.
  */
 export const isWriteConflict = (error: unknown): boolean => {
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current !== undefined && current !== null; depth++) {
-    if (codeOf(current) === WRITE_CONFLICT_CODE) {
+    if (codeOf(current) === WRITE_CONFLICT_CODE || isAbortedTransaction(current)) {
       return true;
     }
     current = (current as { cause?: unknown }).cause;
@@ -39,12 +62,14 @@ const pause = (ms: number): Promise<void> =>
   });
 
 /**
- * Run a transaction again when it loses a write conflict. On MongoDB the
- * first transaction to write a document wins and every concurrent one that
- * writes it aborts at once, while the winner may still be running. A loser
+ * Run a transaction again when it loses a write conflict, or when MongoDB
+ * aborted it before its commit (a commit under load can meet a transaction
+ * the server already gave up on, and nothing of it was written). On MongoDB
+ * the first transaction to write a document wins and every concurrent one
+ * that writes it aborts at once, while the winner may still be running. A loser
  * that ran again at once would only lose to the same winner, so it waits a
  * little longer on each attempt. `attempts` is how many writers may race on
- * one document before the last is refused with the conflict.
+ * one document before the last is refused with the conflict or the abort.
  */
 export const retryOnWriteConflict = async <T>(
   transaction: () => Promise<T>,
