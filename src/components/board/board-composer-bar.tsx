@@ -10,6 +10,7 @@ import { boardTakePartRefusal } from '@/lib/board/board-take-part';
 import type { BoardMessageView, BoardViewerState } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
+import { BoardAttachingComposer } from './board-attaching-composer';
 import { BoardEditor } from './board-editor';
 import { BoardTakePartNotice } from './board-take-part-notice';
 import { useBoardPost } from './use-board-post';
@@ -54,7 +55,8 @@ const Composer = ({ topic, mentionNames, onPosted }: ComposerProps) => {
 /**
  * The bar under the board where a message for the open topic is written.
  * A reader who cannot take part is told why in its place, with the link
- * that puts it right; a member with no topic open is told to open one.
+ * that puts it right; a member with no topic open is told to open one. A
+ * member who can attach video and audio gets the composer that attaches.
  */
 export const BoardComposerBar = ({
   viewerState,
@@ -74,11 +76,23 @@ export const BoardComposerBar = ({
       return <BoardTakePartNotice refusal={refusal} className="py-3.5" />;
     }
 
-    return topic === null ? (
-      <p className="m-0 py-3.5 text-base text-zinc-950">Open a topic to write in it.</p>
-    ) : (
-      // Keyed by the topic: a draft belongs to the topic it was written in.
+    if (topic === null) {
+      return <p className="m-0 py-3.5 text-base text-zinc-950">Open a topic to write in it.</p>;
+    }
+
+    // Each is keyed by the topic: what is written belongs to the topic it was written in.
+    const attaches = viewerState.viewer?.attaches ?? 'never';
+
+    return attaches === 'never' ? (
       <Composer key={topic.id} topic={topic} mentionNames={mentionNames} onPosted={onPosted} />
+    ) : (
+      <BoardAttachingComposer
+        key={topic.id}
+        topic={topic}
+        mentionNames={mentionNames}
+        onPosted={onPosted}
+        isHeld={attaches === 'held'}
+      />
     );
   };
 

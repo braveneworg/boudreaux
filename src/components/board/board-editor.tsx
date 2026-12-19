@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
@@ -35,6 +35,8 @@ export interface BoardEditorProps {
    * with what was written left in place.
    */
   onSend: (bodyHtml: string) => Promise<string | null>;
+  /** What sits under the field, across its width: the composer's attachment row. */
+  below?: ReactNode;
 }
 
 /**
@@ -98,6 +100,7 @@ export const BoardEditor = ({
   sendLabel,
   mentionNames,
   onSend,
+  below,
 }: BoardEditorProps) => {
   const isComposer = variant === 'composer';
   const style = isComposer ? COMPOSER : REPLY;
@@ -171,6 +174,7 @@ export const BoardEditor = ({
         </div>
       </div>
       {isComposer && sendButton}
+      {below}
       {refusal !== null && (
         <p role="alert" className="mt-1.5 basis-full text-sm font-semibold text-zinc-950">
           {refusal}

@@ -50,6 +50,12 @@ beforeEach(() => {
 });
 
 describe('BoardEditor', () => {
+  it('shows what it is given under the field', async () => {
+    await renderEditor({ below: <p>Attach a file</p> });
+
+    expect(screen.getByText('Attach a file')).toBeInTheDocument();
+  });
+
   it('offers bold, italic, emoji, a link and a mention', async () => {
     await renderEditor();
 
