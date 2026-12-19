@@ -160,6 +160,47 @@ export const BOARD_REFRESH_MS = 10_000;
  */
 export const BOARD_AMBIENT_REFRESH_MS = 30_000;
 
+/**
+ * How often the board's event stream sends a comment when nothing has
+ * changed, in milliseconds. nginx gives the stream ninety seconds between
+ * writes (`proxy_read_timeout` in its location), so a quiet stream is not
+ * cut and two comments in a row may be late.
+ */
+export const BOARD_STREAM_HEARTBEAT_MS = 25_000;
+
+/** Where the board's event stream is served. */
+export const BOARD_STREAM_PATH = '/api/board/events';
+
+/**
+ * How long the board waits before it tries again an event stream the
+ * server refused, in milliseconds; each board adds up to as much again of
+ * its own, so that the boards a deploy cut off do not all come back in one
+ * instant. Long enough for the app to restart, and one request a board
+ * while an address is over its limit of open streams.
+ */
+export const BOARD_STREAM_RETRY_MS = 30_000;
+
+/**
+ * How far apart the open boards spread their reads of one change, in
+ * milliseconds. Every board hears a change in the same instant; each waits
+ * a random part of this before it reads, so a new message shows half a
+ * second later on average and a room behind one address does not ask for
+ * everything at once.
+ */
+export const BOARD_STREAM_READ_SPREAD_MS = 1_000;
+
+/**
+ * The least time between two reads of the messages that the event stream
+ * sets off, in milliseconds. Changes that follow a read inside this gap
+ * are read together when it is over. A read puts off the polling of what
+ * it read, and counts against the read limit an address shares
+ * (`BOARD_READ_LIMIT`): at five seconds a topic that never stops changing
+ * has its messages read twelve times a minute where polling alone reads
+ * them six. The topic lists are held to their own polling interval
+ * (`BOARD_AMBIENT_REFRESH_MS`) and cost nothing more.
+ */
+export const BOARD_STREAM_READ_GAP_MS = 5_000;
+
 /** A tag as it is stored: lower case, with letters, digits and single hyphens. */
 export const normalizeBoardTag = (raw: string): string =>
   raw
