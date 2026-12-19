@@ -19,11 +19,15 @@ import { createStampedUser } from '../helpers/stamped-user';
 import type { StampedUser } from '../helpers/stamped-user';
 
 /**
- * The board keeps itself current: a reader with a topic open sees what
- * someone else writes there on the topic's next read, without a reload.
+ * The board keeps itself current by polling, whatever becomes of its event
+ * stream: a reader with a topic open sees what someone else writes there on
+ * the topic's next poll, without a reload.
  *
- * The message is stored directly, as a post stores one, so the spec proves
- * the reader's side alone: the open topic asking again.
+ * The message is stored directly, as a post stores one, so no stream is
+ * told of it. The reader's stream is refused as well: every spec shares one
+ * server, and a write of another spec's would tell this reader's page to
+ * read, which would show the message without a poll.
+ * `community-board-stream.spec.ts` proves the stream.
  */
 
 const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
@@ -51,8 +55,11 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test('a message someone else writes appears without a reload', async ({ page }) => {
+test('a message someone else writes appears on the next poll, with no event stream', async ({
+  page,
+}) => {
   test.setTimeout(60_000);
+  await page.route('**/api/board/events', (route) => route.abort());
   await gotoBoard(page, boardTopicPath(topicId));
   await expect(boardMessages(page).getByText(FIRST_LINE)).toBeVisible();
   await expect(boardMessages(page).getByRole('article')).toHaveCount(1);
