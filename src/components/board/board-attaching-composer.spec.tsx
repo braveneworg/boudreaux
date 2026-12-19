@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { BoardDraftState } from '@/lib/types/domain/board-attachment';
+import type { BoardDraftAttachment, BoardDraftState } from '@/lib/types/domain/board-attachment';
 
 import { BoardAttachingComposer } from './board-attaching-composer';
 import { TOPIC_ID, boardMessageFixture } from './board-fixtures';
@@ -25,7 +25,11 @@ vi.mock('./use-board-attachment-upload', () => ({
   useBoardAttachmentUpload: () => hooks.upload.current,
 }));
 vi.mock('@/hooks/queries/use-board-draft-attachment-query', () => ({
-  useBoardDraftAttachmentQuery: () => ({ data: hooks.draftState.current, refetch: hooks.refetch }),
+  useBoardDraftAttachmentQuery: () => ({
+    data: hooks.draftState.current,
+    isError: hooks.draftState.current === undefined,
+    refetch: hooks.refetch,
+  }),
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
@@ -43,18 +47,21 @@ vi.mock('@/components/board/board-emoji-picker', () => ({
 }));
 
 const DRAFT_ID = 'c'.repeat(24);
-const READY: BoardDraftState = {
-  agreed: true,
-  draft: {
-    id: DRAFT_ID,
-    kind: 'AUDIO',
-    fileName: 'demo.mp3',
-    state: 'ready',
-    error: null,
-    progress: null,
-  },
+const DRAFT: BoardDraftAttachment = {
+  id: DRAFT_ID,
+  kind: 'AUDIO',
+  fileName: 'demo.mp3',
+  state: 'ready',
+  error: null,
+  progress: null,
 };
+const READY: BoardDraftState = { agreed: true, draft: DRAFT };
 const NOTHING: BoardDraftState = { agreed: true, draft: null };
+const draftIn = (state: 'processing' | 'failed'): BoardDraftState => ({
+  agreed: true,
+  draft: { ...DRAFT, state },
+});
+const WITHOUT_A_FILE = [[{ topicId: TOPIC_ID, parentId: null, bodyHtml: '<p>🎉</p>' }]];
 const idle: BoardAttachmentUpload = {
   upload: null,
   error: null,
@@ -71,11 +78,12 @@ const REFUSED = {
 const onPosted = vi.fn();
 
 const renderComposer = (
-  state: BoardDraftState = NOTHING,
+  // `'unread'` and not `undefined`, which would take the default.
+  state: BoardDraftState | 'unread' = NOTHING,
   upload: Partial<BoardAttachmentUpload> = {},
   isHeld = false
 ) => {
-  hooks.draftState.current = state;
+  hooks.draftState.current = state === 'unread' ? undefined : state;
   hooks.upload.current = { ...idle, ...upload };
 
   return render(
@@ -126,11 +134,7 @@ describe('BoardAttachingComposer', () => {
 
     await writeAndSend();
 
-    await waitFor(() =>
-      expect(hooks.post.mock.calls).toEqual([
-        [{ topicId: TOPIC_ID, parentId: null, bodyHtml: '<p>🎉</p>' }],
-      ])
-    );
+    await waitFor(() => expect(hooks.post.mock.calls).toEqual(WITHOUT_A_FILE));
   });
 
   it('reports the message once it is posted', async () => {
@@ -141,15 +145,31 @@ describe('BoardAttachingComposer', () => {
     await waitFor(() => expect(onPosted.mock.calls).toEqual([[POSTED.data]]));
   });
 
-  it('posts nothing while a file is on its way, and says to wait or cancel', async () => {
+  it('posts a message without the file that is still on its way', async () => {
     renderComposer(NOTHING, { upload: { fileName: 'demo.mp3', fraction: 0.5 } });
 
     await writeAndSend();
 
-    expect(
-      await screen.findByText('Your file is still uploading. Wait for it to finish, or cancel it.')
-    ).toBeInTheDocument();
-    expect(hooks.post).not.toHaveBeenCalled();
+    await waitFor(() => expect(hooks.post.mock.calls).toEqual(WITHOUT_A_FILE));
+  });
+
+  it.each([
+    ['is still being processed', 'processing'],
+    ['could not be processed', 'failed'],
+  ] as const)('posts a message without a draft that %s', async (_what, state) => {
+    renderComposer(draftIn(state));
+
+    await writeAndSend();
+
+    await waitFor(() => expect(hooks.post.mock.calls).toEqual(WITHOUT_A_FILE));
+  });
+
+  it('says the draft could not be read, and reads it again on request', async () => {
+    renderComposer('unread');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(hooks.refetch).toHaveBeenCalledTimes(1);
   });
 
   it('reads the draft again when a message that carried it is refused', async () => {

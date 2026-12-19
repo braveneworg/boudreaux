@@ -48,7 +48,16 @@ const renderRow = (
   state: BoardDraftState | undefined = NOTHING,
   upload: Partial<BoardAttachmentUpload> = {},
   isHeld = false
-) => render(<BoardAttachmentRow state={state} upload={{ ...idle, ...upload }} isHeld={isHeld} />);
+) =>
+  render(
+    <BoardAttachmentRow
+      state={state}
+      readFailed={false}
+      onReadAgain={vi.fn()}
+      upload={{ ...idle, ...upload }}
+      isHeld={isHeld}
+    />
+  );
 
 const pick = (file: File = song): Promise<void> =>
   userEvent.upload(screen.getByLabelText('File to attach'), file);
@@ -76,7 +85,15 @@ describe('BoardAttachmentRow, with nothing attached', () => {
 
   it('takes no file until it knows whether the member has one waiting', () => {
     // Rendered directly: passing undefined to the helper would take its default.
-    render(<BoardAttachmentRow state={undefined} upload={idle} isHeld={false} />);
+    render(
+      <BoardAttachmentRow
+        state={undefined}
+        readFailed={false}
+        onReadAgain={vi.fn()}
+        upload={idle}
+        isHeld={false}
+      />
+    );
 
     expect(attachButton()).toBeDisabled();
   });

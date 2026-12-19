@@ -21,12 +21,18 @@ const calls = boardActionCalls();
 
 const LIMITS = `${attachmentLimitMessage('VIDEO')} ${attachmentLimitMessage('AUDIO')}`;
 const HELD_NOTE = 'A moderator will look at the message before anyone else can see it.';
+const GOES_WITHOUT = 'A message you post before it is ready goes without it.';
+const READ_FAILED = 'Your attachment could not be read.';
 const SMALL_BUTTON =
   'h-8.5 border-2 border-black bg-zinc-50 px-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200';
 
 interface BoardAttachmentRowProps {
   /** The member's draft and whether they accepted the agreement; `undefined` until it is read. */
   state: BoardDraftState | undefined;
+  /** Whether the last read of the draft failed. */
+  readFailed: boolean;
+  /** Read the draft again. */
+  onReadAgain: () => void;
   /** The file on its way, and the way to send one. */
   upload: BoardAttachmentUpload;
   /** Whether a message of theirs that carries an attachment waits for a moderator. */
@@ -48,6 +54,7 @@ const Uploading = ({
     <Button type="button" variant="ghost" className={SMALL_BUTTON} onClick={onCancel}>
       Cancel upload
     </Button>
+    <span>{GOES_WITHOUT}</span>
   </>
 );
 
@@ -64,7 +71,7 @@ const DraftStatus = ({ draft, isHeld }: { draft: BoardDraftAttachment; isHeld: b
     return (
       <span role="status">
         {percent === undefined ? `Processing ${fileName}.` : `Processing ${fileName}: ${percent}%.`}
-        {' You can post once it has finished.'}
+        {` ${GOES_WITHOUT}`}
       </span>
     );
   }
@@ -83,24 +90,34 @@ const DraftStatus = ({ draft, isHeld }: { draft: BoardDraftAttachment; isHeld: b
  * their next message. A member holds one draft at a time, so the button
  * gives way to whatever is attached.
  *
- * A draft can be removed once its re-encode has settled; while it is
- * processing there is nothing to press but Send, which the server refuses
- * until the draft is ready.
+ * A file goes with a message only once it is ready, and the row says so
+ * while it is not. A draft can be removed once its re-encode has settled.
+ * A draft that could not be read is said to be, with a way to read it again:
+ * nothing can be attached until the row knows whether one is waiting.
  */
-export const BoardAttachmentRow = ({ state, upload, isHeld }: BoardAttachmentRowProps) => {
+export const BoardAttachmentRow = ({
+  state,
+  readFailed,
+  onReadAgain,
+  upload,
+  isHeld,
+}: BoardAttachmentRowProps) => {
   const queryClient = useQueryClient();
   const [removing, setRemoving] = useState(false);
   const draft = state?.draft ?? null;
 
   const remove = async (attachmentId: string): Promise<void> => {
     setRemoving(true);
-    const result = await calls.removeDraft({ attachmentId });
-    if (!result.success) {
-      toastBoardFailure(result);
+    try {
+      const result = await calls.removeDraft({ attachmentId });
+      if (!result.success) {
+        toastBoardFailure(result);
+      }
+      // Read again either way: a draft that could not be removed may be gone already.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.board.draftAttachment() });
+    } finally {
+      setRemoving(false);
     }
-    // Read again either way: a draft that could not be removed may be gone already.
-    await queryClient.invalidateQueries({ queryKey: queryKeys.board.draftAttachment() });
-    setRemoving(false);
   };
 
   const content = () => {
@@ -124,6 +141,17 @@ export const BoardAttachmentRow = ({ state, upload, isHeld }: BoardAttachmentRow
               Remove
             </Button>
           )}
+        </>
+      );
+    }
+
+    if (state === undefined && readFailed) {
+      return (
+        <>
+          <span role="alert">{READ_FAILED}</span>
+          <Button type="button" variant="ghost" className={SMALL_BUTTON} onClick={onReadAgain}>
+            Try again
+          </Button>
         </>
       );
     }

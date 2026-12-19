@@ -11,8 +11,6 @@ import { BoardEditor } from './board-editor';
 import { useBoardAttachmentUpload } from './use-board-attachment-upload';
 import { useBoardPost } from './use-board-post';
 
-const STILL_UPLOADING = 'Your file is still uploading. Wait for it to finish, or cancel it.';
-
 interface BoardAttachingComposerProps {
   /** The topic on screen, which the message goes to. */
   topic: { id: string; title: string };
@@ -26,12 +24,14 @@ interface BoardAttachingComposerProps {
 
 /**
  * The composer of a member who can attach video and audio (ADR-0034): the
- * board's editor with the attachment row under it. The member's draft, when
- * they have one, is posted with the message they send.
+ * board's editor with the attachment row under it. The member's draft, once
+ * it is ready, is posted with the message they send.
  *
- * A send waits for a file that is still on its way: the message would
- * otherwise be posted without it. A message that carried a draft and was
- * refused reads the draft again, since the refusal may be that it is gone.
+ * A file that is still on its way, being processed or failed never holds a
+ * message back: the message goes without it, as the row says, and a file
+ * that becomes ready goes with the next one. A message that carried a draft
+ * and was refused reads the draft again, since the refusal may be that it
+ * is gone.
  */
 export const BoardAttachingComposer = ({
   topic,
@@ -39,17 +39,14 @@ export const BoardAttachingComposer = ({
   onPosted,
   isHeld,
 }: BoardAttachingComposerProps) => {
-  const { data: state, refetch } = useBoardDraftAttachmentQuery();
+  const { data: state, isError, refetch } = useBoardDraftAttachmentQuery();
   const upload = useBoardAttachmentUpload();
-  const attachmentId = state?.draft?.id ?? null;
+  const draft = state?.draft ?? null;
+  const attachmentId = draft?.state === 'ready' ? draft.id : null;
   const post = useBoardPost({ topicId: topic.id, parentId: null, attachmentId, onPosted });
   const label = `Message ${topic.title}`;
 
   const send = async (bodyHtml: string): Promise<string | null> => {
-    if (upload.upload !== null) {
-      return STILL_UPLOADING;
-    }
-
     const refused = await post(bodyHtml);
     if (refused !== null && attachmentId !== null) {
       void refetch();
@@ -66,7 +63,15 @@ export const BoardAttachingComposer = ({
       sendLabel="Send"
       mentionNames={mentionNames}
       onSend={send}
-      below={<BoardAttachmentRow state={state} upload={upload} isHeld={isHeld} />}
+      below={
+        <BoardAttachmentRow
+          state={state}
+          readFailed={isError}
+          onReadAgain={() => void refetch()}
+          upload={upload}
+          isHeld={isHeld}
+        />
+      }
     />
   );
 };
