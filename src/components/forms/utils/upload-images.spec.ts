@@ -9,6 +9,7 @@ import type { RegisterImageResult } from '@/lib/actions/register-image-actions';
 import { uploadFilesToS3 } from '@/lib/utils/direct-upload';
 import type { DirectUploadResult } from '@/lib/utils/direct-upload';
 import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
+import { staleActionError } from '@/test-utils/stale-action-error';
 
 import {
   markImagesUploadError,
@@ -163,15 +164,9 @@ describe('uploadAndRegisterImages', () => {
   });
 
   describe('stale server action (tab older than the deployed build)', () => {
-    const staleError = (): Error => {
-      const error = new Error('Server Action "abc" was not found on the server.');
-      error.name = 'UnrecognizedActionError';
-      return error;
-    };
-
     it('presign rejects: notifies and throws the reload message', async () => {
       vi.mocked(notifyIfStaleServerAction).mockReturnValue(true);
-      const error = staleError();
+      const error = staleActionError();
       getPresignedMock.mockRejectedValue(error);
       const registerSpy = vi.fn();
 
@@ -194,7 +189,7 @@ describe('uploadAndRegisterImages', () => {
         data: [presigned('artists/art-1/1.png', 'https://cdn/1.png')],
       });
       uploadFilesMock.mockResolvedValue([okUpload('artists/art-1/1.png', 'https://cdn/1.png')]);
-      const registerSpy = vi.fn().mockRejectedValue(staleError());
+      const registerSpy = vi.fn().mockRejectedValue(staleActionError());
 
       await expect(
         uploadAndRegisterImages([makeImage({ id: 't', file: makeFile('1.png') })], {

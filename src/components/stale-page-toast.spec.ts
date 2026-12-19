@@ -5,16 +5,11 @@
 import { toast } from 'sonner';
 
 import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
+import { staleActionError } from '@/test-utils/stale-action-error';
 
 import { notifyIfStaleServerAction, showStalePageToast } from './stale-page-toast';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
-
-const staleError = (): Error => {
-  const error = new Error('Server Action "abc" was not found on the server.');
-  error.name = 'UnrecognizedActionError';
-  return error;
-};
 
 const lastToastOptions = (): { id?: string; action?: { label: string; onClick: () => void } } =>
   vi.mocked(toast.error).mock.calls.at(-1)?.[1] as never;
@@ -50,7 +45,7 @@ describe('showStalePageToast', () => {
 
 describe('notifyIfStaleServerAction', () => {
   it('shows the toast and returns true for a stale server action error', () => {
-    expect(notifyIfStaleServerAction(staleError())).toBe(true);
+    expect(notifyIfStaleServerAction(staleActionError())).toBe(true);
     expect(toast.error).toHaveBeenCalledTimes(1);
   });
 
