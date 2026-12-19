@@ -1,6 +1,6 @@
 # boudreaux — Agent & Contributor Guidelines
 
-Last updated: 2026-12-09
+Last updated: 2026-12-19
 
 Single source of truth for how to work in this repository — for humans and for
 every AI coding agent. Tool-specific files (e.g. `CLAUDE.md`) defer to this
@@ -97,6 +97,7 @@ subdirectories:
 | `e2e-playwright/` | writing, running, or debugging E2E specs; changing the seed |
 | `react-nextjs/`   | UI components, dynamic imports, Radix, bundling             |
 | `prisma-mongo/`   | schema, seed, or query changes                              |
+| `naming/`         | naming a module, function, constant, flag, or file          |
 | `nginx/`          | `nginx/nginx.conf`: rate-limit zones, locations, headers    |
 | `ops/`            | production incidents, third-party free tiers, runbook work  |
 | `performance/`    | Lighthouse / Core Web Vitals, document size, asset loading  |
