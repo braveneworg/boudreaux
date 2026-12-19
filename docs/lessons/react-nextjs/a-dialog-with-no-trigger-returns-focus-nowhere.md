@@ -52,3 +52,26 @@ opener, and the default stands.
 - Prove it in E2E on both paths: open with Enter on the focused opener,
   close with Escape, and assert `toBeFocused()`; then the same after a
   mouse click.
+
+## It happened again
+
+On 2026-12-19 the board's report dialog gained a question, "Report @ann for
+abuse?", asked before the report is sent. The question is an `AlertDialog`
+opened from the form's submit handler, inside the report dialog: no trigger,
+and it was given no `onCloseAutoFocus`. Cancel, Escape and a sent report all
+left focus on `<body>`, behind two dialogs.
+
+This file was already here. The rule was not checked against an
+`AlertDialog`, nor against a dialog stacked on another, and no spec asked
+where focus was after the question closed. A reviewer found it.
+
+`BoardConfirm` now takes either a `trigger`, or `open` with a `restoreFocus`
+that is required, and never both. A question opened from code that does not
+say where focus goes no longer compiles.
+
+- The rule covers `AlertDialog`, and a dialog opened from inside another.
+- When one component can be opened either way, make its type demand the
+  focus target on the opened-from-code branch. A rule in a file is read
+  once; a required prop is read by the compiler every time.
+- A control that is `disabled` cannot take focus. Return to a button only
+  once its pending state has cleared, or the focus call does nothing.

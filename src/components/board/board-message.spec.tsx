@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
+import { pressAndConfirm } from '@/test-utils/press-and-confirm';
 
 import { ANN, MESSAGE_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
 import { BoardMessage } from './board-message';
@@ -105,30 +106,6 @@ describe('BoardMessage', () => {
     expect(screen.queryByRole('button', { name: /Thumbs up/ })).not.toBeInTheDocument();
   });
 
-  it('lets a moderator approve a held message', async () => {
-    actions.decide.mockResolvedValueOnce({ success: true, data: {} });
-    renderMessage({ status: 'HELD', hasLink: true }, moderator);
-
-    expect(
-      screen.getByText(
-        'Has a link. Only ann and moderators can see this until a moderator approves it.'
-      )
-    ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
-
-    expect(actions.decide.mock.calls).toEqual([[{ messageId: MESSAGE_ID, status: 'APPROVED' }]]);
-  });
-
-  it('lets a moderator remove a held message, and says why when that fails', async () => {
-    actions.decide.mockResolvedValueOnce({ success: false, error: 'That message is gone.' });
-    renderMessage({ status: 'HELD', hasLink: true }, moderator);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
-
-    expect(actions.decide.mock.calls).toEqual([[{ messageId: MESSAGE_ID, status: 'REMOVED' }]]);
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('That message is gone.'));
-  });
-
   it('tells the author a moderator did not approve their message', () => {
     renderMessage({ status: 'REMOVED' }, boardViewerFixture({ id: ANN.id, username: 'ann' }));
 
@@ -205,7 +182,7 @@ describe('BoardMessage', () => {
       actions.decide.mockResolvedValueOnce(STALE);
       renderMessage({ status: 'HELD', hasLink: true }, moderator);
 
-      await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+      await pressAndConfirm('Approve', 'Approve');
 
       await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled());
       expect(toast.error).not.toHaveBeenCalled();

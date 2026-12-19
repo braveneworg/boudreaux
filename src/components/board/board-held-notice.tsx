@@ -12,6 +12,7 @@ import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 
 import { toastBoardFailure } from './board-action-calls';
 import { BoardBody } from './board-body';
+import { BoardConfirm } from './board-confirm';
 import { useBoardActions } from './use-board-actions';
 
 interface BoardHeldNoticeProps {
@@ -25,9 +26,11 @@ const audience = ({ author }: BoardMessageView, viewer: BoardViewer | null): str
   author !== null && author.id === viewer?.id ? 'you' : (author?.username ?? 'its author');
 
 /**
- * A message only its author and the moderators can see, in a dashed box
- * that says so. One awaiting approval says what held it; a moderator gets
- * Approve and Remove under it. One a moderator did not approve says that.
+ * A message that is not public, in a dashed box that says who can see it.
+ * One awaiting approval is seen by its author and the moderators, and says
+ * what held it; a moderator gets Approve and Remove under it, and each asks
+ * before it decides. One a moderator did not approve is seen by its author
+ * alone, and says that.
  */
 export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
   const { decide } = useBoardActions();
@@ -55,28 +58,42 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
       <p className="mt-1.5 text-sm text-zinc-800">
         {isHeld
           ? `Has a link. Only ${who} and moderators can see this until a moderator approves it.`
-          : `A moderator did not approve this message. Only ${who === 'you' ? 'you' : `${who} and moderators`} can see it.`}
+          : `A moderator did not approve this message. Only ${who} can see it.`}
       </p>
       {isHeld && viewer?.isModerator === true && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={deciding}
-            className="h-8.5 border-2 border-black bg-black px-4 text-sm font-semibold text-zinc-50 hover:bg-zinc-800 hover:text-zinc-50"
-            onClick={() => void settle('APPROVED')}
-          >
-            Approve
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={deciding}
-            className="h-8.5 border-2 border-black bg-zinc-50 px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
-            onClick={() => void settle('REMOVED')}
-          >
-            Remove
-          </Button>
+          <BoardConfirm
+            trigger={
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={deciding}
+                className="h-8.5 border-2 border-black bg-black px-4 text-sm font-semibold text-zinc-50 hover:bg-zinc-800 hover:text-zinc-50"
+              >
+                Approve
+              </Button>
+            }
+            title="Approve this message?"
+            description="Everyone on the board will be able to see it."
+            confirmLabel="Approve"
+            onConfirm={() => settle('APPROVED')}
+          />
+          <BoardConfirm
+            trigger={
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={deciding}
+                className="h-8.5 border-2 border-black bg-zinc-50 px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
+              >
+                Remove
+              </Button>
+            }
+            title="Remove this message?"
+            description={`Only ${who} will see it, marked as not approved.`}
+            confirmLabel="Remove"
+            onConfirm={() => settle('REMOVED')}
+          />
         </div>
       )}
     </div>

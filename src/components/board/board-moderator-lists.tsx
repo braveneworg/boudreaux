@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import type { BoardMemberRow } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
+import { BoardConfirm } from './board-confirm';
 import { BoardTime } from './board-time';
 
 const LIST_CLASS = 'max-w-md divide-y border-y';
@@ -16,10 +17,11 @@ const NAME_CLASS = 'min-w-0 truncate font-medium';
 interface ModeratorListProps {
   moderators: BoardMemberRow[];
   isWorking: boolean;
-  onRemove: (username: string) => void;
+  /** Takes the role back; its question stays open until this settles. */
+  onRemove: (username: string) => Promise<void>;
 }
 
-/** The moderators, each with the way to take the role back. */
+/** The moderators, each with the way to take the role back, which asks first. */
 export const BoardModeratorList = ({ moderators, isWorking, onRemove }: ModeratorListProps) =>
   moderators.length === 0 ? (
     <p className="text-sm">No moderators yet. Admins moderate the board.</p>
@@ -30,16 +32,23 @@ export const BoardModeratorList = ({ moderators, isWorking, onRemove }: Moderato
           <span className={NAME_CLASS}>{username ?? 'No username'}</span>
           {/* The role is taken back by username: without one there is no button. */}
           {username !== null && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isWorking}
-              aria-label={`Remove ${username} as a moderator`}
-              onClick={() => onRemove(username)}
-            >
-              Remove
-            </Button>
+            <BoardConfirm
+              trigger={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isWorking}
+                  aria-label={`Remove ${username} as a moderator`}
+                >
+                  Remove
+                </Button>
+              }
+              title={`Remove ${username} as a moderator?`}
+              description="They will no longer approve messages or remove members. You can make them a moderator again."
+              confirmLabel="Remove moderator"
+              onConfirm={() => onRemove(username)}
+            />
           )}
         </li>
       ))}

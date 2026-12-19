@@ -12,6 +12,7 @@ import {
   boardMessageRow,
   boardMessages,
   boardTopicPath,
+  confirmBoardQuestion,
   deleteBoardUsers,
   gotoBoard,
   openBoardPageAs,
@@ -137,6 +138,7 @@ test('a message with a link waits for a moderator, and is public once approved',
 
     const queued = moderatorPage.getByRole('article').filter({ hasText: LINK_LINE });
     await queued.getByRole('button', { name: 'Approve' }).click();
+    await confirmBoardQuestion(moderatorPage, 'Approve');
 
     await expect(queued).toBeHidden();
   });

@@ -12,9 +12,14 @@ import {
   removeBoardModeratorAction,
 } from '@/lib/actions/board-moderation-actions';
 import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
+import { pressAndConfirm } from '@/test-utils/press-and-confirm';
 import { reloadToastCall, staleActionError } from '@/test-utils/stale-action-error';
 
-import { boardModeratorFixture } from './board-fixtures';
+import {
+  boardModeratorFixture,
+  reportedMemberFixture,
+  reportedMembersLoadedFixture,
+} from './board-fixtures';
 import { BoardModeratorControls } from './board-moderator-controls';
 import { BoardReportedMembers } from './board-reported-members';
 
@@ -43,27 +48,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   // One reported member, not yet removed from the board.
   vi.mocked(useInfiniteReportedUsersQuery).mockReturnValue({
-    data: {
-      pages: [
-        {
-          rows: [
-            {
-              userId: 'a'.repeat(24),
-              username: 'rowdy',
-              email: 'rowdy@example.com',
-              reportCount: 3,
-              latestReportedAt: '2026-12-17T15:02:00.000Z',
-              removedFromBoard: false,
-            },
-          ],
-          nextSkip: null,
-        },
-      ],
-    },
-    isPending: false,
-    isError: false,
-    hasNextPage: false,
-    isFetchingNextPage: false,
+    ...reportedMembersLoadedFixture([reportedMemberFixture()]),
     fetchNextPage: vi.fn(),
     refetch: vi.fn(),
   } as never);
@@ -74,7 +59,7 @@ describe('the board’s screens on a page older than the deploy', () => {
     vi.mocked(kickBoardMemberAction).mockRejectedValueOnce(staleActionError());
     render(<BoardReportedMembers />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove rowdy from the board' }));
+    await pressAndConfirm('Remove rowdy from the board', 'Remove from the board');
 
     await waitFor(() => expect(errorToasts()).toEqual([reloadToastCall()]));
     expect(screen.getByRole('button', { name: 'Remove rowdy from the board' })).toBeEnabled();
@@ -95,7 +80,7 @@ describe('the board’s screens on a page older than the deploy', () => {
     vi.mocked(removeBoardModeratorAction).mockRejectedValueOnce(staleActionError());
     render(<BoardModeratorControls members={[boardModeratorFixture('tapehiss')]} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove tapehiss as a moderator' }));
+    await pressAndConfirm('Remove tapehiss as a moderator', 'Remove moderator');
 
     await waitFor(() => expect(errorToasts()).toEqual([reloadToastCall()]));
   });

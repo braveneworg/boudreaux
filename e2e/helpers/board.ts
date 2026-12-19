@@ -146,6 +146,24 @@ export const seedBoardReply = async (
 };
 
 /**
+ * Say yes to the question the board asks before it approves or removes a
+ * message, removes a member, takes a moderator's role back, or sends a
+ * report of abuse, and wait until the question has gone.
+ *
+ * The question stays up until its action has settled, so what the caller
+ * reads next is the outcome. Waiting matters for more than timing: while the
+ * question is up, everything behind it is hidden from role queries, and a
+ * `toBeHidden()` on the page beneath passes without anything having happened.
+ *
+ * @param confirmLabel - The words on the question's button that goes ahead.
+ */
+export const confirmBoardQuestion = async (page: Page, confirmLabel: string): Promise<void> => {
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: confirmLabel, exact: true }).click();
+  await expect(question).toBeHidden();
+};
+
+/**
  * Delete what a board spec's users left: their topics with everything in
  * them, their standing on the board, and the users. Only by the ids this
  * worker created.

@@ -136,13 +136,13 @@ export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps)
         <BoardModeratorList
           moderators={moderators}
           isWorking={isWorking}
-          onRemove={(username) =>
-            void run(
+          onRemove={async (username) => {
+            await run(
               () => calls.removeModerator({ username }),
               `${username} is no longer a moderator.`,
               toastBoardFailure
-            )
-          }
+            );
+          }}
         />
       </section>
 
