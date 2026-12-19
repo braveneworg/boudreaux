@@ -739,8 +739,10 @@ _Avoid_: private (a stranger with the link can open it), hidden.
 **message board** — `/community`, the page the menu calls Community: the
 **topics** in one panel, the open topic's **messages** in the other, and the
 field for a new message under both. Anyone may read it. What is open is in
-the address, so a topic can be linked. See
-[ADR-0032](docs/adr/0032-the-community-is-a-message-board-that-polls.md).
+the address, so a topic can be linked. What others write shows on an open
+board as it comes in, without a reload. See
+[ADR-0032](docs/adr/0032-the-community-is-a-message-board-that-polls.md) and
+[ADR-0033](docs/adr/0033-the-board-is-told-when-to-read-again.md).
 _Avoid_: forum, chat, community page (the submissions' listing).
 
 **member** — a signed-in user with a username, who may take part on the

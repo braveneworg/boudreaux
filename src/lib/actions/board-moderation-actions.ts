@@ -55,7 +55,7 @@ export const decideBoardMessageAction = async (
 
   return runBoardAction(
     gate.session,
-    { schema: boardDecisionInputSchema, input, fallback: DECISION_FAILED },
+    { schema: boardDecisionInputSchema, input, fallback: DECISION_FAILED, signalsChange: true },
     (viewer, { messageId, status }) => BoardModerationService.decide(viewer, messageId, status)
   );
 };
@@ -72,7 +72,7 @@ export const kickBoardMemberAction = async (
 
   return runBoardAction(
     gate.session,
-    { schema: boardMemberInputSchema, input, fallback: KICK_FAILED },
+    { schema: boardMemberInputSchema, input, fallback: KICK_FAILED, signalsChange: true },
     async (viewer, { userId }) => {
       await BoardModerationService.kick(viewer, userId);
       revalidatePath(BOARD_MODERATORS_PATH);
@@ -89,7 +89,7 @@ const changeModerator = async (
 ): Promise<BoardActionResult<{ username: string }>> =>
   onUsername(
     await runValidatedBoardAction(
-      { schema: boardModeratorInputSchema, input, fallback: ROLE_FAILED },
+      { schema: boardModeratorInputSchema, input, fallback: ROLE_FAILED, signalsChange: false },
       async ({ username }) => {
         await change(username);
         revalidatePath(BOARD_MODERATORS_PATH);
@@ -130,7 +130,7 @@ export const restoreBoardMemberAction = async (
   if (!gate.success) return gate;
 
   return runValidatedBoardAction(
-    { schema: boardMemberInputSchema, input, fallback: RESTORE_FAILED },
+    { schema: boardMemberInputSchema, input, fallback: RESTORE_FAILED, signalsChange: true },
     async ({ userId }) => {
       await BoardMemberService.restore(userId);
       revalidatePath(BOARD_MODERATORS_PATH);

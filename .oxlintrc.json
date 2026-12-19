@@ -595,8 +595,9 @@
       }
     },
     {
-      // These specs build RegExps from config text they read on purpose.
-      "files": ["nginx/nginx.conf.spec.ts", "observability/grafana/dashboards/app-logs.spec.ts"],
+      // These build RegExps from config text they read on purpose: the nginx
+      // specs' reader, and the dashboard spec.
+      "files": ["nginx/nginx-conf-reader.ts", "observability/grafana/dashboards/app-logs.spec.ts"],
       "rules": {
         "security/detect-non-literal-regexp": "off"
       }

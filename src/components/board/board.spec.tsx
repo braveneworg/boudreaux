@@ -19,6 +19,7 @@ import {
   boardViewerFixture,
   boardViewerStateFixture,
 } from './board-fixtures';
+import { useBoardStream } from './use-board-stream';
 
 const searchParams = vi.hoisted(() => ({ current: new URLSearchParams() }));
 
@@ -45,6 +46,8 @@ vi.mock('@/hooks/queries/use-infinite-board-topics-query', () => ({
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAction: vi.fn() }));
 vi.mock('@/components/board/board-emoji-picker', () => ({ BoardEmojiPicker: () => null }));
 vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({}) }));
+// The event stream is the browser's; `use-board-stream.spec.tsx` covers what the hook does.
+vi.mock('./use-board-stream', () => ({ useBoardStream: vi.fn() }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
 const OTHER_TOPIC = '9'.repeat(24);
@@ -90,6 +93,12 @@ describe('Board', () => {
     const { container } = render(<Board defaultTopicId={TOPIC_ID} />);
 
     expect(container.firstElementChild).toHaveAttribute('data-board');
+  });
+
+  it('holds the board’s event stream, so what others write shows as it comes in', () => {
+    render(<Board defaultTopicId={TOPIC_ID} />);
+
+    expect(useBoardStream).toHaveBeenCalledTimes(1);
   });
 
   it('says once it answers a click, so an end-to-end test can wait before it clicks', () => {

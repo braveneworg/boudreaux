@@ -24,6 +24,7 @@ import { BoardTopicPane } from './board-topic-pane';
 import { BoardTopicsPanel } from './board-topics-panel';
 import { useBoardLocation } from './use-board-location';
 import { useBoardMentionNames } from './use-board-mention-names';
+import { useBoardStream } from './use-board-stream';
 
 interface BoardProps {
   /**
@@ -88,6 +89,7 @@ const BoardMain = ({
  * names a topic or a view, then that alone, with a link back to the list.
  */
 export const Board = ({ defaultTopicId, className }: BoardProps) => {
+  useBoardStream();
   const location = useBoardLocation();
   const { topicId, view, q } = location;
   const { data: viewerState } = useBoardViewerQuery();
