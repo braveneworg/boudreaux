@@ -67,6 +67,7 @@ export const BoardTopicsPanel = ({
         view={view}
         unread={viewerState?.unreadAnnouncements ?? 0}
         held={viewer?.isModerator === true ? (viewerState?.heldMessages ?? 0) : null}
+        isAdmin={viewer?.isAdmin === true}
       />
       <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2.5">
         <h2 className="font-fake-four-cutout bg-menu-item-yellow-200 m-0 px-3 pt-1.25 pb-0.75 text-[2rem] leading-none tracking-[0.03em] text-zinc-950 uppercase">

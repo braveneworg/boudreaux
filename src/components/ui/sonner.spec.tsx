@@ -1,8 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { ThemeProvider } from 'next-themes';
+import { toast } from 'sonner';
 
 import { Toaster } from './sonner';
 
@@ -42,5 +43,21 @@ describe('Toaster', () => {
     const { container } = renderWithTheme(<Toaster duration={5000} />);
 
     expect(container.querySelector('section')).toBeInTheDocument();
+  });
+
+  it('turns pointer events back on for itself', async () => {
+    renderWithTheme(<Toaster />);
+
+    act(() => {
+      toast('Saved');
+    });
+
+    // A modal Radix dialog sets `pointer-events: none` on the body, and the
+    // toaster inherits it unless it says otherwise. That a toast can then be
+    // pressed over a dialog is the end-to-end spec's to prove; jsdom has no
+    // hit testing.
+    await waitFor(() =>
+      expect(document.querySelector('[data-sonner-toaster]')).toHaveClass('pointer-events-auto')
+    );
   });
 });

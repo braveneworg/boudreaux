@@ -2,15 +2,19 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { renderHook } from '@testing-library/react';
+import { toast } from 'sonner';
 
 import { postBoardMessageAction, voteBoardMessageAction } from '@/lib/actions/board-actions';
 import { kickBoardMemberAction } from '@/lib/actions/board-moderation-actions';
+import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
+import { reloadToastCall, staleActionError } from '@/test-utils/stale-action-error';
 
 import { useBoardActions } from './use-board-actions';
 
 const invalidateQueries = vi.hoisted(() => vi.fn());
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries }) }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/lib/actions/board-actions', () => ({
   createBoardTopicAction: vi.fn(),
   markBoardAnnouncementsReadAction: vi.fn(),
@@ -30,6 +34,7 @@ const actions = (): ReturnType<typeof useBoardActions> =>
 
 beforeEach(() => {
   invalidateQueries.mockReset();
+  vi.mocked(toast.error).mockReset();
 });
 
 describe('useBoardActions', () => {
@@ -62,6 +67,17 @@ describe('useBoardActions', () => {
       error: 'We could not reach the board. Check your connection and try again.',
       code: 'UNKNOWN',
     });
+  });
+
+  it('tells a reader whose page is older than the deploy to reload, with a button that does', async () => {
+    vi.mocked(postBoardMessageAction).mockRejectedValueOnce(staleActionError());
+
+    await expect(actions().post(message)).resolves.toEqual({
+      success: false,
+      error: STALE_PAGE_MESSAGE,
+      code: 'STALE_PAGE',
+    });
+    expect(vi.mocked(toast.error).mock.calls).toEqual([reloadToastCall()]);
   });
 
   it('removes a member by their id', async () => {

@@ -13,11 +13,16 @@ export interface RepositorySource {
   source: string;
 }
 
-const sourcePaths = (dir: string): string[] =>
+/**
+ * The path of every non-spec source under a directory, recursively.
+ *
+ * @param extension - What a source's name ends in; `.ts` unless told otherwise.
+ */
+export const sourcePaths = (dir: string, extension = /\.ts$/): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return sourcePaths(path);
-    return entry.name.endsWith('.ts') && !entry.name.includes('.spec.') ? [path] : [];
+    if (entry.isDirectory()) return sourcePaths(path, extension);
+    return extension.test(entry.name) && !entry.name.includes('.spec.') ? [path] : [];
   });
 
 /**

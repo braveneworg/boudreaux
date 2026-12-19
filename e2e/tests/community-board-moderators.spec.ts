@@ -9,6 +9,7 @@ import { expect, test } from '../fixtures/base.fixture';
 import {
   BOARD_E2E_DATABASE_URL,
   boardTopicPath,
+  confirmBoardQuestion,
   deleteBoardUsers,
   gotoBoard,
   openBoardPageAs,
@@ -75,11 +76,16 @@ test('an admin makes a member a moderator, and takes the role back', async ({
     await expect(queueLink).toBeHidden();
   });
 
-  await test.step('the admin names them, and they are listed', async () => {
-    await adminPage.goto(MODERATORS_PATH);
+  await test.step('the admin reaches the moderators from the board', async () => {
+    await gotoBoard(adminPage);
+    await adminPage.getByRole('link', { name: 'Moderators and removed members' }).click();
+
     await expect(
       adminPage.getByRole('heading', { level: 1, name: 'Board moderators' })
     ).toBeVisible();
+  });
+
+  await test.step('the admin names them, and they are listed', async () => {
     await expect(controls(adminPage)).toBeVisible();
     await adminPage.getByLabel('Username').fill(`@${name}`);
     await adminPage.getByRole('button', { name: 'Make moderator' }).click();
@@ -96,6 +102,7 @@ test('an admin makes a member a moderator, and takes the role back', async ({
 
   await test.step('the admin takes the role back, and the queue is gone', async () => {
     await adminPage.getByRole('button', { name: `Remove ${name} as a moderator` }).click();
+    await confirmBoardQuestion(adminPage, 'Remove moderator');
     await expect(adminPage.getByText(`${name} is no longer a moderator.`)).toBeVisible();
     await expect(moderators.getByText(name, { exact: true })).toBeHidden();
 
