@@ -6,16 +6,16 @@ import 'server-only';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import type { BoardMemberRow } from '@/lib/types/domain/board';
-import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
 import { DataError } from '@/lib/types/domain/errors';
-import type { UserRoleRecord } from '@/lib/types/domain/user';
 import { isAdminRole } from '@/lib/utils/roles';
 
 import { withBoardAttachmentsRepublished } from './board-attachment-moderation';
 import { requireBoardUser } from './board-user-lookup';
 
+import type { NamedBoardUser } from './board-user-lookup';
+
 /** Why a user cannot be made a moderator, or `null` when they can. */
-const grantRefusal = (user: UserRoleRecord, member: BoardMemberRecord | null): string | null => {
+const grantRefusal = ({ user, member }: NamedBoardUser): string | null => {
   if (user.banned === true) {
     return 'That account is suspended, so it cannot be made a moderator.';
   }
@@ -55,9 +55,10 @@ export class BoardMemberService {
    * account, an admin, a member removed from the board and a moderator.
    */
   static async grantModerator(username: string): Promise<void> {
-    const { user, member } = await requireBoardUser(username);
+    const named = await requireBoardUser(username);
+    const { user } = named;
 
-    const refusal = grantRefusal(user, member);
+    const refusal = grantRefusal(named);
     if (refusal !== null) {
       throw new DataError('INVALID_INPUT', refusal);
     }

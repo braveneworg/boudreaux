@@ -11,7 +11,7 @@ import { gateAction } from '@/lib/auth/action-gate';
 import { BoardAttachmentService } from '@/lib/services/board-attachment-service';
 import { BoardRuleError } from '@/lib/services/board-rules';
 import type { BoardActionResult } from '@/lib/types/domain/board';
-import type { BoardUploadTarget } from '@/lib/types/domain/board-attachment';
+import type { AttachmentUploadTarget } from '@/lib/types/domain/submission-attachment';
 import { allowAttachmentUpload } from '@/lib/utils/submission-allowances';
 import {
   confirmBoardUploadSchema,
@@ -48,7 +48,7 @@ type DraftResult = BoardActionResult<{ attachmentId: string }>;
  */
 export const requestBoardUploadAction = async (
   input: unknown
-): Promise<BoardActionResult<BoardUploadTarget>> => {
+): Promise<BoardActionResult<AttachmentUploadTarget>> => {
   const gate = await gateAction('signed-in');
   if (!gate.success) return gate;
 

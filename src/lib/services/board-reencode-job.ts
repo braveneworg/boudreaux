@@ -12,19 +12,16 @@ import { FAKE_REENCODE_DELAY_MS, fakeReencodeData } from '@/lib/services/attachm
 import type { ReencodeRequest } from '@/lib/services/attachment-reencode';
 import type { JobAdapter, JobTypes } from '@/lib/services/job-runner/types';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
-import type {
-  BoardAttachmentProgress,
-  BoardAttachmentRecord,
-} from '@/lib/types/domain/board-attachment';
-import { loggers } from '@/lib/utils/logger';
+import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
+import type { AttachmentProgress } from '@/lib/types/domain/submission-attachment';
 import { attachmentProgressSchema } from '@/lib/validation/submission-attachment-schema';
+
+import { boardAttachmentCleanup } from './board-attachment-cleanup';
 
 import type {
   SubmissionReencodeData,
   SubmissionReencodeProgressPost,
 } from '@fakefour/job-contract';
-
-const logger = loggers.board;
 
 const ATTACHMENT_NOT_FOUND_MESSAGE = 'Attachment not found.';
 
@@ -41,7 +38,7 @@ export interface BoardReencodeJobTypes extends JobTypes {
   claim: { authorId: string };
   persisted: void;
   checkpoint: Omit<SubmissionReencodeProgressPost, 'jobToken'>;
-  progress: BoardAttachmentProgress;
+  progress: AttachmentProgress;
 }
 
 /**
@@ -72,15 +69,8 @@ const prepareReencode = async (
 };
 
 /** Delete what a refused result wrote. It must never hide the refusal it follows. */
-const discard = async (keys: string[]): Promise<void> => {
-  try {
-    await attachmentStore.deletePrivate(keys);
-  } catch (error) {
-    logger.error('[boardReencodeJob] deleting a refused copy failed', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-};
+const discard = (keys: string[]): Promise<void> =>
+  boardAttachmentCleanup(() => attachmentStore.deletePrivate(keys), 'deleting a refused copy');
 
 /**
  * Store an ok result. The callback's schema holds each key to the shape the

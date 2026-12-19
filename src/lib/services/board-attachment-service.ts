@@ -17,11 +17,8 @@ import { attachmentsAvailable } from '@/lib/services/attachment-reencode';
 import { jobRunner } from '@/lib/services/job-runner/job-runner';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
-import type {
-  BoardDraftCreate,
-  BoardDraftState,
-  BoardUploadTarget,
-} from '@/lib/types/domain/board-attachment';
+import type { BoardDraftCreate, BoardDraftState } from '@/lib/types/domain/board-attachment';
+import type { AttachmentUploadTarget } from '@/lib/types/domain/submission-attachment';
 import { plainFileName } from '@/lib/utils/plain-file-name';
 import type {
   ConfirmBoardUploadInput,
@@ -91,7 +88,7 @@ export class BoardAttachmentService {
     viewer: BoardViewer,
     { contentType, fileSize, acceptAgreement }: RequestBoardUploadInput,
     now: Date = new Date()
-  ): Promise<BoardUploadTarget> {
+  ): Promise<AttachmentUploadTarget> {
     assertMayAttach(viewer);
     acceptedKindOf(contentType, fileSize);
 

@@ -3,8 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardAttachmentKind } from '@/lib/constants/board-attachments';
 import type { Json } from '@/lib/types/domain/shared';
-
-import type { ReencodeProgressStage } from '@fakefour/job-contract';
+import type { AttachmentProgress, AttachmentState } from '@/lib/types/domain/submission-attachment';
 
 /**
  * Domain types for the video and audio attached to board messages
@@ -66,22 +65,6 @@ export interface ReencodedBoardAttachmentData {
   durationSeconds: number | null;
 }
 
-/** Where to upload one file, and the key to confirm it with. */
-export interface BoardUploadTarget {
-  uploadUrl: string;
-  uploadKey: string;
-}
-
-/** Where a draft stands, as the composer shows it. */
-export type BoardAttachmentState = 'processing' | 'ready' | 'failed';
-
-/** A stored re-encode checkpoint, as the composer shows it. */
-export interface BoardAttachmentProgress {
-  stage: ReencodeProgressStage;
-  percent?: number;
-  at: string;
-}
-
 /** An attachment as a message shows it: always one whose re-encoded copy exists. */
 export interface BoardAttachmentView {
   id: string;
@@ -101,11 +84,11 @@ export interface BoardDraftAttachment {
   id: string;
   kind: BoardAttachmentKind;
   fileName: string;
-  state: BoardAttachmentState;
+  state: AttachmentState;
   /** Why it failed, written for its author; `null` unless it failed. */
   error: string | null;
   /** The latest checkpoint while it is processing. */
-  progress: BoardAttachmentProgress | null;
+  progress: AttachmentProgress | null;
 }
 
 /** What the composer is told about attaching: the member's draft, and whether they agreed. */

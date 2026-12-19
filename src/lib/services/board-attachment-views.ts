@@ -9,12 +9,12 @@ import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-r
 import { canSeeBoardMessage } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type {
-  BoardAttachmentProgress,
   BoardAttachmentRecord,
   BoardAttachmentView,
   BoardDraftAttachment,
 } from '@/lib/types/domain/board-attachment';
 import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
+import type { AttachmentProgress } from '@/lib/types/domain/submission-attachment';
 import { attachmentProgressSchema } from '@/lib/validation/submission-attachment-schema';
 
 /**
@@ -26,7 +26,7 @@ import { attachmentProgressSchema } from '@/lib/validation/submission-attachment
 
 const progressOf = (
   stored: BoardAttachmentRecord['reencodeProgress']
-): BoardAttachmentProgress | null => {
+): AttachmentProgress | null => {
   const parsed = attachmentProgressSchema.safeParse(stored);
 
   return parsed.success ? parsed.data : null;
