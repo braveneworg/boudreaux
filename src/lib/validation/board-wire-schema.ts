@@ -17,7 +17,8 @@ import type {
   BoardTopicView,
   BoardViewerState,
 } from '@/lib/types/domain/board';
-import type { BoardAttachmentView } from '@/lib/types/domain/board-attachment';
+import type { BoardAttachmentView, BoardDraftState } from '@/lib/types/domain/board-attachment';
+import { attachmentProgressSchema } from '@/lib/validation/submission-attachment-schema';
 
 /**
  * What the message board's routes answer with (ADR-0032), as the client
@@ -134,3 +135,18 @@ export const boardViewerStateSchema = z.object({
   unreadAnnouncements: z.number(),
   heldMessages: z.number(),
 }) satisfies z.ZodType<BoardViewerState>;
+
+/** `GET /api/board/attachments/draft`: the member's draft, and whether they agreed. */
+export const boardDraftStateSchema = z.object({
+  draft: z
+    .object({
+      id: z.string(),
+      kind: z.enum(BOARD_ATTACHMENT_KINDS),
+      fileName: z.string(),
+      state: z.enum(['processing', 'ready', 'failed']),
+      error: z.string().nullable(),
+      progress: attachmentProgressSchema.nullable(),
+    })
+    .nullable(),
+  agreed: z.boolean(),
+}) satisfies z.ZodType<BoardDraftState>;

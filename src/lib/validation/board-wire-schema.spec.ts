@@ -1,7 +1,11 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { boardAttachingRowsSchema, boardMessageViewSchema } from './board-wire-schema';
+import {
+  boardAttachingRowsSchema,
+  boardDraftStateSchema,
+  boardMessageViewSchema,
+} from './board-wire-schema';
 
 const message = {
   id: 'm1',
@@ -97,5 +101,46 @@ describe('boardAttachingRowsSchema', () => {
     expect(boardAttachingRowsSchema.safeParse([{ userId: 'u1', username: 'fan' }]).success).toBe(
       false
     );
+  });
+});
+
+describe('boardDraftStateSchema', () => {
+  const draft = {
+    id: 'a1',
+    kind: 'AUDIO',
+    fileName: 'demo.wav',
+    state: 'processing',
+    error: null,
+    progress: { stage: 'encoding', percent: 40, at: '2026-12-19T10:00:00.000Z' },
+  };
+
+  it('takes a member with no draft', () => {
+    const state = { draft: null, agreed: false };
+
+    expect(boardDraftStateSchema.parse(state)).toEqual(state);
+  });
+
+  it('takes a draft that is processing, with where its re-encode stands', () => {
+    const state = { draft, agreed: true };
+
+    expect(boardDraftStateSchema.parse(state)).toEqual(state);
+  });
+
+  it('takes a draft that failed, with why', () => {
+    const failed = { ...draft, state: 'failed', error: 'That video is too long.', progress: null };
+
+    expect(boardDraftStateSchema.parse({ draft: failed, agreed: true }).draft).toEqual(failed);
+  });
+
+  it.each([
+    ['a state the composer does not know', { ...draft, state: 'queued' }],
+    ['a picture', { ...draft, kind: 'IMAGE' }],
+    ['no file name', { ...draft, fileName: undefined }],
+  ])('refuses a draft with %s', (_what, broken) => {
+    expect(boardDraftStateSchema.safeParse({ draft: broken, agreed: true }).success).toBe(false);
+  });
+
+  it('refuses a state with no word on the agreement', () => {
+    expect(boardDraftStateSchema.safeParse({ draft: null }).success).toBe(false);
   });
 });

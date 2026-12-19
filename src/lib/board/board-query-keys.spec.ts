@@ -15,9 +15,10 @@ describe('boardQueryKeys', () => {
       boardQueryKeys;
     const keys = [viewer(), topicLists(), topic('t-1'), messageLists(), replyLists()];
     const moderators = [held(), boardQueryKeys.attaching()];
+    const own = [announcements(), boardQueryKeys.draftAttachment()];
 
-    expect([...keys, announcements(), ...moderators].map(([root]) => root)).toEqual(
-      Array.from({ length: 8 }, () => all[0])
+    expect([...keys, ...own, ...moderators].map(([root]) => root)).toEqual(
+      Array.from({ length: 9 }, () => all[0])
     );
   });
 

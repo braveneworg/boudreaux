@@ -37,4 +37,6 @@ export const boardQueryKeys = {
   held: () => [...all, 'held'] as const,
   /** The members a moderator let attach video and audio. */
   attaching: () => [...all, 'attaching'] as const,
+  /** The viewer's draft: the file they uploaded and have not posted. */
+  draftAttachment: () => [...all, 'draftAttachment'] as const,
 };

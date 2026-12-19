@@ -28,3 +28,10 @@ export type BoardAttachmentKind = (typeof BOARD_ATTACHMENT_KINDS)[number];
 /** What a member is told about a file that is neither video nor audio. */
 export const BOARD_ATTACHMENT_TYPE_MESSAGE =
   'That kind of file is not accepted. Attach a video or an audio file.';
+
+/**
+ * How often the composer asks where a processing draft stands. A re-encode
+ * takes seconds for audio and up to minutes for video, and only its
+ * uploader is waiting on it.
+ */
+export const BOARD_DRAFT_POLL_MS = 3_000;
