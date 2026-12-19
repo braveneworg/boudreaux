@@ -14,7 +14,10 @@ const TRANSACTION_API_CODE = 'P2028';
 /**
  * How MongoDB words a transaction it has already aborted (NoSuchTransaction).
  * Like a write conflict it is a TransientTransactionError: nothing was
- * written, and the whole transaction may run again.
+ * written, and the whole transaction may run again. Prisma passes on neither
+ * that label nor MongoDB's code 251, only the server's words in its message,
+ * so the words are what is matched; none of Prisma's own P2028 messages
+ * (an expired, closed or unknown transaction) contain them.
  */
 const ABORTED_TRANSACTION = /has been aborted/;
 
@@ -66,7 +69,7 @@ const pause = (ms: number): Promise<void> =>
  * that writes it aborts at once, while the winner may still be running. A loser
  * that ran again at once would only lose to the same winner, so it waits a
  * little longer on each attempt. `attempts` is how many writers may race on
- * one document before the last is refused with the conflict.
+ * one document before the last is refused with the conflict or the abort.
  */
 export const retryOnWriteConflict = async <T>(
   transaction: () => Promise<T>,

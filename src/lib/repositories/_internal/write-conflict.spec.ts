@@ -42,6 +42,11 @@ describe('isWriteConflict', () => {
       true,
     ],
     ['a transaction that ran out of time', expired(), false],
+    [
+      'an expired transaction the data-error layer wrapped',
+      new DataError('UNKNOWN', 'x', expired()),
+      false,
+    ],
     ['another Prisma error', Object.assign(new Error('not found'), { code: 'P2025' }), false],
     ['an error with no code', new Error('boom'), false],
     ['a thrown string', 'P2034', false],
@@ -76,6 +81,15 @@ describe('retryOnWriteConflict', () => {
       .mockResolvedValueOnce('stored');
 
     await expect(retryOnWriteConflict(transaction, 3)).resolves.toBe('stored');
+    expect(transaction.mock.calls).toHaveLength(2);
+  });
+
+  it('gives up with the abort after the last attempt', async () => {
+    const transaction = vi.fn(async () => {
+      throw aborted();
+    });
+
+    await expect(retryOnWriteConflict(transaction, 2)).rejects.toMatchObject({ code: 'P2028' });
     expect(transaction.mock.calls).toHaveLength(2);
   });
 
