@@ -1,6 +1,6 @@
 # ADR-0029: A view is a row that lives as long as it counts
 
-- **Status**: Accepted
+- **Status**: Superseded by [ADR-0035](0035-community-submissions-are-removed.md); was Accepted
 - **Date**: 2026-11-14
 
 ## Context

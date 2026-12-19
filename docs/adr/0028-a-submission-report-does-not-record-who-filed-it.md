@@ -1,6 +1,6 @@
 # ADR-0028: A submission report does not record who filed it
 
-- **Status**: Accepted
+- **Status**: Superseded by [ADR-0035](0035-community-submissions-are-removed.md); was Accepted
 - **Date**: 2026-11-12
 
 ## Context

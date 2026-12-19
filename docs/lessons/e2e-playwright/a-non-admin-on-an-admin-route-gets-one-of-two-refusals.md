@@ -18,7 +18,7 @@ Rules:
 - For any route under `/admin`, assert either refusal:
   `page.getByText('Forbidden').or(page.getByRole('img', { name: 'page not found' }))`,
   or the admin layout's "Something went wrong" heading where the layout's
-  gate is the one that answers. `community-submissions.spec.ts` has the
+  gate is the one that answers. `community-board-reported-members.spec.ts` has the
   pattern.
 - Before writing a spec that visits `/admin` as anyone but an admin, read
   the lesson linked above.
