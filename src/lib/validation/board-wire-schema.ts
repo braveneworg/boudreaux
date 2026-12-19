@@ -7,6 +7,7 @@ import { BOARD_ACCENTS, BOARD_CATEGORIES, BOARD_MESSAGE_STATUSES } from '@/lib/c
 import { BOARD_ATTACHES } from '@/lib/constants/board-attachments';
 import type {
   BoardAnnouncement,
+  BoardAttachingRow,
   BoardAuthor,
   BoardMessageInTopicView,
   BoardMessagePage,
@@ -97,6 +98,15 @@ export const boardAnnouncementsSchema = z.array(
     sentAt: z.string(),
     unread: z.boolean(),
   }) satisfies z.ZodType<BoardAnnouncement>
+);
+
+/** `GET /api/board/attaching`: the members a moderator let attach. */
+export const boardAttachingRowsSchema = z.array(
+  z.object({
+    userId: z.string(),
+    username: z.string().nullable(),
+    exempt: z.boolean(),
+  }) satisfies z.ZodType<BoardAttachingRow>
 );
 
 /** `GET /api/board/viewer`: who is looking, and the counts their page shows. */

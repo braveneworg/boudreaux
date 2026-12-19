@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { boardMessageViewSchema } from './board-wire-schema';
+import { boardAttachingRowsSchema, boardMessageViewSchema } from './board-wire-schema';
 
 const message = {
   id: 'm1',
@@ -36,5 +36,27 @@ describe('boardMessageViewSchema', () => {
     const hidden = { ...message, author: null, hidden: true, bodyHtml: '' };
 
     expect(boardMessageViewSchema.parse(hidden)).toEqual(hidden);
+  });
+});
+
+describe('boardAttachingRowsSchema', () => {
+  const row = { userId: 'u1', username: 'fan', exempt: false };
+
+  it('takes the members let attach, exempt or not', () => {
+    const rows = [row, { ...row, userId: 'u2', exempt: true }];
+
+    expect(boardAttachingRowsSchema.parse(rows)).toEqual(rows);
+  });
+
+  it('takes a member whose account has no username any more', () => {
+    expect(boardAttachingRowsSchema.parse([{ ...row, username: null }])).toEqual([
+      { ...row, username: null },
+    ]);
+  });
+
+  it('refuses a member with no word on whether they are exempt', () => {
+    expect(boardAttachingRowsSchema.safeParse([{ userId: 'u1', username: 'fan' }]).success).toBe(
+      false
+    );
   });
 });
