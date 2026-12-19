@@ -38,13 +38,18 @@ export const openBoardPageAs = async (
 };
 
 /**
- * Go to a place on the board and wait until it answers a click. The server
- * sends the board whole, so its buttons are on screen before their handlers
- * are attached, and a click in that gap is lost.
+ * Wait until the board answers a click. The server sends the board whole,
+ * so its buttons are on screen before their handlers are attached, and a
+ * click in that gap is lost.
  */
+export const expectBoardReady = async (page: Page): Promise<void> => {
+  await expect(page.locator('[data-board][data-hydrated="true"]')).toBeVisible();
+};
+
+/** Go to a place on the board and wait until it answers a click. */
 export const gotoBoard = async (page: Page, path = '/community'): Promise<void> => {
   await page.goto(path);
-  await expect(page.locator('[data-board][data-hydrated="true"]')).toBeVisible();
+  await expectBoardReady(page);
 };
 
 /** The open topic's messages. */
