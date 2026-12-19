@@ -21,6 +21,7 @@ import {
 } from '@/lib/validation/abuse-report-schema';
 
 import { boardActionCalls, toastBoardFailure } from './board-action-calls';
+import { BoardConfirm, removalQuestion } from './board-confirm';
 import { BoardTime } from './board-time';
 
 const NOT_SENT = 'That did not go through. Check your connection and try again.';
@@ -30,18 +31,23 @@ const calls = boardActionCalls(NOT_SENT);
 interface ReportedMemberRowProps {
   member: ReportedUserDto;
   isWorking: boolean;
-  onChange: (member: ReportedUserDto) => void;
+  /** Removes the member or lets them back; the removal's question stays open until this settles. */
+  onChange: (member: ReportedUserDto) => Promise<void>;
 }
 
-/** One reported member: who, how often, when last, and the way off or back on the board. */
+/**
+ * One reported member: who, how often, when last, and the way off or back
+ * on the board. The way off asks first; the way back does not.
+ */
 const ReportedMemberRow = ({ member, isWorking, onChange }: ReportedMemberRowProps) => {
-  const name = member.username ?? 'No username';
+  /** The member as a button and its question name them. */
+  const who = member.username ?? 'this member';
   const reports = `${member.reportCount} ${member.reportCount === 1 ? 'report' : 'reports'}`;
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
       <div className="min-w-0">
-        <p className="truncate font-medium">{name}</p>
+        <p className="truncate font-medium">{member.username ?? 'No username'}</p>
         <p className="text-muted-foreground truncate text-sm">{member.email}</p>
         <p className="text-sm">
           {reports}, the latest{' '}
@@ -49,20 +55,34 @@ const ReportedMemberRow = ({ member, isWorking, onChange }: ReportedMemberRowPro
         </p>
         {member.removedFromBoard && <p className="text-sm font-medium">Removed from the board</p>}
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={isWorking}
-        aria-label={
-          member.removedFromBoard
-            ? `Let ${name} back on the board`
-            : `Remove ${name} from the board`
-        }
-        onClick={() => onChange(member)}
-      >
-        {member.removedFromBoard ? 'Let back' : 'Remove from the board'}
-      </Button>
+      {member.removedFromBoard ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isWorking}
+          aria-label={`Let ${who} back on the board`}
+          onClick={() => void onChange(member)}
+        >
+          Let back
+        </Button>
+      ) : (
+        <BoardConfirm
+          {...removalQuestion(who)}
+          trigger={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isWorking}
+              aria-label={`Remove ${who} from the board`}
+            >
+              Remove from the board
+            </Button>
+          }
+          onConfirm={() => onChange(member)}
+        />
+      )}
     </li>
   );
 };
@@ -72,7 +92,7 @@ interface ReportedMemberListProps {
   /** What the list was searched for; empty when it was not. */
   sought: string;
   isWorking: boolean;
-  onChange: (member: ReportedUserDto) => void;
+  onChange: (member: ReportedUserDto) => Promise<void>;
 }
 
 /** The members, or why there are none: nobody reported, or nobody matching the search. */
@@ -163,7 +183,7 @@ export const BoardReportedMembers = () => {
           members={data.pages.flatMap(({ rows }) => rows)}
           sought={sought}
           isWorking={isWorking}
-          onChange={(changed) => void change(changed)}
+          onChange={change}
         />
       )}
 

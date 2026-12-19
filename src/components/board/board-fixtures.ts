@@ -9,6 +9,7 @@ import type {
   BoardViewer,
   BoardViewerState,
 } from '@/lib/types/domain/board';
+import type { ReportedUserDto } from '@/lib/validation/abuse-report-schema';
 
 /** Fixtures the board's component specs share. Not for production code. */
 
@@ -81,3 +82,33 @@ export const boardRemovedMemberFixture = (
   username: string | null,
   userId = `id-${username}`
 ): BoardMemberRow => ({ userId, username, role: 'MEMBER', removedAt: '2026-12-10T18:30:00.000Z' });
+
+/** A member reported for abuse, as the admin's list is handed one. */
+export const reportedMemberFixture = (
+  overrides: Partial<ReportedUserDto> = {}
+): ReportedUserDto => ({
+  userId: 'a'.repeat(24),
+  username: 'rowdy',
+  email: 'rowdy@example.com',
+  reportCount: 3,
+  latestReportedAt: '2026-12-17T15:02:00.000Z',
+  removedFromBoard: false,
+  ...overrides,
+});
+
+interface ReportedMembersLoaded {
+  data: { pages: Array<{ rows: ReportedUserDto[]; nextSkip: null }> };
+  isPending: false;
+  isError: false;
+  hasNextPage: false;
+  isFetchingNextPage: false;
+}
+
+/** What the reported-members query answers once `rows` have loaded as its only page. */
+export const reportedMembersLoadedFixture = (rows: ReportedUserDto[]): ReportedMembersLoaded => ({
+  data: { pages: [{ rows, nextSkip: null }] },
+  isPending: false,
+  isError: false,
+  hasNextPage: false,
+  isFetchingNextPage: false,
+});

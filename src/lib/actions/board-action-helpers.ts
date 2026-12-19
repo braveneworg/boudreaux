@@ -23,9 +23,6 @@ import type { z } from 'zod';
 
 const logger = loggers.board;
 
-/** The admin screen that lists the board's moderators and removed members. */
-export const BOARD_MODERATORS_PATH = '/admin/community/moderators';
-
 /**
  * Codes whose service-authored message is written for the member and may be
  * shown as is: every rule the board services raise. A repository's error

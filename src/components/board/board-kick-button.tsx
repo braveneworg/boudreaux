@@ -6,22 +6,12 @@
 import { UserX } from 'lucide-react';
 import { toast } from 'sonner';
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import type { BoardAuthor } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
 import { toastBoardFailure } from './board-action-calls';
+import { BoardConfirm, removalQuestion } from './board-confirm';
 import { useBoardActions } from './use-board-actions';
 
 interface BoardKickButtonProps {
@@ -49,8 +39,9 @@ export const BoardKickButton = ({ author, className }: BoardKickButtonProps) => 
   };
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
+    <BoardConfirm
+      {...removalQuestion(name)}
+      trigger={
         <Button
           type="button"
           variant="ghost"
@@ -62,20 +53,8 @@ export const BoardKickButton = ({ author, className }: BoardKickButtonProps) => 
         >
           <UserX aria-hidden="true" className="size-4" />
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Remove {name} from the board?</AlertDialogTitle>
-          <AlertDialogDescription>
-            They will not be able to post, and every message they wrote will be hidden. An admin can
-            let them back.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={() => void remove()}>Remove from the board</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+      onConfirm={remove}
+    />
   );
 };

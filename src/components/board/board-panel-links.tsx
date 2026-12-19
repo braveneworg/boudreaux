@@ -5,13 +5,16 @@
 
 import Link from 'next/link';
 
-import { ArrowUpRight, Images, Megaphone, ShieldAlert } from 'lucide-react';
+import { ArrowUpRight, Flag, Images, Megaphone, ShieldAlert, ShieldCheck } from 'lucide-react';
 
+import { BOARD_MODERATORS_PATH, BOARD_REPORTED_MEMBERS_PATH } from '@/lib/board/board-paths';
 import type { BoardView } from '@/lib/board/board-paths';
 import { SUBMISSIONS_PATH } from '@/lib/community/community-paths';
 import { cn } from '@/lib/utils';
 
 import { BoardLink } from './use-board-location';
+
+import type { LucideIcon } from 'lucide-react';
 
 interface BoardPanelLinksProps {
   /** The topic the address names, kept in each link so Back returns to it. */
@@ -22,6 +25,8 @@ interface BoardPanelLinksProps {
   unread: number;
   /** How many messages await approval; `null` for a reader who is not a moderator. */
   held: number | null;
+  /** Whether the reader is an admin, who alone can open the board's admin pages. */
+  isAdmin: boolean;
 }
 
 const ROW_CLASS =
@@ -29,12 +34,33 @@ const ROW_CLASS =
 
 const BADGE_CLASS = 'bg-black px-2.25 py-px text-sm font-bold whitespace-nowrap text-zinc-50';
 
+/** A page off the board that a row leads to. */
+interface PanelPage {
+  href: string;
+  label: string;
+  Icon: LucideIcon;
+}
+
+/** The board's admin pages: where moderators are named and a removed member is let back. */
+const ADMIN_PAGES: PanelPage[] = [
+  { href: BOARD_MODERATORS_PATH, label: 'Moderators and removed members', Icon: ShieldCheck },
+  { href: BOARD_REPORTED_MEMBERS_PATH, label: 'Reported members', Icon: Flag },
+];
+
+/** The community page, where the submissions are. */
+const SUBMISSIONS_PAGE: PanelPage = {
+  href: SUBMISSIONS_PATH,
+  label: 'User submitted content',
+  Icon: Images,
+};
+
 /**
  * The rows above the topics: the announcements with a count of the unread
- * ones, for a moderator the messages awaiting approval, and the way on to
- * the community page, where the submissions are.
+ * ones, for a moderator the messages awaiting approval, for an admin the
+ * pages where moderators are named and a removed member is let back, and
+ * the way on to the community page, where the submissions are.
  */
-export const BoardPanelLinks = ({ topicId, view, unread, held }: BoardPanelLinksProps) => (
+export const BoardPanelLinks = ({ topicId, view, unread, held, isAdmin }: BoardPanelLinksProps) => (
   <>
     <BoardLink
       to={{ topicId, view: 'announcements' }}
@@ -62,10 +88,12 @@ export const BoardPanelLinks = ({ topicId, view, unread, held }: BoardPanelLinks
         <span className={BADGE_CLASS}>{held}</span>
       </BoardLink>
     )}
-    <Link href={SUBMISSIONS_PATH} className={cn(ROW_CLASS, 'bg-white')}>
-      <Images aria-hidden="true" className="size-5 shrink-0" />
-      <span className="flex-1">User submitted content</span>
-      <ArrowUpRight aria-hidden="true" className="size-5 shrink-0" />
-    </Link>
+    {[...(isAdmin ? ADMIN_PAGES : []), SUBMISSIONS_PAGE].map(({ href, label, Icon }) => (
+      <Link key={href} href={href} className={cn(ROW_CLASS, 'bg-white')}>
+        <Icon aria-hidden="true" className="size-5 shrink-0" />
+        <span className="flex-1">{label}</span>
+        <ArrowUpRight aria-hidden="true" className="size-5 shrink-0" />
+      </Link>
+    ))}
   </>
 );

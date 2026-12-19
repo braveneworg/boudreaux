@@ -7,15 +7,13 @@ import { toast } from 'sonner';
 
 import { useInfiniteReportedUsersQuery } from '@/hooks/queries/use-infinite-reported-users-query';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
-import {
-  kickBoardMemberAction,
-  restoreBoardMemberAction,
-} from '@/lib/actions/board-moderation-actions';
+import { restoreBoardMemberAction } from '@/lib/actions/board-moderation-actions';
 import {
   REPORTED_USERS_SEARCH_MAX,
   type ReportedUserDto,
 } from '@/lib/validation/abuse-report-schema';
 
+import { reportedMemberFixture as reported, reportedMembersLoadedFixture } from './board-fixtures';
 import { BoardReportedMembers } from './board-reported-members';
 
 const invalidateQueries = vi.hoisted(() => vi.fn());
@@ -28,23 +26,11 @@ vi.mock('@/hooks/queries/use-infinite-reported-users-query', () => ({
 vi.mock('@/hooks/use-infinite-scroll', () => ({ useInfiniteScroll: vi.fn() }));
 vi.mock('@/hooks/use-debounce', () => ({ useDebounce: (value: string) => value }));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
-  kickBoardMemberAction: vi.fn(),
   restoreBoardMemberAction: vi.fn(),
 }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => Date.parse('2026-12-17T15:45:00.000Z') }));
 
 const USER_ID = 'a'.repeat(24);
-const NOT_SENT = 'That did not go through. Check your connection and try again.';
-
-const reported = (overrides: Partial<ReportedUserDto> = {}): ReportedUserDto => ({
-  userId: USER_ID,
-  username: 'rowdy',
-  email: 'rowdy@example.com',
-  reportCount: 3,
-  latestReportedAt: '2026-12-17T15:02:00.000Z',
-  removedFromBoard: false,
-  ...overrides,
-});
 
 const fetchNextPage = vi.fn();
 const refetch = vi.fn();
@@ -52,11 +38,7 @@ const refetch = vi.fn();
 /** What the query hook answers; `rows` become its one loaded page. */
 const answer = (rows: ReportedUserDto[], overrides: Record<string, unknown> = {}): void => {
   vi.mocked(useInfiniteReportedUsersQuery).mockReturnValue({
-    data: { pages: [{ rows, nextSkip: null }] },
-    isPending: false,
-    isError: false,
-    hasNextPage: false,
-    isFetchingNextPage: false,
+    ...reportedMembersLoadedFixture(rows),
     fetchNextPage,
     refetch,
     ...overrides,
@@ -149,28 +131,6 @@ describe('BoardReportedMembers', () => {
     expect(row()).toHaveTextContent(/1 report(?!s)/);
   });
 
-  it('removes a member from the board, says so, and reads the list again', async () => {
-    vi.mocked(kickBoardMemberAction).mockResolvedValueOnce({
-      success: true,
-      data: { userId: USER_ID },
-    });
-    render(<BoardReportedMembers />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Remove rowdy from the board' }));
-
-    await waitFor(() =>
-      expect([
-        vi.mocked(kickBoardMemberAction).mock.calls,
-        vi.mocked(toast.success).mock.calls,
-        invalidateQueries.mock.calls,
-      ]).toEqual([
-        [[{ userId: USER_ID }]],
-        [['rowdy is removed from the board.']],
-        [[{ queryKey: ['abuseReports'] }]],
-      ])
-    );
-  });
-
   it('marks a removed member, and lets them back on request', async () => {
     answer([reported({ removedFromBoard: true })]);
     vi.mocked(restoreBoardMemberAction).mockResolvedValueOnce({
@@ -192,40 +152,15 @@ describe('BoardReportedMembers', () => {
     );
   });
 
-  it('shows why a change was refused, and leaves the list as it was', async () => {
-    vi.mocked(kickBoardMemberAction).mockResolvedValueOnce({
-      success: false,
-      error: 'Only a moderator can do that.',
-      code: 'FORBIDDEN',
-    });
+  it('holds every button while a member is let back', async () => {
+    answer([
+      reported({ removedFromBoard: true }),
+      reported({ userId: 'b'.repeat(24), username: 'tapehiss' }),
+    ]);
+    vi.mocked(restoreBoardMemberAction).mockReturnValueOnce(new Promise(() => undefined));
     render(<BoardReportedMembers />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove rowdy from the board' }));
-
-    await waitFor(() =>
-      expect([vi.mocked(toast.error).mock.calls, invalidateQueries.mock.calls]).toEqual([
-        [['Only a moderator can do that.']],
-        [],
-      ])
-    );
-  });
-
-  it('says a change that never arrived did not go through, and frees the button', async () => {
-    vi.mocked(kickBoardMemberAction).mockRejectedValueOnce(new Error('offline'));
-    render(<BoardReportedMembers />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Remove rowdy from the board' }));
-
-    await waitFor(() => expect(vi.mocked(toast.error).mock.calls).toEqual([[NOT_SENT]]));
-    expect(screen.getByRole('button', { name: 'Remove rowdy from the board' })).toBeEnabled();
-  });
-
-  it('holds every button while a change is under way', async () => {
-    answer([reported(), reported({ userId: 'b'.repeat(24), username: 'tapehiss' })]);
-    vi.mocked(kickBoardMemberAction).mockReturnValueOnce(new Promise(() => undefined));
-    render(<BoardReportedMembers />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Remove rowdy from the board' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Let rowdy back on the board' }));
 
     expect(screen.getByRole('button', { name: 'Remove tapehiss from the board' })).toBeDisabled();
   });

@@ -11,6 +11,7 @@ import {
   restoreBoardMemberAction,
 } from '@/lib/actions/board-moderation-actions';
 import type { BoardMemberRow } from '@/lib/types/domain/board';
+import { pressAndConfirm } from '@/test-utils/press-and-confirm';
 
 import { boardModeratorFixture, boardRemovedMemberFixture } from './board-fixtures';
 import { BoardModeratorControls } from './board-moderator-controls';
@@ -153,7 +154,7 @@ describe('BoardModeratorControls', () => {
       });
       renderControls([moderator('tapehiss')]);
 
-      await userEvent.click(screen.getByRole('button', { name: 'Remove tapehiss as a moderator' }));
+      await pressAndConfirm('Remove tapehiss as a moderator', 'Remove moderator');
 
       expect(vi.mocked(removeBoardModeratorAction).mock.calls).toEqual([
         [{ username: 'tapehiss' }],
@@ -174,7 +175,7 @@ describe('BoardModeratorControls', () => {
       });
       renderControls([moderator('tapehiss')]);
 
-      await userEvent.click(screen.getByRole('button', { name: 'Remove tapehiss as a moderator' }));
+      await pressAndConfirm('Remove tapehiss as a moderator', 'Remove moderator');
 
       await waitFor(() =>
         expect(vi.mocked(toast.error).mock.calls).toEqual([['That user is not a moderator.']])
@@ -188,7 +189,7 @@ describe('BoardModeratorControls', () => {
     renderControls([moderator('tapehiss')]);
     const remove = screen.getByRole('button', { name: 'Remove tapehiss as a moderator' });
 
-    await userEvent.click(remove);
+    await pressAndConfirm('Remove tapehiss as a moderator', 'Remove moderator');
 
     await waitFor(() => expect(vi.mocked(toast.error).mock.calls).toEqual([[NOT_SENT]]));
     expect(remove).toBeEnabled();

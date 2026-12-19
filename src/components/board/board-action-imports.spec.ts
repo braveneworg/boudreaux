@@ -81,7 +81,7 @@ describe('how the scans read a source', () => {
   it('passes over a module that only shares part of a name, and a name that is no path', () => {
     const source = [
       "import { useBoardActions } from './use-board-actions';",
-      "import { BOARD_MODERATORS_PATH } from '@/lib/actions/board-action-helpers';",
+      "import { runBoardAction } from '@/lib/actions/board-action-helpers';",
       "const key = 'board-actions';",
     ].join('\n');
 
