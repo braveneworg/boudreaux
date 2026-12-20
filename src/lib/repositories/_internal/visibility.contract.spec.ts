@@ -3,16 +3,18 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
+import { containsText } from './filter-kit';
 import { listedRelease, publicArtist } from './visibility';
 
-// Contract: on a real MongoDB, each visibility rule's `where` matches exactly
-// the rows the rule says, its predicate agrees with the `where` on the rows
-// Prisma hands back, and the `where` keeps working beside a caller's own
-// `OR`. Each field a rule reads takes all three ways a nullable field can be
+// Contract: on a real MongoDB, each visibility rule's `where` and `filter`
+// match exactly the rows the rule says, its predicate agrees with them on the
+// rows Prisma and `lean()` hand back, and the `where` keeps working beside a
+// caller's own `OR`. Each field a rule reads takes all three ways a nullable field can be
 // stored: absent, explicit null, set. Runs only under `pnpm run test:db`.
 
 /** How a nullable DateTime is written into the seeded document. */
@@ -73,6 +75,23 @@ const findArtistKeys = async (where: FragmentWhere<'artist'>): Promise<string[]>
 
 const findReleaseKeys = async (where: FragmentWhere<'release'>): Promise<string[]> =>
   releaseKeys(await rowsMatching.release(releaseScope, where));
+
+const filterArtists = (
+  filter: object
+): Promise<Array<{ slug: string; publishedOn?: Date | null; deletedOn?: Date | null }>> =>
+  dataModel('artist')
+    .find({ slug: containsText(prefix), ...filter }, { slug: 1, publishedOn: 1, deletedOn: 1 })
+    .lean();
+
+const filterReleases = (
+  filter: object
+): Promise<Array<{ title: string; publishedAt?: Date | null; deletedOn?: Date | null }>> =>
+  dataModel('release')
+    .find(
+      { title: containsText(releasePrefix), ...filter },
+      { title: 1, publishedAt: 1, deletedOn: 1 }
+    )
+    .lean();
 
 // Every row is seeded here: the tests run shuffled and only read. A field
 // given as `undefined` is absent from the document.
@@ -141,6 +160,18 @@ describe('publicArtist (Docker Mongo contract)', () => {
     );
   });
 
+  it('filter matches published artists that are not deleted, however each field is stored', async () => {
+    expect(artistKeys(await filterArtists(publicArtist.filter))).toEqual(
+      keysWhere(artists, isVisible)
+    );
+  });
+
+  it('matches agrees with filter on the rows lean() hands back, absent fields included', async () => {
+    expect(artistKeys((await filterArtists({})).filter(publicArtist.matches))).toEqual(
+      artistKeys(await filterArtists(publicArtist.filter))
+    );
+  });
+
   it('where nested on a credit as `artist: { is: … }` matches the same artists', async () => {
     const credits = await rowsMatching.artistRelease(
       { releaseId: creditedReleaseId },
@@ -163,6 +194,18 @@ describe('listedRelease (Docker Mongo contract)', () => {
 
     expect(releaseKeys(all.filter(listedRelease.matches))).toEqual(
       await findReleaseKeys(listedRelease.where)
+    );
+  });
+
+  it('filter matches published releases that are not deleted, however each field is stored', async () => {
+    expect(releaseKeys(await filterReleases(listedRelease.filter))).toEqual(
+      keysWhere(releases, isVisible)
+    );
+  });
+
+  it('matches agrees with filter on the rows lean() hands back, absent fields included', async () => {
+    expect(releaseKeys((await filterReleases({})).filter(listedRelease.matches))).toEqual(
+      releaseKeys(await filterReleases(listedRelease.filter))
     );
   });
 

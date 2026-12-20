@@ -96,6 +96,17 @@ describe('listedRelease', () => {
   });
 });
 
+// The Mongo filter needs no `OR`: MongoDB reads an absent field as null.
+describe('filter', () => {
+  it('asks a public artist for a publishedOn and no deletedOn', () => {
+    expect(publicArtist.filter).toEqual({ publishedOn: { $ne: null }, deletedOn: null });
+  });
+
+  it('asks a listed release for a publishedAt and no deletedOn', () => {
+    expect(listedRelease.filter).toEqual({ publishedAt: { $ne: null }, deletedOn: null });
+  });
+});
+
 describe('visibility rules in the repositories', () => {
   it('flags a publication or deletion gate written by hand, and nothing else', () => {
     expect(
