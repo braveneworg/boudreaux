@@ -272,7 +272,7 @@ test.describe('Admin video draft-upload — pre-save enrichment', () => {
       if (videoId) {
         const id = videoId;
         // The draft's artist sync runs after the response and links a
-        // VideoArtist; delete only once it has, or the link lands mid-cascade.
+        // VideoArtist; delete only once it has, or the link outlives the video.
         await expect
           .poll(() => prisma.videoArtist.count({ where: { videoId: id } }), { timeout: 15_000 })
           .toBeGreaterThan(0);

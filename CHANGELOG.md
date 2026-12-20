@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.507.0] - 2026-12-20
+
+### Changed
+
+- test(e2e): ✅ delete a video before its rows (#990)
+
+## [4.506.0] - 2026-12-20
+
+### Changed
+
+- chore(scripts): 🔧 delete finished Prisma scripts (#989)
+- docs(adr): 📝 record the move to Mongoose (#986)
+
+### Fixed
+
+- fix(tours): 🐛 refuse deleting a booked venue (#987)
+
 ## [4.505.0] - 2026-12-19
 
 ### Changed

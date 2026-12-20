@@ -82,7 +82,8 @@ band's release counts without leading it.
   orders by `creditOrderBy` (`position`, then `id` for rows that predate the
   field — their insertion order). `scripts/backfill-credit-positions.ts`
   stamps the rows written before the field existed; until it runs, those
-  rows read in the order they always did.
+  rows read in the order they always did. (The script was deleted on
+  2026-12-20, #973; an unstamped row still reads in that order.)
 - There is no admin UI for `ArtistMember` rows yet; band membership is data
   entered by script. Until it exists, a member's page shows band releases only
   where that data has been entered.

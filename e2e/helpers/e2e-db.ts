@@ -14,11 +14,16 @@ const E2E_DATABASE_URL =
   process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
 
 /**
- * Hard-delete a spec-created video and every row that references it, in
- * dependency-safe order: the enrichment suggestions, the artist/producer join
- * rows, then the video itself. Used by mutating specs (draft-upload) in a
- * `finally` so the transient row never survives to poison seed-derived count
- * assertions in sibling specs.
+ * Hard-delete a spec-created video, then the rows that reference it: the
+ * enrichment suggestions and the artist/producer join rows. The specs that edit
+ * or upload a video call it in their cleanup, so the transient row never
+ * survives to poison seed-derived count assertions in sibling specs.
+ *
+ * The video goes first, by a raw command that skips Prisma's relation check. A
+ * save's background work can write a suggestion or an artist link at any
+ * moment, and one that lands between "delete the rows" and "delete the video"
+ * makes Prisma refuse the second. A row written after this returns stays
+ * behind, so a spec that also deletes the artist waits for the link first.
  *
  * Uses an isolated Prisma client pinned to the local Docker Mongo — the same
  * datasource the seed uses — and disconnects in `finally` so a failed delete
@@ -27,10 +32,13 @@ const E2E_DATABASE_URL =
 export const deleteVideoCascade = async (videoId: string): Promise<void> => {
   const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
   try {
+    await prisma.$runCommandRaw({
+      delete: 'Video',
+      deletes: [{ q: { _id: { $oid: videoId } }, limit: 1 }],
+    });
     await prisma.videoEnrichmentSuggestion.deleteMany({ where: { videoId } });
     await prisma.videoArtist.deleteMany({ where: { videoId } });
     await prisma.videoProducer.deleteMany({ where: { videoId } });
-    await prisma.video.deleteMany({ where: { id: videoId } });
   } finally {
     await prisma.$disconnect();
   }

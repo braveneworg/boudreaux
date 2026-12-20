@@ -66,7 +66,8 @@ no page; its permalink is the release deep link.**
 - **Bios link the deep link.** Generation writes it with the generated
   artist's slug. `pnpm run backfill:bio-release-links` rewrites stored
   `/releases/<id>` links in bio HTML and link-palette rows. It uses the
-  album artist's slug, else the bio artist's.
+  album artist's slug, else the bio artist's. (The script was deleted on
+  2026-12-20, #973.)
 
 ## Alternatives rejected
 

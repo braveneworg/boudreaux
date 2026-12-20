@@ -16,8 +16,9 @@ import type { Page } from '@playwright/test';
  * #679, #698, #707, #727, #730, #743 and #744.
  *
  * Every test edits its own video row, stamped per worker and archived so no
- * public listing shows it, and removes it by id. BIO_GENERATOR_FAKE makes the
- * release-date lookup answer 2020-06-01.
+ * public listing shows it, and removes it by id. Its dates are older than the
+ * seeded archived videos', so it never pushes one off the admin list's first
+ * page. BIO_GENERATOR_FAKE makes the release-date lookup answer 2020-06-01.
  */
 
 const E2E_DATABASE_URL =
@@ -178,13 +179,13 @@ test.describe('Admin video editorial rules', () => {
   }) => {
     const id = await seedVideo({
       label: 'Typed',
-      releasedOn: new Date('2026-02-01T00:00:00.000Z'),
+      releasedOn: new Date('2001-02-01T00:00:00.000Z'),
       enriched: true,
     });
     await pendingReleaseDate(id);
 
     await adminPage.goto(`/admin/videos/${id}`);
-    await expect(dateInput(adminPage)).toHaveValue('02/01/2026', { timeout: 15_000 });
+    await expect(dateInput(adminPage)).toHaveValue('02/01/2001', { timeout: 15_000 });
     await dateInput(adminPage).fill('03/04/2021');
     await saveAndLeave(adminPage);
 
@@ -199,7 +200,7 @@ test.describe('Admin video editorial rules', () => {
   test('an applied release date suggestion is saved', async ({ adminPage }) => {
     const id = await seedVideo({
       label: 'Applied',
-      releasedOn: new Date('2026-02-02T00:00:00.000Z'),
+      releasedOn: new Date('2001-02-02T00:00:00.000Z'),
       enriched: true,
     });
     await pendingReleaseDate(id);
@@ -223,7 +224,7 @@ test.describe('Admin video editorial rules', () => {
       label: 'Replaced',
       title: `E2E Old Song ${STAMP}`,
       artist: `ZZ E2E Old Artist ${STAMP}`,
-      releasedOn: new Date('2026-02-03T00:00:00.000Z'),
+      releasedOn: new Date('2001-02-03T00:00:00.000Z'),
     });
 
     await adminPage.goto(`/admin/videos/${id}`);
@@ -265,7 +266,7 @@ test.describe('Admin video editorial rules', () => {
     });
     const id = await seedVideo({
       label: 'Posterless',
-      releasedOn: new Date('2026-02-04T00:00:00.000Z'),
+      releasedOn: new Date('2001-02-04T00:00:00.000Z'),
       posterUrl: frame(0).url,
       posterCandidates: [frame(0), frame(1), frame(2)],
     });

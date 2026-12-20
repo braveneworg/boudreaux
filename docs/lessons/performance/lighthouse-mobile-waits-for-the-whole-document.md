@@ -18,8 +18,9 @@ whatever the real browser streams. The 544 KiB came from:
   limitation). ~130 KiB gzipped per page, including `/about`.
 - A release whose `coverArt` was a 191 KiB base64 JPEG. It rode in the
   `<img src>` and again in the dehydrated query state: ~380 KiB gzipped.
-  `scripts/backfill-coverart-urls.ts` exists for exactly this; the admin
-  paths already refuse anything but an HTTPS URL.
+  The script that could move such covers to S3 was deleted on 2026-12-20
+  (#973). The cover upload refuses a `data:` value, but the release schema
+  still accepts one, and the form fills it from an MP3's embedded art.
 
 Two more first-paint costs hid behind "both treatments render and CSS
 picks one":
@@ -43,9 +44,9 @@ Rules:
 - Before touching code, measure the document: `curl` the page and count
   the `<style>`, `__next_f.push` and `data:` bytes. Fix the biggest line
   item; the simulation makes HTML bytes worth more than any other asset.
-- Treat a `data:image` in server HTML as a defect in the data. Run the
-  cover-art backfill (`pnpm run backfill:coverart -- --execute`) rather
-  than working around it in the page.
+- Treat a `data:image` in server HTML as a defect in the data. Upload that
+  cover again in the admin, which stores it as a URL, rather than working
+  around it in the page.
 - Reproduce locally on the standalone build against the Docker Mongo
   (`e2e/AGENTS.md`), with `NEXT_PUBLIC_BANNER_INTERVAL` and the seeded
   `carousel-rotation-interval` setting raised to production's 6.5 s first:
