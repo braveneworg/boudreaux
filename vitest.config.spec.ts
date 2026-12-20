@@ -105,6 +105,13 @@ describe('vitest.config — db-contract specs', () => {
     expect(db?.test?.include).toEqual([...DB_CONTRACT_SPECS]);
   });
 
+  it('counts a script’s contract spec as one, so it runs only against the database', () => {
+    expect(DB_CONTRACT_SPECS).toEqual([
+      'src/**/*.contract.spec.ts',
+      'scripts/**/*.contract.spec.ts',
+    ]);
+  });
+
   it('runs the real Prisma engine in the forks pool with the database guard, not the unit mocks', async () => {
     vi.stubEnv('VITEST_DB_SPECS', '1');
 

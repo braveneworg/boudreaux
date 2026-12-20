@@ -9,7 +9,7 @@
  * matching rule.
  *
  * Detection is a heuristic over the script's own source: it needs both a
- * database client (Prisma, the app's data layer, the Mongo driver) and a write
+ * database client (Prisma, Mongoose, the app's data layer, the Mongo driver) and a write
  * call. Writes buried in imported modules the script never names are missed.
  */
 import { readdirSync, readFileSync } from 'fs';
@@ -20,10 +20,13 @@ const SCRIPT_FILE = /\.(?:m?js|ts)$/;
 const SPEC_FILE = /\.spec\.(?:m?js|ts)$/;
 /** Source that loads a database client or the app's data layer. */
 const DATABASE_CLIENT =
-  /PrismaClient|@prisma\/client|@\/lib\/prisma|@\/lib\/repositories\/|@\/lib\/services\/|MongoClient|mongorestore|DATABASE_URL/;
-/** Calls that change data through Prisma, a repository or service, or the Mongo driver. */
+  /PrismaClient|@prisma\/client|@\/lib\/prisma|@\/lib\/mongoose|from 'mongoose'|@\/lib\/repositories\/|@\/lib\/services\/|MongoClient|mongorestore|DATABASE_URL/;
+/**
+ * Calls that change data or indexes through Prisma, Mongoose, a repository or
+ * service, or the Mongo driver.
+ */
 const DATABASE_WRITE =
-  /\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany|insertOne|insertMany|updateOne|replaceOne|deleteOne|bulkWrite|drop)\(|\$(?:executeRaw|runCommandRaw)|mongorestore/;
+  /\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany|insertOne|insertMany|updateOne|replaceOne|deleteOne|bulkWrite|drop|createIndex|createIndexes|createCollection)\(|\$(?:executeRaw|runCommandRaw)|mongorestore/;
 /** Package-script bodies that change data without naming a script file. */
 const DATA_COMMAND = /\bprisma\s+(?:db|migrate|studio)\b|\bnext\s+(?:dev|start)\b/;
 const SCRIPT_REFERENCE = /(?:prisma|scripts)\/[\w./-]+\.(?:m?js|ts)/g;

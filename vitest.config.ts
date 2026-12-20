@@ -60,7 +60,7 @@ export const SHELL_SCRIPT_SPECS = [
 // They need the Docker Mongo on localhost:27018 and the real Prisma engine, so
 // they run only under `pnpm run test:db` (`VITEST_DB_SPECS=1`) and the CI
 // `db-contract` job — never in the unit shards, which have no database.
-export const DB_CONTRACT_SPECS = ['src/**/*.contract.spec.ts'];
+export const DB_CONTRACT_SPECS = ['src/**/*.contract.spec.ts', 'scripts/**/*.contract.spec.ts'];
 
 // https://vitejs.dev/config/
 export default defineConfig((): ViteUserConfig => {

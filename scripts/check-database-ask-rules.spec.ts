@@ -21,6 +21,10 @@ const PRISMA_WRITE =
   "import { PrismaClient } from '@prisma/client';\nawait prisma.release.updateMany({ data: {} });\n";
 const PRISMA_READ =
   "import { PrismaClient } from '@prisma/client';\nawait prisma.release.findMany();\n";
+const INDEX_WRITE =
+  "import { MongoClient } from 'mongodb';\nawait db.collection('Tag').createIndex({ name: 1 });\n";
+const MONGOOSE_WRITE =
+  "import { dataModel } from '@/lib/mongoose';\nawait dataModel('tag').insertMany([]);\n";
 const HASH_ONLY = "import { createHash } from 'crypto';\ncreateHash('sha256').update('x');\n";
 
 const COMPLETE_RULES = [
@@ -34,6 +38,10 @@ const COMPLETE_RULES = [
   'Bash(pnpm exec tsx prisma/seed.ts *)',
   'Bash(tsx scripts/migrate-*)',
   'Bash(pnpm exec tsx scripts/migrate-*)',
+  'Bash(tsx scripts/build-indexes.ts *)',
+  'Bash(pnpm exec tsx scripts/build-indexes.ts *)',
+  'Bash(tsx scripts/import-tags.ts *)',
+  'Bash(pnpm exec tsx scripts/import-tags.ts *)',
 ];
 
 const settingsJson = (askRules: string[]): string =>
@@ -52,7 +60,9 @@ const projectTree = (): Tree => ({
     },
   }),
   'prisma/seed.ts': PRISMA_WRITE,
+  'scripts/build-indexes.ts': INDEX_WRITE,
   'scripts/hash-images.ts': HASH_ONLY,
+  'scripts/import-tags.ts': MONGOOSE_WRITE,
   'scripts/migrate-releases.spec.ts': PRISMA_WRITE,
   'scripts/migrate-releases.ts': PRISMA_WRITE,
   'scripts/read-report.ts': PRISMA_READ,
@@ -82,6 +92,8 @@ describe('findDatabaseWritingFiles', () => {
   it('finds scripts that load a database client and write through it', () => {
     expect(findDatabaseWritingFiles(root)).toEqual([
       'prisma/seed.ts',
+      'scripts/build-indexes.ts',
+      'scripts/import-tags.ts',
       'scripts/migrate-releases.ts',
     ]);
   });
@@ -93,12 +105,16 @@ describe('requiredAskCommands', () => {
       'pnpm db:push',
       'pnpm dev',
       'pnpm exec tsx prisma/seed.ts',
+      'pnpm exec tsx scripts/build-indexes.ts',
+      'pnpm exec tsx scripts/import-tags.ts',
       'pnpm exec tsx scripts/migrate-releases.ts',
       'pnpm run db:push',
       'pnpm run dev',
       'pnpm run seed',
       'pnpm seed',
       'tsx prisma/seed.ts',
+      'tsx scripts/build-indexes.ts',
+      'tsx scripts/import-tags.ts',
       'tsx scripts/migrate-releases.ts',
     ]);
   });
