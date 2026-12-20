@@ -1,494 +1,210 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-import type { DigitalFormatType } from '@/lib/constants/digital-formats';
-import { prisma } from '@/lib/prisma';
+import { fakeModel, fakeQuery, useFakeModels, type FakeQuery } from '@/test-utils/fake-data-model';
 
 import { DownloadEventRepository } from './download-event-repository';
 
-import type { DownloadEvent } from '@prisma/client';
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
-// Mock Prisma client
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    downloadEvent: {
-      create: vi.fn(),
-      groupBy: vi.fn(),
-      count: vi.fn(),
-      findMany: vi.fn(),
-      aggregate: vi.fn(),
-    },
-  },
-}));
+const events = fakeModel();
+const USER_ID = '507f1f77bcf86cd799439011';
+const RELEASE_ID = '507f1f77bcf86cd799439012';
+const EVENT_ID = '507f1f77bcf86cd799439013';
+const STAMP = new Date('2026-05-07T00:00:00.000Z');
+const LOGGED = {
+  userId: USER_ID,
+  releaseId: RELEASE_ID,
+  formatType: 'MP3_320KBPS' as const,
+  success: true,
+  ipAddress: '192.168.1.1',
+  userAgent: 'Mozilla/5.0',
+};
+
+/** The event `create` stores, as its document reads back. */
+const createAnswers = (fields: Record<string, unknown> = {}): void => {
+  events.create.mockResolvedValueOnce({
+    toObject: () => ({ _id: EVENT_ID, downloadedAt: STAMP, createdAt: STAMP, ...fields }),
+  });
+};
 
 describe('DownloadEventRepository', () => {
-  let repository: DownloadEventRepository;
+  const repository = new DownloadEventRepository();
 
-  const mockUserId = '507f1f77bcf86cd799439011';
-  const mockReleaseId = '507f1f77bcf86cd799439012';
-  const mockFormatType: DigitalFormatType = 'MP3_320KBPS';
-
-  const createMockEvent = (overrides?: Partial<DownloadEvent>): DownloadEvent => ({
-    id: 'event123',
-    userId: mockUserId,
-    visitorId: null,
-    releaseId: mockReleaseId,
-    formatType: mockFormatType,
-    success: true,
-    errorCode: null,
-    mode: null,
-    ipAddress: '192.168.1.1',
-    userAgent: 'Mozilla/5.0',
-    downloadedAt: new Date(),
-    createdAt: new Date(),
-    ...overrides,
-  });
-
-  beforeEach(() => {
-    repository = new DownloadEventRepository();
-  });
-
-  afterEach(() => {
-    vi.resetAllMocks();
-  });
+  beforeEach(() => useFakeModels({ downloadEvent: events }));
 
   describe('logDownloadEvent', () => {
-    it('should log a successful download event', async () => {
-      const eventData = {
-        userId: mockUserId,
-        releaseId: mockReleaseId,
-        formatType: mockFormatType,
-        success: true,
-        ipAddress: '192.168.1.1',
-        userAgent: 'Mozilla/5.0',
-      };
+    it('stores a successful download, its unset optional fields as null, and returns it', async () => {
+      const stored = { ...LOGGED, visitorId: null, errorCode: null, mode: null };
+      createAnswers(stored);
 
-      const mockCreatedEvent = createMockEvent();
+      const result = await repository.logDownloadEvent(LOGGED);
 
-      vi.mocked(prisma.downloadEvent.create).mockResolvedValue(mockCreatedEvent);
-
-      const result = await repository.logDownloadEvent(eventData);
-
-      expect(prisma.downloadEvent.create).toHaveBeenCalledWith({
-        data: {
-          ...eventData,
-          visitorId: null,
-          errorCode: null,
-          mode: null,
-        },
-      });
-      expect(result).toEqual(mockCreatedEvent);
+      expect(events.create.mock.calls).toEqual([[stored]]);
+      expect(result).toEqual({ id: EVENT_ID, ...stored, downloadedAt: STAMP, createdAt: STAMP });
     });
 
     it('records which rules the download ran under', async () => {
-      vi.mocked(prisma.downloadEvent.create).mockResolvedValue(createMockEvent());
+      createAnswers({ mode: 'free' });
 
-      await repository.logDownloadEvent({
-        userId: mockUserId,
-        releaseId: mockReleaseId,
-        formatType: mockFormatType,
-        success: true,
-        mode: 'free',
-        ipAddress: '192.168.1.1',
-        userAgent: 'Mozilla/5.0',
-      });
+      await repository.logDownloadEvent({ ...LOGGED, mode: 'free' });
 
-      const call = vi.mocked(prisma.downloadEvent.create).mock.calls[0]?.[0];
-      expect(call?.data).toMatchObject({ mode: 'free' });
+      expect(events.create.mock.calls[0]?.[0]).toMatchObject({ mode: 'free' });
     });
 
-    it('should log a failed download event with error code', async () => {
-      const eventData = {
-        userId: mockUserId,
-        releaseId: mockReleaseId,
-        formatType: mockFormatType,
-        success: false,
-        errorCode: 'QUOTA_EXCEEDED',
-        ipAddress: '192.168.1.1',
-        userAgent: 'Mozilla/5.0',
-      };
+    it('stores a failed download with its error code', async () => {
+      createAnswers({ success: false, errorCode: 'QUOTA_EXCEEDED' });
 
-      const mockFailedEvent = createMockEvent({
-        id: 'event124',
+      const result = await repository.logDownloadEvent({
+        ...LOGGED,
         success: false,
         errorCode: 'QUOTA_EXCEEDED',
       });
 
-      vi.mocked(prisma.downloadEvent.create).mockResolvedValue(mockFailedEvent);
-
-      const result = await repository.logDownloadEvent(eventData);
-
-      expect(prisma.downloadEvent.create).toHaveBeenCalledWith({
-        data: { ...eventData, visitorId: null, mode: null },
+      expect(events.create.mock.calls[0]?.[0]).toMatchObject({
+        success: false,
+        errorCode: 'QUOTA_EXCEEDED',
       });
-      expect(result.success).toBe(false);
-      expect(result.errorCode).toBe('QUOTA_EXCEEDED');
+      expect([result.success, result.errorCode]).toEqual([false, 'QUOTA_EXCEEDED']);
     });
 
-    it('should allow logging events without userId (unauthenticated)', async () => {
-      const eventData = {
+    it('stores a download with no user (unauthenticated)', async () => {
+      createAnswers({ userId: null, visitorId: 'visitor-abc' });
+
+      const result = await repository.logDownloadEvent({
+        ...LOGGED,
         userId: null,
-        releaseId: mockReleaseId,
-        formatType: mockFormatType,
-        success: true,
-        ipAddress: '192.168.1.1',
-        userAgent: 'Mozilla/5.0',
-      };
+        visitorId: 'visitor-abc',
+      });
 
-      const mockEvent = createMockEvent({ id: 'event125', userId: null });
-
-      vi.mocked(prisma.downloadEvent.create).mockResolvedValue(mockEvent);
-
-      const result = await repository.logDownloadEvent(eventData);
-
+      expect(events.create.mock.calls[0]?.[0]).toMatchObject({
+        userId: null,
+        visitorId: 'visitor-abc',
+      });
       expect(result.userId).toBeNull();
     });
-  });
 
-  describe('getAnalyticsByRelease', () => {
-    it('should return download counts by format type', async () => {
-      const startDate = new Date('2026-01-01');
-      const endDate = new Date('2026-12-31');
+    it('fails as a DataError when the write fails', async () => {
+      events.create.mockRejectedValueOnce(new Error('connection lost'));
 
-      const mockAggregation = [
-        {
-          formatType: 'MP3_320KBPS' as DigitalFormatType,
-          _count: {
-            id: 150,
-          },
-        },
-        {
-          formatType: 'FLAC' as DigitalFormatType,
-          _count: {
-            id: 75,
-          },
-        },
-      ];
-
-      vi.mocked(prisma.downloadEvent.groupBy).mockResolvedValue(
-        mockAggregation as unknown as Awaited<ReturnType<typeof prisma.downloadEvent.groupBy>>
-      );
-
-      const result = await repository.getAnalyticsByRelease(mockReleaseId, { startDate, endDate });
-
-      expect(prisma.downloadEvent.groupBy).toHaveBeenCalledWith({
-        by: ['formatType'],
-        where: {
-          releaseId: mockReleaseId,
-          success: true,
-          downloadedAt: {
-            gte: startDate,
-            lte: endDate,
-          },
-        },
-        _count: {
-          id: true,
-        },
+      await expect(repository.logDownloadEvent(LOGGED)).rejects.toMatchObject({
+        name: 'DataError',
       });
-
-      expect(result).toEqual([
-        { formatType: 'MP3_320KBPS', count: 150 },
-        { formatType: 'FLAC', count: 75 },
-      ]);
-    });
-
-    it('should handle empty results', async () => {
-      vi.mocked(prisma.downloadEvent.groupBy).mockResolvedValue([]);
-
-      const result = await repository.getAnalyticsByRelease(mockReleaseId);
-
-      expect(result).toEqual([]);
-    });
-  });
-
-  describe('getAnalyticsByUser', () => {
-    it('should return total download count for a user', async () => {
-      const mockCount = 42;
-
-      vi.mocked(prisma.downloadEvent.count).mockResolvedValue(mockCount);
-
-      const result = await repository.getAnalyticsByUser(mockUserId);
-
-      expect(prisma.downloadEvent.count).toHaveBeenCalledWith({
-        where: {
-          userId: mockUserId,
-          success: true,
-        },
-      });
-      expect(result).toEqual({ totalDownloads: mockCount });
-    });
-
-    it('should apply date range filter when provided', async () => {
-      const startDate = new Date('2026-01-01');
-      const endDate = new Date('2026-12-31');
-
-      vi.mocked(prisma.downloadEvent.count).mockResolvedValue(10);
-
-      await repository.getAnalyticsByUser(mockUserId, {
-        startDate,
-        endDate,
-      });
-
-      expect(prisma.downloadEvent.count).toHaveBeenCalledWith({
-        where: {
-          userId: mockUserId,
-          success: true,
-          downloadedAt: {
-            gte: startDate,
-            lte: endDate,
-          },
-        },
-      });
-    });
-  });
-
-  describe('getUniqueUsers', () => {
-    it('should return count of unique users who downloaded a release', async () => {
-      const mockUsers = [{ userId: 'user1' }, { userId: 'user2' }];
-
-      vi.mocked(prisma.downloadEvent.findMany).mockResolvedValue(
-        mockUsers as unknown as Awaited<ReturnType<typeof prisma.downloadEvent.findMany>>
-      );
-
-      const result = await repository.getUniqueUsers(mockReleaseId);
-
-      expect(prisma.downloadEvent.findMany).toHaveBeenCalledWith({
-        where: {
-          releaseId: mockReleaseId,
-          success: true,
-          userId: { not: null },
-        },
-        select: { userId: true },
-        distinct: ['userId'],
-      });
-
-      expect(result).toBe(2);
-    });
-
-    it('should handle releases with no downloads', async () => {
-      vi.mocked(prisma.downloadEvent.findMany).mockResolvedValue([]);
-
-      const result = await repository.getUniqueUsers(mockReleaseId);
-
-      expect(result).toBe(0);
-    });
-
-    it('should apply date range filter when provided', async () => {
-      const startDate = new Date('2026-01-01');
-      const endDate = new Date('2026-06-30');
-      const mockUsers = [{ userId: 'user1' }];
-
-      vi.mocked(prisma.downloadEvent.findMany).mockResolvedValue(
-        mockUsers as unknown as Awaited<ReturnType<typeof prisma.downloadEvent.findMany>>
-      );
-
-      const result = await repository.getUniqueUsers(mockReleaseId, { startDate, endDate });
-
-      expect(prisma.downloadEvent.findMany).toHaveBeenCalledWith({
-        where: {
-          releaseId: mockReleaseId,
-          success: true,
-          userId: { not: null },
-          downloadedAt: {
-            gte: startDate,
-            lte: endDate,
-          },
-        },
-        select: { userId: true },
-        distinct: ['userId'],
-      });
-      expect(result).toBe(1);
-    });
-  });
-
-  describe('getTotalDownloads', () => {
-    it('should return total successful downloads for a release', async () => {
-      const mockCount = 500;
-
-      vi.mocked(prisma.downloadEvent.count).mockResolvedValue(mockCount);
-
-      const result = await repository.getTotalDownloads(mockReleaseId);
-
-      expect(prisma.downloadEvent.count).toHaveBeenCalledWith({
-        where: {
-          releaseId: mockReleaseId,
-          success: true,
-        },
-      });
-      expect(result).toBe(mockCount);
-    });
-
-    it('should return 0 for a release with no downloads', async () => {
-      vi.mocked(prisma.downloadEvent.count).mockResolvedValue(0);
-
-      const result = await repository.getTotalDownloads(mockReleaseId);
-
-      expect(result).toBe(0);
-    });
-
-    it('should apply date range filter when provided', async () => {
-      const startDate = new Date('2026-03-01');
-      const endDate = new Date('2026-03-31');
-
-      vi.mocked(prisma.downloadEvent.count).mockResolvedValue(25);
-
-      const result = await repository.getTotalDownloads(mockReleaseId, { startDate, endDate });
-
-      expect(prisma.downloadEvent.count).toHaveBeenCalledWith({
-        where: {
-          releaseId: mockReleaseId,
-          success: true,
-          downloadedAt: {
-            gte: startDate,
-            lte: endDate,
-          },
-        },
-      });
-      expect(result).toBe(25);
     });
   });
 
   describe('countFreeDownloadsInWindow', () => {
-    const windowStart = new Date('2026-05-07T00:00:00Z');
-    const oldest = new Date('2026-05-07T01:23:45Z');
+    const windowStart = STAMP;
+    const oldest = new Date('2026-05-07T01:23:45.000Z');
+    /** The free-window filter, keyed by `identity`. */
+    const inWindow = (identity: object): object => ({
+      ...identity,
+      releaseId: RELEASE_ID,
+      success: true,
+      mode: 'free',
+      downloadedAt: { $gte: windowStart },
+    });
 
-    it('counts events for a single visitorId scoped to release+window+success', async () => {
-      vi.mocked(prisma.downloadEvent.aggregate).mockResolvedValue({
-        _count: { _all: 2 },
-        _min: { downloadedAt: oldest },
-      } as never);
+    /** The window holds `count` events, the oldest at `downloadedAt`. */
+    const windowHolds = (count: number, downloadedAt: Date | null): FakeQuery => {
+      events.countDocuments.mockReturnValueOnce(fakeQuery(count));
+      const oldestRead = fakeQuery(downloadedAt && { _id: EVENT_ID, downloadedAt });
+      events.findOne.mockReturnValueOnce(oldestRead);
+      return oldestRead;
+    };
+
+    it('counts a visitor’s successful free downloads from the window start, with the oldest', async () => {
+      const oldestRead = windowHolds(2, oldest);
 
       const result = await repository.countFreeDownloadsInWindow({
         visitorId: 'visitor-abc',
-        releaseId: mockReleaseId,
+        releaseId: RELEASE_ID,
         windowStart,
       });
 
+      const filter = inWindow({ visitorId: 'visitor-abc' });
       expect(result).toEqual({ count: 2, oldestInWindow: oldest });
-      expect(prisma.downloadEvent.aggregate).toHaveBeenCalledWith({
-        where: {
-          visitorId: 'visitor-abc',
-          releaseId: mockReleaseId,
-          success: true,
-          mode: 'free',
-          downloadedAt: { gte: windowStart },
-        },
-        _count: { _all: true },
-        _min: { downloadedAt: true },
-      });
+      expect(events.countDocuments.mock.calls).toEqual([[filter]]);
+      expect(events.findOne.mock.calls).toEqual([[filter, { downloadedAt: 1 }]]);
+      expect(oldestRead.chain).toEqual([['sort', { downloadedAt: 1 }], ['lean']]);
     });
 
-    it('uses gte (boundary inclusive) so events at exactly windowStart count', async () => {
-      vi.mocked(prisma.downloadEvent.aggregate).mockResolvedValue({
-        _count: { _all: 1 },
-        _min: { downloadedAt: windowStart },
-      } as never);
+    it('uses $gte, so an event at exactly the window start counts', async () => {
+      windowHolds(1, windowStart);
 
       const result = await repository.countFreeDownloadsInWindow({
         visitorId: 'visitor-abc',
-        releaseId: mockReleaseId,
+        releaseId: RELEASE_ID,
         windowStart,
       });
 
       expect(result).toEqual({ count: 1, oldestInWindow: windowStart });
-      const call = vi.mocked(prisma.downloadEvent.aggregate).mock.calls[0]?.[0];
-      expect(call?.where?.downloadedAt).toEqual({ gte: windowStart });
-    });
-
-    it('returns count=0 and oldestInWindow=null when no events match', async () => {
-      vi.mocked(prisma.downloadEvent.aggregate).mockResolvedValue({
-        _count: { _all: 0 },
-        _min: { downloadedAt: null },
-      } as never);
-
-      const result = await repository.countFreeDownloadsInWindow({
-        visitorId: 'visitor-abc',
-        releaseId: mockReleaseId,
-        windowStart,
+      expect(events.countDocuments.mock.calls[0]?.[0]).toMatchObject({
+        downloadedAt: { $gte: windowStart },
       });
-
-      expect(result).toEqual({ count: 0, oldestInWindow: null });
     });
 
-    it('unions multiple visitorIds via the visitorIds[] overload', async () => {
-      vi.mocked(prisma.downloadEvent.aggregate).mockResolvedValue({
-        _count: { _all: 3 },
-        _min: { downloadedAt: oldest },
-      } as never);
+    it('answers a count of 0 and no oldest when no event matches', async () => {
+      windowHolds(0, null);
+
+      expect(
+        await repository.countFreeDownloadsInWindow({
+          visitorId: 'visitor-abc',
+          releaseId: RELEASE_ID,
+          windowStart,
+        })
+      ).toEqual({ count: 0, oldestInWindow: null });
+    });
+
+    it('unions several visitor ids', async () => {
+      windowHolds(3, oldest);
 
       const result = await repository.countFreeDownloadsInWindow({
         visitorIds: ['visitor-a', 'visitor-b'],
-        releaseId: mockReleaseId,
+        releaseId: RELEASE_ID,
         windowStart,
       });
 
       expect(result).toEqual({ count: 3, oldestInWindow: oldest });
-      expect(prisma.downloadEvent.aggregate).toHaveBeenCalledWith({
-        where: {
-          visitorId: { in: ['visitor-a', 'visitor-b'] },
-          releaseId: mockReleaseId,
-          success: true,
-          mode: 'free',
-          downloadedAt: { gte: windowStart },
-        },
-        _count: { _all: true },
-        _min: { downloadedAt: true },
-      });
+      expect(events.countDocuments.mock.calls).toEqual([
+        [inWindow({ visitorId: { $in: ['visitor-a', 'visitor-b'] } })],
+      ]);
     });
 
-    it('short-circuits to count=0 without DB access when visitorIds is empty', async () => {
+    it('answers none without reading when the visitor ids are empty', async () => {
       const result = await repository.countFreeDownloadsInWindow({
         visitorIds: [],
-        releaseId: mockReleaseId,
+        releaseId: RELEASE_ID,
         windowStart,
       });
 
       expect(result).toEqual({ count: 0, oldestInWindow: null });
-      expect(prisma.downloadEvent.aggregate).not.toHaveBeenCalled();
+      expect([events.countDocuments.mock.calls, events.findOne.mock.calls]).toEqual([[], []]);
     });
 
-    it('queries by userId when the userId variant is used', async () => {
-      vi.mocked(prisma.downloadEvent.aggregate).mockResolvedValue({
-        _count: { _all: 1 },
-        _min: { downloadedAt: oldest },
-      } as never);
+    it('counts a user’s downloads by the user', async () => {
+      windowHolds(1, oldest);
 
-      const result = await repository.countFreeDownloadsInWindow({
-        userId: mockUserId,
-        releaseId: mockReleaseId,
+      await repository.countFreeDownloadsInWindow({
+        userId: USER_ID,
+        releaseId: RELEASE_ID,
         windowStart,
       });
 
-      expect(result).toEqual({ count: 1, oldestInWindow: oldest });
-      expect(prisma.downloadEvent.aggregate).toHaveBeenCalledWith({
-        where: {
-          userId: mockUserId,
-          releaseId: mockReleaseId,
-          success: true,
-          mode: 'free',
-          downloadedAt: { gte: windowStart },
-        },
-        _count: { _all: true },
-        _min: { downloadedAt: true },
-      });
+      expect(events.countDocuments.mock.calls).toEqual([[inWindow({ userId: USER_ID })]]);
     });
 
-    it('ignores success=false rows by virtue of where clause', async () => {
-      // The mock is configured with success=true filter; assert clause shape.
-      vi.mocked(prisma.downloadEvent.aggregate).mockResolvedValue({
-        _count: { _all: 0 },
-        _min: { downloadedAt: null },
-      } as never);
+    it('counts only successful downloads', async () => {
+      windowHolds(0, null);
 
       await repository.countFreeDownloadsInWindow({
         visitorId: 'visitor-abc',
-        releaseId: mockReleaseId,
+        releaseId: RELEASE_ID,
         windowStart,
       });
 
-      const call = vi.mocked(prisma.downloadEvent.aggregate).mock.calls[0]?.[0];
-      expect(call?.where?.success).toBe(true);
+      expect(events.countDocuments.mock.calls[0]?.[0]).toMatchObject({ success: true });
     });
   });
 });
