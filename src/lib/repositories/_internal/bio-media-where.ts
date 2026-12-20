@@ -23,6 +23,14 @@ export const bioMediaWhere = {
   Prisma.ArtistBioImageWhereInput & Prisma.ArtistBioLinkWhereInput
 >;
 
+/** The bio-media rules as Mongo filters: the same rows as {@link bioMediaWhere}. */
+export const bioMediaFilter = {
+  /** Owned by a human: survives regeneration. */
+  custom: { origin: 'custom' },
+  /** Owned by the bio job, or legacy (null or absent): regeneration replaces it. */
+  generatedOrLegacy: filterKit.isUnsetOr('origin', 'generated'),
+};
+
 /**
  * A row a human has chosen as a display image: `displayOrder: { gte: 0 }`
  * matches only numbers — null and absent both fail (ADR-0008).

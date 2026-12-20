@@ -12,7 +12,7 @@ import {
 } from '@/test-utils/contract-db/contract-database';
 import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 
-import { bioLinkFilter, bioLinkWhere, bioMediaWhere } from './bio-media-where';
+import { bioLinkFilter, bioLinkWhere, bioMediaFilter, bioMediaWhere } from './bio-media-where';
 
 // Contract: the bio-media fragments match exactly the rows the rule says on a
 // real MongoDB, for every way `origin` (both models) and `reference` (links)
@@ -113,6 +113,30 @@ describe('bioMediaWhere (Docker Mongo contract)', () => {
     expect(await findImages(bioMediaWhere.custom)).toEqual(
       expectImages((origin) => origin === 'custom')
     );
+  });
+
+  it('the filters match the same rows as the wheres, on both models', async () => {
+    const urlsOf = async (
+      model: 'artistBioImage' | 'artistBioLink',
+      filter: object
+    ): Promise<string[]> =>
+      (
+        await dataModel(model)
+          .find({ artistId, ...filter }, { url: 1 })
+          .lean()
+      )
+        .map(({ url }) => url)
+        .sort();
+
+    expect([
+      await urlsOf('artistBioImage', bioMediaFilter.generatedOrLegacy),
+      await urlsOf('artistBioLink', bioMediaFilter.generatedOrLegacy),
+      await urlsOf('artistBioImage', bioMediaFilter.custom),
+    ]).toEqual([
+      expectImages((origin) => origin !== 'custom'),
+      expectLinks((origin) => origin !== 'custom'),
+      expectImages((origin) => origin === 'custom'),
+    ]);
   });
 });
 

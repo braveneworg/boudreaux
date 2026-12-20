@@ -6,6 +6,7 @@ import {
   bioImageWhere,
   bioLinkFilter,
   bioLinkWhere,
+  bioMediaFilter,
   bioMediaWhere,
 } from './bio-media-where';
 import { isPresent, isUnsetOr } from './where-kit';
@@ -38,6 +39,15 @@ describe('bioMediaWhere', () => {
 describe('bioLinkWhere', () => {
   it('reference reads an unset flag as true', () => {
     expect(bioLinkWhere.reference).toEqual(isUnsetOr('reference', true));
+  });
+});
+
+describe('bioMediaFilter', () => {
+  it('matches generated or legacy origins, or only an explicit custom one', () => {
+    expect(bioMediaFilter).toEqual({
+      custom: { origin: 'custom' },
+      generatedOrLegacy: { origin: { $in: ['generated', null] } },
+    });
   });
 });
 
