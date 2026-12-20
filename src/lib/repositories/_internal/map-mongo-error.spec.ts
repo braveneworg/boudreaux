@@ -95,6 +95,24 @@ describe('toDataError', () => {
     expect(toDataError(castError()).message).toBe('Malformed value at userId');
   });
 
+  it('says only "Duplicate key" when the message names no index', () => {
+    const error = new MongoServerError({ code: 11000, errmsg: 'E11000', message: 'E11000' });
+
+    expect(toDataError(error).message).toBe('Duplicate key');
+  });
+
+  it('says only "Malformed value" when the cast error names no path', () => {
+    const error = Object.assign(new Error('Cast failed'), { name: 'CastError' });
+
+    expect(toDataError(error)).toMatchObject({ code: 'VALIDATION', message: 'Malformed value' });
+  });
+
+  it('gives a validation failure that lists no errors the code UNKNOWN', () => {
+    const error = Object.assign(new Error('Validation failed'), { name: 'ValidationError' });
+
+    expect(toDataError(error).code).toBe('UNKNOWN');
+  });
+
   it('passes a DataError on as it is', () => {
     const raised = new DataError('LIMIT_EXCEEDED', 'Playlist is full');
 

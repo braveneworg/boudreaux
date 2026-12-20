@@ -4,11 +4,15 @@
 import { Long } from 'mongodb';
 import { Mongoose } from 'mongoose';
 
-import { required } from './fields';
+import { optional, required } from './fields';
 import { Int64, defineModel } from './kit';
 
 // What a document holds before it is written, checked without a database.
-const { schema } = defineModel('KitProbe', { count: required(Int64), label: required(String) });
+const { schema } = defineModel('KitProbe', {
+  count: required(Int64),
+  label: required(String),
+  limit: optional(Int64),
+});
 const KitProbe = new Mongoose().model('KitProbe', schema);
 
 describe('a 64-bit integer field', () => {
@@ -28,6 +32,12 @@ describe('a 64-bit integer field', () => {
     const error = new KitProbe({ count: 1.5, label: 'x' }).validateSync();
 
     expect(Object.keys(error?.errors ?? {})).toEqual(['count']);
+  });
+
+  it('keeps null for an optional field, as Prisma stores it', () => {
+    const document = new KitProbe({ count: 1, label: 'x', limit: null });
+
+    expect(document.toObject().limit).toBeNull();
   });
 
   it('counts 0 as given when the field is required', () => {
