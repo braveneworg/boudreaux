@@ -509,6 +509,11 @@ jobs:
           AUTH_URL: "http://localhost:3000"
         run: pnpm exec next build --webpack
 
+      # ADR-0036: the schemas package is server-only. Lint confines its
+      # imports; this reads what the build shipped to the browser.
+      - name: Keep the schemas package out of the browser bundle
+        run: pnpm exec tsx scripts/check-browser-bundle.ts .next/static
+
       - name: Package standalone output
         run: |
           tar -czf next-build-e2e.tar.gz .next/standalone .next/static .next/BUILD_ID

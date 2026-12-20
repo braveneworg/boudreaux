@@ -13,6 +13,7 @@ Utility scripts for managing data, infrastructure, and deployment for the Fake F
 | `upload-images.ts`             | `pnpm run images:upload`                                      | Upload images to S3 with content-type detection            |
 | `sync-cdn.ts`                  | `pnpm exec tsx scripts/sync-cdn.ts`                           | Sync Next.js static assets to S3 and invalidate CloudFront |
 | `check-coverage-regression.ts` | `pnpm run test:coverage:check`                                | Compare test coverage against baseline thresholds          |
+| `check-browser-bundle.ts`      | `pnpm exec tsx scripts/check-browser-bundle.ts`               | Fail when the schemas package reaches the browser bundle   |
 | `create-stardust-svg.ts`       | `pnpm exec tsx scripts/create-stardust-svg.ts`                | Generate parameterized stardust texture SVGs               |
 | `generate-stardust-svg.tsx`    | `pnpm exec tsx scripts/generate-stardust-svg.tsx`             | Generate stardust SVGs (TSX variant)                       |
 

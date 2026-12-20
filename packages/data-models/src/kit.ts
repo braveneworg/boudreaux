@@ -5,6 +5,14 @@ import { Long } from 'mongodb';
 import { Schema, type Document, type SchemaDefinition } from 'mongoose';
 
 /**
+ * Text in any bundle that holds this package; CI fails when the browser
+ * bundle holds it (`scripts/check-browser-bundle.ts`). It sits in the error
+ * the Int64 type throws: registering that type with Mongoose is a side
+ * effect, so no bundler drops it from a chunk that holds the package.
+ */
+export const SERVER_ONLY_MARKER = '@fakefour/data-models is server-only';
+
+/**
  * A whole number stored as a 64-bit integer, which is how Prisma stores an
  * `Int`; Mongoose's `Number` would store a small one as a 32-bit integer.
  * It casts to a `Long`, refuses a fraction, and reads back as a `number`
@@ -15,7 +23,9 @@ class Int64Type extends Schema.Types.Number {
   cast(value: unknown, doc?: Document, init?: boolean): unknown {
     const cast: unknown = super.cast(value, doc, init);
     if (typeof cast !== 'number') return cast;
-    if (!Number.isSafeInteger(cast)) throw new TypeError(`Not a whole number: ${String(value)}`);
+    if (!Number.isSafeInteger(cast)) {
+      throw new TypeError(`Not a whole number: ${String(value)} (${SERVER_ONLY_MARKER})`);
+    }
     return Long.fromNumber(cast);
   }
 

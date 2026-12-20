@@ -10,6 +10,7 @@
  */
 export { MODEL_DEFINITIONS, modelNameOf } from './registry';
 export type { ModelKey } from './registry';
+export { SERVER_ONLY_MARKER } from './kit';
 export type { IndexSpec, ModelDefinition } from './kit';
 export type { JsonValue, StoredRow } from './stored-row';
 export { DELETE_RULES, type DeleteRule, type DeleteRuleKind } from './delete-rules';
