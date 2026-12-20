@@ -711,6 +711,8 @@
         "src/test-utils/schema-parity.ts",
         // Stands in for the connection in repository unit specs.
         "src/test-utils/fake-data-model.ts",
+        // Lean bio link documents for the bio link repository specs.
+        "src/test-utils/bio-link-rows.ts",
         "src/test-utils/contract-db/library-deletes.ts",
         "src/test-utils/contract-db/library-transactions.ts"
       ],
