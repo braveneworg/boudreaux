@@ -40,11 +40,13 @@ const byArtist = <R extends { artistId: string | null }>(rows: R[]): Map<string,
 };
 
 /**
- * The given artists with their admin relations, in the order given. A credit
- * whose release is not stored is left out, where Prisma failed the whole read.
+ * Reads the admin relations of the given artists, one query per relation,
+ * and answers the function that relates one of them. A credit whose release
+ * is not stored is left out, where Prisma failed the whole read.
  */
-export const withAdminRelations = async (artists: ArtistScalars[]): Promise<Artist[]> => {
-  const artistIds = artists.map(({ id }) => id);
+const adminRelationsOf = async (
+  artistIds: string[]
+): Promise<(artist: ArtistScalars) => Artist> => {
   const ofArtists = { artistId: { $in: artistIds } };
   const [labels, urls, credits] = await Promise.all([
     dataModel('artistLabel').find(ofArtists).sort({ _id: 1 }).lean(),
@@ -66,10 +68,18 @@ export const withAdminRelations = async (artists: ArtistScalars[]): Promise<Arti
       return release ? [{ ...credit, release }] : [];
     })
   );
-  return artists.map((artist) => ({
+  return (artist) => ({
     ...artist,
     labels: labelsOf.get(artist.id) ?? [],
     urls: urlsOf.get(artist.id) ?? [],
     releases: creditsOf.get(artist.id) ?? [],
-  }));
+  });
 };
+
+/** The given artists with their admin relations, in the order given. */
+export const withAdminRelations = async (artists: ArtistScalars[]): Promise<Artist[]> =>
+  artists.map(await adminRelationsOf(artists.map(({ id }) => id)));
+
+/** One artist with its admin relations: the admin payload. */
+export const withAdminRelationsOf = async (artist: ArtistScalars): Promise<Artist> =>
+  (await adminRelationsOf([artist.id]))(artist);

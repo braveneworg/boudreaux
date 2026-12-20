@@ -3,8 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * The fake models the artist admin reads use, for their unit specs, and one
- * artist as `lean()` reads it and as the admin gets it.
+ * The fake models the artist admin reads and writes use, for their unit
+ * specs — the artist, its relations, and every model its delete reaches —
+ * and one artist as `lean()` reads it.
  */
 
 import { Types } from 'mongoose';
@@ -21,23 +22,45 @@ export const urls = fakeModel();
 export const credits = fakeModel();
 export const releases = fakeModel();
 export const bioImages = fakeModel();
+export const members = fakeModel();
+export const featuredLinks = fakeModel();
+export const artistUrls = fakeModel();
+export const bioLinks = fakeModel();
+export const videoCredits = fakeModel();
+export const headliners = fakeModel();
+export const releaseUrls = fakeModel();
 
-/** Install the fakes, every read answering nothing until a case says otherwise. */
+/**
+ * Install the fakes, every read answering nothing and every write matching
+ * nothing until a case says otherwise.
+ */
 export const useArtistAdminFakes = (): void => {
-  useFakeModels({
+  const fakes = {
     artist: artists,
     artistLabel: labels,
     url: urls,
     artistRelease: credits,
     release: releases,
     artistBioImage: bioImages,
-  });
-  for (const model of [artists, labels, urls, credits, releases]) {
+    artistMember: members,
+    artistFeaturedArtist: featuredLinks,
+    artistUrl: artistUrls,
+    artistBioLink: bioLinks,
+    videoArtist: videoCredits,
+    tourDateHeadliner: headliners,
+    releaseUrl: releaseUrls,
+  };
+  useFakeModels(fakes);
+  for (const model of Object.values(fakes)) {
     model.find.mockImplementation(() => fakeQuery([]));
+    model.findById.mockImplementation(() => fakeQuery(null));
+    model.findOne.mockImplementation(() => fakeQuery(null));
+    model.exists.mockImplementation(() => fakeQuery(null));
+    model.distinct.mockImplementation(() => fakeQuery([]));
+    model.deleteMany.mockImplementation(() => fakeQuery({ deletedCount: 0 }));
+    model.updateMany.mockImplementation(() => fakeQuery({ matchedCount: 0 }));
+    model.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
   }
-  artists.findById.mockImplementation(() => fakeQuery(null));
-  artists.findOne.mockImplementation(() => fakeQuery(null));
-  bioImages.distinct.mockImplementation(() => fakeQuery([]));
 };
 
 /** An artist as `lean()` reads it, with the named fields set. */

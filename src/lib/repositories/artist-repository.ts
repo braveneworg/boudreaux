@@ -6,18 +6,12 @@ import 'server-only';
 
 import { prisma } from '@/lib/prisma';
 import type {
-  Artist,
-  ArtistDetail,
   ArtistHomeSearchMatch,
   ArtistListFilters,
   ArtistListingFilters,
   ArtistListingRecord,
-  ArtistNameRecord,
-  ArtistScalars,
   ArtistSearchMatch,
   ArtistWithReleaseGraph,
-  CreateArtistData,
-  UpdateArtistData,
 } from '@/lib/types/domain/artist';
 import { summarizeListedReleases } from '@/lib/utils/artist-release-credits';
 import { getArtistDisplayName, type ArtistNameFields } from '@/lib/utils/get-artist-display-name';
@@ -26,12 +20,11 @@ import { tokenizeSearchQuery } from '@/lib/utils/tokenize-search-query';
 import { artistAdminReads } from './_internal/artist-admin-reads';
 import { artistJobs } from './_internal/artist-jobs';
 import { artistCreditSelect, artistPublicSelect } from './_internal/artist-public-select';
-import { artistWhere } from './_internal/artist-where';
+import { artistWrites } from './_internal/artist-writes';
 import { bioImageWhere, bioMediaWhere } from './_internal/bio-media-where';
 import { orderedCredits } from './_internal/credit-order';
 import { runQuery } from './_internal/map-prisma-error';
 import { playableFormats, playableFormatWhere } from './_internal/playable-formats';
-import { renumberCredits } from './_internal/release-credits';
 import { publicVideoWhere } from './_internal/video-where';
 import { listedRelease, publicArtist } from './_internal/visibility';
 import { containsText, isUnsetOr } from './_internal/where-kit';
@@ -41,25 +34,11 @@ import type { Prisma } from '@prisma/client';
 
 export type { ArtistCountFilters, ArtistNameKeys } from './_internal/artist-admin-reads';
 export type { BioGenerationStateRecord, ImageLinksJobStateRecord } from './_internal/artist-jobs';
+export type { ArtistPublisher } from './_internal/artist-writes';
 
 // =============================================================================
 // Query shapes (single source of truth for both the query and the drift check)
 // =============================================================================
-
-/** Admin payload include — release scalars, labels, urls. */
-const artistAdminInclude = {
-  labels: true,
-  urls: true,
-  releases: { include: { release: true } },
-} as const satisfies Prisma.ArtistInclude;
-
-/** The name projection the find-or-create-by-name flow reads and creates. */
-const artistNameSelect = {
-  id: true,
-  displayName: true,
-  firstName: true,
-  surname: true,
-} as const satisfies Prisma.ArtistSelect;
 
 /** Name projection of a related artist (band member / band) on a listing row. */
 const artistListingNameSelect = {
@@ -325,11 +304,6 @@ const artistWithReleaseGraphSelect = {
 
 // Compile-time drift guards: fail `pnpm run typecheck` if a hand-written domain
 // type diverges from the Prisma payload its query actually returns.
-type _ArtistDrift = AssertExact<
-  Artist,
-  Prisma.ArtistGetPayload<{ include: typeof artistAdminInclude }>
->;
-type _ArtistDetailDrift = AssertExact<ArtistDetail, Prisma.ArtistGetPayload<object>>;
 type _ArtistListingRecordDrift = AssertExact<
   ArtistListingRecord,
   Prisma.ArtistGetPayload<{ select: ReturnType<typeof artistListingSelect> }>
@@ -346,56 +320,10 @@ type _ArtistHomeSearchMatchDrift = AssertExact<
   ArtistHomeSearchMatch,
   Prisma.ArtistGetPayload<{ select: ReturnType<typeof artistHomeSearchSelect> }>
 >;
-const _artistDrift: _ArtistDrift = true;
-const _artistDetailDrift: _ArtistDetailDrift = true;
 const _artistSearchMatchDrift: _ArtistSearchMatchDrift = true;
 const _artistHomeSearchMatchDrift: _ArtistHomeSearchMatchDrift = true;
 const _artistListingRecordDrift: _ArtistListingRecordDrift = true;
 const _artistWithReleaseGraphDrift: _ArtistWithReleaseGraphDrift = true;
-type _ArtistNameDrift = AssertExact<
-  ArtistNameRecord,
-  Prisma.ArtistGetPayload<{ select: typeof artistNameSelect }>
->;
-const _artistNameDrift: _ArtistNameDrift = true;
-
-// =============================================================================
-// Translators (domain input -> Prisma input; the return type is the drift guard)
-// =============================================================================
-
-/** Build a Prisma create payload from domain create data. */
-const toPrismaCreate = (data: CreateArtistData): Prisma.ArtistCreateInput => {
-  const { urls, links, ...scalars } = data;
-  return {
-    ...scalars,
-    // A composite is created whole or not at all; `null` means none.
-    ...(links ? { links } : {}),
-    ...(urls && {
-      urls: {
-        connectOrCreate: urls.map((url) => ({
-          where: { id: url.id },
-          create: {
-            id: url.id,
-            platform: url.platform as Prisma.UrlCreateInput['platform'],
-            url: url.url,
-          },
-        })),
-      },
-    }),
-  };
-};
-
-/**
- * Build a Prisma update payload from domain update data. The links composite
- * is written whole; a `null` is Prisma's `unset` on an optional composite,
- * and an omitted field stays omitted so the update does not touch it.
- */
-const toPrismaUpdate = (data: UpdateArtistData): Prisma.ArtistUpdateInput => {
-  const { links, ...rest } = data;
-  return {
-    ...rest,
-    ...(links === undefined ? {} : { links: links ?? { unset: true } }),
-  };
-};
 
 /**
  * The clauses one search token may match among an artist's name fields — every
@@ -604,11 +532,6 @@ const buildGeneratedLinks = (
     .map((link) => ({ ...link, origin: 'generated' }));
 };
 
-/** Who an update records as the artist's publisher, on its first publish. */
-export interface ArtistPublisher {
-  publishedBy?: string;
-}
-
 /**
  * Data-access layer for the Artist and ArtistRelease models. The only layer that
  * touches Prisma for artists: it owns the query shapes (includes/where DSL),
@@ -616,14 +539,6 @@ export interface ArtistPublisher {
  * types; failures surface as vendor-neutral `DataError`s.
  */
 export class ArtistRepository {
-  /** Create a new artist, returning the full admin payload. */
-  static async create(data: CreateArtistData): Promise<Artist> {
-    return prisma.artist.create({
-      data: toPrismaCreate(data),
-      include: artistAdminInclude,
-    }) as Promise<Artist>;
-  }
-
   /**
    * List one page of listed artists for the public `/artists` index —
    * published, non-deleted, and directly credited on a listed release or
@@ -653,76 +568,6 @@ export class ArtistRepository {
     });
     const compare = sort === 'alpha' ? compareByDisplayName : compareByNewest;
     return [...records].sort(compare).slice(skip, skip + take);
-  }
-
-  /**
-   * Update an artist by id, returning the full admin payload. When the write
-   * sets `publishedOn`, `publishedBy` records the given admin, but only if the
-   * stored artist is not published yet: a save of a public artist sends its
-   * date again and must not change who published it (ADR-0015). The stamp and
-   * the update share one transaction.
-   */
-  static async update(
-    id: string,
-    data: UpdateArtistData,
-    { publishedBy }: ArtistPublisher = {}
-  ): Promise<Artist> {
-    if (!data.publishedOn || !publishedBy) {
-      return prisma.artist.update({
-        where: { id },
-        data: toPrismaUpdate(data),
-        include: artistAdminInclude,
-      }) as Promise<Artist>;
-    }
-    return runQuery(() =>
-      prisma.$transaction(async (tx) => {
-        await tx.artist.updateMany({
-          where: { id, ...artistWhere.unpublished },
-          data: { publishedBy },
-        });
-        return tx.artist.update({
-          where: { id },
-          data: toPrismaUpdate(data),
-          include: artistAdminInclude,
-        });
-      })
-    ) as Promise<Artist>;
-  }
-
-  /**
-   * Hard-delete an artist by id, removing every row that references it in the
-   * same transaction first: catalog joins (labels, releases, featured-artist
-   * links, urls, bio images/links, video credits), band memberships in both
-   * directions, and artist-scoped gallery Image/Url rows. Prisma emulates
-   * `onDelete: Restrict` on MongoDB, so a bare `artist.delete` throws while
-   * any required back-relation row still references the artist. Each
-   * release the artist was credited on keeps its remaining credits numbered
-   * 0..n-1.
-   * (`TourDateHeadliner` declares `onDelete: Cascade` and is emulated by the
-   * client on the final delete.)
-   */
-  static async delete(id: string): Promise<ArtistScalars> {
-    return runQuery(() =>
-      prisma.$transaction(async (tx) => {
-        await tx.artistMember.deleteMany({ where: { OR: [{ artistId: id }, { memberId: id }] } });
-        await tx.artistLabel.deleteMany({ where: { artistId: id } });
-        const credited = await tx.artistRelease.findMany({
-          where: { artistId: id },
-          select: { releaseId: true },
-        });
-        await tx.artistRelease.deleteMany({ where: { artistId: id } });
-        for (const { releaseId } of credited) {
-          await renumberCredits(tx, releaseId);
-        }
-        await tx.artistFeaturedArtist.deleteMany({ where: { artistId: id } });
-        await tx.artistUrl.deleteMany({ where: { artistId: id } });
-        await tx.artistBioImage.deleteMany({ where: { artistId: id } });
-        await tx.artistBioLink.deleteMany({ where: { artistId: id } });
-        await tx.videoArtist.deleteMany({ where: { artistId: id } });
-        await tx.url.deleteMany({ where: { artistId: id } });
-        return tx.artist.delete({ where: { id } });
-      })
-    ) as Promise<ArtistScalars>;
   }
 
   /**
@@ -789,11 +634,6 @@ export class ArtistRepository {
       where: { slug, ...publicArtist.where },
       select: artistWithReleaseGraphSelect,
     });
-  }
-
-  /** Create an artist returning only the name projection (find-or-create flow). */
-  static async createWithSelect(data: CreateArtistData): Promise<ArtistNameRecord> {
-    return prisma.artist.create({ data: toPrismaCreate(data), select: artistNameSelect });
   }
 
   /**
@@ -892,6 +732,12 @@ export class ArtistRepository {
       )
     );
   }
+
+  // The admin's and the find-or-create flow's writes; see `_internal/artist-writes.ts`.
+  static create = artistWrites.create;
+  static createWithSelect = artistWrites.createWithSelect;
+  static update = artistWrites.update;
+  static delete = artistWrites.delete;
 
   // The admin's reads and the lookups by id and name; see `_internal/artist-admin-reads.ts`.
   static listVocabularySource = artistAdminReads.listVocabularySource;
