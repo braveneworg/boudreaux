@@ -80,6 +80,30 @@ describe('ArtistRepository searches', () => {
       ]);
     });
 
+    it('carries empty relations for a match with nothing related, and no dangling release', async () => {
+      answers(artists, [artist(1, 'Lead')]);
+      answers(credits, [{ _id: oid(9), artistId: LEAD, releaseId: RELEASE, position: 0 }]);
+
+      const [match] = await search({ search: 'lead' });
+
+      expect(match).toMatchObject({ bioImages: [], releases: [] });
+    });
+
+    it('carries a release with no image without a cover', async () => {
+      answers(artists, [artist(1, 'Lead')]);
+      answers(credits, [{ _id: oid(9), artistId: LEAD, releaseId: RELEASE, position: 0 }]);
+      answers(releases, [{ _id: RELEASE, title: 'Bring Us', releasedOn: new Date('2020-01-01') }]);
+      // On the home search the release must be playable to be listed at all.
+      answers(formats, [], [{ _id: oid(20), releaseId: RELEASE }]);
+      tracks.aggregate.mockReturnValueOnce(
+        fakeQuery([{ first: { _id: oid(30), formatId: oid(20), s3Key: 'a/1.mp3' } }])
+      );
+
+      const [match] = await search({ search: 'lead' });
+
+      expect(match?.releases.map(({ release }) => release.images)).toEqual([[]]);
+    });
+
     it('reads the search card image fields', async () => {
       answers(artists, [artist(1, 'Lead')]);
 

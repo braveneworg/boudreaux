@@ -190,4 +190,23 @@ describe('ArtistRepository.listListed', () => {
 
     expect(page.map(({ displayName }) => displayName)).toEqual(['Zulu', 'Alpha']);
   });
+
+  it('carries empty relations for an artist with nothing related, and no dangling release', async () => {
+    listing(artist(1, 'Lead'));
+    answers(credits, [
+      { _id: oid(9), artistId: LEAD, releaseId: RELEASE, position: 0 },
+      { _id: oid(8), artistId: LEAD, releaseId: oid(99), position: 1 },
+    ]);
+    answers(releases, [{ _id: RELEASE, title: 'Bring Us', releasedOn: new Date('2020-01-01') }]);
+
+    const [row] = await ArtistRepository.listListed(EVERYTHING);
+
+    expect(row).toMatchObject({
+      bioImages: [],
+      members: [],
+      memberOf: [],
+      releases: [{ release: { id: idOf(10), digitalFormats: [], artistReleases: [] } }],
+      videoArtists: [],
+    });
+  });
 });

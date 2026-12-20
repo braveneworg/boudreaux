@@ -8,6 +8,8 @@ import {
   bioImages,
   credits,
   formats,
+  releaseUrls,
+  urls,
   idOf,
   members,
   oid,
@@ -166,5 +168,69 @@ describe('ArtistRepository.findPublishedBySlugWithReleases', () => {
       ],
       files: [[idOf(30)]],
     });
+  });
+
+  // Prisma failed the whole read on a dangling relation; a public page shows what is stored.
+  it('leaves out a band, a release, a credit or a link whose record is not stored', async () => {
+    artists.findOne.mockReturnValueOnce(fakeQuery({ _id: ARTIST, slug: 'ceschi' }));
+    answers(members, [{ _id: oid(3), artistId: BAND, memberId: ARTIST }]);
+    answers(credits, [
+      { _id: oid(4), artistId: ARTIST, releaseId: OWN_RELEASE, position: 0 },
+      { _id: oid(5), artistId: ARTIST, releaseId: BAND_RELEASE, position: 1 },
+    ]);
+    answers(releases, [{ _id: OWN_RELEASE }]);
+    answers(credits, [{ _id: oid(6), artistId: oid(7), releaseId: OWN_RELEASE, position: 0 }]);
+    answers(releaseUrls, [{ _id: oid(8), releaseId: OWN_RELEASE, urlId: oid(9) }]);
+
+    const page = await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
+    const release = page?.releases[0]?.release;
+
+    expect({
+      bands: page?.memberOf,
+      releases: page?.releases.map(({ release: { id } }) => id),
+      credits: release?.artistReleases,
+      links: release?.releaseUrls,
+      urls: urls.find.mock.calls[0]?.[0],
+    }).toEqual({
+      bands: [],
+      releases: [idOf(10)],
+      credits: [],
+      links: [],
+      urls: { _id: { $in: [idOf(9)] } },
+    });
+  });
+
+  it('carries no track on a playable format that holds none', async () => {
+    seedGraph();
+    formats.find.mockReturnValueOnce(fakeQuery([{ _id: FORMAT, releaseId: OWN_RELEASE }]));
+
+    const page = await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
+
+    expect(page?.releases[0]?.release.digitalFormats.map(({ files }) => files)).toEqual([[]]);
+  });
+
+  it('carries a band with no release, and a link with its url', async () => {
+    artists.findOne.mockReturnValueOnce(fakeQuery({ _id: ARTIST, slug: 'ceschi' }));
+    answers(members, [{ _id: oid(3), artistId: BAND, memberId: ARTIST }]);
+    answers(artists, [{ _id: BAND, slug: 'band' }]);
+    answers(credits, [{ _id: oid(4), artistId: ARTIST, releaseId: OWN_RELEASE, position: 0 }]);
+    answers(releases, [{ _id: OWN_RELEASE }]);
+    answers(releaseUrls, [{ _id: oid(8), releaseId: OWN_RELEASE, urlId: oid(9) }]);
+    answers(urls, [{ _id: oid(9), platform: 'BANDCAMP', url: 'https://ceschi.bandcamp.com' }]);
+
+    const page = await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
+
+    expect({
+      band: page?.memberOf.map(({ artist: band }) => band.releases),
+      links: page?.releases[0]?.release.releaseUrls.map(({ url }) => url.url),
+    }).toEqual({ band: [[]], links: ['https://ceschi.bandcamp.com'] });
+  });
+
+  it('carries no release for an artist that holds none', async () => {
+    artists.findOne.mockReturnValueOnce(fakeQuery({ _id: ARTIST, slug: 'ceschi' }));
+
+    const page = await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
+
+    expect([page?.releases, page?.memberOf, page?.bioImages]).toEqual([[], [], []]);
   });
 });
