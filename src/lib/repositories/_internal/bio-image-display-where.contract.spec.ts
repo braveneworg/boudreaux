@@ -3,18 +3,20 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 import { rowsMatching } from '@/test-utils/contract-db/data-library';
 
 import { ArtistBioImageRepository } from '../artist-bio-image-repository';
-import { bioImageWhere } from './bio-media-where';
+import { bioImageFilter, bioImageWhere } from './bio-media-where';
 
 // Contract: `bioImageWhere.displayCandidate` matches exactly the rows the
 // card's display image can come from — a human's chosen row (any numeric
 // `displayOrder`) or the job's suggested row (`isPrimary`) — and
 // `bioImageWhere.pageCandidate` the rows the artist page's can — a chosen row
 // or a row whose `alt` is set — for every way `displayOrder` and `alt` can be
-// stored. Runs only under `pnpm run test:db`.
+// stored. `bioImageFilter`, the Mongoose form of each rule, matches the same
+// rows. Runs only under `pnpm run test:db`.
 
 type OrderStorage = 'absent' | 'null' | 'zero' | 'two';
 const ORDERS: OrderStorage[] = ['absent', 'null', 'zero', 'two'];
@@ -56,6 +58,14 @@ const expectAltUrls = (predicate: (order: OrderStorage, alt: AltStorage) => bool
   ORDERS.flatMap((order) =>
     ALTS.filter((alt) => predicate(order, alt)).map((alt) => altUrlOf(order, alt))
   ).sort();
+
+/** The urls of the artist's bio images that the Mongoose `filter` matches. */
+const urlsMatching = async (owner: string, filter: object): Promise<string[]> => {
+  const rows = await dataModel('artistBioImage')
+    .find({ artistId: owner, ...filter }, { url: 1 })
+    .lean();
+  return rows.map(({ url }) => url).sort();
+};
 
 const createArtist = (slug: string): Promise<string> =>
   insertRow('artist', {
@@ -105,6 +115,12 @@ describe('bioImageWhere.chosen (Docker Mongo contract)', () => {
     );
   });
 
+  it('bioImageFilter.chosen matches the same rows', async () => {
+    expect(await urlsMatching(artistId, bioImageFilter.chosen)).toEqual(
+      expectUrls((order) => order === 'zero' || order === 'two')
+    );
+  });
+
   it('counts the same rows, the publish gate’s read', async () => {
     const count = await ArtistBioImageRepository.countChosen(artistId);
 
@@ -120,6 +136,12 @@ describe('bioImageWhere.displayCandidate (Docker Mongo contract)', () => {
       expectUrls((order, primary) => primary || order === 'zero' || order === 'two')
     );
   });
+
+  it('bioImageFilter.displayCandidate matches the same rows', async () => {
+    expect(await urlsMatching(artistId, bioImageFilter.displayCandidate)).toEqual(
+      expectUrls((order, primary) => primary || order === 'zero' || order === 'two')
+    );
+  });
 });
 
 describe('bioImageWhere.pageCandidate (Docker Mongo contract)', () => {
@@ -132,6 +154,14 @@ describe('bioImageWhere.pageCandidate (Docker Mongo contract)', () => {
     );
 
     expect(rows.map(({ url }) => url).sort()).toEqual(
+      expectAltUrls(
+        (order, alt) => order === 'zero' || order === 'two' || alt === 'empty' || alt === 'text'
+      )
+    );
+  });
+
+  it('bioImageFilter.pageCandidate matches the same rows', async () => {
+    expect(await urlsMatching(altArtistId, bioImageFilter.pageCandidate)).toEqual(
       expectAltUrls(
         (order, alt) => order === 'zero' || order === 'two' || alt === 'empty' || alt === 'text'
       )

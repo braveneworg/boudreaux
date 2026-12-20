@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import * as filterKit from './filter-kit';
 import { isPresent, isUnsetOr } from './where-kit';
 
 import type { Prisma } from '@prisma/client';
@@ -50,6 +51,23 @@ export const bioImageWhere = {
    */
   pageCandidate: { OR: [chosen, isPresent('alt')] },
 } as const satisfies Record<string, Prisma.ArtistBioImageWhereInput>;
+
+/**
+ * The bio-image rules as Mongoose filters, for the repositories that have
+ * switched (ADR-0036). `$gte: 0` matches only numbers, as `gte` did. Proved
+ * beside the `where` forms by `bio-image-display-where.contract.spec.ts`.
+ */
+const chosenFilter = { displayOrder: { $gte: 0 } } as const;
+
+// Not `as const`: a Mongoose filter takes `$or` as a mutable array.
+export const bioImageFilter = {
+  /** The human's chosen rows — what the publish gate counts (ADR-0019). */
+  chosen: chosenFilter,
+  /** A chosen row or the job's suggested row: an index card's display image. */
+  displayCandidate: { $or: [chosenFilter, { isPrimary: true }] },
+  /** A chosen row or a row whose alt is set: the artist page's display images. */
+  pageCandidate: { $or: [chosenFilter, filterKit.isPresent('alt')] },
+};
 
 /**
  * Bio-link `where` fragments. A link plays the **reference** role unless it

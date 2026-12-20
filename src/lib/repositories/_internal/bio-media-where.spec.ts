@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { bioImageWhere, bioLinkWhere, bioMediaWhere } from './bio-media-where';
+import { bioImageFilter, bioImageWhere, bioLinkWhere, bioMediaWhere } from './bio-media-where';
 import { isPresent, isUnsetOr } from './where-kit';
 
 describe('bioImageWhere', () => {
@@ -32,5 +32,23 @@ describe('bioMediaWhere', () => {
 describe('bioLinkWhere', () => {
   it('reference reads an unset flag as true', () => {
     expect(bioLinkWhere.reference).toEqual(isUnsetOr('reference', true));
+  });
+});
+
+describe('bioImageFilter', () => {
+  it('chosen matches a numeric display position only (null and absent fail $gte)', () => {
+    expect(bioImageFilter.chosen).toEqual({ displayOrder: { $gte: 0 } });
+  });
+
+  it('displayCandidate is the chosen filter or the suggested flag', () => {
+    expect(bioImageFilter.displayCandidate).toEqual({
+      $or: [{ displayOrder: { $gte: 0 } }, { isPrimary: true }],
+    });
+  });
+
+  it('pageCandidate is the chosen filter or a set alt', () => {
+    expect(bioImageFilter.pageCandidate).toEqual({
+      $or: [{ displayOrder: { $gte: 0 } }, { alt: { $ne: null } }],
+    });
   });
 });
