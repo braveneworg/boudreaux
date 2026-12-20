@@ -4,7 +4,7 @@
 import { lineOf, repositorySources } from '@/test-utils/repository-sources';
 
 import { digitalFormatWhere } from './digital-format-where';
-import { playableFormats, playableFormatWhere } from './playable-formats';
+import { playableFormatFilter, playableFormats, playableFormatWhere } from './playable-formats';
 
 /**
  * Reads that load EVERY format of a release, and why each may. Anything
@@ -52,6 +52,10 @@ describe('playableFormats', () => {
     expect(playableFormatWhere).toEqual({
       AND: [{ formatType: 'MP3_320KBPS' }, digitalFormatWhere.active],
     });
+  });
+
+  it('is, as a Mongo filter, the playable type with no withdrawal date', () => {
+    expect(playableFormatFilter).toEqual({ formatType: 'MP3_320KBPS', deletedAt: null });
   });
 
   it('flags a load that is not built from playableFormats', () => {

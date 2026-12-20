@@ -4,6 +4,7 @@
 import { PLAYABLE_FORMAT_TYPE } from '@/lib/utils/playable-format';
 
 import { digitalFormatWhere } from './digital-format-where';
+import * as filterKit from './filter-kit';
 import { allOf } from './where-kit';
 
 import type { Prisma } from '@prisma/client';
@@ -13,6 +14,16 @@ export const playableFormatWhere = allOf(
   { formatType: PLAYABLE_FORMAT_TYPE },
   digitalFormatWhere.active
 ) satisfies Prisma.ReleaseDigitalFormatWhereInput;
+
+/**
+ * {@link playableFormatWhere} as a Mongo filter, for the reads that have
+ * switched (ADR-0036): the playable type, not withdrawn. Proved beside the
+ * `where` by `playable-formats.contract.spec.ts`.
+ */
+export const playableFormatFilter = {
+  formatType: PLAYABLE_FORMAT_TYPE,
+  ...filterKit.isUnset('deletedAt'),
+};
 
 /**
  * The only way a public read loads a release's formats: any projection,
