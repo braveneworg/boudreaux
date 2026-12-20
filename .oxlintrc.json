@@ -717,6 +717,8 @@
         "src/test-utils/featured-artist-rows.ts",
         // Lean bio image documents for the bio image repository specs.
         "src/test-utils/bio-image-rows.ts",
+        // The fake models the artist job methods read and write.
+        "src/test-utils/artist-job-rows.ts",
         "src/test-utils/contract-db/library-deletes.ts",
         "src/test-utils/contract-db/library-transactions.ts"
       ],

@@ -7,8 +7,6 @@ import 'server-only';
 import { prisma } from '@/lib/prisma';
 import type {
   Artist,
-  ArtistBioImageRecord,
-  ArtistBioLinkRecord,
   ArtistDetail,
   ArtistHomeSearchMatch,
   ArtistListFilters,
@@ -26,13 +24,11 @@ import type {
 import { summarizeListedReleases } from '@/lib/utils/artist-release-credits';
 import { getArtistDisplayName, type ArtistNameFields } from '@/lib/utils/get-artist-display-name';
 import { tokenizeSearchQuery } from '@/lib/utils/tokenize-search-query';
-import type { BioProgress, BioStatus } from '@/lib/validation/bio-generation-schema';
-import type { AsyncJobStatus } from '@/utils/async-job-lifecycle';
 
+import { artistJobs } from './_internal/artist-jobs';
 import { artistCreditSelect, artistPublicSelect } from './_internal/artist-public-select';
 import { artistPublishedFilter, artistWhere } from './_internal/artist-where';
-import { mayBeginRunWhere } from './_internal/async-job-where';
-import { bioImageWhere, bioLinkWhere, bioMediaWhere } from './_internal/bio-media-where';
+import { bioImageWhere, bioMediaWhere } from './_internal/bio-media-where';
 import { orderedCredits } from './_internal/credit-order';
 import { runQuery } from './_internal/map-prisma-error';
 import { playableFormats, playableFormatWhere } from './_internal/playable-formats';
@@ -43,6 +39,8 @@ import { containsText, equalsText, isUnsetOr } from './_internal/where-kit';
 
 import type { AssertExact } from './_internal/drift';
 import type { Prisma } from '@prisma/client';
+
+export type { BioGenerationStateRecord, ImageLinksJobStateRecord } from './_internal/artist-jobs';
 
 /** Count filters for the admin dashboard (Prisma-free at the boundary). */
 export interface ArtistCountFilters {
@@ -61,63 +59,6 @@ export interface ArtistNameKeys {
   /** Compared with `firstName`; absent reads as the empty surname of a one-word name. */
   surname?: string;
 }
-
-/**
- * Projection returned by {@link ArtistRepository.getBioGenerationState}: the
- * async lifecycle fields (incl. the latest `bioProgress` checkpoint) plus the
- * persisted bio content the admin form populates from.
- */
-export type BioGenerationStateRecord = Pick<
-  ArtistScalars,
-  | 'bioStatus'
-  | 'bioError'
-  | 'bioStartedAt'
-  | 'bioJobToken'
-  | 'bioProgress'
-  | 'bioGeneratedAt'
-  | 'slug'
-  | 'shortBio'
-  | 'bio'
-  | 'altBio'
-  | 'genres'
-  | 'bioModel'
-> & {
-  bioImages: Array<
-    Pick<
-      ArtistBioImageRecord,
-      | 'id'
-      | 'url'
-      | 'thumbnailUrl'
-      | 'title'
-      | 'attribution'
-      | 'license'
-      | 'licenseUrl'
-      | 'sourceUrl'
-      | 'originalUrl'
-      | 'width'
-      | 'height'
-      | 'isPrimary'
-      | 'kind'
-      | 'alt'
-      | 'hasFace'
-      | 'faceScore'
-      | 'origin'
-      | 'displayOrder'
-    >
-  >;
-  bioLinks: Array<Pick<ArtistBioLinkRecord, 'id' | 'label' | 'url' | 'kind' | 'origin'>>;
-};
-
-/** Projection returned by {@link ArtistRepository.getImageLinksJobState}. */
-export type ImageLinksJobStateRecord = Pick<
-  ArtistScalars,
-  | 'slug'
-  | 'imageLinksStatus'
-  | 'imageLinksError'
-  | 'imageLinksStartedAt'
-  | 'imageLinksJobToken'
-  | 'imageLinksAddedCount'
->;
 
 // =============================================================================
 // Query shapes (single source of truth for both the query and the drift check)
@@ -354,67 +295,6 @@ const artistHomeSearchSelect = (now: Date) =>
   }) as const satisfies Prisma.ArtistSelect;
 
 /**
- * The bio-generation state select ({@link ArtistRepository.getBioGenerationState}):
- * the async lifecycle fields, the persisted bio content, the bio images in
- * pool order, and the reference links in order.
- */
-const bioGenerationStateSelect = {
-  bioStatus: true,
-  bioError: true,
-  bioStartedAt: true,
-  bioJobToken: true,
-  bioProgress: true,
-  bioGeneratedAt: true,
-  slug: true,
-  shortBio: true,
-  bio: true,
-  altBio: true,
-  genres: true,
-  bioModel: true,
-  bioImages: {
-    orderBy: { sortOrder: 'asc' },
-    select: {
-      id: true,
-      url: true,
-      thumbnailUrl: true,
-      title: true,
-      attribution: true,
-      license: true,
-      licenseUrl: true,
-      sourceUrl: true,
-      originalUrl: true,
-      width: true,
-      height: true,
-      isPrimary: true,
-      kind: true,
-      alt: true,
-      hasFace: true,
-      faceScore: true,
-      origin: true,
-      displayOrder: true,
-    },
-  },
-  bioLinks: {
-    where: bioLinkWhere.reference,
-    orderBy: { sortOrder: 'asc' },
-    select: { id: true, label: true, url: true, kind: true, origin: true },
-  },
-} as const satisfies Prisma.ArtistSelect;
-
-/**
- * The images-from-links job state select ({@link ArtistRepository.getImageLinksJobState}):
- * the job columns plus the slug, for revalidation.
- */
-const imageLinksJobStateSelect = {
-  slug: true,
-  imageLinksStatus: true,
-  imageLinksError: true,
-  imageLinksStartedAt: true,
-  imageLinksJobToken: true,
-  imageLinksAddedCount: true,
-} as const satisfies Prisma.ArtistSelect;
-
-/**
  * The media `Release` graph loaded behind every artist-detail release join,
  * with each credited artist read through {@link artistCreditSelect}: public
  * scalars (#765) without the bio, plus the fields `publicArtist.matches`
@@ -511,17 +391,7 @@ type _ArtistNameDrift = AssertExact<
   ArtistNameRecord,
   Prisma.ArtistGetPayload<{ select: typeof artistNameSelect }>
 >;
-type _BioGenerationStateDrift = AssertExact<
-  BioGenerationStateRecord,
-  Prisma.ArtistGetPayload<{ select: typeof bioGenerationStateSelect }>
->;
-type _ImageLinksJobStateDrift = AssertExact<
-  ImageLinksJobStateRecord,
-  Prisma.ArtistGetPayload<{ select: typeof imageLinksJobStateSelect }>
->;
 const _artistNameDrift: _ArtistNameDrift = true;
-const _bioGenerationStateDrift: _BioGenerationStateDrift = true;
-const _imageLinksJobStateDrift: _ImageLinksJobStateDrift = true;
 
 // =============================================================================
 // Translators (domain input -> Prisma input; the return type is the drift guard)
@@ -1216,141 +1086,16 @@ export class ArtistRepository {
     );
   }
 
-  /**
-   * Update the async bio-generation lifecycle fields. `error`/`startedAt` are
-   * only written when explicitly provided so a status flip can leave them alone.
-   * Marking a run `pending` also clears any prior `bioProgress` so a new run
-   * never surfaces the previous run's stage in the polled timeline.
-   */
-  static async setBioStatus(
-    artistId: string,
-    status: BioStatus,
-    opts: { error?: string | null; startedAt?: Date | null } = {}
-  ): Promise<void> {
-    await prisma.artist.update({
-      where: { id: artistId },
-      data: {
-        bioStatus: status,
-        ...(opts.error !== undefined ? { bioError: opts.error } : {}),
-        ...(opts.startedAt !== undefined ? { bioStartedAt: opts.startedAt } : {}),
-        ...(status === 'pending' ? { bioProgress: null } : {}),
-      },
-    });
-  }
-
-  /**
-   * Persist (or clear, with `null`) the latest async-generation progress
-   * checkpoint. Written by the progress channel once it has verified the per-job
-   * token; that channel never claims the token (only the completion callback
-   * does). `null` clears the field to a DB null.
-   */
-  static async setBioProgress(artistId: string, progress: BioProgress | null): Promise<void> {
-    await prisma.artist.update({
-      where: { id: artistId },
-      data: { bioProgress: progress },
-    });
-  }
-
-  /** Set (or clear, with null) the per-job async-callback token for an artist. */
-  static async setBioJobToken(artistId: string, token: string | null): Promise<void> {
-    await prisma.artist.update({ where: { id: artistId }, data: { bioJobToken: token } });
-  }
-
-  /**
-   * Begin a bio-generation run with one conditional write: the job flips to
-   * `processing` and records its start unless it is already `processing` with
-   * a fresh start (`mayBeginRunWhere` — the runner gate as a `where`). Two
-   * runners racing for one job both pass a read; only one passes this write.
-   * Returns true iff THIS caller began it.
-   */
-  static async beginBioRun(artistId: string, now: Date): Promise<boolean> {
-    const result = await prisma.artist.updateMany({
-      where: { id: artistId, AND: [mayBeginRunWhere('bioStatus', 'bioStartedAt', now)] },
-      data: { bioStatus: 'processing', bioStartedAt: now, bioError: null },
-    });
-    return result.count === 1;
-  }
-
-  /**
-   * Atomically claim the async bio job iff the stored token matches AND the job
-   * is still processing, clearing the token so only ONE concurrent callback wins.
-   * Returns true iff THIS caller claimed it (updateMany count === 1).
-   */
-  static async claimBioJobToken(artistId: string, token: string): Promise<boolean> {
-    const result = await prisma.artist.updateMany({
-      where: { id: artistId, bioJobToken: token, bioStatus: 'processing' },
-      data: { bioJobToken: null },
-    });
-    return result.count === 1;
-  }
-
-  /**
-   * Update the async images-from-links lifecycle fields (independent of the bio
-   * job's columns so both can run at once). `error`/`startedAt`/`addedCount`
-   * are only written when explicitly provided; marking a run `pending` clears
-   * the previous run's `imageLinksAddedCount` so a stale count never toasts.
-   */
-  static async setImageLinksStatus(
-    artistId: string,
-    status: AsyncJobStatus,
-    opts: { error?: string | null; startedAt?: Date | null; addedCount?: number | null } = {}
-  ): Promise<void> {
-    await prisma.artist.update({
-      where: { id: artistId },
-      data: {
-        imageLinksStatus: status,
-        ...(opts.error !== undefined ? { imageLinksError: opts.error } : {}),
-        ...(opts.startedAt !== undefined ? { imageLinksStartedAt: opts.startedAt } : {}),
-        ...(opts.addedCount !== undefined ? { imageLinksAddedCount: opts.addedCount } : {}),
-        ...(status === 'pending' && opts.addedCount === undefined
-          ? { imageLinksAddedCount: null }
-          : {}),
-      },
-    });
-  }
-
-  /** Set (or clear, with null) the per-job callback token of the images-from-links job. */
-  static async setImageLinksJobToken(artistId: string, token: string | null): Promise<void> {
-    await prisma.artist.update({ where: { id: artistId }, data: { imageLinksJobToken: token } });
-  }
-
-  /** Begin an images-from-links run with one conditional write; see {@link beginBioRun}. */
-  static async beginImageLinksRun(artistId: string, now: Date): Promise<boolean> {
-    const result = await prisma.artist.updateMany({
-      where: {
-        id: artistId,
-        AND: [mayBeginRunWhere('imageLinksStatus', 'imageLinksStartedAt', now)],
-      },
-      data: { imageLinksStatus: 'processing', imageLinksStartedAt: now, imageLinksError: null },
-    });
-    return result.count === 1;
-  }
-
-  /**
-   * Atomically claim the images-from-links job iff the stored token matches AND
-   * the job is still processing, clearing the token so only ONE concurrent
-   * callback wins. Returns true iff THIS caller claimed it.
-   */
-  static async claimImageLinksJobToken(artistId: string, token: string): Promise<boolean> {
-    const result = await prisma.artist.updateMany({
-      where: { id: artistId, imageLinksJobToken: token, imageLinksStatus: 'processing' },
-      data: { imageLinksJobToken: null },
-    });
-    return result.count === 1;
-  }
-
-  /** Reads the images-from-links job columns (plus slug, for revalidation).
-   *  Returns `null` when the artist does not exist. */
-  static async getImageLinksJobState(artistId: string): Promise<ImageLinksJobStateRecord | null> {
-    return prisma.artist.findUnique({ where: { id: artistId }, select: imageLinksJobStateSelect });
-  }
-
-  /**
-   * Reads the async bio-generation state plus the persisted bio content, so the
-   * status endpoint can report progress and hand back the finished bio for the
-   * admin form to populate. Returns `null` when the artist does not exist.
-   */
-  static async getBioGenerationState(artistId: string): Promise<BioGenerationStateRecord | null> {
-    return prisma.artist.findUnique({ where: { id: artistId }, select: bioGenerationStateSelect });
-  }
+  // An artist's two async jobs; see `_internal/artist-jobs.ts`.
+  static setBioStatus = artistJobs.setBioStatus;
+  static setBioProgress = artistJobs.setBioProgress;
+  static setBioJobToken = artistJobs.setBioJobToken;
+  static beginBioRun = artistJobs.beginBioRun;
+  static claimBioJobToken = artistJobs.claimBioJobToken;
+  static setImageLinksStatus = artistJobs.setImageLinksStatus;
+  static setImageLinksJobToken = artistJobs.setImageLinksJobToken;
+  static beginImageLinksRun = artistJobs.beginImageLinksRun;
+  static claimImageLinksJobToken = artistJobs.claimImageLinksJobToken;
+  static getImageLinksJobState = artistJobs.getImageLinksJobState;
+  static getBioGenerationState = artistJobs.getBioGenerationState;
 }
