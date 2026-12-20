@@ -16,6 +16,7 @@ import type {
 
 import { runQuery } from './_internal/map-prisma-error';
 import { containsText } from './_internal/where-kit';
+import { retryOnWriteConflict } from './_internal/write-conflict';
 
 import type { AssertExact, AssertExtends } from './_internal/drift';
 import type { Prisma } from '@prisma/client';
@@ -72,6 +73,13 @@ const toItemRecord = (
  * playlist already at its cap and wrote nothing.
  */
 export type PlaylistItemAppend = { status: 'added'; item: PlaylistItemRecord } | { status: 'full' };
+
+/**
+ * How many times a removal is tried, the first included, before it is refused
+ * with the conflict it lost to another write on the playlist. One listener in
+ * two tabs is the case that happens; the margin covers more.
+ */
+const REMOVE_ATTEMPTS = 5;
 
 /** Sum the durations across an item batch (seconds). */
 const sumDurations = (items: AddPlaylistItemData[]): number =>
@@ -232,20 +240,28 @@ export class PlaylistRepository {
    * of every following item down by one so the range stays gap-free. The delete
    * is scoped to the playlist (like `reorderItems`) so a stray item id can
    * never touch another playlist's items.
+   *
+   * Two removals at once both write the playlist row, and MongoDB aborts one
+   * of them, sometimes both. An aborted one wrote nothing, so it runs again
+   * and reads the order the other left.
    */
   static async removeItem(playlistId: string, itemId: string): Promise<void> {
-    await runQuery(() =>
-      prisma.$transaction(async (tx) => {
-        const removed = await tx.playlistItem.delete({ where: { id: itemId, playlistId } });
-        await tx.playlist.update({
-          where: { id: playlistId },
-          data: { itemCount: { decrement: 1 }, totalDuration: { decrement: removed.duration } },
-        });
-        await tx.playlistItem.updateMany({
-          where: { playlistId, sortOrder: { gt: removed.sortOrder } },
-          data: { sortOrder: { decrement: 1 } },
-        });
-      })
+    await retryOnWriteConflict(
+      () =>
+        runQuery(() =>
+          prisma.$transaction(async (tx) => {
+            const removed = await tx.playlistItem.delete({ where: { id: itemId, playlistId } });
+            await tx.playlist.update({
+              where: { id: playlistId },
+              data: { itemCount: { decrement: 1 }, totalDuration: { decrement: removed.duration } },
+            });
+            await tx.playlistItem.updateMany({
+              where: { playlistId, sortOrder: { gt: removed.sortOrder } },
+              data: { sortOrder: { decrement: 1 } },
+            });
+          })
+        ),
+      REMOVE_ATTEMPTS
     );
   }
 

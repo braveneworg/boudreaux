@@ -17,7 +17,8 @@ import { PlaylistRepository } from './playlist-repository';
 // only under `pnpm run test:db`.
 //
 // The race was proved on 2026-12-20: without the transaction in
-// `PlaylistRepository.removeItem` it fails, five runs out of five.
+// `PlaylistRepository.removeItem` it fails, five runs out of five, and so it
+// does without the retry around it.
 
 const prefix = `__contract:${randomUUID()}:`;
 const { seed, removeSeeded } = sampleSeeder(prefix);
@@ -111,7 +112,7 @@ describe('items removed from a playlist', () => {
     ]);
   });
 
-  it('leave the counters and the order right when two go at once', async () => {
+  it('both go when two are removed at once, the counters and the order right', async () => {
     for (let round = 0; round < 12; round++) {
       const { id, itemIds } = await seedPlaylist(5);
 
@@ -119,16 +120,14 @@ describe('items removed from a playlist', () => {
         itemIds.slice(0, 2).map((itemId) => PlaylistRepository.removeItem(id, itemId))
       );
 
-      // Both write the playlist's row. The loser is refused, not run again, and
-      // now and then each refuses the other.
-      const removed = removals.filter(({ status }) => status === 'fulfilled').length;
-      const items = await findRows('playlistItem', { playlistId: id }, ['sortOrder'], 'sortOrder');
-      expect(items.map(({ sortOrder }) => sortOrder)).toEqual(
-        Array.from({ length: itemIds.length - removed }, (_, index) => index)
-      );
+      // Both write the playlist's row, so at least one is aborted and runs again.
+      expect(removals.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+      await expect(
+        findRows('playlistItem', { playlistId: id }, ['id', 'sortOrder'], 'sortOrder')
+      ).resolves.toEqual(itemIds.slice(2).map((itemId, sortOrder) => ({ id: itemId, sortOrder })));
       await expect(readRow('playlist', id, ['itemCount', 'totalDuration'])).resolves.toEqual({
-        itemCount: items.length,
-        totalDuration: items.length * 60,
+        itemCount: 3,
+        totalDuration: 180,
       });
     }
   });

@@ -464,6 +464,17 @@ describe('PlaylistRepository', () => {
         data: { sortOrder: { decrement: 1 } },
       });
     });
+
+    it('runs again when another write to the playlist wins the conflict', async () => {
+      vi.mocked(prisma.$transaction).mockRejectedValueOnce(
+        Object.assign(new Error('Transaction failed due to a write conflict'), { code: 'P2034' })
+      );
+      vi.mocked(prisma.playlistItem.delete).mockResolvedValueOnce(middle as never);
+
+      await expect(PlaylistRepository.removeItem(PLAYLIST_ID, ITEM_ID)).resolves.toBeUndefined();
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('reorderItems', () => {
