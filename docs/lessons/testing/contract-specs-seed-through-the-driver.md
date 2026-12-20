@@ -24,7 +24,9 @@ Rules:
 
 - The driver runs no delete rules. Delete the children before the parent, the
   ones the repository under test created included. An orphan left behind can
-  make a later read of a required relation fail in another spec.
+  make a later read of a required relation fail in another spec. `removeSeeded`
+  takes out only the rows its own seeder stored, so delete the others by the
+  run's prefix, and look in the scratch database once the spec has passed.
 - A field named as `undefined` is not stored, even one with a default. That is
   how to seed a document from before the field existed. A field left out gets
   its default.

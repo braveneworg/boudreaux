@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { AddPlaylistItemData } from '@/lib/types/domain/playlist';
-import { findRows, readRow } from '@/test-utils/contract-db/contract-database';
+import { deleteRows, findRows, readRow } from '@/test-utils/contract-db/contract-database';
 import { itUndoesEach, type RollbackCase } from '@/test-utils/contract-db/failing-write';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
@@ -16,9 +16,10 @@ import { PlaylistRepository } from './playlist-repository';
 // `playlist-item-cap.contract.spec.ts`. Each case stores its own rows. Runs
 // only under `pnpm run test:db`.
 //
-// The race was proved on 2026-12-20: without the transaction in
-// `PlaylistRepository.removeItem` it fails, five runs out of five, and so it
-// does without the retry around it.
+// The races were proved on 2026-12-20, five runs out of five: all three fail
+// without the retry in `PlaylistRepository`, and the two removals and the two
+// adds fail without its transaction. The add beside a removal does not fail
+// without the transaction, so it stands for the retry only.
 
 const prefix = `__contract:${randomUUID()}:`;
 const { seed, removeSeeded } = sampleSeeder(prefix);
@@ -41,6 +42,20 @@ const seedPlaylist = async (length: number): Promise<{ id: string; itemIds: stri
     itemIds.push(await seed('playlistItem', { playlistId: id, sortOrder, duration: 60 }));
   }
   return { id, itemIds };
+};
+
+/** How often each race is run. */
+const RACE_ROUNDS = 12;
+
+/** The playlist holds this many 60-second items, in order, and its counters say so. */
+const expectInStep = async (id: string, length: number): Promise<void> => {
+  await expect(
+    findRows('playlistItem', { playlistId: id }, ['sortOrder'], 'sortOrder')
+  ).resolves.toEqual(Array.from({ length }, (_, sortOrder) => ({ sortOrder })));
+  await expect(readRow('playlist', id, ['itemCount', 'totalDuration'])).resolves.toEqual({
+    itemCount: length,
+    totalDuration: length * 60,
+  });
 };
 
 const CASES: RollbackCase[] = [
@@ -92,7 +107,11 @@ const CASES: RollbackCase[] = [
   },
 ];
 
-afterAll(removeSeeded);
+// The seeder knows nothing of the items `addItem` stored.
+afterAll(async () => {
+  await deleteRows('playlistItem', { artistName: prefix });
+  await removeSeeded();
+});
 
 describe('a playlist write that fails part-way (Docker Mongo contract)', () => {
   itUndoesEach(CASES);
@@ -113,7 +132,7 @@ describe('items removed from a playlist', () => {
   });
 
   it('both go when two are removed at once, the counters and the order right', async () => {
-    for (let round = 0; round < 12; round++) {
+    for (let round = 0; round < RACE_ROUNDS; round++) {
       const { id, itemIds } = await seedPlaylist(5);
 
       const removals = await Promise.allSettled(
@@ -125,10 +144,37 @@ describe('items removed from a playlist', () => {
       await expect(
         findRows('playlistItem', { playlistId: id }, ['id', 'sortOrder'], 'sortOrder')
       ).resolves.toEqual(itemIds.slice(2).map((itemId, sortOrder) => ({ id: itemId, sortOrder })));
-      await expect(readRow('playlist', id, ['itemCount', 'totalDuration'])).resolves.toEqual({
-        itemCount: 3,
-        totalDuration: 180,
-      });
+      await expectInStep(id, 3);
+    }
+  });
+});
+
+describe('items added to a playlist', () => {
+  const add = (id: string, name: string) =>
+    PlaylistRepository.addItem(id, itemNamed(`${prefix}${name}`), { maxItems: 9 });
+
+  it('both go when two are added at once, the counters and the order right', async () => {
+    for (let round = 0; round < RACE_ROUNDS; round++) {
+      const { id } = await seedPlaylist(2);
+
+      const adds = await Promise.allSettled([add(id, 'one'), add(id, 'two')]);
+
+      expect(adds.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+      await expectInStep(id, 4);
+    }
+  });
+
+  it('go in beside one that is removed at once, the counters and the order right', async () => {
+    for (let round = 0; round < RACE_ROUNDS; round++) {
+      const { id, itemIds } = await seedPlaylist(3);
+
+      const writes = await Promise.allSettled([
+        add(id, 'beside'),
+        PlaylistRepository.removeItem(id, itemIds[0] ?? ''),
+      ]);
+
+      expect(writes.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+      await expectInStep(id, 3);
     }
   });
 });
