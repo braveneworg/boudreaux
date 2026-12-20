@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { STALE_JOB_MS } from '@/utils/async-job-lifecycle';
 
+import { isUnset as isUnsetFilter } from './filter-kit';
 import { isUnset } from './where-kit';
 
 /**
@@ -34,4 +35,33 @@ type MayBeginRunWhere<S extends string, T extends string> = {
     | Record<S, { not: 'processing' } | null | { isSet: false }>
     | Record<T, { lt: Date } | null | { isSet: false }>
   >;
+};
+
+/**
+ * The runner gate as a Mongo filter, for the repositories on Mongoose: the
+ * same jobs as {@link mayBeginRunWhere}. A Mongo filter needs no extra
+ * clause for "never ran": `$ne` matches an absent or null status, and a
+ * null start matches an absent one. Proved by
+ * `async-job-where.contract.spec.ts`.
+ */
+export const mayBeginRunFilter = <S extends string, T extends string>(
+  statusField: S,
+  startedAtField: T,
+  now: Date
+): MayBeginRunFilter<S, T> => ({
+  $or: [
+    // Safe: a computed key's object type widens to an index signature;
+    // the key is `statusField`, so the record is exactly this one field.
+    { [statusField]: { $ne: 'processing' } } as Record<S, { $ne: 'processing' }>,
+    isUnsetFilter(startedAtField),
+    // Safe: as above, the key is `startedAtField`.
+    { [startedAtField]: { $lt: new Date(now.getTime() - STALE_JOB_MS) } } as Record<
+      T,
+      { $lt: Date }
+    >,
+  ],
+});
+
+type MayBeginRunFilter<S extends string, T extends string> = {
+  $or: [Record<S, { $ne: 'processing' }>, Record<T, null>, Record<T, { $lt: Date }>];
 };

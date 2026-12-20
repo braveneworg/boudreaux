@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { STALE_JOB_MS } from '@/utils/async-job-lifecycle';
 
-import { mayBeginRunWhere } from './async-job-where';
+import { mayBeginRunFilter, mayBeginRunWhere } from './async-job-where';
 
 describe('mayBeginRunWhere', () => {
   it('lets a run begin unless the job is processing with a fresh start', () => {
@@ -17,6 +17,20 @@ describe('mayBeginRunWhere', () => {
         { bioStartedAt: null },
         { bioStartedAt: { isSet: false } },
         { bioStartedAt: { lt: new Date(now.getTime() - STALE_JOB_MS) } },
+      ],
+    });
+  });
+});
+
+describe('mayBeginRunFilter', () => {
+  it('lets a run begin unless the job is processing with a fresh start', () => {
+    const now = new Date('2026-10-03T12:00:00.000Z');
+
+    expect(mayBeginRunFilter('bioStatus', 'bioStartedAt', now)).toEqual({
+      $or: [
+        { bioStatus: { $ne: 'processing' } },
+        { bioStartedAt: null },
+        { bioStartedAt: { $lt: new Date(now.getTime() - STALE_JOB_MS) } },
       ],
     });
   });

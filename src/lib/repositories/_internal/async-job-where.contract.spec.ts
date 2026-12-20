@@ -3,14 +3,16 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 import { rowsMatching } from '@/test-utils/contract-db/data-library';
 import { STALE_JOB_MS } from '@/utils/async-job-lifecycle';
 
 import { ArtistRepository } from '../artist-repository';
-import { mayBeginRunWhere } from './async-job-where';
+import { mayBeginRunFilter, mayBeginRunWhere } from './async-job-where';
+import { containsText } from './filter-kit';
 
-// Contract: on a real MongoDB, `mayBeginRunWhere` matches exactly the jobs
+// Contract: on a real MongoDB, `mayBeginRunWhere` and `mayBeginRunFilter` match exactly the jobs
 // the runner gate lets begin — all but a fresh `processing` — for every way
 // the status and start can be stored, and two runners racing to begin one
 // job see exactly one winner. Runs only under `pnpm run test:db`.
@@ -79,7 +81,7 @@ afterAll(async () => {
   await deleteRows('artist', { slug: { startsWith: prefix } });
 });
 
-describe('mayBeginRunWhere (Docker Mongo contract)', () => {
+describe('mayBeginRunWhere and mayBeginRunFilter (Docker Mongo contract)', () => {
   it('seeds one row per status × start storage', async () => {
     const rows = await rowsMatching.artist(scope);
     expect(rows.map(({ slug }) => slug).sort()).toEqual(expectSlugs(() => true));
@@ -90,6 +92,20 @@ describe('mayBeginRunWhere (Docker Mongo contract)', () => {
       scope,
       mayBeginRunWhere('bioStatus', 'bioStartedAt', NOW)
     );
+
+    expect(rows.map(({ slug }) => slug).sort()).toEqual(expectSlugs(mayBegin));
+  });
+
+  it('filter matches every job the runner gate would not skip, for every storage', async () => {
+    const rows = await dataModel('artist')
+      .find(
+        {
+          slug: containsText(`${prefix}status=`),
+          ...mayBeginRunFilter('bioStatus', 'bioStartedAt', NOW),
+        },
+        { slug: 1 }
+      )
+      .lean();
 
     expect(rows.map(({ slug }) => slug).sort()).toEqual(expectSlugs(mayBegin));
   });
