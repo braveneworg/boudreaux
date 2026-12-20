@@ -131,7 +131,7 @@ describe('FeaturedArtistRepository writes', () => {
   });
 
   describe('delete', () => {
-    it('reads the row with its records, then deletes it by the delete rules', async () => {
+    it("reads the row in the delete's transaction, then deletes it by the delete rules", async () => {
       const reading = rowReadsBack({ displayName: 'Gone' });
       rows.find.mockReturnValueOnce(fakeQuery([{ _id: oid(ROW) }]));
       fakes.artistFeaturedArtist.exists.mockReturnValueOnce(fakeQuery(null));
@@ -140,7 +140,7 @@ describe('FeaturedArtistRepository writes', () => {
       const deleted = await FeaturedArtistRepository.delete(hex(ROW));
 
       expect(deleted).toEqual(rowOf({ displayName: 'Gone' }));
-      expect(reading.chain).toEqual([['orFail'], ['lean']]);
+      expect(reading.chain).toEqual([['session', FAKE_SESSION], ['orFail'], ['lean']]);
       expect(artists.updateMany.mock.calls).toEqual([
         [{ featuredArtistId: { $in: [oid(ROW)] } }, { $set: { featuredArtistId: null } }],
       ]);

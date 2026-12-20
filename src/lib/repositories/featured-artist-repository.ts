@@ -87,7 +87,7 @@ const idsOf = (named: Array<{ id: string }>): string[] => named.map(({ id }) => 
 const artistIdsOf = ({ artists }: CreateFeaturedArtistData | UpdateFeaturedArtistData): string[] =>
   artists ? idsOf('connect' in artists ? artists.connect : artists.set) : [];
 
-/** Check every record a write names is stored, before anything is written. */
+/** Check every record a write names is stored, in the write's transaction: a missing one rolls it back. */
 const requireConnected = async (
   data: CreateFeaturedArtistData | UpdateFeaturedArtistData,
   session: ClientSession
@@ -115,9 +115,12 @@ const pointArtistsAt = async (
 };
 
 /** The row as stored, with the records it names; NOT_FOUND when no row has the id. */
-const readRow = async (id: string): Promise<FeaturedArtist> =>
+const readRow = async (id: string, session: ClientSession | null = null): Promise<FeaturedArtist> =>
   oneWithRelations(
-    toRow('featuredArtist', await dataModel('featuredArtist').findById(id).orFail().lean())
+    toRow(
+      'featuredArtist',
+      await dataModel('featuredArtist').findById(id).session(session).orFail().lean()
+    )
   );
 
 /**
@@ -135,7 +138,7 @@ export class FeaturedArtistRepository {
         const [created] = await dataModel('featuredArtist').create([storedFields(data)], {
           session,
         });
-        const id = String(created?._id);
+        const id = String(created._id);
         await pointArtistsAt(id, artistIdsOf(data), session);
         return id;
       });
@@ -228,9 +231,11 @@ export class FeaturedArtistRepository {
    */
   static async delete(id: string): Promise<FeaturedArtist> {
     return runQuery(async () => {
-      const row = await readRow(id);
-      await deleteRecords('featuredArtist', { _id: id });
-      return row;
+      return runTransaction(async (session) => {
+        const row = await readRow(id, session);
+        await deleteRecords('featuredArtist', { _id: id }, session);
+        return row;
+      });
     });
   }
 }
