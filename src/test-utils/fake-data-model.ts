@@ -62,6 +62,7 @@ const MODEL_METHODS = [
   'find',
   'findById',
   'findOne',
+  'findOneAndDelete',
   'findOneAndUpdate',
   'insertMany',
   'updateMany',

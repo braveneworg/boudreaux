@@ -715,6 +715,8 @@
         "src/test-utils/bio-link-rows.ts",
         // Lean featured rows for the featured artist repository specs.
         "src/test-utils/featured-artist-rows.ts",
+        // Lean bio image documents for the bio image repository specs.
+        "src/test-utils/bio-image-rows.ts",
         "src/test-utils/contract-db/library-deletes.ts",
         "src/test-utils/contract-db/library-transactions.ts"
       ],
