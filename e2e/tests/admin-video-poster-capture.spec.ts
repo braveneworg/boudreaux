@@ -80,7 +80,7 @@ const storedPoster = (id: string) =>
 // goes as soon as its test ends: the count-pinning specs tolerate a transient
 // row, not one that lives for the whole file. The draft's artist sync runs
 // after the response and links a VideoArtist; delete only once it has, or
-// the link lands between the cascade's steps and the video delete fails.
+// the link outlives the video.
 test.afterEach(async () => {
   for (const id of made.splice(0)) {
     await expect
