@@ -217,15 +217,14 @@ export const searchForHomeNav = async ({
     imagesByRelease(releaseIds),
     liveVideosOf(ids, now, HOME_VIDEO_FIELDS),
   ]);
-  const playable = releases.filter(({ id }) =>
-    (formats.get(id) ?? []).some(({ files }) => files.length > 0)
-  );
+  const formatsOf = (id: string) => formats.get(id) ?? [];
+  const playable = releases.filter(({ id }) => formatsOf(id).some(({ files }) => files.length > 0));
   const releasesOf = joinsWith(
     joins,
     playable.map((release) => ({
       ...release,
       images: firstCover(images.get(release.id) ?? []),
-      digitalFormats: firstTrackKeys(formats.get(release.id) ?? []),
+      digitalFormats: firstTrackKeys(formatsOf(release.id)),
     }))
   );
   return page.map((match) => ({
