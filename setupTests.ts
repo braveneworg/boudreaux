@@ -39,9 +39,9 @@ vi.mock('@/lib/prisma', () => ({
 // components, data views, most action specs). No unit test may hit a real auth
 // API, so the default is an inert `auth.api` whose every method is a fresh
 // `vi.fn()` returning undefined (no session). Specs needing behaviour supply
-// their own `vi.mock('@/lib/auth', ...)`, which overrides this; the two specs
-// that exercise the real module (`src/lib/auth.spec.ts`,
-// `src/lib/auth-schema-validation.spec.ts`) lift it with `vi.unmock('./auth')`.
+// their own `vi.mock('@/lib/auth', ...)`, which overrides this; the specs that
+// exercise the real module (`src/lib/auth.spec.ts` and its `auth-*` neighbours)
+// lift it with `vi.unmock('./auth')`.
 vi.mock('@/lib/auth', () => ({
   auth: {
     api: new Proxy({}, { get: (_target, prop) => (prop === 'then' ? undefined : vi.fn()) }),
