@@ -139,6 +139,38 @@ describe('.oxlintrc.json', () => {
     expect(overrides.at(banned)?.imports).toContain('"@prisma/client"');
   });
 
+  // The specs of the data layer's own parts (the connection, the delete
+  // function, the transaction helper, …) have no repository to go through;
+  // every other contract spec reaches Mongoose only through one, as Prisma.
+  it('keeps Mongoose out of contract specs but those of the data layer itself', () => {
+    const overrides = config.overrides.map(({ files, rules }) => ({
+      files,
+      imports: JSON.stringify(rules?.['no-restricted-imports'] ?? null),
+    }));
+    const contract = overrides.findLastIndex(({ files }) =>
+      files.includes('src/**/*.contract.spec.ts')
+    );
+    const internal = overrides.findLastIndex(({ files }) =>
+      files.includes('src/lib/repositories/_internal/*.contract.spec.ts')
+    );
+    const mongooseNames = ['@/lib/mongoose', 'mongoose', '@fakefour/data-models'];
+
+    expect({
+      banned: mongooseNames.filter((name) => overrides.at(contract)?.imports.includes(`"${name}"`)),
+      freedAfter: internal > contract,
+      freedFiles: overrides.at(internal)?.files,
+      stillNoPrisma: overrides.at(internal)?.imports.includes('"@/lib/prisma"'),
+    }).toEqual({
+      banned: mongooseNames,
+      freedAfter: true,
+      freedFiles: [
+        'src/lib/mongoose.contract.spec.ts',
+        'src/lib/repositories/_internal/*.contract.spec.ts',
+      ],
+      stillNoPrisma: true,
+    });
+  });
+
   // ADR-0036: inside the app only the repositories and `src/lib/mongoose.ts`
   // may reach the schemas package, Mongoose or the connection.
   it('keeps Mongoose and the schemas package to the repositories and the connection', () => {

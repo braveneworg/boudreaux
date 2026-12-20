@@ -727,6 +727,56 @@
               {
                 "name": "@/lib/prisma",
                 "message": "Contract specs seed and read rows with src/test-utils/contract-db/contract-database.ts."
+              },
+              {
+                "name": "@/lib/mongoose",
+                "message": "Contract specs seed and read rows with src/test-utils/contract-db/contract-database.ts, and reach the library through a repository."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@prisma/client", "@prisma/client/*"],
+                "allowTypeImports": false,
+                "message": "Contract specs take their types from src/test-utils/contract-db."
+              },
+              {
+                "group": [
+                  "mongoose",
+                  "mongoose/*",
+                  "@fakefour/data-models",
+                  "@fakefour/data-models/*"
+                ],
+                "allowTypeImports": false,
+                "message": "Contract specs take their types from src/test-utils/contract-db, and reach the library through a repository."
+              },
+              // This block replaces the rule above for these files, so the one
+              // spelling for shared components is repeated (ADR-0031).
+              {
+                "group": ["@/app/components", "@/app/components/**", "@/ui", "@/ui/**"],
+                "message": "Shared components are imported as @/components/… (ADR-0031)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The specs of the data layer's own parts (the connection, the delete
+      // function, the transaction helper, …) have no repository to go
+      // through, so they may reach Mongoose; Prisma stays banned. Must stay
+      // after the block above, which it replaces for these files.
+      "files": [
+        "src/lib/mongoose.contract.spec.ts",
+        "src/lib/repositories/_internal/*.contract.spec.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@/lib/prisma",
+                "message": "Contract specs seed and read rows with src/test-utils/contract-db/contract-database.ts."
               }
             ],
             "patterns": [
