@@ -148,3 +148,7 @@ export const toPartialRow = <K extends ModelKey, F extends keyof Row<K> & string
   // Safe: as in `toRow`, for the fields named.
   return readFields(storedDocument(model, document), asked) as Pick<Row<K>, F>;
 };
+
+/** The projection that reads these fields of a row: each by the name it is stored under. */
+export const projectionOf = (fields: readonly string[]): Record<string, 1> =>
+  Object.fromEntries(fields.map((field) => [field === 'id' ? '_id' : field, 1]));

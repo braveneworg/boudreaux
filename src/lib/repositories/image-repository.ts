@@ -4,7 +4,7 @@
 
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type {
   CreateImageData,
   ImageListingRecord,
@@ -14,75 +14,89 @@ import type {
   UpdateImageMetadataData,
 } from '@/lib/types/domain/image';
 
-import { runQuery } from './_internal/map-prisma-error';
+import { runQuery } from './_internal/map-mongo-error';
+import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
+import { runTransaction } from './_internal/transaction';
 
 import type { AssertExact } from './_internal/drift';
-import type { Prisma } from '@prisma/client';
 
 export type { ImageOwnerWhere } from '@/lib/types/domain/image';
 
-// Drift guard: fail typecheck if ImageRecord diverges from the Prisma payload.
-type _ImageDrift = AssertExact<ImageRecord, Prisma.ImageGetPayload<object>>;
+// Drift guard: fail typecheck if ImageRecord diverges from the stored row.
+type _ImageDrift = AssertExact<ImageRecord, Row<'image'>>;
 const _imageDrift: _ImageDrift = true;
 
-/** Build a Prisma create payload from domain create data. */
-const toPrismaCreate = (data: CreateImageData): Prisma.ImageUncheckedCreateInput => ({ ...data });
+const SOURCE_FIELDS = ['id', 'src', 'releaseId'] as const;
+const LISTING_FIELDS = ['id', 'src', 'caption', 'altText', 'sortOrder'] as const;
 
 /**
  * Data-access layer for the general Image model. The only layer that touches
- * Prisma for images: it owns the query shapes, translates domain input, and
- * returns hand-written domain types; failures surface as vendor-neutral
+ * the database for images: it owns the query shapes, translates domain input,
+ * and returns hand-written domain types; failures surface as vendor-neutral
  * `DataError`s. Sort-order computation stays in the calling service.
  */
 export class ImageRepository {
   /** Find the (id-only) images for a single owner. Used to seed sortOrder. */
   static async findManyByOwner(owner: ImageOwnerWhere): Promise<Array<{ id: string }>> {
-    return prisma.image.findMany({ where: owner, select: { id: true } });
+    return runQuery(async () => {
+      const found = await dataModel('image')
+        .find(owner, projectionOf(['id']))
+        .lean();
+      return found.map((image) => toPartialRow('image', image, ['id']));
+    });
   }
 
   /** Create a single image row from the supplied create data. */
   static async create(data: CreateImageData): Promise<ImageRecord> {
-    return prisma.image.create({ data: toPrismaCreate(data) });
+    return runQuery(async () => toRow('image', (await dataModel('image').create(data)).toObject()));
   }
 
   /** The id, source URL, and owning release of one image — what a delete needs. */
   static async findSourceById(id: string): Promise<ImageSourceRecord | null> {
-    return prisma.image.findUnique({
-      where: { id },
-      select: { id: true, src: true, releaseId: true },
+    return runQuery(async () => {
+      const found = await dataModel('image').findById(id, projectionOf(SOURCE_FIELDS)).lean();
+      return found ? toPartialRow('image', found, SOURCE_FIELDS) : null;
     });
   }
 
-  /** Delete one image row by id. */
+  /** Delete one image row by id; NOT_FOUND when none has it. Images are no rule's parent. */
   static async delete(id: string): Promise<void> {
-    await prisma.image.delete({ where: { id } });
+    await runQuery(() => dataModel('image').deleteOne({ _id: id }).orFail());
   }
 
   /** A release's images in display order, projected for listing. */
   static async findListingByRelease(releaseId: string): Promise<ImageListingRecord[]> {
-    return prisma.image.findMany({
-      where: { releaseId },
-      orderBy: { sortOrder: 'asc' },
-      select: { id: true, src: true, caption: true, altText: true, sortOrder: true },
+    return runQuery(async () => {
+      const found = await dataModel('image')
+        .find({ releaseId }, projectionOf(LISTING_FIELDS))
+        .sort({ sortOrder: 1 })
+        .lean();
+      return found.map((image) => toPartialRow('image', image, LISTING_FIELDS));
     });
   }
 
-  /** Update an image's caption and alt text. */
+  /** Update an image's caption and alt text; NOT_FOUND when no image has the id. */
   static async updateMetadata(id: string, data: UpdateImageMetadataData): Promise<void> {
-    await prisma.image.update({ where: { id }, data: { ...data } });
+    await runQuery(() =>
+      dataModel('image')
+        .updateOne({ _id: id }, { $set: { ...data } })
+        .orFail()
+    );
   }
 
   /**
    * Set each image's `sortOrder` to its index in `imageIds`, in one transaction
-   * so a failure leaves the previous order intact.
+   * so a failure — an id that names no image among them — leaves the previous
+   * order intact.
    */
   static async reorder(imageIds: string[]): Promise<void> {
-    await runQuery(() =>
-      prisma.$transaction(
-        imageIds.map((id, index) =>
-          prisma.image.update({ where: { id }, data: { sortOrder: index } })
-        )
-      )
-    );
+    await runTransaction(async (session) => {
+      for (const [index, id] of imageIds.entries()) {
+        await dataModel('image')
+          .updateOne({ _id: id }, { $set: { sortOrder: index } })
+          .session(session)
+          .orFail();
+      }
+    });
   }
 }

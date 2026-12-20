@@ -709,6 +709,8 @@
         // Reads the fields off the generated data model and the Mongoose
         // schemas, to hold one to the other; no data access.
         "src/test-utils/schema-parity.ts",
+        // Stands in for the connection in repository unit specs.
+        "src/test-utils/fake-data-model.ts",
         "src/test-utils/contract-db/library-deletes.ts",
         "src/test-utils/contract-db/library-transactions.ts"
       ],

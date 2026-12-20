@@ -4,7 +4,7 @@
 import { Long } from 'mongodb';
 import { Types } from 'mongoose';
 
-import { toPartialRow, toRow } from './stored-rows';
+import { projectionOf, toPartialRow, toRow } from './stored-rows';
 
 const RELEASE_ID = new Types.ObjectId('64b7f0c2a1b2c3d4e5f60718');
 const IMAGE_ID = new Types.ObjectId('64b7f0c2a1b2c3d4e5f60719');
@@ -122,5 +122,11 @@ describe('toPartialRow', () => {
     ]);
 
     expect(row).toEqual({ id: IMAGE_ID.toHexString(), src: 'x', caption: null });
+  });
+});
+
+describe('projectionOf', () => {
+  it('asks for the fields of a row by the names they are stored under', () => {
+    expect(projectionOf(['id', 'src', 'caption'])).toEqual({ _id: 1, src: 1, caption: 1 });
   });
 });
