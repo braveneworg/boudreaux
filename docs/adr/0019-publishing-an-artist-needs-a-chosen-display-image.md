@@ -41,7 +41,7 @@ never become empty.**
   shows the chosen count and disables the toggle with the reason.
 - **The backfill script refuses imageless ids.** A human prunes the
   candidates file as before; an id left in it that has no chosen image fails
-  the run with its slug.
+  the run with its slug. (The script was deleted on 2026-12-20, #973.)
 - **Two guards keep a published artist's set non-empty.**
   `setDisplayImages([])` is refused for a published artist, and
   `deleteBioImage` refuses to delete a published artist's last chosen image.

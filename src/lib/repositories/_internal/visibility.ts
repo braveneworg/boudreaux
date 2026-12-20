@@ -12,7 +12,7 @@
  *
  * Prisma is imported for its types alone, and nothing here is restricted to
  * the server: the predicates reach client bundles through
- * `artist-release-credits`, and CLI scripts load the fragments.
+ * `artist-release-credits`.
  */
 
 import { allOf, isPresent, isUnset } from './where-kit';
