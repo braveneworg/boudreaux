@@ -138,6 +138,23 @@ describe('.oxlintrc.json', () => {
     expect(overrides.at(banned)?.imports).toContain('"@/lib/prisma"');
     expect(overrides.at(banned)?.imports).toContain('"@prisma/client"');
   });
+
+  // ADR-0036: inside the app only the repositories and `src/lib/mongoose.ts`
+  // may reach the schemas package, Mongoose or the connection.
+  it('keeps Mongoose and the schemas package to the repositories and the connection', () => {
+    const appRule = config.overrides.find(({ files }) => files.includes('src/**/*.{ts,tsx}'));
+    const banned = JSON.stringify(appRule?.rules?.['no-restricted-imports'] ?? null);
+    const freed = config.overrides.find(({ files }) => files.includes('src/lib/repositories/**'));
+
+    expect(
+      ['@fakefour/data-models', 'mongoose', '@/lib/mongoose'].filter(
+        (name) => !banned.includes(`"${name}"`)
+      )
+    ).toEqual([]);
+    expect(freed?.files).toEqual(
+      expect.arrayContaining(['src/lib/mongoose.ts', 'src/lib/mongoose.spec.ts'])
+    );
+  });
 });
 
 describe('lint tooling wiring', () => {

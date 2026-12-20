@@ -645,6 +645,12 @@
               {
                 "name": "@/lib/prisma",
                 "message": "The Prisma client may only be used in src/lib/repositories/**. Add the query to the owning repository and call that instead."
+              },
+              // ADR-0036: the schemas, Mongoose and the connection are confined
+              // the same way, and the schemas never reach the browser bundle.
+              {
+                "name": "@/lib/mongoose",
+                "message": "The Mongoose connection may only be used in src/lib/repositories/**. Add the query to the owning repository and call that instead."
               }
             ],
             // Defense-in-depth: also catch any current/future Prisma submodule
@@ -655,6 +661,16 @@
                 "group": ["@prisma/client", "@prisma/client/*"],
                 "allowTypeImports": false,
                 "message": "Prisma may only be imported in src/lib/repositories/**. Use @/lib/types/domain types and DataError instead."
+              },
+              {
+                "group": [
+                  "mongoose",
+                  "mongoose/*",
+                  "@fakefour/data-models",
+                  "@fakefour/data-models/*"
+                ],
+                "allowTypeImports": false,
+                "message": "Mongoose and the schemas package may only be imported in src/lib/repositories/** and src/lib/mongoose.ts. Use @/lib/types/domain types and DataError instead."
               },
               // One spelling for shared components (ADR-0031): the long path and
               // the old `@/ui` shortcut are banned in favour of `@/components/…`.
@@ -674,6 +690,8 @@
         "src/lib/repositories/**",
         "src/lib/prisma.ts",
         "src/lib/prisma.spec.ts",
+        "src/lib/mongoose.ts",
+        "src/lib/mongoose.spec.ts",
         "src/lib/utils/slow-query-extension.ts",
         "src/lib/utils/slow-query-extension.spec.ts",
         // Reads the generated data model (schema metadata, no data access) to pin
