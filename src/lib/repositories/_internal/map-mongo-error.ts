@@ -61,10 +61,18 @@ const codeOf = (error: Error): DataErrorCode => {
   return 'UNKNOWN';
 };
 
+/** The paths of a Mongoose validation failure, as Mongoose lists them. */
+const failedPaths = (error: Error): string[] =>
+  innerErrors(error).flatMap((inner) => {
+    const path: unknown = inner instanceof Error ? Reflect.get(inner, 'path') : undefined;
+    return typeof path === 'string' ? [path] : [];
+  });
+
 /**
- * The message a code is given. MongoDB's own messages repeat the value that
- * failed, which may be an email or other personal data, so a duplicate names
- * only its index and a malformed value only its path.
+ * The message a code is given. MongoDB's and Mongoose's own messages repeat
+ * the value that failed, which may be an email or other personal data, so a
+ * duplicate names only its index, and a malformed or invalid value only its
+ * path.
  */
 const messageOf = (error: Error, code: DataErrorCode): string => {
   if (code === 'DUPLICATE') {
@@ -75,6 +83,10 @@ const messageOf = (error: Error, code: DataErrorCode): string => {
     const cast = isCastError(error) ? error : innerErrors(error).find(isCastError);
     const path: unknown = cast ? Reflect.get(cast, 'path') : undefined;
     return typeof path === 'string' ? `Malformed value at ${path}` : 'Malformed value';
+  }
+  if (error.name === 'ValidationError') {
+    const paths = failedPaths(error);
+    return paths.length > 0 ? `Invalid value at ${paths.join(', ')}` : 'Invalid value';
   }
   return error.message;
 };

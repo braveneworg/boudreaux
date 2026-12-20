@@ -95,6 +95,21 @@ describe('toDataError', () => {
     expect(toDataError(castError()).message).toBe('Malformed value at userId');
   });
 
+  it('names the paths of a failed validation and not the values', () => {
+    const error = validationError(
+      new MongooseError.ValidatorError({
+        message: '`fan@example.com` is not a valid enum value for path `format`.',
+        path: 'format',
+        value: 'fan@example.com',
+      })
+    );
+
+    expect(toDataError(error)).toMatchObject({
+      code: 'UNKNOWN',
+      message: 'Invalid value at format',
+    });
+  });
+
   it('says only "Duplicate key" when the message names no index', () => {
     const error = new MongoServerError({ code: 11000, errmsg: 'E11000', message: 'E11000' });
 
