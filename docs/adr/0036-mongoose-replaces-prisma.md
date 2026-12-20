@@ -17,8 +17,10 @@ move to Prisma 8 as well.
 Prisma does more here than send queries. MongoDB has no foreign keys, so
 Prisma emulates the action of every relation, including the ones whose
 action is never written down: a required relation defaults to `Restrict`
-and an optional one to `SetNull`. The schema has 58 such relations: 29 that
-cascade, 19 that restrict, 10 that set null. There are 27 transactions.
+and an optional one to `SetNull`. The schema has 58 such relations: 28 that
+cascade, 20 that restrict, 10 that set null (29 and 19 when this was
+written; #987 made deleting a venue with tour dates a restrict). There are
+27 transactions.
 
 ## Decision
 
