@@ -130,4 +130,17 @@ describe('artist listing filters', () => {
       tracks: ['formatId', { formatId: { $in: [withTrack, withoutTrack] } }],
     });
   });
+
+  it('lets each home search word match a live video title too', async () => {
+    formats.find.mockReturnValueOnce(fakeQuery([]));
+    tracks.distinct.mockReturnValueOnce(fakeQuery([]));
+
+    const filter = await homeSearchFilter('john smith', NOW);
+
+    expect(filter).toEqual(
+      expect.objectContaining({
+        $and: [{ $or: wordClauses('john', true) }, { $or: wordClauses('smith', true) }],
+      })
+    );
+  });
 });
