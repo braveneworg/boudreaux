@@ -3,11 +3,18 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import { CreditDecisionError, DataError } from '@/lib/types/domain/errors';
 import { NO_CREDIT_DECISIONS } from '@/lib/utils/credit-confirmation';
+import {
+  countRows,
+  deleteRows,
+  findRowIds,
+  findRows,
+  insertRow,
+  insertRows,
+  readRow,
+} from '@/test-utils/contract-db/contract-database';
 
-import { creditOrderBy } from './_internal/credit-order';
 import { ReleaseRepository } from './release-repository';
 
 // Contract: a release write stores the release, its credits and the artists
@@ -32,18 +39,20 @@ const outcome: Record<'saved' | 'refused' | 'created' | 'failedCreate', unknown>
 let createdReleaseId = '';
 
 const createArtist = async (label: string, publishedOn: Date | null): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: {
-      displayName: `${prefix}${label}`,
-      firstName: prefix,
-      surname: label,
-      slug: `${prefix}${label}`,
-      publishedOn,
-      // A chosen display image: a credit decision can publish only such an
-      // artist (ADR-0019), and this spec is about the decisions, not the gate.
-      bioImages: { create: { url: `${prefix}${label}`, alt: label, displayOrder: 0 } },
-    },
-    select: { id: true },
+  const id = await insertRow('artist', {
+    displayName: `${prefix}${label}`,
+    firstName: prefix,
+    surname: label,
+    slug: `${prefix}${label}`,
+    publishedOn,
+  });
+  // A chosen display image: a credit decision can publish only such an
+  // artist (ADR-0019), and this spec is about the decisions, not the gate.
+  await insertRow('artistBioImage', {
+    artistId: id,
+    url: `${prefix}${label}`,
+    alt: label,
+    displayOrder: 0,
   });
   artistIds.push(id);
   return id;
@@ -57,10 +66,11 @@ const releaseData = (label: string) => ({
 });
 
 const createCreditedRelease = async (label: string, credited: string[]): Promise<string> => {
-  const { id } = await prisma.release.create({ data: releaseData(label), select: { id: true } });
-  await prisma.artistRelease.createMany({
-    data: credited.map((artistId, position) => ({ artistId, releaseId: id, position })),
-  });
+  const id = await insertRow('release', releaseData(label));
+  await insertRows(
+    'artistRelease',
+    credited.map((artistId, position) => ({ artistId, releaseId: id, position }))
+  );
   return id;
 };
 
@@ -75,11 +85,7 @@ const errorOf = async (write: () => Promise<unknown>): Promise<unknown> => {
 };
 
 const creditedOn = async (releaseId: string): Promise<string[]> => {
-  const rows = await prisma.artistRelease.findMany({
-    where: { releaseId },
-    orderBy: creditOrderBy,
-    select: { artistId: true },
-  });
+  const rows = await findRows('artistRelease', { releaseId }, ['artistId'], 'position');
   return rows.map(({ artistId }) => artistId);
 };
 
@@ -133,25 +139,17 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const releases = await prisma.release.findMany({
-    where: { title: { startsWith: prefix } },
-    select: { id: true },
-  });
-  const releaseIds = releases.map(({ id }) => id);
-  await prisma.artistRelease.deleteMany({ where: { releaseId: { in: releaseIds } } });
-  await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
-  await prisma.artistBioImage.deleteMany({ where: { artistId: { in: artistIds } } });
-  await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
-  await prisma.$disconnect();
+  const releaseIds = await findRowIds('release', { title: { startsWith: prefix } });
+  await deleteRows('artistRelease', { releaseId: releaseIds });
+  await deleteRows('release', { id: releaseIds });
+  await deleteRows('artistBioImage', { artistId: artistIds });
+  await deleteRows('artist', { id: artistIds });
 });
 
 describe('a release write (Docker Mongo contract)', () => {
   describe('that goes through', () => {
     it('stores the release fields', async () => {
-      const stored = await prisma.release.findUniqueOrThrow({
-        where: { id: release.saved },
-        select: { title: true, publishedAt: true },
-      });
+      const stored = await readRow('release', release.saved, ['title', 'publishedAt']);
 
       expect({ outcome: outcome.saved, stored }).toEqual({
         outcome: null,
@@ -164,10 +162,7 @@ describe('a release write (Docker Mongo contract)', () => {
     });
 
     it('publishes the confirmed artist with the admin who confirmed it', async () => {
-      const confirmed = await prisma.artist.findUniqueOrThrow({
-        where: { id: artist.confirmed },
-        select: { publishedOn: true, publishedBy: true },
-      });
+      const confirmed = await readRow('artist', artist.confirmed, ['publishedOn', 'publishedBy']);
 
       expect(confirmed).toEqual({ publishedOn: NOW, publishedBy: ADMIN });
     });
@@ -180,10 +175,7 @@ describe('a release write (Docker Mongo contract)', () => {
     });
 
     it('leaves the release fields as they were', async () => {
-      const stored = await prisma.release.findUniqueOrThrow({
-        where: { id: release.refused },
-        select: { title: true, publishedAt: true },
-      });
+      const stored = await readRow('release', release.refused, ['title', 'publishedAt']);
 
       expect(stored).toEqual({ title: `${prefix}refused`, publishedAt: null });
     });
@@ -193,10 +185,7 @@ describe('a release write (Docker Mongo contract)', () => {
     });
 
     it('publishes no artist', async () => {
-      const undecided = await prisma.artist.findUniqueOrThrow({
-        where: { id: artist.undecided },
-        select: { publishedOn: true },
-      });
+      const undecided = await readRow('artist', artist.undecided, ['publishedOn']);
 
       expect(undecided.publishedOn).toBeNull();
     });
@@ -211,7 +200,7 @@ describe('a release write (Docker Mongo contract)', () => {
     });
 
     it('creates nothing when storing a credit fails', async () => {
-      const stored = await prisma.release.count({ where: { title: `${prefix}failed-create` } });
+      const stored = await countRows('release', { title: `${prefix}failed-create` });
 
       expect({ failed: outcome.failedCreate instanceof DataError, stored }).toEqual({
         failed: true,

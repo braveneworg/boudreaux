@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 
 import { NextRequest } from 'next/server';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { GET as getTourDateImages } from './[tourId]/dates/[tourDateId]/images/route';
 import { GET as getTourImages } from './[tourId]/images/route';
@@ -64,37 +64,24 @@ const imageFields = (name: string) => ({
 });
 
 // Every row is seeded, and every request is made, here: the tests run
-// shuffled and only read. Rows are created one at a time (fresh-collection
-// read-back race).
+// shuffled and only read.
 beforeAll(async () => {
-  ({ id: ids.artist } = await prisma.artist.create({
-    data: { firstName: 'Contract', surname: 'Hidden', slug: `${prefix}hidden-artist` },
-    select: { id: true },
-  }));
-  ({ id: ids.venue } = await prisma.venue.create({
-    data: { name: `${prefix}venue`, city: 'Contract City' },
-    select: { id: true },
-  }));
-  ({ id: ids.tour } = await prisma.tour.create({
-    data: { title: `${prefix}hidden tour` },
-    select: { id: true },
-  }));
-  ({ id: ids.tourDate } = await prisma.tourDate.create({
-    data: {
-      tourId: ids.tour,
-      venueId: ids.venue,
-      startDate: new Date('2027-01-01T20:00:00.000Z'),
-      showStartTime: new Date('2027-01-01T20:00:00.000Z'),
-    },
-    select: { id: true },
-  }));
-  await prisma.tourDateHeadliner.create({
-    data: { tourDateId: ids.tourDate, artistId: ids.artist },
+  ids.artist = await insertRow('artist', {
+    firstName: 'Contract',
+    surname: 'Hidden',
+    slug: `${prefix}hidden-artist`,
   });
-  await prisma.tourImage.create({ data: { tourId: ids.tour, ...imageFields('tour-image') } });
-  await prisma.tourDateImage.create({
-    data: { tourDateId: ids.tourDate, ...imageFields('tour-date-image') },
+  ids.venue = await insertRow('venue', { name: `${prefix}venue`, city: 'Contract City' });
+  ids.tour = await insertRow('tour', { title: `${prefix}hidden tour` });
+  ids.tourDate = await insertRow('tourDate', {
+    tourId: ids.tour,
+    venueId: ids.venue,
+    startDate: new Date('2027-01-01T20:00:00.000Z'),
+    showStartTime: new Date('2027-01-01T20:00:00.000Z'),
   });
+  await insertRow('tourDateHeadliner', { tourDateId: ids.tourDate, artistId: ids.artist });
+  await insertRow('tourImage', { tourId: ids.tour, ...imageFields('tour-image') });
+  await insertRow('tourDateImage', { tourDateId: ids.tourDate, ...imageFields('tour-date-image') });
 
   const tourParams = { params: Promise.resolve({ tourId: ids.tour }) };
   responses.tour = await served(await getTour(new NextRequest(`${BASE}/${ids.tour}`), tourParams));
@@ -109,13 +96,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.tourDateImage.deleteMany({ where: { s3Key: { startsWith: prefix } } });
-  await prisma.tourImage.deleteMany({ where: { s3Key: { startsWith: prefix } } });
-  await prisma.tourDateHeadliner.deleteMany({ where: { artistId: ids.artist } });
-  await prisma.tourDate.deleteMany({ where: { tourId: ids.tour } });
-  await prisma.tour.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.venue.deleteMany({ where: { name: { startsWith: prefix } } });
-  await prisma.artist.deleteMany({ where: { slug: { startsWith: prefix } } });
+  await deleteRows('tourDateImage', { s3Key: { startsWith: prefix } });
+  await deleteRows('tourImage', { s3Key: { startsWith: prefix } });
+  await deleteRows('tourDateHeadliner', { artistId: ids.artist });
+  await deleteRows('tourDate', { tourId: ids.tour });
+  await deleteRows('tour', { title: { startsWith: prefix } });
+  await deleteRows('venue', { name: { startsWith: prefix } });
+  await deleteRows('artist', { slug: { startsWith: prefix } });
 });
 
 describe('tour image routes on MongoDB, for an anonymous visitor', () => {

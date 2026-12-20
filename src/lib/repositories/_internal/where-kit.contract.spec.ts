@@ -3,11 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 
 import { containsText, equalsText, inTexts } from './where-kit';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: on a real MongoDB, each of the where kit's text helpers reads its
 // value as the characters themselves, whatever the case. Written by hand,
@@ -23,26 +22,21 @@ const prefix = `__contract:${randomUUID()}:`;
 const NAMES = ['a.c', 'abc', 'A.C', '(x', 'plain'];
 const named = (name: string): string => `${prefix}${name}`;
 
-const find = async (name: Prisma.StringFilter<'Producer'>): Promise<string[]> => {
-  const rows = await prisma.producer.findMany({
-    where: { AND: [{ name: { startsWith: prefix } }, { name }] },
-    select: { name: true },
-  });
+const find = async (name: FragmentWhere<'producer'>['name']): Promise<string[]> => {
+  const rows = await rowsMatching.producer({ name: { startsWith: prefix } }, { name });
 
   return rows.map(({ name: value }) => value.slice(prefix.length)).sort();
 };
 
-// Every row is seeded here: the tests run shuffled and only read. Serial
-// creates, for the fresh-collection read-back race.
+// Every row is seeded here: the tests run shuffled and only read.
 beforeAll(async () => {
   for (const name of NAMES) {
-    await prisma.producer.create({ data: { name: named(name) } });
+    await insertRow('producer', { name: named(name) });
   }
 });
 
 afterAll(async () => {
-  await prisma.producer.deleteMany({ where: { name: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('producer', { name: { startsWith: prefix } });
 });
 
 describe('the where kit’s text helpers (Docker Mongo contract)', () => {

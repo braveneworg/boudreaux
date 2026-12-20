@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import { publicVideoWhere, videoLiveAt, videoScheduledAt, videoWhere } from './video-where';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: `videoWhere` and the two dated fragments match exactly the rows the
 // rule says on a real MongoDB, for every way `publishedAt` and `archivedAt`
@@ -32,7 +32,7 @@ const prefix = `__contract:${randomUUID()}:`;
 const titleOf = (published: PublishedStorage, archived: ArchivedStorage): string =>
   `${prefix}publishedAt=${published}:archivedAt=${archived}`;
 
-const scope = (): Prisma.VideoWhereInput => ({ title: { startsWith: prefix } });
+const scope = (): RowMatch<'video'> => ({ title: { startsWith: prefix } });
 
 const expectTitles = (
   predicate: (published: PublishedStorage, archived: ArchivedStorage) => boolean
@@ -43,38 +43,32 @@ const expectTitles = (
     )
   ).sort();
 
-const findTitles = async (where: Prisma.VideoWhereInput): Promise<string[]> => {
-  const rows = await prisma.video.findMany({
-    where: { ...scope(), AND: [where] },
-    select: { title: true },
-  });
+const findTitles = async (where: FragmentWhere<'video'>): Promise<string[]> => {
+  const rows = await rowsMatching.video(scope(), where);
   return rows.map(({ title }) => title).sort();
 };
 
 beforeAll(async () => {
-  // One row per (publishedAt, archivedAt) storage pair. Serial creates so an
-  // omitted field is genuinely absent from the document.
+  // One row per (publishedAt, archivedAt) storage pair; a field given as
+  // `undefined` is absent from the document.
   for (const published of PUBLISHED) {
     for (const archived of ARCHIVED) {
-      await prisma.video.create({
-        data: {
-          title: titleOf(published, archived),
-          artist: 'contract',
-          category: 'MUSIC',
-          s3Key: `contract/${randomUUID()}.mp4`,
-          fileName: 'contract.mp4',
-          mimeType: 'video/mp4',
-          publishedAt: publishedFor(published),
-          archivedAt: archivedFor(archived),
-        },
+      await insertRow('video', {
+        title: titleOf(published, archived),
+        artist: 'contract',
+        category: 'MUSIC',
+        s3Key: `contract/${randomUUID()}.mp4`,
+        fileName: 'contract.mp4',
+        mimeType: 'video/mp4',
+        publishedAt: publishedFor(published),
+        archivedAt: archivedFor(archived),
       });
     }
   }
 });
 
 afterAll(async () => {
-  await prisma.video.deleteMany({ where: scope() });
-  await prisma.$disconnect();
+  await deleteRows('video', scope());
 });
 
 describe('videoWhere (Docker Mongo contract)', () => {

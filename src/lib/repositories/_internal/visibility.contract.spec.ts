@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import { listedRelease, publicArtist } from './visibility';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: on a real MongoDB, each visibility rule's `where` matches exactly
 // the rows the rule says, its predicate agrees with the `where` on the rows
@@ -53,10 +53,10 @@ const isVisible = ({ published, deletedOn }: SeededRow): boolean =>
 
 const prefix = `__contract:${randomUUID()}:`;
 const releasePrefix = `${prefix}release:`;
-const artistScope = { slug: { startsWith: prefix } } satisfies Prisma.ArtistWhereInput;
+const artistScope = { slug: { startsWith: prefix } } satisfies RowMatch<'artist'>;
 // The release every artist is credited on is named outside this scope, so it
 // is never one of the seeded releases.
-const releaseScope = { title: { startsWith: releasePrefix } } satisfies Prisma.ReleaseWhereInput;
+const releaseScope = { title: { startsWith: releasePrefix } } satisfies RowMatch<'release'>;
 
 const artists = rowsFor('publishedOn');
 const releases = rowsFor('publishedAt');
@@ -68,68 +68,48 @@ const artistKeys = (found: Array<{ slug: string }>): string[] =>
 const releaseKeys = (found: Array<{ title: string }>): string[] =>
   found.map(({ title }) => title.slice(releasePrefix.length)).sort();
 
-const findArtistKeys = async (where: Prisma.ArtistWhereInput): Promise<string[]> =>
-  artistKeys(
-    await prisma.artist.findMany({
-      where: { ...artistScope, AND: [where] },
-      select: { slug: true },
-    })
-  );
+const findArtistKeys = async (where: FragmentWhere<'artist'>): Promise<string[]> =>
+  artistKeys(await rowsMatching.artist(artistScope, where));
 
-const findReleaseKeys = async (where: Prisma.ReleaseWhereInput): Promise<string[]> =>
-  releaseKeys(
-    await prisma.release.findMany({
-      where: { ...releaseScope, AND: [where] },
-      select: { title: true },
-    })
-  );
+const findReleaseKeys = async (where: FragmentWhere<'release'>): Promise<string[]> =>
+  releaseKeys(await rowsMatching.release(releaseScope, where));
 
-// Every row is seeded here, serially: the tests run shuffled, concurrent first
-// writes to a fresh collection race Prisma's post-insert read-back, and an
-// omitted field must be genuinely absent from the document.
+// Every row is seeded here: the tests run shuffled and only read. A field
+// given as `undefined` is absent from the document.
 beforeAll(async () => {
-  const credited = await prisma.release.create({
-    data: {
-      title: `${prefix}credited`,
-      releasedOn: SET_AT,
-      coverArt: 'https://cdn.example.com/contract.webp',
-      publishedAt: SET_AT,
-    },
-    select: { id: true },
+  creditedReleaseId = await insertRow('release', {
+    title: `${prefix}credited`,
+    releasedOn: SET_AT,
+    coverArt: 'https://cdn.example.com/contract.webp',
+    publishedAt: SET_AT,
   });
-  creditedReleaseId = credited.id;
 
   for (const artist of artists) {
-    await prisma.artist.create({
-      data: {
-        firstName: 'Contract',
-        surname: artist.key,
-        slug: `${prefix}${artist.key}`,
-        publishedOn: dateFor(artist.published),
-        deletedOn: dateFor(artist.deletedOn),
-        releases: { create: { releaseId: creditedReleaseId } },
-      },
+    const artistId = await insertRow('artist', {
+      firstName: 'Contract',
+      surname: artist.key,
+      slug: `${prefix}${artist.key}`,
+      publishedOn: dateFor(artist.published),
+      deletedOn: dateFor(artist.deletedOn),
     });
+    await insertRow('artistRelease', { artistId, releaseId: creditedReleaseId });
   }
 
   for (const release of releases) {
-    await prisma.release.create({
-      data: {
-        title: `${releasePrefix}${release.key}`,
-        releasedOn: SET_AT,
-        coverArt: 'https://cdn.example.com/contract.webp',
-        publishedAt: dateFor(release.published),
-        deletedOn: dateFor(release.deletedOn),
-      },
+    await insertRow('release', {
+      title: `${releasePrefix}${release.key}`,
+      releasedOn: SET_AT,
+      coverArt: 'https://cdn.example.com/contract.webp',
+      publishedAt: dateFor(release.published),
+      deletedOn: dateFor(release.deletedOn),
     });
   }
 });
 
 afterAll(async () => {
-  await prisma.artistRelease.deleteMany({ where: { releaseId: creditedReleaseId } });
-  await prisma.artist.deleteMany({ where: artistScope });
-  await prisma.release.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('artistRelease', { releaseId: creditedReleaseId });
+  await deleteRows('artist', artistScope);
+  await deleteRows('release', { title: { startsWith: prefix } });
 });
 
 describe('publicArtist (Docker Mongo contract)', () => {
@@ -140,10 +120,7 @@ describe('publicArtist (Docker Mongo contract)', () => {
   it('matches agrees with where on the rows Prisma hands back', async () => {
     // Prisma hands an absent field back as null, so the predicate sees two
     // storages where the database sees three.
-    const all = await prisma.artist.findMany({
-      where: artistScope,
-      select: { slug: true, publishedOn: true, deletedOn: true },
-    });
+    const all = await rowsMatching.artist(artistScope);
 
     expect(artistKeys(all.filter(publicArtist.matches))).toEqual(
       await findArtistKeys(publicArtist.where)
@@ -165,10 +142,10 @@ describe('publicArtist (Docker Mongo contract)', () => {
   });
 
   it('where nested on a credit as `artist: { is: … }` matches the same artists', async () => {
-    const credits = await prisma.artistRelease.findMany({
-      where: { releaseId: creditedReleaseId, artist: { is: publicArtist.where } },
-      select: { artist: { select: { slug: true } } },
-    });
+    const credits = await rowsMatching.artistRelease(
+      { releaseId: creditedReleaseId },
+      { artist: { is: publicArtist.where } }
+    );
 
     expect(artistKeys(credits.map(({ artist }) => artist))).toEqual(keysWhere(artists, isVisible));
   });
@@ -182,10 +159,7 @@ describe('listedRelease (Docker Mongo contract)', () => {
   it('matches agrees with where on the rows Prisma hands back', async () => {
     // Prisma hands an absent field back as null, so the predicate sees two
     // storages where the database sees three.
-    const all = await prisma.release.findMany({
-      where: releaseScope,
-      select: { title: true, publishedAt: true, deletedOn: true },
-    });
+    const all = await rowsMatching.release(releaseScope);
 
     expect(releaseKeys(all.filter(listedRelease.matches))).toEqual(
       await findReleaseKeys(listedRelease.where)

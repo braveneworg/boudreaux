@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import type { BoardMessageCursor } from '@/lib/types/domain/board';
+import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { BoardMemberRepository } from './board-member-repository';
 import { BoardMessageRepository } from './board-message-repository';
@@ -35,35 +35,30 @@ const seedMessage = async (
   label: string,
   createdAt: Date
 ): Promise<void> => {
-  await prisma.boardMessage.create({
-    data: {
-      topicId: topicOf(topic),
-      authorId: idOf(author),
-      bodyHtml: '<p>contract</p>',
-      bodyText: textOf(label),
-      createdAt,
-    },
+  await insertRow('boardMessage', {
+    topicId: topicOf(topic),
+    authorId: idOf(author),
+    bodyHtml: '<p>contract</p>',
+    bodyText: textOf(label),
+    createdAt,
   });
 };
 
 beforeAll(async () => {
-  // Serial creates: concurrent first writes race the read-back on a fresh collection.
   for (const name of ['ann', 'bob', 'cat']) {
-    const { id } = await prisma.user.create({
-      data: { email: `${prefix}${name}@example.com`, username: `${prefix}${name}` },
-      select: { id: true },
+    const id = await insertRow('user', {
+      email: `${prefix}${name}@example.com`,
+      username: `${prefix}${name}`,
     });
     userIds.set(name, id);
   }
   for (const name of ['paged', 'quiet', 'older']) {
-    const { id } = await prisma.boardTopic.create({
-      data: {
-        creatorId: idOf('ann'),
-        title: `${prefix}${name}`,
-        description: '',
-        accent: 'yellow',
-        createdAt: name === 'older' ? EARLIER : SAME_INSTANT,
-      },
+    const id = await insertRow('boardTopic', {
+      creatorId: idOf('ann'),
+      title: `${prefix}${name}`,
+      description: '',
+      accent: 'yellow',
+      createdAt: name === 'older' ? EARLIER : SAME_INSTANT,
     });
     topicIds.set(name, id);
   }
@@ -76,13 +71,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const mine = { in: [...userIds.values()] };
-  await prisma.boardVote.deleteMany({ where: { userId: mine } });
-  await prisma.boardMessage.deleteMany({ where: { authorId: mine } });
-  await prisma.boardTopic.deleteMany({ where: { creatorId: mine } });
-  await prisma.boardMember.deleteMany({ where: { userId: mine } });
-  await prisma.user.deleteMany({ where: { id: mine } });
-  await prisma.$disconnect();
+  const mine = [...userIds.values()];
+  await deleteRows('boardVote', { userId: mine });
+  await deleteRows('boardMessage', { authorId: mine });
+  await deleteRows('boardTopic', { creatorId: mine });
+  await deleteRows('boardMember', { userId: mine });
+  await deleteRows('user', { id: mine });
 });
 
 describe('message pages (Docker Mongo contract)', () => {
@@ -131,11 +125,8 @@ describe('activity counts (Docker Mongo contract)', () => {
   });
 
   it('counts the votes cast in each topic since a moment', async () => {
-    const message = await prisma.boardMessage.findFirstOrThrow({
-      where: { bodyText: textOf('q1') },
-      select: { id: true },
-    });
-    const vote = { messageId: message.id, topicId: topicOf('quiet'), value: 1 } as const;
+    const [messageId] = await findRowIds('boardMessage', { bodyText: textOf('q1') });
+    const vote = { messageId, topicId: topicOf('quiet'), value: 1 } as const;
     await BoardVoteRepository.cast({ ...vote, userId: idOf('bob') });
     await BoardVoteRepository.cast({ ...vote, userId: idOf('cat') });
 
@@ -194,7 +185,7 @@ describe('member rows (Docker Mongo contract)', () => {
   it('lists a moderator and a removed member, and not a plain one', async () => {
     // Each row is written here: the cases run in a shuffled order.
     await BoardMemberRepository.setRole(idOf('ann'), 'MODERATOR');
-    await prisma.boardMember.create({ data: { userId: idOf('bob'), removedAt: SAME_INSTANT } });
+    await insertRow('boardMember', { userId: idOf('bob'), removedAt: SAME_INSTANT });
     await BoardMemberRepository.markAnnouncementsRead(idOf('cat'), SAME_INSTANT);
 
     const listed = await BoardMemberRepository.findModeratorsAndRemoved();

@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import { userWhere } from './user-where';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: `userWhere.hasPhone` matches exactly the rows the rule says on a
 // real MongoDB, for every way `phone` can be stored. Runs only under
@@ -29,32 +29,29 @@ const phoneFor = (storage: Storage): string | null | undefined =>
 const prefix = `__contract:${randomUUID()}:`;
 const emailOf = (storage: Storage): string => `${prefix}phone=${storage}@example.com`;
 
-const scope = (): Prisma.UserWhereInput => ({ email: { startsWith: prefix } });
+const scope = (): RowMatch<'user'> => ({ email: { startsWith: prefix } });
 
 const expectEmails = (predicate: (storage: Storage) => boolean): string[] =>
   STORAGES.filter(predicate).map(emailOf).sort();
 
-const findEmails = async (where: Prisma.UserWhereInput): Promise<string[]> => {
-  const rows = await prisma.user.findMany({
-    where: { ...scope(), AND: [where] },
-    select: { email: true },
-  });
+const findEmails = async (where: FragmentWhere<'user'>): Promise<string[]> => {
+  const rows = await rowsMatching.user(scope(), where);
   return rows.map(({ email }) => email).sort();
 };
 
 beforeAll(async () => {
-  // One user per storage. Serial creates so an omitted field is genuinely
-  // absent from the document.
+  // One user per storage; a field given as `undefined` is absent from the document.
   for (const storage of STORAGES) {
-    await prisma.user.create({
-      data: { email: emailOf(storage), name: 'contract', phone: phoneFor(storage) },
+    await insertRow('user', {
+      email: emailOf(storage),
+      name: 'contract',
+      phone: phoneFor(storage),
     });
   }
 });
 
 afterAll(async () => {
-  await prisma.user.deleteMany({ where: scope() });
-  await prisma.$disconnect();
+  await deleteRows('user', scope());
 });
 
 describe('userWhere (Docker Mongo contract)', () => {

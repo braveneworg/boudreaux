@@ -3,8 +3,16 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import { DataError } from '@/lib/types/domain/errors';
+import {
+  deleteRows,
+  ensureUniqueIndex,
+  findRowIds,
+  findRows,
+  insertRow,
+  insertRows,
+  readRow,
+} from '@/test-utils/contract-db/contract-database';
 
 import { ReleaseDigitalFormatRepository } from './release-digital-format-repository';
 
@@ -27,40 +35,35 @@ let withdrawnReleaseId = '';
 /** A Release whose FLAC format holds two tracks and their counts. */
 let keptReleaseId = '';
 
-const createRelease = async (label: string): Promise<string> => {
-  const release = await prisma.release.create({
-    data: {
-      title: `${prefix}${label}`,
-      releasedOn: RELEASED,
-      coverArt: 'https://cdn.example.com/contract.webp',
-    },
-    select: { id: true },
+const createRelease = (label: string): Promise<string> =>
+  insertRow('release', {
+    title: `${prefix}${label}`,
+    releasedOn: RELEASED,
+    coverArt: 'https://cdn.example.com/contract.webp',
   });
-  return release.id;
-};
 
 const keyOf = (releaseId: string, name: string): string =>
   `releases/${releaseId}/digital-formats/FLAC/${name}`;
 
 const createFlacWithTwoTracks = async (releaseId: string, deletedAt?: Date): Promise<void> => {
-  await prisma.releaseDigitalFormat.create({
-    data: {
-      releaseId,
-      formatType: 'FLAC',
-      trackCount: 2,
-      totalFileSize: BigInt(30),
-      ...(deletedAt && { deletedAt }),
-      files: {
-        create: [1, 2].map((trackNumber) => ({
-          trackNumber,
-          s3Key: keyOf(releaseId, `old-${trackNumber}.flac`),
-          fileName: `old-${trackNumber}.flac`,
-          fileSize: BigInt(trackNumber * 10),
-          mimeType: 'audio/flac',
-        })),
-      },
-    },
+  const formatId = await insertRow('releaseDigitalFormat', {
+    releaseId,
+    formatType: 'FLAC',
+    trackCount: 2,
+    totalFileSize: BigInt(30),
+    deletedAt,
   });
+  await insertRows(
+    'releaseDigitalFormatFile',
+    [1, 2].map((trackNumber) => ({
+      formatId,
+      trackNumber,
+      s3Key: keyOf(releaseId, `old-${trackNumber}.flac`),
+      fileName: `old-${trackNumber}.flac`,
+      fileSize: BigInt(trackNumber * 10),
+      mimeType: 'audio/flac',
+    }))
+  );
 };
 
 const track = (releaseId: string, trackNumber: number, name: string) => ({
@@ -71,37 +74,33 @@ const track = (releaseId: string, trackNumber: number, name: string) => ({
   mimeType: 'audio/flac',
 });
 
-const readFlac = (releaseId: string) =>
-  prisma.releaseDigitalFormat.findUnique({
-    where: { releaseId_formatType: { releaseId, formatType: 'FLAC' } },
-    include: { files: { orderBy: { trackNumber: 'asc' } } },
-  });
+const readFlac = async (releaseId: string) => {
+  const [formatId] = await findRowIds('releaseDigitalFormat', { releaseId, formatType: 'FLAC' });
+  const format = await readRow('releaseDigitalFormat', formatId, [
+    'id',
+    'trackCount',
+    'totalFileSize',
+    'deletedAt',
+  ]);
+  const files = await findRows('releaseDigitalFormatFile', { formatId }, ['s3Key'], 'trackNumber');
+  return { ...format, files };
+};
 
 beforeAll(async () => {
   // The schema declares both unique indexes; a scratch database only has
   // them once something creates them. The rollback case depends on the
   // track-number index, so create both here rather than rely on a prior
   // `prisma db push`.
-  await prisma.$runCommandRaw({
-    createIndexes: 'ReleaseDigitalFormat',
-    indexes: [
-      {
-        key: { releaseId: 1, formatType: 1 },
-        name: 'ReleaseDigitalFormat_releaseId_formatType_key',
-        unique: true,
-      },
-    ],
-  });
-  await prisma.$runCommandRaw({
-    createIndexes: 'ReleaseDigitalFormatFile',
-    indexes: [
-      {
-        key: { formatId: 1, trackNumber: 1 },
-        name: 'ReleaseDigitalFormatFile_formatId_trackNumber_key',
-        unique: true,
-      },
-    ],
-  });
+  await ensureUniqueIndex(
+    'releaseDigitalFormat',
+    ['releaseId', 'formatType'],
+    'ReleaseDigitalFormat_releaseId_formatType_key'
+  );
+  await ensureUniqueIndex(
+    'releaseDigitalFormatFile',
+    ['formatId', 'trackNumber'],
+    'ReleaseDigitalFormatFile_formatId_trackNumber_key'
+  );
 
   freshReleaseId = await createRelease('fresh');
   withdrawnReleaseId = await createRelease('withdrawn');
@@ -112,12 +111,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const releaseIds = [freshReleaseId, withdrawnReleaseId, keptReleaseId];
-  await prisma.releaseDigitalFormatFile.deleteMany({
-    where: { format: { releaseId: { in: releaseIds } } },
-  });
-  await prisma.releaseDigitalFormat.deleteMany({ where: { releaseId: { in: releaseIds } } });
-  await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
-  await prisma.$disconnect();
+  const formatIds = await findRowIds('releaseDigitalFormat', { releaseId: releaseIds });
+  await deleteRows('releaseDigitalFormatFile', { formatId: formatIds });
+  await deleteRows('releaseDigitalFormat', { releaseId: releaseIds });
+  await deleteRows('release', { id: releaseIds });
 });
 
 describe('track replacement is one transaction (Docker Mongo contract)', () => {
@@ -128,10 +125,10 @@ describe('track replacement is one transaction (Docker Mongo contract)', () => {
     ]);
 
     const format = await readFlac(freshReleaseId);
-    expect(result).toEqual({ formatId: format?.id, fileCount: 2, replacedKeys: [] });
-    expect(format?.trackCount).toBe(2);
-    expect(format?.totalFileSize).toBe(BigInt(200));
-    expect(format?.files.map(({ s3Key }) => s3Key)).toEqual([
+    expect(result).toEqual({ formatId: format.id, fileCount: 2, replacedKeys: [] });
+    expect(format.trackCount).toBe(2);
+    expect(format.totalFileSize).toBe(BigInt(200));
+    expect(format.files.map(({ s3Key }) => s3Key)).toEqual([
       keyOf(freshReleaseId, 'one.flac'),
       keyOf(freshReleaseId, 'two.flac'),
     ]);
@@ -147,11 +144,9 @@ describe('track replacement is one transaction (Docker Mongo contract)', () => {
       keyOf(withdrawnReleaseId, 'old-1.flac'),
       keyOf(withdrawnReleaseId, 'old-2.flac'),
     ]);
-    expect(format?.deletedAt).toBeNull();
-    expect(format?.files.map(({ s3Key }) => s3Key)).toEqual([
-      keyOf(withdrawnReleaseId, 'new.flac'),
-    ]);
-    expect(format?.trackCount).toBe(1);
+    expect(format.deletedAt).toBeNull();
+    expect(format.files.map(({ s3Key }) => s3Key)).toEqual([keyOf(withdrawnReleaseId, 'new.flac')]);
+    expect(format.trackCount).toBe(1);
   });
 
   it('a replacement that fails part-way leaves the previous tracks and counts unchanged', async () => {
@@ -162,11 +157,11 @@ describe('track replacement is one transaction (Docker Mongo contract)', () => {
 
     await expect(replacement).rejects.toBeInstanceOf(DataError);
     const format = await readFlac(keptReleaseId);
-    expect(format?.files.map(({ s3Key }) => s3Key)).toEqual([
+    expect(format.files.map(({ s3Key }) => s3Key)).toEqual([
       keyOf(keptReleaseId, 'old-1.flac'),
       keyOf(keptReleaseId, 'old-2.flac'),
     ]);
-    expect(format?.trackCount).toBe(2);
-    expect(format?.totalFileSize).toBe(BigInt(30));
+    expect(format.trackCount).toBe(2);
+    expect(format.totalFileSize).toBe(BigInt(30));
   });
 });

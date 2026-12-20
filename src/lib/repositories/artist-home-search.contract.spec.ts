@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import type { ArtistHomeSearchMatch } from '@/lib/types/domain/artist';
+import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { ArtistRepository } from './artist-repository';
 
@@ -37,23 +37,14 @@ const slugOf = (label: string): string => `${prefix}${label}`;
 
 type FormatSpec = { formatType: string; withdrawn?: boolean; files: number };
 
-const createArtist = async (
-  label: string,
-  publishedOn?: Date,
-  deletedOn?: Date
-): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: {
-      firstName: label,
-      surname: TOKEN,
-      slug: slugOf(label),
-      ...(publishedOn && { publishedOn }),
-      ...(deletedOn && { deletedOn }),
-    },
-    select: { id: true },
+const createArtist = (label: string, publishedOn?: Date, deletedOn?: Date): Promise<string> =>
+  insertRow('artist', {
+    firstName: label,
+    surname: TOKEN,
+    slug: slugOf(label),
+    ...(publishedOn && { publishedOn }),
+    ...(deletedOn && { deletedOn }),
   });
-  return id;
-};
 
 /** A release credited to one artist, with the given formats and file counts. */
 const createRelease = async (
@@ -62,31 +53,27 @@ const createRelease = async (
   formats: FormatSpec[],
   publishedAt: Date | null = PAST
 ): Promise<string> => {
-  const { id } = await prisma.release.create({
-    data: {
-      title: `${prefix}${label}`,
-      releasedOn: PAST,
-      coverArt: 'https://cdn.example.com/contract.webp',
-      ...(publishedAt && { publishedAt }),
-    },
-    select: { id: true },
+  const id = await insertRow('release', {
+    title: `${prefix}${label}`,
+    releasedOn: PAST,
+    coverArt: 'https://cdn.example.com/contract.webp',
+    ...(publishedAt && { publishedAt }),
   });
-  await prisma.artistRelease.create({ data: { artistId, releaseId: id, position: 0 } });
+  await insertRow('artistRelease', { artistId, releaseId: id, position: 0 });
   for (const { formatType, withdrawn, files } of formats) {
-    const format = await prisma.releaseDigitalFormat.create({
-      data: { releaseId: id, formatType, ...(withdrawn && { deletedAt: PAST }) },
-      select: { id: true },
+    const formatId = await insertRow('releaseDigitalFormat', {
+      releaseId: id,
+      formatType,
+      ...(withdrawn && { deletedAt: PAST }),
     });
     for (let trackNumber = files; trackNumber >= 1; trackNumber -= 1) {
-      await prisma.releaseDigitalFormatFile.create({
-        data: {
-          formatId: format.id,
-          trackNumber,
-          s3Key: `${prefix}${label}/${trackNumber}.mp3`,
-          fileName: `${trackNumber}.mp3`,
-          fileSize: BigInt(1),
-          mimeType: 'audio/mpeg',
-        },
+      await insertRow('releaseDigitalFormatFile', {
+        formatId,
+        trackNumber,
+        s3Key: `${prefix}${label}/${trackNumber}.mp3`,
+        fileName: `${trackNumber}.mp3`,
+        fileSize: BigInt(1),
+        mimeType: 'audio/mpeg',
       });
     }
   }
@@ -101,19 +88,16 @@ const createVideo = async (
   artistId: string,
   state: { publishedAt?: Date; archivedAt?: Date; releasedOn?: Date }
 ): Promise<string> => {
-  const { id } = await prisma.video.create({
-    data: {
-      title,
-      artist: 'contract',
-      category: 'MUSIC',
-      s3Key: `contract/${randomUUID()}.mp4`,
-      fileName: 'contract.mp4',
-      mimeType: 'video/mp4',
-      ...state,
-    },
-    select: { id: true },
+  const id = await insertRow('video', {
+    title,
+    artist: 'contract',
+    category: 'MUSIC',
+    s3Key: `contract/${randomUUID()}.mp4`,
+    fileName: 'contract.mp4',
+    mimeType: 'video/mp4',
+    ...state,
   });
-  await prisma.videoArtist.create({ data: { videoId: id, artistId } });
+  await insertRow('videoArtist', { videoId: id, artistId });
   return id;
 };
 
@@ -174,8 +158,7 @@ const homeSearch = async (search: string): Promise<ArtistHomeSearchMatch[]> =>
 const matchFor = async (label: string): Promise<ArtistHomeSearchMatch | undefined> =>
   (await homeSearch(TOKEN)).find(({ slug }) => slug === slugOf(label));
 
-// Every row is seeded here, serially: the tests run shuffled, and concurrent
-// creates race the read-back on a fresh collection.
+// Every row is seeded here: the tests run shuffled.
 beforeAll(async () => {
   const playable = await createArtist('playable', PAST);
   ids.playableRelease = await createRelease('playable', playable, [MP3()]);
@@ -243,29 +226,16 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const artists = await prisma.artist.findMany({
-    where: { slug: { startsWith: prefix } },
-    select: { id: true },
-  });
-  const artistIds = artists.map(({ id }) => id);
-  const releases = await prisma.release.findMany({
-    where: { title: { startsWith: prefix } },
-    select: { id: true },
-  });
-  const releaseIds = releases.map(({ id }) => id);
-  const formats = await prisma.releaseDigitalFormat.findMany({
-    where: { releaseId: { in: releaseIds } },
-    select: { id: true },
-  });
-  const formatIds = formats.map(({ id }) => id);
-  await prisma.videoArtist.deleteMany({ where: { artistId: { in: artistIds } } });
-  await prisma.video.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.releaseDigitalFormatFile.deleteMany({ where: { formatId: { in: formatIds } } });
-  await prisma.releaseDigitalFormat.deleteMany({ where: { id: { in: formatIds } } });
-  await prisma.artistRelease.deleteMany({ where: { releaseId: { in: releaseIds } } });
-  await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
-  await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
-  await prisma.$disconnect();
+  const artistIds = await findRowIds('artist', { slug: { startsWith: prefix } });
+  const releaseIds = await findRowIds('release', { title: { startsWith: prefix } });
+  const formatIds = await findRowIds('releaseDigitalFormat', { releaseId: releaseIds });
+  await deleteRows('videoArtist', { artistId: artistIds });
+  await deleteRows('video', { title: { startsWith: prefix } });
+  await deleteRows('releaseDigitalFormatFile', { formatId: formatIds });
+  await deleteRows('releaseDigitalFormat', { id: formatIds });
+  await deleteRows('artistRelease', { releaseId: releaseIds });
+  await deleteRows('release', { id: releaseIds });
+  await deleteRows('artist', { id: artistIds });
 });
 
 describe('home search (Docker Mongo contract)', () => {

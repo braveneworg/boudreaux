@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import { purchaseWhere } from './purchase-where';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: `purchaseWhere` matches exactly the rows the rule says on a real
 // MongoDB, for every way `refundedAt` can be stored. Runs only under
@@ -25,54 +25,41 @@ const prefix = `__contract:${randomUUID()}:`;
 const intentOf = (storage: Storage): string => `${prefix}refundedAt=${storage}`;
 let userId = '';
 
-const scope = (): Prisma.ReleasePurchaseWhereInput => ({ userId });
+const scope = (): RowMatch<'releasePurchase'> => ({ userId });
 
 const expectIntents = (predicate: (storage: Storage) => boolean): string[] =>
   STORAGES.filter(predicate).map(intentOf).sort();
 
-const findIntents = async (where: Prisma.ReleasePurchaseWhereInput): Promise<string[]> => {
-  const rows = await prisma.releasePurchase.findMany({
-    where: { ...scope(), AND: [where] },
-    select: { stripePaymentIntentId: true },
-  });
+const findIntents = async (where: FragmentWhere<'releasePurchase'>): Promise<string[]> => {
+  const rows = await rowsMatching.releasePurchase(scope(), where);
   return rows.map(({ stripePaymentIntentId }) => stripePaymentIntentId).sort();
 };
 
 beforeAll(async () => {
-  const user = await prisma.user.create({
-    data: { email: `${prefix}@example.com`, name: 'contract' },
-    select: { id: true },
-  });
-  userId = user.id;
+  userId = await insertRow('user', { email: `${prefix}@example.com`, name: 'contract' });
 
   // One purchase per storage, each on its own release (one purchase per user
-  // per release). Serial creates so an omitted field is genuinely absent.
+  // per release). A field given as `undefined` is absent from the document.
   for (const storage of STORAGES) {
-    const release = await prisma.release.create({
-      data: {
-        title: `${prefix}release:${storage}`,
-        releasedOn: SET_AT,
-        coverArt: 'https://cdn.example.com/contract.webp',
-      },
-      select: { id: true },
+    const release = await insertRow('release', {
+      title: `${prefix}release:${storage}`,
+      releasedOn: SET_AT,
+      coverArt: 'https://cdn.example.com/contract.webp',
     });
-    await prisma.releasePurchase.create({
-      data: {
-        userId,
-        releaseId: release.id,
-        amountPaid: 500,
-        stripePaymentIntentId: intentOf(storage),
-        refundedAt: dateFor(storage),
-      },
+    await insertRow('releasePurchase', {
+      userId,
+      releaseId: release,
+      amountPaid: 500,
+      stripePaymentIntentId: intentOf(storage),
+      refundedAt: dateFor(storage),
     });
   }
 });
 
 afterAll(async () => {
-  await prisma.releasePurchase.deleteMany({ where: scope() });
-  await prisma.release.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.user.deleteMany({ where: { id: userId } });
-  await prisma.$disconnect();
+  await deleteRows('releasePurchase', scope());
+  await deleteRows('release', { title: { startsWith: prefix } });
+  await deleteRows('user', { id: userId });
 });
 
 describe('purchaseWhere (Docker Mongo contract)', () => {

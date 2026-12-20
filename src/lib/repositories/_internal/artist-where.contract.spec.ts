@@ -3,7 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import {
   artistPublishedFilter,
@@ -12,8 +14,6 @@ import {
   creditThatStaysHiddenWhere,
 } from './artist-where';
 import { listedRelease } from './visibility';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: the artist state fragments, the admin published filter and the
 // ADR-0015 credit gates match exactly the rows the rule says on a real
@@ -38,7 +38,7 @@ interface SeededArtist {
 }
 
 const prefix = `__contract:${randomUUID()}:`;
-const scope = { slug: { startsWith: prefix } } satisfies Prisma.ArtistWhereInput;
+const scope = { slug: { startsWith: prefix } } satisfies RowMatch<'artist'>;
 
 const artists: SeededArtist[] = STORAGES.flatMap((publishedOn) =>
   STORAGES.map((deletedOn) => ({
@@ -57,68 +57,49 @@ const expectKeys = (predicate: (artist: SeededArtist) => boolean): string[] =>
     .map(({ key }) => key)
     .sort();
 
-const findKeys = async (where: Prisma.ArtistWhereInput): Promise<string[]> => {
-  const rows = await prisma.artist.findMany({
-    where: { ...scope, AND: [where] },
-    select: { slug: true },
-  });
+const findKeys = async (where: FragmentWhere<'artist'>): Promise<string[]> => {
+  const rows = await rowsMatching.artist(scope, where);
   return rows.map(({ slug }) => slug.slice(prefix.length)).sort();
 };
 
 beforeAll(async () => {
-  // Serial creates: concurrent first writes to a fresh collection race
-  // Prisma's post-insert read-back (docs/lessons/prisma-mongo).
-  const listed = await prisma.release.create({
-    data: {
-      title: `${prefix}listed`,
-      releasedOn: SET_AT,
-      coverArt: 'https://cdn.example.com/contract.webp',
-      publishedAt: SET_AT,
-    },
-    select: { id: true },
+  listedReleaseId = await insertRow('release', {
+    title: `${prefix}listed`,
+    releasedOn: SET_AT,
+    coverArt: 'https://cdn.example.com/contract.webp',
+    publishedAt: SET_AT,
   });
-  const draft = await prisma.release.create({
-    data: {
-      title: `${prefix}draft`,
-      releasedOn: SET_AT,
-      coverArt: 'https://cdn.example.com/contract.webp',
-    },
-    select: { id: true },
+  draftReleaseId = await insertRow('release', {
+    title: `${prefix}draft`,
+    releasedOn: SET_AT,
+    coverArt: 'https://cdn.example.com/contract.webp',
   });
-  listedReleaseId = listed.id;
-  draftReleaseId = draft.id;
 
-  // Serial creates so an omitted field is genuinely absent from the document.
+  // A field given as `undefined` is absent from the document.
   for (const artist of artists) {
-    await prisma.artist.create({
-      data: {
-        firstName: 'Contract',
-        surname: artist.key,
-        slug: `${prefix}${artist.key}`,
-        publishedOn: dateFor(artist.publishedOn),
-        deletedOn: dateFor(artist.deletedOn),
-        releases: { create: { releaseId: listedReleaseId } },
-      },
+    const artistId = await insertRow('artist', {
+      firstName: 'Contract',
+      surname: artist.key,
+      slug: `${prefix}${artist.key}`,
+      publishedOn: dateFor(artist.publishedOn),
+      deletedOn: dateFor(artist.deletedOn),
     });
+    await insertRow('artistRelease', { artistId, releaseId: listedReleaseId });
   }
   // One extra artist credited on the draft only: never awaiting confirmation.
-  await prisma.artist.create({
-    data: {
-      firstName: 'Contract',
-      surname: 'draft-only',
-      slug: `${prefix}draft-only`,
-      releases: { create: { releaseId: draftReleaseId } },
-    },
+  const draftOnlyId = await insertRow('artist', {
+    firstName: 'Contract',
+    surname: 'draft-only',
+    slug: `${prefix}draft-only`,
   });
+  await insertRow('artistRelease', { artistId: draftOnlyId, releaseId: draftReleaseId });
 });
 
 afterAll(async () => {
-  const seeded = await prisma.artist.findMany({ where: scope, select: { id: true } });
-  const ids = seeded.map(({ id }) => id);
-  await prisma.artistRelease.deleteMany({ where: { artistId: { in: ids } } });
-  await prisma.artist.deleteMany({ where: scope });
-  await prisma.release.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  const ids = await findRowIds('artist', scope);
+  await deleteRows('artistRelease', { artistId: ids });
+  await deleteRows('artist', scope);
+  await deleteRows('release', { title: { startsWith: prefix } });
 });
 
 describe('artistWhere (Docker Mongo contract)', () => {

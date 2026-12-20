@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
+import { deleteRows, insertRow, readRow } from '@/test-utils/contract-db/contract-database';
 
 import { BoardMessageRepository, canSeeBoardMessage } from './board-message-repository';
 import { BoardModerationRepository } from './board-moderation-repository';
@@ -48,31 +48,27 @@ const messageIn = (
 });
 
 const topicCount = async (id: string): Promise<number> =>
-  (await prisma.boardTopic.findUniqueOrThrow({ where: { id }, select: { replyCount: true } }))
-    .replyCount;
+  (await readRow('boardTopic', id, ['replyCount'])).replyCount;
 
 const replyCount = async (id: string): Promise<number> =>
-  (await prisma.boardMessage.findUniqueOrThrow({ where: { id }, select: { replyCount: true } }))
-    .replyCount;
+  (await readRow('boardMessage', id, ['replyCount'])).replyCount;
 
 beforeAll(async () => {
-  // Serial creates: concurrent first writes race the read-back on a fresh collection.
   for (const name of ['ann', 'bob', 'cat', 'dee', 'mod']) {
-    const { id } = await prisma.user.create({
-      data: { email: `${prefix}${name}@example.com`, username: `${prefix}${name}` },
-      select: { id: true },
+    const id = await insertRow('user', {
+      email: `${prefix}${name}@example.com`,
+      username: `${prefix}${name}`,
     });
     userIds.set(name, id);
   }
 });
 
 afterAll(async () => {
-  const mine = { in: [...userIds.values()] };
-  await prisma.boardMessage.deleteMany({ where: { authorId: mine } });
-  await prisma.boardTopic.deleteMany({ where: { creatorId: mine } });
-  await prisma.boardMember.deleteMany({ where: { userId: mine } });
-  await prisma.user.deleteMany({ where: { id: mine } });
-  await prisma.$disconnect();
+  const mine = [...userIds.values()];
+  await deleteRows('boardMessage', { authorId: mine });
+  await deleteRows('boardTopic', { creatorId: mine });
+  await deleteRows('boardMember', { userId: mine });
+  await deleteRows('user', { id: mine });
 });
 
 describe('removing a member (Docker Mongo contract)', () => {

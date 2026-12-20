@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow, readRow } from '@/test-utils/contract-db/contract-database';
 
 import { ArtistRepository } from './artist-repository';
 
@@ -36,18 +36,13 @@ const generatedContent = (genres: string | null) => ({
   links: [],
 });
 
-const createArtist = async (label: string, genres?: string | null): Promise<string> => {
-  const artist = await prisma.artist.create({
-    data: {
-      firstName: prefix,
-      surname: label,
-      slug: `${prefix}${label}`,
-      ...(genres !== undefined && { genres }),
-    },
-    select: { id: true },
+const createArtist = (label: string, genres?: string | null): Promise<string> =>
+  insertRow('artist', {
+    firstName: prefix,
+    surname: label,
+    slug: `${prefix}${label}`,
+    ...(genres !== undefined && { genres }),
   });
-  return artist.id;
-};
 
 beforeAll(async () => {
   ids.absent = await createArtist('absent');
@@ -64,12 +59,11 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.artist.deleteMany({ where: { id: { in: Object.values(ids) } } });
-  await prisma.$disconnect();
+  await deleteRows('artist', { id: Object.values(ids) });
 });
 
 const genresOf = async (id: string): Promise<string | null> =>
-  (await prisma.artist.findUnique({ where: { id }, select: { genres: true } }))?.genres ?? null;
+  (await readRow('artist', id, ['genres'])).genres;
 
 describe('ArtistRepository.replaceBioContent genres (Docker Mongo contract)', () => {
   it('fills genres that were never stored', async () => {
@@ -93,10 +87,7 @@ describe('ArtistRepository.replaceBioContent genres (Docker Mongo contract)', ()
   });
 
   it('still persists the generated bios over a curated genre field', async () => {
-    const artist = await prisma.artist.findUnique({
-      where: { id: ids.curated },
-      select: { bio: true, shortBio: true },
-    });
+    const artist = await readRow('artist', ids.curated, ['bio', 'shortBio']);
 
     expect(artist).toEqual({ bio: '<p>long</p>', shortBio: '<p>short</p>' });
   });

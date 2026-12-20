@@ -85,6 +85,9 @@ also governs `src/components/`),
 - Deterministic and independent of network, time, and ordering. Remove
   orphaned tests when code is deleted, and orphaned code when tests are
   removed.
+- Contract specs (`*.contract.spec.ts`, Docker Mongo) seed and check rows
+  through `src/test-utils/contract-db`, never Prisma; see
+  `docs/lessons/testing/contract-specs-seed-through-the-driver.md`.
 - Target 90–95% coverage (exclude config, types, interfaces, Prisma schema);
   don't regress the `COVERAGE_METRICS.md` baseline.
 

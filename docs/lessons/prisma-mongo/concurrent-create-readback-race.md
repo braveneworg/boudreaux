@@ -12,3 +12,8 @@ contract spec created its two fixture releases with
 id is needed back, `createMany` does not help (it returns only a count) —
 await the creates one at a time instead. The same shape in
 `artist-where.contract.spec.ts` was fixed in the same PR.
+
+Since 2026-12-20 (#974) the contract specs seed through the MongoDB driver,
+which reads nothing back, so their seeding is clear of this race. It still
+applies to every `create()` in the seed, the E2E helpers and the
+repositories, those a contract spec calls included.

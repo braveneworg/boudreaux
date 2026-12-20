@@ -3,9 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import type { Release } from '@/lib/types/domain/release';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
-import { creditOrderBy } from './_internal/credit-order';
+import { ReleaseRepository } from './release-repository';
 
 // Contract: `ArtistRelease.position` on a real MongoDB. A credit row written
 // before the field existed has no `position` at all; every read of one must
@@ -18,47 +19,41 @@ let stampedReleaseId = '';
 const artistIds: string[] = [];
 
 const createArtist = async (label: string): Promise<string> => {
-  const artist = await prisma.artist.create({
-    data: { firstName: prefix, surname: label, slug: `${prefix}${label}` },
-    select: { id: true },
+  const id = await insertRow('artist', {
+    firstName: prefix,
+    surname: label,
+    slug: `${prefix}${label}`,
   });
-  artistIds.push(artist.id);
-  return artist.id;
+  artistIds.push(id);
+  return id;
 };
 
-const createRelease = async (label: string): Promise<string> => {
-  const release = await prisma.release.create({
-    data: {
-      title: `${prefix}${label}`,
-      releasedOn: new Date('2026-01-01T00:00:00.000Z'),
-      coverArt: 'https://cdn.example.com/contract.webp',
-    },
-    select: { id: true },
+const createRelease = (label: string): Promise<string> =>
+  insertRow('release', {
+    title: `${prefix}${label}`,
+    releasedOn: new Date('2026-01-01T00:00:00.000Z'),
+    coverArt: 'https://cdn.example.com/contract.webp',
   });
-  return release.id;
-};
 
-const surnamesOf = async (releaseId: string): Promise<string[]> => {
-  const rows = await prisma.artistRelease.findMany({
-    where: { releaseId },
-    orderBy: creditOrderBy,
-    select: { artist: { select: { surname: true } } },
-  });
-  return rows.map(({ artist }) => artist.surname);
-};
+/** The release's credits as its own read returns them. */
+const creditsOf = async (releaseId: string): Promise<Release['artistReleases']> =>
+  (await ReleaseRepository.findById(releaseId))?.artistReleases ?? [];
+
+const surnamesOf = async (releaseId: string): Promise<string[]> =>
+  (await creditsOf(releaseId)).map(({ artist }) => artist.surname);
 
 // Every row is seeded here (tests run shuffled): a legacy release whose
 // credits were written the way the pre-position code wrote them — one insert
-// each, in order, no `position` field (Prisma would write the default, so the
-// raw command keeps it genuinely absent) — and a stamped release whose
-// positions reverse its insertion order.
+// each, in order, no `position` field — and a stamped release whose positions
+// reverse its insertion order.
 beforeAll(async () => {
   legacyReleaseId = await createRelease('legacy');
   for (const label of ['first', 'second', 'third']) {
     const artistId = await createArtist(`legacy-${label}`);
-    await prisma.$runCommandRaw({
-      insert: 'ArtistRelease',
-      documents: [{ artistId: { $oid: artistId }, releaseId: { $oid: legacyReleaseId } }],
+    await insertRow('artistRelease', {
+      artistId,
+      releaseId: legacyReleaseId,
+      position: undefined,
     });
   }
   stampedReleaseId = await createRelease('stamped');
@@ -68,24 +63,19 @@ beforeAll(async () => {
     ['third', 0],
   ] as const) {
     const artistId = await createArtist(`stamped-${label}`);
-    await prisma.artistRelease.create({
-      data: { artistId, releaseId: stampedReleaseId, position },
-    });
+    await insertRow('artistRelease', { artistId, releaseId: stampedReleaseId, position });
   }
 });
 
 afterAll(async () => {
-  await prisma.artistRelease.deleteMany({
-    where: { releaseId: { in: [legacyReleaseId, stampedReleaseId] } },
-  });
-  await prisma.release.deleteMany({ where: { id: { in: [legacyReleaseId, stampedReleaseId] } } });
-  await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
-  await prisma.$disconnect();
+  await deleteRows('artistRelease', { releaseId: [legacyReleaseId, stampedReleaseId] });
+  await deleteRows('release', { id: [legacyReleaseId, stampedReleaseId] });
+  await deleteRows('artist', { id: artistIds });
 });
 
 describe('ArtistRelease.position (Docker Mongo contract)', () => {
   it('reads a row with no position field as 0 instead of failing', async () => {
-    const rows = await prisma.artistRelease.findMany({ where: { releaseId: legacyReleaseId } });
+    const rows = await creditsOf(legacyReleaseId);
 
     expect(rows.map(({ position }) => position)).toEqual([0, 0, 0]);
   });

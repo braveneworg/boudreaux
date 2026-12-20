@@ -3,9 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import type { ArtistLinks } from '@/lib/types/domain/artist';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import type { StoredArtistLinks } from '@/test-utils/contract-db/stored-rows';
 
-import type { Prisma } from '@prisma/client';
+import { ArtistRepository } from './artist-repository';
 
 // Contract: what a real MongoDB returns for the `Artist.links` composite
 // (ADR-0020) in each way it can be stored — absent, a full document, and a
@@ -15,30 +17,25 @@ import type { Prisma } from '@prisma/client';
 
 const prefix = `__contract:${randomUUID()}:`;
 
-const createArtist = async (
-  key: string,
-  links?: Prisma.ArtistCreateInput['links']
-): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: {
-      firstName: prefix,
-      surname: key,
-      slug: `${prefix}${key}`,
-      ...(links === undefined ? {} : { links }),
-    },
-    select: { id: true },
+const createArtist = (key: string, links?: StoredArtistLinks): Promise<string> =>
+  insertRow('artist', {
+    firstName: prefix,
+    surname: key,
+    slug: `${prefix}${key}`,
+    links,
   });
+
+/** An artist whose links the repository wrote. */
+const createArtistWithLinks = async (key: string, links: ArtistLinks): Promise<string> => {
+  const id = await createArtist(key);
+  await ArtistRepository.update(id, { links });
   return id;
 };
 
-const readLinks = async (id: string) => {
-  const row = await prisma.artist.findUniqueOrThrow({ where: { id }, select: { links: true } });
-  return row.links;
-};
+const readLinks = async (id: string) => (await ArtistRepository.findById(id))?.links;
 
 afterAll(async () => {
-  await prisma.artist.deleteMany({ where: { firstName: prefix } });
-  await prisma.$disconnect();
+  await deleteRows('artist', { firstName: prefix });
 });
 
 describe('Artist.links composite', () => {
@@ -49,12 +46,12 @@ describe('Artist.links composite', () => {
   });
 
   it('reads a stored composite back whole, lists in the written order', async () => {
-    const id = await createArtist('full', {
+    const id = await createArtistWithLinks('full', {
       websites: [
         { label: 'Official site', url: 'https://example.com' },
-        { url: 'https://example.bandcamp.com' },
+        { label: null, url: 'https://example.bandcamp.com' },
       ],
-      social: [{ url: 'https://www.instagram.com/example' }],
+      social: [{ label: null, url: 'https://www.instagram.com/example' }],
       contact: [
         {
           heading: 'Booking',
@@ -64,7 +61,7 @@ describe('Artist.links composite', () => {
               description: 'Books North American tours',
               url: 'mailto:booking@example.com',
             },
-            { label: 'Phone', url: 'tel:+18605550134' },
+            { label: 'Phone', description: null, url: 'tel:+18605550134' },
           ],
         },
         { heading: 'Merch', links: [] },
@@ -95,13 +92,15 @@ describe('Artist.links composite', () => {
   });
 
   it('reads back the description a contact link was written with', async () => {
-    const id = await createArtist('description', {
+    const id = await createArtistWithLinks('description', {
       websites: [],
       social: [],
       contact: [
         {
           heading: 'Booking',
-          links: [{ description: 'Books North American tours', url: 'mailto:a@example.com' }],
+          links: [
+            { label: null, description: 'Books North American tours', url: 'mailto:a@example.com' },
+          ],
         },
       ],
     });
@@ -112,10 +111,15 @@ describe('Artist.links composite', () => {
   });
 
   it('reads a contact link written without a description as description null', async () => {
-    const id = await createArtist('no-description', {
+    const id = await createArtistWithLinks('no-description', {
       websites: [],
       social: [],
-      contact: [{ heading: 'Booking', links: [{ label: 'Agent', url: 'mailto:a@example.com' }] }],
+      contact: [
+        {
+          heading: 'Booking',
+          links: [{ label: 'Agent', description: null, url: 'mailto:a@example.com' }],
+        },
+      ],
     });
 
     expect((await readLinks(id))?.contact[0].links).toEqual([
@@ -126,28 +130,10 @@ describe('Artist.links composite', () => {
   // A contact link stored before the description existed has no such key in
   // its document. Prisma reads it as `null`, so no backfill is needed.
   it('reads a raw contact link with no description key as description null', async () => {
-    const id = await createArtist('raw-contact');
-    await prisma.$runCommandRaw({
-      update: 'Artist',
-      updates: [
-        {
-          q: { _id: { $oid: id } },
-          u: {
-            $set: {
-              links: {
-                websites: [],
-                social: [],
-                contact: [
-                  {
-                    heading: 'Booking',
-                    links: [{ label: 'Agent', url: 'mailto:a@example.com' }],
-                  },
-                ],
-              },
-            },
-          },
-        },
-      ],
+    const id = await createArtist('raw-contact', {
+      websites: [],
+      social: [],
+      contact: [{ heading: 'Booking', links: [{ label: 'Agent', url: 'mailto:a@example.com' }] }],
     });
 
     expect((await readLinks(id))?.contact[0].links).toEqual([
@@ -158,9 +144,9 @@ describe('Artist.links composite', () => {
   // The description belongs to Contact & Misc alone: `ArtistLink` has no such
   // field, so a website or social link never reads one back.
   it('reads website and social links back with only a label and a url', async () => {
-    const id = await createArtist('flat', {
+    const id = await createArtistWithLinks('flat', {
       websites: [{ label: 'Official site', url: 'https://example.com' }],
-      social: [{ url: 'https://www.instagram.com/example' }],
+      social: [{ label: null, url: 'https://www.instagram.com/example' }],
       contact: [],
     });
 
@@ -178,16 +164,7 @@ describe('Artist.links composite', () => {
   // Prisma reads a missing composite list as an empty one, so the page and
   // the form never see `undefined` for a section.
   it('reads a missing section list as an empty list', async () => {
-    const id = await createArtist('partial');
-    await prisma.$runCommandRaw({
-      update: 'Artist',
-      updates: [
-        {
-          q: { _id: { $oid: id } },
-          u: { $set: { links: { websites: [{ url: 'https://example.com' }] } } },
-        },
-      ],
-    });
+    const id = await createArtist('partial', { websites: [{ url: 'https://example.com' }] });
 
     expect(await readLinks(id)).toEqual({
       websites: [{ label: null, url: 'https://example.com' }],
@@ -203,14 +180,14 @@ describe('Artist.links composite', () => {
       contact: [{ heading: 'Booking', links: [{ url: 'mailto:old@example.com' }] }],
     });
 
-    await prisma.artist.update({
-      where: { id },
-      data: {
-        links: {
-          websites: [{ url: 'https://b.example.com' }, { url: 'https://a.example.com' }],
-          social: [],
-          contact: [],
-        },
+    await ArtistRepository.update(id, {
+      links: {
+        websites: [
+          { label: null, url: 'https://b.example.com' },
+          { label: null, url: 'https://a.example.com' },
+        ],
+        social: [],
+        contact: [],
       },
     });
 
@@ -227,7 +204,7 @@ describe('Artist.links composite', () => {
   it('unsets the composite when the update writes null', async () => {
     const id = await createArtist('unset', { websites: [], social: [], contact: [] });
 
-    await prisma.artist.update({ where: { id }, data: { links: { unset: true } } });
+    await ArtistRepository.update(id, { links: null });
 
     expect(await readLinks(id)).toBeNull();
   });

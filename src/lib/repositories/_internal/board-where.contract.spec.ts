@@ -3,12 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import type { BoardMessageReader } from '@/lib/types/domain/board-records';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import type { RowMatch, SeedRow } from '@/test-utils/contract-db/documents';
 
 import { boardMessageWhere, boardMessagesVisibleTo, canSeeBoardMessage } from './board-where';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: the board fragments match exactly the rows the rule says on a
 // real MongoDB, for every state a message can be in and every way its
@@ -45,13 +45,10 @@ const expectBodies = (
     )
   ).sort();
 
-const messageScope = (): Prisma.BoardMessageWhereInput => ({ bodyText: { startsWith: prefix } });
+const messageScope = (): RowMatch<'boardMessage'> => ({ bodyText: { startsWith: prefix } });
 
-const findBodies = async (where: Prisma.BoardMessageWhereInput): Promise<string[]> => {
-  const rows = await prisma.boardMessage.findMany({
-    where: { ...messageScope(), AND: [where] },
-    select: { bodyText: true },
-  });
+const findBodies = async (where: FragmentWhere<'boardMessage'>): Promise<string[]> => {
+  const rows = await rowsMatching.boardMessage(messageScope(), where);
   return rows.map(({ bodyText }) => bodyText).sort();
 };
 
@@ -59,30 +56,24 @@ const isPublic = (status: Status, hidden: Stored): boolean =>
   status === 'APPROVED' && hidden !== 'set';
 
 const seedUsers = async (): Promise<void> => {
-  const users: Prisma.UserCreateInput[] = [
+  const users: SeedRow<'user'>[] = [
     { email: `${prefix}ann@example.com`, username: `${prefix}ann` },
     { email: `${prefix}bob@example.com`, username: `${prefix}bob` },
     { email: `${prefix}mod@example.com`, username: `${prefix}mod` },
   ];
-  // Serial creates: concurrent first writes race the read-back on a fresh collection.
   for (const data of users) {
-    const { id } = await prisma.user.create({ data, select: { id: true } });
+    const id = await insertRow('user', data);
     userIds.set((data.username ?? '').slice(prefix.length), id);
   }
 };
 
-const seedTopic = async (): Promise<string> => {
-  const { id } = await prisma.boardTopic.create({
-    data: {
-      creatorId: idOf('ann'),
-      title: `${prefix}messages`,
-      description: '',
-      accent: 'yellow',
-    },
-    select: { id: true },
+const seedTopic = (): Promise<string> =>
+  insertRow('boardTopic', {
+    creatorId: idOf('ann'),
+    title: `${prefix}messages`,
+    description: '',
+    accent: 'yellow',
   });
-  return id;
-};
 
 beforeAll(async () => {
   await seedUsers();
@@ -92,15 +83,13 @@ beforeAll(async () => {
   for (const status of STATUSES) {
     for (const hidden of STORED) {
       for (const author of AUTHORS) {
-        await prisma.boardMessage.create({
-          data: {
-            topicId,
-            authorId: idOf(author),
-            bodyHtml: '<p>contract</p>',
-            bodyText: bodyOf(status, hidden, author),
-            status,
-            hiddenAt: dateFor(hidden),
-          },
+        await insertRow('boardMessage', {
+          topicId,
+          authorId: idOf(author),
+          bodyHtml: '<p>contract</p>',
+          bodyText: bodyOf(status, hidden, author),
+          status,
+          hiddenAt: dateFor(hidden),
         });
       }
     }
@@ -108,10 +97,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.boardMessage.deleteMany({ where: messageScope() });
-  await prisma.boardTopic.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.user.deleteMany({ where: { email: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('boardMessage', messageScope());
+  await deleteRows('boardTopic', { title: { startsWith: prefix } });
+  await deleteRows('user', { email: { startsWith: prefix } });
 });
 
 describe('boardMessageWhere (Docker Mongo contract)', () => {
@@ -165,10 +153,7 @@ describe('boardMessagesVisibleTo (Docker Mongo contract)', () => {
   });
 
   it('canSeeBoardMessage agrees with the fragment for every reader and row', async () => {
-    const rows = await prisma.boardMessage.findMany({
-      where: messageScope(),
-      select: { bodyText: true, authorId: true, status: true, hiddenAt: true },
-    });
+    const rows = await rowsMatching.boardMessage(messageScope());
 
     const fromPredicate = readers().map(([, viewer]) =>
       rows

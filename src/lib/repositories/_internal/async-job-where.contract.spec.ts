@@ -3,9 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching } from '@/test-utils/contract-db/data-library';
 import { STALE_JOB_MS } from '@/utils/async-job-lifecycle';
 
+import { ArtistRepository } from '../artist-repository';
 import { mayBeginRunWhere } from './async-job-where';
 
 // Contract: on a real MongoDB, `mayBeginRunWhere` matches exactly the jobs
@@ -56,53 +58,48 @@ let raceId = '';
 beforeAll(async () => {
   for (const status of STATUSES) {
     for (const start of STARTS) {
-      await prisma.artist.create({
-        data: {
-          firstName: prefix,
-          surname: 'contract',
-          slug: slugOf(status, start),
-          bioStatus: statusFor(status),
-          bioStartedAt: startFor(start),
-        },
+      await insertRow('artist', {
+        firstName: prefix,
+        surname: 'contract',
+        slug: slugOf(status, start),
+        bioStatus: statusFor(status),
+        bioStartedAt: startFor(start),
       });
     }
   }
-  const race = await prisma.artist.create({
-    data: { firstName: prefix, surname: 'race', slug: `${prefix}race`, bioStatus: 'pending' },
-    select: { id: true },
+  raceId = await insertRow('artist', {
+    firstName: prefix,
+    surname: 'race',
+    slug: `${prefix}race`,
+    bioStatus: 'pending',
   });
-  raceId = race.id;
 });
 
 afterAll(async () => {
-  await prisma.artist.deleteMany({ where: { slug: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('artist', { slug: { startsWith: prefix } });
 });
 
 describe('mayBeginRunWhere (Docker Mongo contract)', () => {
   it('seeds one row per status × start storage', async () => {
-    const rows = await prisma.artist.findMany({ where: scope, select: { slug: true } });
+    const rows = await rowsMatching.artist(scope);
     expect(rows.map(({ slug }) => slug).sort()).toEqual(expectSlugs(() => true));
   });
 
   it('matches every job the runner gate would not skip, for every storage', async () => {
-    const rows = await prisma.artist.findMany({
-      where: { ...scope, AND: [mayBeginRunWhere('bioStatus', 'bioStartedAt', NOW)] },
-      select: { slug: true },
-    });
+    const rows = await rowsMatching.artist(
+      scope,
+      mayBeginRunWhere('bioStatus', 'bioStartedAt', NOW)
+    );
 
     expect(rows.map(({ slug }) => slug).sort()).toEqual(expectSlugs(mayBegin));
   });
 
   it('lets exactly one of two racing runners begin the same job', async () => {
-    const begin = () =>
-      prisma.artist.updateMany({
-        where: { id: raceId, AND: [mayBeginRunWhere('bioStatus', 'bioStartedAt', new Date())] },
-        data: { bioStatus: 'processing', bioStartedAt: new Date() },
-      });
+    const began = await Promise.all([
+      ArtistRepository.beginBioRun(raceId, new Date()),
+      ArtistRepository.beginBioRun(raceId, new Date()),
+    ]);
 
-    const [first, second] = await Promise.all([begin(), begin()]);
-
-    expect([first.count, second.count].sort()).toEqual([0, 1]);
+    expect(began.sort()).toEqual([false, true]);
   });
 });

@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import { releasePublishedFilter, releaseWhere } from './release-where';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: every `releaseWhere` fragment matches exactly the rows the rule
 // says, on a real MongoDB, across all three ways a nullable field can be
@@ -30,7 +30,7 @@ interface SeededRow {
 }
 
 const prefix = `__contract:${randomUUID()}:`;
-const scope = { title: { startsWith: prefix } } satisfies Prisma.ReleaseWhereInput;
+const scope = { title: { startsWith: prefix } } satisfies RowMatch<'release'>;
 
 const rows: SeededRow[] = STORAGES.flatMap((deletedOn) =>
   STORAGES.map((publishedAt) => ({
@@ -49,31 +49,24 @@ const expectKeys = (predicate: (row: SeededRow) => boolean): string[] =>
     .map(({ key }) => key)
     .sort();
 
-const findKeys = async (where: Prisma.ReleaseWhereInput): Promise<string[]> =>
-  keysOf(
-    await prisma.release.findMany({ where: { ...scope, AND: [where] }, select: { title: true } })
-  );
+const findKeys = async (where: FragmentWhere<'release'>): Promise<string[]> =>
+  keysOf(await rowsMatching.release(scope, where));
 
 beforeAll(async () => {
-  // One create per row so an omitted field is genuinely absent from the
-  // document (createMany would also omit it, but a serial loop keeps the
-  // read-back race in `concurrent-create-readback-race.md` out of play).
+  // A field given as `undefined` is absent from the document.
   for (const row of rows) {
-    await prisma.release.create({
-      data: {
-        title: `${prefix}${row.key}`,
-        releasedOn: SET_AT,
-        coverArt: 'https://cdn.example.com/contract.webp',
-        deletedOn: dateFor(row.deletedOn),
-        publishedAt: dateFor(row.publishedAt),
-      },
+    await insertRow('release', {
+      title: `${prefix}${row.key}`,
+      releasedOn: SET_AT,
+      coverArt: 'https://cdn.example.com/contract.webp',
+      deletedOn: dateFor(row.deletedOn),
+      publishedAt: dateFor(row.publishedAt),
     });
   }
 });
 
 afterAll(async () => {
-  await prisma.release.deleteMany({ where: scope });
-  await prisma.$disconnect();
+  await deleteRows('release', scope);
 });
 
 describe('releaseWhere (Docker Mongo contract)', () => {

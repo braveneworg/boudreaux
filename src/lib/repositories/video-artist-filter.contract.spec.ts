@@ -3,7 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import {
+  deleteRows,
+  findRowIds,
+  insertRow,
+  insertRows,
+} from '@/test-utils/contract-db/contract-database';
 
 import { VideoRepository } from './video-repository';
 
@@ -19,41 +24,34 @@ const FUTURE = new Date('2100-01-01T00:00:00.000Z');
 const slugOf = (label: string): string => `${prefix}${label}`;
 const titleOf = (label: string): string => `${prefix}${label}`;
 
-const createArtist = async (label: string, publishedOn?: Date): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: {
-      firstName: prefix,
-      surname: label,
-      slug: slugOf(label),
-      ...(publishedOn && { publishedOn }),
-    },
-    select: { id: true },
+const createArtist = (label: string, publishedOn?: Date): Promise<string> =>
+  insertRow('artist', {
+    firstName: prefix,
+    surname: label,
+    slug: slugOf(label),
+    ...(publishedOn && { publishedOn }),
   });
-  return id;
-};
 
 const createVideo = async (
   label: string,
   artistIds: string[],
   state: { publishedAt?: Date; archivedAt?: Date }
 ): Promise<void> => {
-  const { id } = await prisma.video.create({
-    data: {
-      title: titleOf(label),
-      // Display copy only: names an artist the filter must not match on.
-      artist: slugOf('credited'),
-      category: 'MUSIC',
-      s3Key: `contract/${randomUUID()}.mp4`,
-      fileName: 'contract.mp4',
-      mimeType: 'video/mp4',
-      releasedOn: PAST,
-      ...state,
-    },
-    select: { id: true },
+  const id = await insertRow('video', {
+    title: titleOf(label),
+    // Display copy only: names an artist the filter must not match on.
+    artist: slugOf('credited'),
+    category: 'MUSIC',
+    s3Key: `contract/${randomUUID()}.mp4`,
+    fileName: 'contract.mp4',
+    mimeType: 'video/mp4',
+    releasedOn: PAST,
+    ...state,
   });
-  await prisma.videoArtist.createMany({
-    data: artistIds.map((artistId, sortOrder) => ({ videoId: id, artistId, sortOrder })),
-  });
+  await insertRows(
+    'videoArtist',
+    artistIds.map((artistId, sortOrder) => ({ videoId: id, artistId, sortOrder }))
+  );
 };
 
 const findTitles = async (artist: string): Promise<string[]> =>
@@ -62,8 +60,7 @@ const findTitles = async (artist: string): Promise<string[]> =>
     .filter((title) => title.startsWith(prefix))
     .sort();
 
-// Every row is seeded here, serially: the tests run shuffled, and concurrent
-// creates race the read-back on a fresh collection.
+// Every row is seeded here: the tests run shuffled.
 beforeAll(async () => {
   const credited = await createArtist('credited', PAST);
   const other = await createArtist('other', PAST);
@@ -79,14 +76,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const artists = await prisma.artist.findMany({
-    where: { slug: { startsWith: prefix } },
-    select: { id: true },
-  });
-  await prisma.videoArtist.deleteMany({ where: { artistId: { in: artists.map(({ id }) => id) } } });
-  await prisma.video.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.artist.deleteMany({ where: { slug: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  const artistIds = await findRowIds('artist', { slug: { startsWith: prefix } });
+  await deleteRows('videoArtist', { artistId: artistIds });
+  await deleteRows('video', { title: { startsWith: prefix } });
+  await deleteRows('artist', { slug: { startsWith: prefix } });
 });
 
 describe('published videos filtered by artist (Docker Mongo contract)', () => {
