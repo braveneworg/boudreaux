@@ -142,3 +142,29 @@ export const FILE_FIELDS = [
 ];
 /** Every url scalar. */
 export const URL_FIELDS = ['id', 'artistId', 'releaseId', 'platform', 'url'];
+
+/** A related artist's name on a listing row or a search match. */
+export const LISTING_NAME_FIELDS = [
+  'id',
+  'displayName',
+  'firstName',
+  'middleName',
+  'surname',
+  'title',
+  'suffix',
+];
+
+/** A bio image as an artists index card reads it. */
+export const LISTING_IMAGE_FIELDS = [
+  'id',
+  'url',
+  'thumbnailUrl',
+  'title',
+  'attribution',
+  'license',
+  'licenseUrl',
+  'sourceUrl',
+  'alt',
+  'isPrimary',
+  'displayOrder',
+];
