@@ -1,0 +1,109 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { Long } from 'mongodb';
+import { Schema, type Document, type SchemaDefinition } from 'mongoose';
+
+/**
+ * A whole number stored as a 64-bit integer, which is how Prisma stores an
+ * `Int`; Mongoose's `Number` would store a small one as a 32-bit integer.
+ * It casts to a `Long`, refuses a fraction, and reads back as a `number`
+ * through `lean()`. A hydrated document holds the `Long`, so repositories
+ * read with `lean()`.
+ */
+class Int64Type extends Schema.Types.Number {
+  cast(value: unknown, doc?: Document, init?: boolean): unknown {
+    if (value instanceof Long) return value;
+    const cast: unknown = super.cast(value, doc, init);
+    if (typeof cast !== 'number') return cast;
+    if (!Number.isSafeInteger(cast)) throw new TypeError(`Not a whole number: ${String(value)}`);
+    return Long.fromNumber(cast);
+  }
+
+  checkRequired(value: unknown): boolean {
+    return value instanceof Long || typeof value === 'number';
+  }
+}
+Reflect.set(Int64Type, 'schemaName', 'Int64');
+Reflect.set(Schema.Types, 'Int64', Int64Type);
+
+/**
+ * Mongoose's own `required` refuses an empty string, which Prisma stores. A
+ * required string here only has to be present.
+ */
+Schema.Types.String.checkRequired((value: unknown) => typeof value === 'string');
+
+// Safe: `Int64Type` extends `Schema.Types.Number`, and casting it to that
+// class is what makes Mongoose infer `number` for its paths.
+export const Int64 = Int64Type as typeof Schema.Types.Number;
+export const { BigInt: BigInt64, Double, Mixed, ObjectId } = Schema.Types;
+
+/** One index: its name, its keys in order, and whether it is unique. */
+export interface IndexSpec {
+  name: string;
+  key: Readonly<Record<string, 1 | -1>>;
+  unique: boolean;
+}
+
+/** An index to declare: its keys in order, and whether it is unique. */
+type IndexEntry = Omit<IndexSpec, 'name'>;
+
+/** An index on these keys, in this order. */
+export const index = (key: IndexEntry['key']): IndexEntry => ({ key, unique: false });
+
+/** A unique index on these keys, in this order. */
+export const unique = (key: IndexEntry['key']): IndexEntry => ({ key, unique: true });
+
+/** Which of `createdAt` and `updatedAt` the model stamps on its own. */
+type Timestamps = { createdAt: boolean; updatedAt: boolean };
+
+/** A model: its name, the collection it is stored in, its schema and its indexes. */
+export interface ModelDefinition<D extends SchemaDefinition = SchemaDefinition> {
+  name: string;
+  collection: string;
+  definition: D;
+  schema: Schema;
+  indexes: readonly IndexSpec[];
+}
+
+/**
+ * Define a model the way every one is defined (ADR-0036): stored in the
+ * collection named after it, no `__v`, an unknown field in a filter or a
+ * write refused, and no index or collection made on connect, which is the
+ * index script's job. Each index is named as Prisma named it, after its
+ * stored keys: `<Model>_<keys>_idx`, or `_key` when unique.
+ */
+export const defineModel = <const D extends SchemaDefinition>(
+  name: string,
+  definition: D,
+  {
+    timestamps = { createdAt: false, updatedAt: false },
+    indexes = [],
+  }: { timestamps?: Timestamps; indexes?: readonly IndexEntry[] } = {}
+): ModelDefinition<D> => {
+  const schema = new Schema(definition, {
+    collection: name,
+    versionKey: false,
+    autoIndex: false,
+    autoCreate: false,
+    strict: 'throw',
+    strictQuery: 'throw',
+    timestamps,
+  });
+  const specs = indexes.map(({ key, unique: isUnique }) => ({
+    name: `${name}_${Object.keys(key).join('_')}_${isUnique ? 'key' : 'idx'}`,
+    key,
+    unique: isUnique,
+  }));
+  for (const { name: indexName, key, unique: isUnique } of specs) {
+    schema.index(key, { name: indexName, ...(isUnique ? { unique: true } : {}) });
+  }
+  return { name, collection: name, definition, schema, indexes: specs };
+};
+
+/** Both timestamps stamped, as Prisma's `@default(now())` and `@updatedAt` do. */
+export const CREATED_AND_UPDATED: Timestamps = { createdAt: true, updatedAt: true };
+/** Only `createdAt` stamped. */
+export const CREATED: Timestamps = { createdAt: true, updatedAt: false };
+/** Only `updatedAt` stamped. */
+export const UPDATED: Timestamps = { createdAt: false, updatedAt: true };
