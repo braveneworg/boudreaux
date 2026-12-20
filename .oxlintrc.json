@@ -684,14 +684,44 @@
         "src/lib/auth.ts",
         "src/lib/utils/database-utils.ts",
         // What the contract specs (`pnpm run test:db`) need of the library and no
-        // repository offers.
-        "src/test-utils/contract-db/data-library.ts",
-        // Database contract specs drive the real client against Docker Mongo
-        // (`pnpm run test:db`); seeding and asserting rows is their whole job.
-        "src/**/*.contract.spec.ts"
+        // repository offers; the specs themselves are banned from it below.
+        "src/test-utils/contract-db/data-library.ts"
       ],
       "rules": {
         "no-restricted-imports": "off"
+      }
+    },
+    {
+      // Contract specs judge the library the repositories use, and the one that
+      // replaces it (ADR-0036), so they seed and check through the MongoDB
+      // driver and reach the library through a repository. Must stay after the
+      // allowlist above, which would free the specs beside a repository.
+      "files": ["src/**/*.contract.spec.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@/lib/prisma",
+                "message": "Contract specs seed and read rows with src/test-utils/contract-db/contract-database.ts."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@prisma/client", "@prisma/client/*"],
+                "allowTypeImports": false,
+                "message": "Contract specs take their types from src/test-utils/contract-db."
+              },
+              // This block replaces the rule above for these files, so the one
+              // spelling for shared components is repeated (ADR-0031).
+              {
+                "group": ["@/app/components", "@/app/components/**", "@/ui", "@/ui/**"],
+                "message": "Shared components are imported as @/components/… (ADR-0031)."
+              }
+            ]
+          }
+        ]
       }
     }
   ]

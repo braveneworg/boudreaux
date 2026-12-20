@@ -120,6 +120,24 @@ describe('.oxlintrc.json', () => {
     expect(concrete.length).toBeGreaterThan(0);
     expect(missing).toEqual([]);
   });
+
+  // A contract spec judges the library the repositories use, so it cannot
+  // seed or check through that library. The last override that matches a file
+  // decides, so the ban has to follow the one that frees the repositories.
+  it('keeps Prisma out of contract specs, those beside a repository included', () => {
+    const overrides = config.overrides.map(({ files, rules }) => ({
+      files,
+      imports: JSON.stringify(rules?.['no-restricted-imports'] ?? null),
+    }));
+    const freed = overrides.findIndex(({ files }) => files.includes('src/lib/repositories/**'));
+    const banned = overrides.findLastIndex(({ files }) =>
+      files.includes('src/**/*.contract.spec.ts')
+    );
+
+    expect(banned).toBeGreaterThan(freed);
+    expect(overrides.at(banned)?.imports).toContain('"@/lib/prisma"');
+    expect(overrides.at(banned)?.imports).toContain('"@prisma/client"');
+  });
 });
 
 describe('lint tooling wiring', () => {
