@@ -14,6 +14,9 @@ export const creditOrderBy = [
   { id: 'asc' },
 ] as const satisfies Prisma.ArtistReleaseOrderByWithRelationInput[];
 
+/** {@link creditOrderBy} as a Mongoose sort: `position`, then `_id`. */
+export const creditSort = { position: 1, _id: 1 } as const;
+
 /**
  * The only way to load a release's credits: any projection, always in
  * {@link creditOrderBy}. Every `artistReleases` load in the repositories is

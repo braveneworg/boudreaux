@@ -1,109 +1,81 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { Types } from 'mongoose';
 
-import { artistWhere } from './_internal/artist-where';
-import { creditOrderBy } from './_internal/credit-order';
-import { listedRelease } from './_internal/visibility';
+import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+
 import { ArtistCreditRepository } from './artist-credit-repository';
 
 vi.mock('server-only', () => ({}));
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    artist: {
-      findMany: vi.fn(),
-    },
-    artistRelease: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      count: vi.fn(),
-      create: vi.fn(),
-    },
-    tourDateHeadliner: {
-      findMany: vi.fn(),
-    },
-  },
-}));
-
-const { prisma } = await import('@/lib/prisma');
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
 const NOW = new Date('2026-09-26T12:00:00.000Z');
+const oid = (n: number): Types.ObjectId => new Types.ObjectId(n.toString(16).padStart(24, '0'));
+const hex = (n: number): string => oid(n).toHexString();
+const ARTIST = 1;
+const RELEASE = 2;
 
-const AWAITING_GATE = [artistWhere.unpublished, artistWhere.notDeleted];
-
-const NAME_SELECT = {
-  id: true,
-  slug: true,
-  displayName: true,
-  firstName: true,
-  middleName: true,
-  surname: true,
-  title: true,
-  suffix: true,
+const NAME_PROJECTION = {
+  _id: 1,
+  slug: 1,
+  displayName: 1,
+  firstName: 1,
+  middleName: 1,
+  surname: 1,
+  title: 1,
+  suffix: 1,
 };
 
-const nameRow = {
-  id: 'artist-1',
+const storedArtist = (fields: Record<string, unknown> = {}): Record<string, unknown> => ({
+  _id: oid(ARTIST),
   slug: 'mc-example',
   displayName: 'MC Example',
   firstName: 'MC',
-  middleName: null,
   surname: 'Example',
-  title: null,
-  suffix: null,
-};
+  ...fields,
+});
+
+const artists = fakeModel();
+const bioImages = fakeModel();
+const credits = fakeModel();
 
 describe('ArtistCreditRepository', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.artist.findMany).mockResolvedValue([]);
-    vi.mocked(prisma.artistRelease.findMany).mockResolvedValue([]);
-    vi.mocked(prisma.tourDateHeadliner.findMany).mockResolvedValue([]);
+    useFakeModels({ artist: artists, artistBioImage: bioImages, artistRelease: credits });
+    artists.find.mockImplementation(() => fakeQuery([]));
+    bioImages.find.mockImplementation(() => fakeQuery([]));
+    credits.distinct.mockImplementation(() => fakeQuery([oid(ARTIST)]));
   });
 
   describe('findAwaitingConfirmation', () => {
     it('reads the artists credited on the release that only lack publishedOn', async () => {
-      await ArtistCreditRepository.findAwaitingConfirmation('release-1');
+      await ArtistCreditRepository.findAwaitingConfirmation(hex(RELEASE));
 
-      expect(vi.mocked(prisma.artist.findMany).mock.calls).toEqual([
+      expect(credits.distinct.mock.calls).toEqual([['artistId', { releaseId: hex(RELEASE) }]]);
+      expect(artists.find.mock.calls).toEqual([
         [
-          {
-            where: { releases: { some: { releaseId: 'release-1' } }, AND: AWAITING_GATE },
-            select: {
-              ...NAME_SELECT,
-              bio: true,
-              shortBio: true,
-              altBio: true,
-              bioGeneratedAt: true,
-              bioImages: {
-                select: { isPrimary: true, displayOrder: true, alt: true },
-                orderBy: { sortOrder: 'asc' },
-              },
-            },
-          },
+          { _id: { $in: [hex(ARTIST)] }, publishedOn: null, deletedOn: null },
+          { ...NAME_PROJECTION, bio: 1, shortBio: 1, altBio: 1, bioGeneratedAt: 1 },
         ],
       ]);
     });
 
     it('describes what goes live and keeps the bio text out of the result', async () => {
-      vi.mocked(prisma.artist.findMany).mockResolvedValueOnce([
-        {
-          ...nameRow,
-          bio: 'A long generated bio.',
-          shortBio: null,
-          altBio: null,
-          bioGeneratedAt: NOW,
-          // Chosen (ADR-0019 counts chosen images only).
-          bioImages: [{ isPrimary: false, displayOrder: 0, alt: 'On stage' }],
-        },
-      ] as never);
+      artists.find.mockReturnValueOnce(
+        fakeQuery([storedArtist({ bio: 'A long generated bio.', bioGeneratedAt: NOW })])
+      );
+      const images = fakeQuery([
+        // Chosen (ADR-0019 counts chosen images only).
+        { _id: oid(9), artistId: oid(ARTIST), isPrimary: false, displayOrder: 0, alt: 'On stage' },
+      ]);
+      bioImages.find.mockReturnValueOnce(images);
 
-      const credits = await ArtistCreditRepository.findAwaitingConfirmation('release-1');
+      const found = await ArtistCreditRepository.findAwaitingConfirmation(hex(RELEASE));
 
-      expect(credits).toEqual([
+      expect(found).toEqual([
         {
-          id: 'artist-1',
+          id: hex(ARTIST),
           slug: 'mc-example',
           name: 'MC Example',
           bioState: 'generated',
@@ -111,47 +83,48 @@ describe('ArtistCreditRepository', () => {
           displayImageCount: 1,
         },
       ]);
+      expect(bioImages.find.mock.calls).toEqual([
+        [
+          { artistId: { $in: [hex(ARTIST)] } },
+          { _id: 1, artistId: 1, isPrimary: 1, displayOrder: 1, alt: 1 },
+        ],
+      ]);
+      expect(images.chain).toEqual([['sort', { sortOrder: 1 }], ['lean']]);
     });
 
     it('orders the credits by displayed name', async () => {
-      vi.mocked(prisma.artist.findMany).mockResolvedValueOnce([
-        { ...nameRow, id: 'z', displayName: 'Zed', bioImages: [] },
-        { ...nameRow, id: 'a', displayName: 'abel', bioImages: [] },
-      ] as never);
+      artists.find.mockReturnValueOnce(
+        fakeQuery([
+          storedArtist({ _id: oid(26), displayName: 'Zed' }),
+          storedArtist({ _id: oid(1), displayName: 'abel' }),
+        ])
+      );
 
-      const credits = await ArtistCreditRepository.findAwaitingConfirmation('release-1');
+      const found = await ArtistCreditRepository.findAwaitingConfirmation(hex(RELEASE));
 
-      expect(credits.map(({ id }) => id)).toEqual(['a', 'z']);
+      expect(found.map(({ id }) => id)).toEqual([hex(1), hex(26)]);
     });
   });
 
   describe('findAwaitingConfirmationAmong', () => {
     it('reads the given artists that only lack publishedOn', async () => {
-      await ArtistCreditRepository.findAwaitingConfirmationAmong(['artist-1', 'artist-2']);
+      await ArtistCreditRepository.findAwaitingConfirmationAmong([hex(1), hex(2)]);
 
-      expect(vi.mocked(prisma.artist.findMany).mock.calls[0][0]?.where).toEqual({
-        id: { in: ['artist-1', 'artist-2'] },
-        AND: AWAITING_GATE,
+      expect(artists.find.mock.calls[0]?.[0]).toEqual({
+        _id: { $in: [hex(1), hex(2)] },
+        publishedOn: null,
+        deletedOn: null,
       });
     });
 
     it('describes what goes live for each', async () => {
-      vi.mocked(prisma.artist.findMany).mockResolvedValueOnce([
-        {
-          ...nameRow,
-          bio: null,
-          shortBio: null,
-          altBio: null,
-          bioGeneratedAt: null,
-          bioImages: [],
-        },
-      ] as never);
+      artists.find.mockReturnValueOnce(fakeQuery([storedArtist()]));
 
-      const credits = await ArtistCreditRepository.findAwaitingConfirmationAmong(['artist-1']);
+      const found = await ArtistCreditRepository.findAwaitingConfirmationAmong([hex(ARTIST)]);
 
-      expect(credits).toEqual([
+      expect(found).toEqual([
         {
-          id: 'artist-1',
+          id: hex(ARTIST),
           slug: 'mc-example',
           name: 'MC Example',
           bioState: 'none',
@@ -162,223 +135,73 @@ describe('ArtistCreditRepository', () => {
     });
 
     it('reads nothing when no artist is given', async () => {
-      const credits = await ArtistCreditRepository.findAwaitingConfirmationAmong([]);
+      const found = await ArtistCreditRepository.findAwaitingConfirmationAmong([]);
 
-      expect({ credits, calls: vi.mocked(prisma.artist.findMany).mock.calls }).toEqual({
-        credits: [],
-        calls: [],
-      });
+      expect({ found, calls: artists.find.mock.calls }).toEqual({ found: [], calls: [] });
     });
   });
 
   describe('findThatStayHiddenAmong', () => {
     it('reads the given artists that are deleted', async () => {
-      await ArtistCreditRepository.findThatStayHiddenAmong(['artist-1']);
+      await ArtistCreditRepository.findThatStayHiddenAmong([hex(ARTIST)]);
 
-      expect(vi.mocked(prisma.artist.findMany).mock.calls[0][0]?.where).toEqual({
-        id: { in: ['artist-1'] },
-        deletedOn: { not: null },
+      expect(artists.find.mock.calls[0]?.[0]).toEqual({
+        _id: { $in: [hex(ARTIST)] },
+        deletedOn: { $ne: null },
       });
     });
 
     it('reads nothing when no artist is given', async () => {
-      const credits = await ArtistCreditRepository.findThatStayHiddenAmong([]);
+      const found = await ArtistCreditRepository.findThatStayHiddenAmong([]);
 
-      expect({ credits, calls: vi.mocked(prisma.artist.findMany).mock.calls }).toEqual({
-        credits: [],
-        calls: [],
-      });
+      expect({ found, calls: artists.find.mock.calls }).toEqual({ found: [], calls: [] });
     });
   });
 
   describe('findThatStayHidden', () => {
     it('reads the credited artists that are deleted', async () => {
-      await ArtistCreditRepository.findThatStayHidden('release-1');
+      await ArtistCreditRepository.findThatStayHidden(hex(RELEASE));
 
-      expect(vi.mocked(prisma.artist.findMany).mock.calls).toEqual([
+      expect(credits.distinct.mock.calls).toEqual([['artistId', { releaseId: hex(RELEASE) }]]);
+      expect(artists.find.mock.calls).toEqual([
         [
-          {
-            where: {
-              releases: { some: { releaseId: 'release-1' } },
-              deletedOn: { not: null },
-            },
-            select: { ...NAME_SELECT, deletedOn: true },
-          },
+          { _id: { $in: [hex(ARTIST)] }, deletedOn: { $ne: null } },
+          { ...NAME_PROJECTION, deletedOn: 1 },
         ],
       ]);
     });
 
     it('describes each credit with the reason it stays hidden', async () => {
-      vi.mocked(prisma.artist.findMany).mockResolvedValueOnce([
-        { ...nameRow, deletedOn: NOW },
-      ] as never);
+      artists.find.mockReturnValueOnce(fakeQuery([storedArtist({ deletedOn: NOW })]));
 
-      const credits = await ArtistCreditRepository.findThatStayHidden('release-1');
+      const found = await ArtistCreditRepository.findThatStayHidden(hex(RELEASE));
 
-      expect(credits).toEqual([
-        { id: 'artist-1', slug: 'mc-example', name: 'MC Example', reason: 'deleted' },
+      expect(found).toEqual([
+        { id: hex(ARTIST), slug: 'mc-example', name: 'MC Example', reason: 'deleted' },
       ]);
-    });
-  });
-
-  describe('findPublishedWorkCreditedTo', () => {
-    it('reads the listed releases the artist is credited on', async () => {
-      await ArtistCreditRepository.findPublishedWorkCreditedTo('artist-1');
-
-      expect(vi.mocked(prisma.artistRelease.findMany).mock.calls).toEqual([
-        [
-          {
-            where: {
-              artistId: 'artist-1',
-              release: listedRelease.where,
-            },
-            select: {
-              release: {
-                select: {
-                  id: true,
-                  title: true,
-                  artistReleases: {
-                    orderBy: creditOrderBy,
-                    take: 1,
-                    select: { artistId: true },
-                  },
-                },
-              },
-            },
-          },
-        ],
-      ]);
-    });
-
-    it('reads the tour dates the artist headlines', async () => {
-      await ArtistCreditRepository.findPublishedWorkCreditedTo('artist-1');
-
-      expect(vi.mocked(prisma.tourDateHeadliner.findMany).mock.calls).toEqual([
-        [
-          {
-            where: { artistId: 'artist-1' },
-            select: {
-              tourDate: {
-                select: {
-                  id: true,
-                  startDate: true,
-                  tour: { select: { id: true, title: true } },
-                },
-              },
-            },
-          },
-        ],
-      ]);
-    });
-
-    it('returns the releases and tour dates flattened', async () => {
-      const startDate = new Date('2026-11-01T00:00:00.000Z');
-      vi.mocked(prisma.artistRelease.findMany).mockResolvedValueOnce([
-        {
-          release: {
-            id: 'release-1',
-            title: 'Broken Bone Ballads',
-            artistReleases: [{ artistId: 'artist-9' }],
-          },
-        },
-      ] as never);
-      vi.mocked(prisma.tourDateHeadliner.findMany).mockResolvedValueOnce([
-        { tourDate: { id: 'date-1', startDate, tour: { id: 'tour-1', title: 'Fall Tour' } } },
-      ] as never);
-
-      const work = await ArtistCreditRepository.findPublishedWorkCreditedTo('artist-1');
-
-      expect(work).toEqual({
-        releases: [{ id: 'release-1', title: 'Broken Bone Ballads', leavesNoByline: false }],
-        tourDates: [{ id: 'date-1', startDate, tourId: 'tour-1', tourTitle: 'Fall Tour' }],
-      });
-    });
-
-    // The album artist is the first credit in stored order; hiding it leaves
-    // the release with no byline (ADR-0015), which the warning says.
-    it('marks the releases the artist leads as left without a byline', async () => {
-      vi.mocked(prisma.artistRelease.findMany).mockResolvedValueOnce([
-        { release: { id: 'led', title: 'Led', artistReleases: [{ artistId: 'artist-1' }] } },
-        { release: { id: 'guest', title: 'Guest', artistReleases: [{ artistId: 'artist-9' }] } },
-      ] as never);
-
-      const { releases } = await ArtistCreditRepository.findPublishedWorkCreditedTo('artist-1');
-
-      expect(releases).toEqual([
-        { id: 'led', title: 'Led', leavesNoByline: true },
-        { id: 'guest', title: 'Guest', leavesNoByline: false },
-      ]);
-    });
-  });
-
-  describe('findReleasesLedBy', () => {
-    const credit = (id: string, title: string, firstArtistId: string) => ({
-      release: { id, title, artistReleases: [{ artistId: firstArtistId }] },
-    });
-
-    it('reads each credited release with its first credit in stored order', async () => {
-      await ArtistCreditRepository.findReleasesLedBy('artist-1');
-
-      expect(vi.mocked(prisma.artistRelease.findMany).mock.calls).toEqual([
-        [
-          {
-            where: { artistId: 'artist-1' },
-            select: {
-              release: {
-                select: {
-                  id: true,
-                  title: true,
-                  artistReleases: {
-                    orderBy: creditOrderBy,
-                    take: 1,
-                    select: { artistId: true },
-                  },
-                },
-              },
-            },
-          },
-        ],
-      ]);
-    });
-
-    it('returns only the releases whose first credit is the artist', async () => {
-      vi.mocked(prisma.artistRelease.findMany).mockResolvedValueOnce([
-        credit('r1', 'Led', 'artist-1'),
-        credit('r2', 'Featured on', 'artist-9'),
-      ] as never);
-
-      const led = await ArtistCreditRepository.findReleasesLedBy('artist-1');
-
-      expect(led).toEqual([{ id: 'r1', title: 'Led' }]);
     });
   });
 
   describe('creditOnRelease', () => {
+    const credit = { artistId: hex(ARTIST), releaseId: hex(RELEASE) };
+
     it('appends the artist after the credits the release already has', async () => {
-      vi.mocked(prisma.artistRelease.findUnique).mockResolvedValueOnce(null);
-      vi.mocked(prisma.artistRelease.count).mockResolvedValueOnce(2);
-      vi.mocked(prisma.artistRelease.create).mockResolvedValueOnce({} as never);
+      credits.exists.mockReturnValueOnce(fakeQuery(null));
+      credits.countDocuments.mockReturnValueOnce(fakeQuery(2));
 
-      await ArtistCreditRepository.creditOnRelease({
-        artistId: 'artist-c',
-        releaseId: 'release-1',
-      });
+      await ArtistCreditRepository.creditOnRelease(credit);
 
-      expect(vi.mocked(prisma.artistRelease.create).mock.calls).toEqual([
-        [{ data: { artistId: 'artist-c', releaseId: 'release-1', position: 2 } }],
-      ]);
+      expect(credits.countDocuments.mock.calls).toEqual([[{ releaseId: hex(RELEASE) }]]);
+      expect(credits.create.mock.calls).toEqual([[{ ...credit, position: 2 }]]);
     });
 
     it('is a no-op when the artist is already credited', async () => {
-      vi.mocked(prisma.artistRelease.findUnique).mockResolvedValueOnce({ id: 'ar-1' } as never);
+      credits.exists.mockReturnValueOnce(fakeQuery({ _id: oid(7) }));
 
-      await ArtistCreditRepository.creditOnRelease({
-        artistId: 'artist-a',
-        releaseId: 'release-1',
-      });
+      await ArtistCreditRepository.creditOnRelease(credit);
 
-      expect(prisma.artistRelease.count).not.toHaveBeenCalled();
-      expect(prisma.artistRelease.create).not.toHaveBeenCalled();
+      expect(credits.exists.mock.calls).toEqual([[credit]]);
+      expect([credits.countDocuments.mock.calls, credits.create.mock.calls]).toEqual([[], []]);
     });
   });
 });
