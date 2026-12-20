@@ -21,6 +21,7 @@ import type {
 import type { ReleaseDigitalFormatRecord } from '@/lib/types/domain/release';
 
 import { bioImageFilter } from './bio-media-where';
+import { groupBy } from './group-by';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 import { publicArtist } from './visibility';
 
@@ -47,16 +48,6 @@ const ARTIST_FIELDS = [
 const IMAGE_FIELDS = ['id', 'artistId', 'url', 'alt', 'isPrimary', 'displayOrder'] as const;
 const RELEASE_FIELDS = ['id', 'title', 'coverArt', 'releasedOn'] as const;
 const RELEASE_IMAGE_FIELDS = ['id', 'releaseId', 'src'] as const;
-
-/** Group `items` by the key each one gives, keeping their order. */
-const groupBy = <T>(items: readonly T[], keyOf: (item: T) => string | null): Map<string, T[]> => {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    if (key !== null) groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  return groups;
-};
 
 /** The ids among `ids` that are set. */
 const present = (ids: ReadonlyArray<string | null>): string[] =>

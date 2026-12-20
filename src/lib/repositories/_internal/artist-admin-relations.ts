@@ -13,6 +13,7 @@ import type { Artist, ArtistLabelRecord, ArtistScalars } from '@/lib/types/domai
 import type { ArtistReleaseScalars, ReleaseScalars } from '@/lib/types/domain/release';
 import type { UrlRecord } from '@/lib/types/domain/url';
 
+import { groupBy } from './group-by';
 import { toRow, type Row } from './stored-rows';
 
 import type { AssertExact } from './drift';
@@ -30,14 +31,8 @@ const _releaseScalarsDrift: _ReleaseScalarsDrift = true;
 const _urlDrift: _UrlDrift = true;
 
 /** The rows of `rows` grouped by their artist. */
-const byArtist = <R extends { artistId: string | null }>(rows: R[]): Map<string, R[]> => {
-  const grouped = new Map<string, R[]>();
-  for (const row of rows) {
-    if (row.artistId === null) continue;
-    grouped.set(row.artistId, [...(grouped.get(row.artistId) ?? []), row]);
-  }
-  return grouped;
-};
+const byArtist = <R extends { artistId: string | null }>(rows: R[]): Map<string, R[]> =>
+  groupBy(rows, ({ artistId }) => artistId);
 
 /**
  * Reads the admin relations of the given artists, one query per relation,
