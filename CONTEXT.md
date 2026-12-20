@@ -44,10 +44,20 @@ _Defined in_ `src/lib/actions/form-state-helpers.ts`.
 
 ## Layers
 
-**Repository** — the only layer permitted to import Prisma, enforced by
-`no-restricted-imports` in `.oxlintrc.json` with a small infra allowlist. Owns
-query construction, compare-and-swap claims, and race guards.
+**Repository** — the only layer permitted to reach the database library,
+enforced by `no-restricted-imports` in `.oxlintrc.json` with a small infra
+allowlist. That library is Prisma until the switch
+[ADR-0036](docs/adr/0036-mongoose-replaces-prisma.md) describes, and Mongoose
+after it. Owns query construction, compare-and-swap claims, and race guards.
 _In_ `src/lib/repositories/`.
+
+**delete rule** — what happens to the rows that point at a record when that
+record is deleted: **cascade** (they are deleted too), **restrict** (the delete
+is refused while any exist), or **set null** (they are kept, without the
+link). Every relation has one, written down or not: a required relation
+without one restricts, an optional one sets null.
+_Avoid_: foreign key constraint, referential action.
+_Defined in_ `prisma/schema.prisma`.
 
 **read model** — the named, Prisma-free shape a **Repository** read returns
 (`ArtistNameRecord`, `ArtistSearchMatch`, …). Each is declared once: a
