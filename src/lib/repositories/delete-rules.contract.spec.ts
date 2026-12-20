@@ -11,10 +11,12 @@ import {
   type DeleteRuleKind,
 } from '@/test-utils/contract-db/delete-rules';
 import {
-  deleteManyThroughLibrary,
-  deleteThroughLibrary,
   schemaDeleteRules,
   type SchemaDeleteRule,
+} from '@/test-utils/contract-db/library-delete-rules';
+import {
+  deleteManyThroughLibrary,
+  deleteThroughLibrary,
 } from '@/test-utils/contract-db/library-deletes';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 import type { ContractModel } from '@/test-utils/contract-db/stored-rows';

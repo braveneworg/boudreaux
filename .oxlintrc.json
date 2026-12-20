@@ -686,6 +686,8 @@
         // What the contract specs (`pnpm run test:db`) need of the library and no
         // repository offers; the specs themselves are banned from it below.
         "src/test-utils/contract-db/data-library.ts",
+        // Reads the delete rules off the generated data model, no data access.
+        "src/test-utils/contract-db/library-delete-rules.ts",
         "src/test-utils/contract-db/library-deletes.ts",
         "src/test-utils/contract-db/library-transactions.ts"
       ],
