@@ -1,0 +1,95 @@
+# ADR-0036: Mongoose replaces Prisma
+
+- **Status**: Accepted, not yet built. The owner settled every choice below
+  on 2026-12-19. Until the switch deploys, Prisma is what runs, and
+  ADR-0001, ADR-0012 and ADR-0021 stand as written.
+- **Date**: 2026-12-19
+
+## Context
+
+Support for Prisma ORM 6 ended on 19 November 2026
+([release status](https://www.prisma.io/docs/orm/release-status)). Prisma 7
+has no MongoDB support. Prisma 8 is a release candidate whose MongoDB
+support is planned as Early Access, without cascade deletes, transactions
+or relation filters. The application would have to rewrite those parts to
+move to Prisma 8 as well.
+
+Prisma does more here than send queries. MongoDB has no foreign keys, so
+Prisma emulates the action of every relation, including the ones whose
+action is never written down: a required relation defaults to `Restrict`
+and an optional one to `SetNull`. The schema has 58 such relations: 29 that
+cascade, 19 that restrict, 10 that set null. There are 27 transactions.
+
+## Decision
+
+**The application, the sign-in library's adapter, the Stripe webhook, the
+seed, the kept scripts and the E2E helpers move from Prisma to Mongoose 9
+in one branch, and Prisma is removed.**
+
+- **Proof first.** Before the branch, the contract specs on main stop
+  seeding through Prisma and use the MongoDB driver, and they grow to cover
+  all 58 **delete rules** and all 27 transactions. The same specs then pass
+  before and after the switch.
+- **One branch, one repository group per commit.** Both libraries are
+  present until the last commit removes Prisma. Changes to the schema and
+  the repositories are frozen on main while the branch is open.
+- **Schemas live in `packages/data-models`.** It holds shapes, indexes and
+  delete rules, and no connection, environment variable or credential. The
+  connection is `src/lib/mongoose.ts`, which keeps `server-only`. Lint lets
+  only the repositories and that file import the package inside the app, and
+  CI fails if any of it reaches the browser bundle.
+- **Delete rules are one typed table, applied by one function** inside a
+  transaction. Mongoose hooks are not used: document and query deletes fire
+  different hooks, and a write that bypasses Mongoose fires none.
+- **Filters with an unknown field throw.** By default Mongoose may drop or
+  pass on such a field, and a dropped one widens a delete.
+- **The hand-written domain types stay the source of truth.** Compile-time
+  checks bind each schema to them, and reads return plain objects (`lean`).
+- **Related records are filtered with two queries.** `$lookup` is used only
+  where paging, sorting or a long id list needs it, and
+  `check-query-plans` covers each one.
+- **A script replaces `prisma db push`.** It creates missing indexes and
+  stops the deploy when one would be dropped. Schemas keep the index names
+  Prisma gave. Mongoose's own index creation is off.
+- **Collections are renamed** to readable plurals set in every schema
+  (`User` to `users`, `ArtistBioImage` to `artistBioImages`). Documents keep
+  their field shapes, and no `__v` is written.
+- **Leftovers are cleaned up during the switch:** orphaned rows, fields the
+  schema no longer names, and the collections of models nothing uses. The
+  owner approves the counts first, and what is removed is saved to a file.
+  An orphaned purchase is reported and never deleted.
+- **The switch is a scripted runbook the owner starts,** in a maintenance
+  window with the webhook paused: back up, rename, clean up, check, deploy,
+  smoke test, reopen. It is rehearsed, with the way back, on a local copy of
+  production data. A deploy of the new version refuses to run while the old
+  collection names exist.
+
+## Considered options
+
+- **Stay on Prisma 6.** It keeps working, but no vulnerability or
+  incompatibility in it will be fixed.
+- **Prisma 8.** The same rewrite, onto MongoDB support that still changes
+  between release candidates.
+- **MikroORM.** Stronger result types. Those matter only inside the
+  repositories, since everything above them uses the hand-written types, and
+  it is far less widely used.
+- **The MongoDB driver alone.** One library fewer, but the application would
+  have to build its own schema layer to share between the app, the webhook
+  and the scripts.
+- **Both libraries in production, one repository group per deploy.** Smaller
+  steps, each with a one-step rollback. The owner chose one switch.
+
+## Consequences
+
+- A rollback across the switch is not code only, which amends
+  [ADR-0021](0021-a-rollback-is-code-only-and-targets-a-version-tag.md): the
+  renames are reversed first. The older version is expected to run on the
+  cleaned data, and the rehearsal has to prove it.
+- [ADR-0012](0012-deploy-pushes-the-prisma-schema-when-it-changes.md) is
+  amended in the branch: the gate watches the schema package, and the index
+  script takes the place of `db push`.
+- The webhook Lambda deploys on its own when a change merges. Old and new
+  code must never run side by side across the renames, or a purchase could
+  be written to a collection the other side does not read.
+- Repository unit specs are rewritten to mock Mongoose. A mock proves the
+  filter that was sent, not what MongoDB matches, so the contract specs stay.
