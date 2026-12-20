@@ -8,7 +8,7 @@ import { DataError } from '@/lib/types/domain/errors';
 
 import { runTransaction } from './transaction';
 
-import type { ClientSession, Model } from 'mongoose';
+import type { ClientSession, Model, Types } from 'mongoose';
 
 /**
  * A filter on a model's stored fields. Mongoose's own filter type does not
@@ -18,6 +18,9 @@ import type { ClientSession, Model } from 'mongoose';
  */
 export type RecordFilter = Record<string, unknown>;
 
+/** A record's `_id`: an ObjectId, or text for the one model keyed by text. */
+type RecordId = Types.ObjectId | string;
+
 /** A model with no document type: the rules name fields as text. */
 const modelOf = (key: ModelKey): Model<RecordFilter> =>
   dataConnection().model<RecordFilter>(modelNameOf(key));
@@ -26,14 +29,14 @@ const rulesOf = (parent: ModelKey): DeleteRule[] =>
   DELETE_RULES.filter((rule) => rule.parent === parent);
 
 /** The rows of `rule.child` that point at any of `ids`. */
-const pointingAt = ({ field }: DeleteRule, ids: unknown[]): RecordFilter => ({
+const pointingAt = ({ field }: DeleteRule, ids: RecordId[]): RecordFilter => ({
   [field]: { $in: ids },
 });
 
 /** Refuse the delete, as Prisma does, while any child of a restrict rule points at it. */
 const refuseIfRestricted = async (
   rules: DeleteRule[],
-  ids: unknown[],
+  ids: RecordId[],
   session: ClientSession
 ): Promise<void> => {
   for (const rule of rules.filter(({ rule: kind }) => kind === 'restrict')) {
@@ -47,25 +50,46 @@ const refuseIfRestricted = async (
   }
 };
 
+/** Apply one rule to the rows pointing at `ids`; restricts were checked first. */
+const applyRule = async (
+  rule: DeleteRule,
+  ids: RecordId[],
+  session: ClientSession
+): Promise<void> => {
+  switch (rule.rule) {
+    case 'cascade':
+      await deleteWithin(rule.child, pointingAt(rule, ids), session);
+      return;
+    case 'set null':
+      await modelOf(rule.child)
+        .updateMany(pointingAt(rule, ids), { $set: { [rule.field]: null } })
+        .session(session);
+      return;
+    case 'restrict':
+      return;
+    default: {
+      const unhandled: never = rule.rule;
+      throw new Error(`No delete rule of kind ${String(unhandled)}`);
+    }
+  }
+};
+
 /** Delete the matched records of `model` and apply each of their rules, inside `session`. */
 const deleteWithin = async (
   model: ModelKey,
   filter: RecordFilter,
   session: ClientSession
 ): Promise<number> => {
-  const matched = await modelOf(model).find(filter, { _id: 1 }).session(session).lean();
+  const matched = await modelOf(model)
+    .find(filter, { _id: 1 })
+    .session(session)
+    .lean<Array<{ _id: RecordId }>>();
   const ids = matched.map(({ _id }) => _id);
   if (ids.length === 0) return 0;
   const rules = rulesOf(model);
   await refuseIfRestricted(rules, ids, session);
   for (const rule of rules) {
-    if (rule.rule === 'cascade') {
-      await deleteWithin(rule.child, pointingAt(rule, ids), session);
-    } else if (rule.rule === 'set null') {
-      await modelOf(rule.child)
-        .updateMany(pointingAt(rule, ids), { $set: { [rule.field]: null } })
-        .session(session);
-    }
+    await applyRule(rule, ids, session);
   }
   const { deletedCount } = await modelOf(model)
     .deleteMany({ _id: { $in: ids } })
