@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { prisma } from '@/lib/prisma';
+import { DataError } from '@/lib/types/domain/errors';
 
 import { VenueRepository } from './venue-repository';
 
@@ -316,12 +317,14 @@ describe('VenueRepository', () => {
       await expect(VenueRepository.delete('nonexistent-id')).rejects.toThrow('Record not found');
     });
 
-    it('should throw error when venue has associated tours', async () => {
-      vi.mocked(prisma.venue.delete).mockRejectedValue(new Error('Foreign key constraint failed'));
-
-      await expect(VenueRepository.delete('venue-123')).rejects.toThrow(
-        'Foreign key constraint failed'
+    it('refuses with a VALIDATION error while a tour date names the venue', async () => {
+      vi.mocked(prisma.venue.delete).mockRejectedValue(
+        new DataError('VALIDATION', 'Venue is in use')
       );
+
+      await expect(VenueRepository.delete('venue-123')).rejects.toMatchObject({
+        code: 'VALIDATION',
+      });
     });
   });
 

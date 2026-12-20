@@ -158,8 +158,8 @@ export class VenueRepository {
   }
 
   /**
-   * Delete a venue. Will fail if venue has associated tours (foreign key
-   * constraint).
+   * Delete a venue. Throws a `VALIDATION` `DataError`, and changes nothing,
+   * while any tour date names it.
    */
   static async delete(id: string): Promise<VenueScalars> {
     return prisma.venue.delete({

@@ -106,7 +106,7 @@ export class VenueService {
 
   /**
    * Delete a venue
-   * Will fail if venue has associated tours (foreign key constraint)
+   * Refused with a `VALIDATION` `DataError` while any tour date names it
    */
   static async delete(id: string): Promise<VenueScalars> {
     return VenueRepository.delete(id);
