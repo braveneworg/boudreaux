@@ -1,7 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { bioImageFilter, bioImageWhere, bioLinkWhere, bioMediaWhere } from './bio-media-where';
+import {
+  bioImageFilter,
+  bioImageWhere,
+  bioLinkFilter,
+  bioLinkWhere,
+  bioMediaWhere,
+} from './bio-media-where';
 import { isPresent, isUnsetOr } from './where-kit';
 
 describe('bioImageWhere', () => {
@@ -32,6 +38,12 @@ describe('bioMediaWhere', () => {
 describe('bioLinkWhere', () => {
   it('reference reads an unset flag as true', () => {
     expect(bioLinkWhere.reference).toEqual(isUnsetOr('reference', true));
+  });
+});
+
+describe('bioLinkFilter', () => {
+  it('reference matches true, null and absent', () => {
+    expect(bioLinkFilter.reference).toEqual({ reference: { $in: [true, null] } });
   });
 });
 

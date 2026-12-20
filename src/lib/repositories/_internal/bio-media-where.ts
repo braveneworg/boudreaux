@@ -77,3 +77,8 @@ export const bioImageFilter = {
 export const bioLinkWhere = {
   reference: isUnsetOr('reference', true),
 } as const satisfies Record<string, Prisma.ArtistBioLinkWhereInput>;
+
+/** The bio-link rules as Mongo filters: the same rows as {@link bioLinkWhere}. */
+export const bioLinkFilter = {
+  reference: filterKit.isUnsetOr('reference', true),
+};

@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { dataModel } from '@/lib/mongoose';
 import {
   deleteRows,
   findRowIds,
@@ -11,7 +12,7 @@ import {
 } from '@/test-utils/contract-db/contract-database';
 import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 
-import { bioLinkWhere, bioMediaWhere } from './bio-media-where';
+import { bioLinkFilter, bioLinkWhere, bioMediaWhere } from './bio-media-where';
 
 // Contract: the bio-media fragments match exactly the rows the rule says on a
 // real MongoDB, for every way `origin` (both models) and `reference` (links)
@@ -128,6 +129,16 @@ describe('bioLinkWhere (Docker Mongo contract)', () => {
 
   it('reference matches true, null and absent — only an explicit false opts out', async () => {
     expect(await findLinks(bioLinkWhere.reference)).toEqual(
+      expectLinks((_, reference) => reference !== 'false')
+    );
+  });
+
+  it('the reference filter matches the same rows as the where', async () => {
+    const rows = await dataModel('artistBioLink')
+      .find({ artistId, ...bioLinkFilter.reference }, { url: 1 })
+      .lean();
+
+    expect(rows.map(({ url }) => url).sort()).toEqual(
       expectLinks((_, reference) => reference !== 'false')
     );
   });
