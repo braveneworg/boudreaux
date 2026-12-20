@@ -1,0 +1,48 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { Long } from 'mongodb';
+import { Mongoose } from 'mongoose';
+
+import { required } from './fields';
+import { Int64, defineModel } from './kit';
+
+// What a document holds before it is written, checked without a database.
+const { schema } = defineModel('KitProbe', { count: required(Int64), label: required(String) });
+const KitProbe = new Mongoose().model('KitProbe', schema);
+
+describe('a 64-bit integer field', () => {
+  it('holds a whole number as a Long, which is how Prisma stores an Int', () => {
+    const document = new KitProbe({ count: 7, label: 'x' });
+
+    expect(document.toObject().count).toEqual(Long.fromNumber(7));
+  });
+
+  it('keeps a Long it is given', () => {
+    const document = new KitProbe({ count: Long.fromNumber(9), label: 'x' });
+
+    expect(document.toObject().count).toEqual(Long.fromNumber(9));
+  });
+
+  it('refuses a fraction', () => {
+    const error = new KitProbe({ count: 1.5, label: 'x' }).validateSync();
+
+    expect(Object.keys(error?.errors ?? {})).toEqual(['count']);
+  });
+
+  it('counts 0 as given when the field is required', () => {
+    expect(new KitProbe({ count: 0, label: 'x' }).validateSync()).toBeUndefined();
+  });
+
+  it('counts an absent value as missing when the field is required', () => {
+    const error = new KitProbe({ label: 'x' }).validateSync();
+
+    expect(Object.keys(error?.errors ?? {})).toEqual(['count']);
+  });
+});
+
+describe('a required string field', () => {
+  it('may be empty, as Prisma allows', () => {
+    expect(new KitProbe({ count: 1, label: '' }).validateSync()).toBeUndefined();
+  });
+});

@@ -13,7 +13,6 @@ import { Schema, type Document, type SchemaDefinition } from 'mongoose';
  */
 class Int64Type extends Schema.Types.Number {
   cast(value: unknown, doc?: Document, init?: boolean): unknown {
-    if (value instanceof Long) return value;
     const cast: unknown = super.cast(value, doc, init);
     if (typeof cast !== 'number') return cast;
     if (!Number.isSafeInteger(cast)) throw new TypeError(`Not a whole number: ${String(value)}`);
