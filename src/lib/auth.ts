@@ -136,6 +136,11 @@ export const auth = betterAuth({
   // trusted origins (the allowlisted hosts + the `AUTH_URL` fallback), so no
   // separate `trustedOrigins` is needed.
   baseURL: buildAuthBaseURL(),
+  // Paths that answer 404 over HTTP. The admin plugin would let any admin
+  // session delete a user through remove-user, and nothing here uses it. Once
+  // better-auth writes through its MongoDB adapter (#970), that delete would
+  // leave the user's other records behind: purchases, playlists, board messages.
+  disabledPaths: ['/admin/remove-user'],
   emailAndPassword: {
     // Passwordless: no username/password login, now or ever.
     enabled: false,
