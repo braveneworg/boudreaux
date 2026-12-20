@@ -93,6 +93,32 @@ describe('ArtistBioLinkRepository (Docker Mongo contract)', () => {
     ]);
   });
 
+  it('deletes a reference-only link, whose imageSource is null, and keeps an image source', async () => {
+    const artistId = artistOfItsOwn();
+    const referenceOnly = await seed('artistBioLink', {
+      artistId,
+      url: `${prefix}g`,
+      reference: true,
+      imageSource: null,
+      sortOrder: 0,
+    });
+    const both = await seed('artistBioLink', {
+      artistId,
+      url: `${prefix}h`,
+      reference: true,
+      imageSource: true,
+      sortOrder: 1,
+    });
+
+    await ArtistBioLinkRepository.removeReference(referenceOnly);
+    await ArtistBioLinkRepository.removeReference(both);
+    await ArtistBioLinkRepository.removeReference(new ObjectId().toHexString());
+
+    await expect(storedLinks(artistId)).resolves.toEqual([
+      { url: `${prefix}h`, sortOrder: 1, reference: false },
+    ]);
+  });
+
   it('throws NOT_FOUND when restoring a link no row has', async () => {
     await expect(
       ArtistBioLinkRepository.restoreReference(new ObjectId().toHexString())

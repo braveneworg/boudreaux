@@ -83,36 +83,43 @@ describe('ArtistBioLinkRepository', () => {
   });
 
   describe('removeReference', () => {
+    // Each write names the role it depends on, so no read can go stale before it.
+    const CLEARS_FLAG = [[{ _id: LINK_ID, imageSource: true }, { $set: { reference: false } }]];
+    const DELETES_ROW = [[{ _id: LINK_ID, imageSource: { $ne: true } }]];
+
     it('deletes a row that plays no image-source role', async () => {
-      links.findById.mockReturnValueOnce(fakeQuery(storedLink({ imageSource: null })));
-      const deleting = fakeQuery({ deletedCount: 1 });
-      links.deleteOne.mockReturnValueOnce(deleting);
+      links.updateOne.mockReturnValueOnce(fakeQuery({ matchedCount: 0 }));
+      links.deleteOne.mockReturnValueOnce(fakeQuery({ deletedCount: 1 }));
 
       await ArtistBioLinkRepository.removeReference(LINK_ID);
 
-      expect(links.deleteOne.mock.calls).toEqual([[{ _id: LINK_ID }]]);
-      expect(deleting.chain).toEqual([['orFail']]);
-      expect(links.updateOne.mock.calls).toEqual([]);
+      expect([links.updateOne.mock.calls, links.deleteOne.mock.calls]).toEqual([
+        CLEARS_FLAG,
+        DELETES_ROW,
+      ]);
     });
 
     it('only clears the reference flag on a row that is also an image source', async () => {
-      links.findById.mockReturnValueOnce(fakeQuery(storedLink({ imageSource: true })));
       links.updateOne.mockReturnValueOnce(fakeQuery({ matchedCount: 1 }));
 
       await ArtistBioLinkRepository.removeReference(LINK_ID);
 
-      expect(links.updateOne.mock.calls).toEqual([
-        [{ _id: LINK_ID }, { $set: { reference: false } }],
-      ]);
-      expect(links.deleteOne.mock.calls).toEqual([]);
+      expect([links.updateOne.mock.calls, links.deleteOne.mock.calls]).toEqual([CLEARS_FLAG, []]);
     });
 
     it('is a no-op for an unknown id', async () => {
-      links.findById.mockReturnValueOnce(fakeQuery(null));
+      links.updateOne.mockReturnValueOnce(fakeQuery({ matchedCount: 0 }));
+      links.deleteOne.mockReturnValueOnce(fakeQuery({ deletedCount: 0 }));
+
+      await expect(ArtistBioLinkRepository.removeReference(LINK_ID)).resolves.toBeUndefined();
+    });
+
+    it('reads nothing first', async () => {
+      links.updateOne.mockReturnValueOnce(fakeQuery({ matchedCount: 1 }));
 
       await ArtistBioLinkRepository.removeReference(LINK_ID);
 
-      expect([links.deleteOne.mock.calls, links.updateOne.mock.calls]).toEqual([[], []]);
+      expect(links.findById.mock.calls).toEqual([]);
     });
   });
 

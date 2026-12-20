@@ -87,13 +87,17 @@ export class ArtistBioLinkRepository {
   /**
    * Drops the reference role from one link row (palette X). A row that also
    * serves as an image source keeps that role and merely loses the flag;
-   * any other row is deleted. An unknown id is a no-op.
+   * any other row is deleted. An unknown id is a no-op. Each write's filter
+   * names the role it depends on, so no read can go stale before the write.
    */
   static async removeReference(linkId: string): Promise<void> {
     await runQuery(async () => {
-      const row = toLinkOrNull(await dataModel('artistBioLink').findById(linkId).lean());
-      if (!row) return;
-      await (row.imageSource ? updateLink(linkId, { reference: false }) : deleteLink(linkId));
+      const { matchedCount } = await dataModel('artistBioLink').updateOne(
+        { _id: linkId, imageSource: true },
+        { $set: { reference: false } }
+      );
+      if (matchedCount > 0) return;
+      await dataModel('artistBioLink').deleteOne({ _id: linkId, imageSource: { $ne: true } });
     });
   }
 
