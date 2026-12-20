@@ -4,7 +4,7 @@
 import { MODEL_DEFINITIONS } from '@fakefour/data-models';
 import { Prisma } from '@prisma/client';
 
-import { describeMongoosePaths, describePrismaFields } from './schema-parity';
+import { describeMongoosePaths, describePrismaFields } from '@/test-utils/schema-parity';
 
 // While both libraries are present, every Mongoose schema must store what the
 // Prisma schema stores: the same fields under the same names, each with the
