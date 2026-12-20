@@ -683,6 +683,9 @@
         // adapter takes the client, and the health check pings it.
         "src/lib/auth.ts",
         "src/lib/utils/database-utils.ts",
+        // What the contract specs (`pnpm run test:db`) need of the library and no
+        // repository offers.
+        "src/test-utils/contract-db/data-library.ts",
         // Database contract specs drive the real client against Docker Mongo
         // (`pnpm run test:db`); seeding and asserting rows is their whole job.
         "src/**/*.contract.spec.ts"

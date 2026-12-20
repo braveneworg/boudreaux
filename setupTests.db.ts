@@ -4,25 +4,19 @@
 
 // Setup for the `db-contract` vitest project (`pnpm run test:db`).
 //
-// Contract specs run the real Prisma client against a real MongoDB, so this
+// Contract specs run the real repositories against a real MongoDB, so this
 // file deliberately does NOT install the global `@/lib/prisma` mock from
 // `setupTests.ts`. In its place is the one guard that keeps hard constraint 1
-// (root AGENTS.md) intact: the client may only ever reach the local Docker
-// Mongo on localhost:27018. Worktrees carry copies of the real `.env*` files,
-// so a missing or foreign `DATABASE_URL` means the run would hit live data —
-// refuse before any spec module loads.
+// (root AGENTS.md) intact: a spec may only ever reach the local Docker Mongo
+// on localhost:27018. The guard refuses any other `DATABASE_URL` before a
+// spec module loads.
 
-const CONTRACT_DB_URL_PREFIX = 'mongodb://localhost:27018/';
+import {
+  closeContractDatabase,
+  requireContractDatabaseUrl,
+} from './src/test-utils/contract-db/contract-database';
 
-const url = process.env.DATABASE_URL ?? '';
-
-if (!url.startsWith(CONTRACT_DB_URL_PREFIX)) {
-  throw new Error(
-    `db-contract specs refuse to run: DATABASE_URL must start with ${CONTRACT_DB_URL_PREFIX} ` +
-      '(the Docker Mongo from `pnpm run e2e:docker:up`). Run them with `pnpm run test:db`, ' +
-      'which scopes the URL to the command.'
-  );
-}
+requireContractDatabaseUrl();
 
 // `src/lib/prisma.ts` imports `server-only`, which throws outside a Next.js
 // server context. Neutralise it the way every unit spec does.
@@ -32,3 +26,12 @@ vi.mock('server-only', () => ({}));
 // them, so `setupTests.ts` has already registered its inert `@/lib/prisma`
 // Proxy by the time this file runs. Contract specs need the real client.
 vi.doUnmock('@/lib/prisma');
+
+// Registered before a spec's own `afterAll`, so it runs after it: the last
+// clean-up of a file still has both connections.
+afterAll(async () => {
+  await closeContractDatabase();
+  // Loaded here, not above: an import there would meet the mock just undone.
+  const { disconnectLibrary } = await import('./src/test-utils/contract-db/data-library');
+  await disconnectLibrary();
+});
