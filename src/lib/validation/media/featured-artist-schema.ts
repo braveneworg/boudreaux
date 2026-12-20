@@ -24,7 +24,7 @@ export const featuredArtistSchema = z.object({
   featuredTrackNumber: z.number().nullable(),
   releaseId: nullableString,
   // Projected to only the fields the carousel/player + display-name/cover-art
-  // utils read (see `featuredArtistInclude`), so the schema mirrors the slim
+  // utils read (see `featured-artist-relations.ts`), so the schema mirrors the slim
   // payload rather than full Artist/Release documents.
   artists: z.array(
     z.object({

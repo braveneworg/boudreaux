@@ -713,6 +713,8 @@
         "src/test-utils/fake-data-model.ts",
         // Lean bio link documents for the bio link repository specs.
         "src/test-utils/bio-link-rows.ts",
+        // Lean featured rows for the featured artist repository specs.
+        "src/test-utils/featured-artist-rows.ts",
         "src/test-utils/contract-db/library-deletes.ts",
         "src/test-utils/contract-db/library-transactions.ts"
       ],

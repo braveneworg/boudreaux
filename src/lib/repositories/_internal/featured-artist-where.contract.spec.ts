@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
-import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import { featuredArtistWhere, featuredWindowAt } from './featured-artist-where';
+import { containsText } from './filter-kit';
 
 // Contract: `featuredArtistWhere` and the window fragment match exactly the
 // rows the rule says on a real MongoDB, for every way `publishedOn` and
@@ -33,9 +33,7 @@ const nameOf = (published: PublishedStorage, until: UntilStorage): string =>
   `${prefix}publishedOn=${published}:featuredUntil=${until}`;
 
 // The storage-pair rows; one extra row, featured in the future, sits outside.
-const scope = (): RowMatch<'featuredArtist'> => ({
-  displayName: { startsWith: `${prefix}publishedOn=` },
-});
+const PAIR_ROWS = `${prefix}publishedOn=`;
 const FEATURED_AHEAD = `${prefix}featuredOn=future`;
 
 const expectNames = (
@@ -45,10 +43,15 @@ const expectNames = (
     UNTIL.filter((until) => predicate(published, until)).map((until) => nameOf(published, until))
   ).sort();
 
-const findNames = async (where: FragmentWhere<'featuredArtist'>): Promise<string[]> => {
-  const rows = await rowsMatching.featuredArtist(scope(), where);
+/** The names of the rows named from `scope` that `filter` matches. */
+const namesMatching = async (scope: string, filter: object): Promise<string[]> => {
+  const rows = await dataModel('featuredArtist')
+    .find({ displayName: containsText(scope), ...filter }, { displayName: 1 })
+    .lean();
   return rows.map(({ displayName }) => displayName ?? '').sort();
 };
+
+const findNames = (filter: object): Promise<string[]> => namesMatching(PAIR_ROWS, filter);
 
 beforeAll(async () => {
   // One row per (publishedOn, featuredUntil) storage pair, all featured in the
@@ -88,9 +91,12 @@ describe('featuredArtistWhere (Docker Mongo contract)', () => {
     );
   });
 
-  it('a bare null filter misses the absent row (the defect the fragments replace)', async () => {
+  // Under Prisma a bare null missed the absent row, the defect the
+  // fragments were written for. MongoDB reads an absent field as null, so a
+  // bare null now matches both, as the kit's isUnset does.
+  it('a bare null filter matches the absent row as well as the null one', async () => {
     expect(await findNames({ featuredUntil: null })).toEqual(
-      expectNames((_, until) => until === 'null')
+      expectNames((_, until) => until === 'null' || until === 'absent')
     );
   });
 
@@ -101,11 +107,6 @@ describe('featuredArtistWhere (Docker Mongo contract)', () => {
   });
 
   it('the window at now excludes a row whose featuredOn is still ahead', async () => {
-    const rows = await rowsMatching.featuredArtist(
-      { displayName: FEATURED_AHEAD },
-      featuredWindowAt(NOW)
-    );
-
-    expect(rows).toEqual([]);
+    expect(await namesMatching(FEATURED_AHEAD, featuredWindowAt(NOW))).toEqual([]);
   });
 });

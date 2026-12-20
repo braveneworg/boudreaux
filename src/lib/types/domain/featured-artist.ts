@@ -77,7 +77,8 @@ export type { ReleaseDigitalFormatFileRecord as FeaturedArtistFormatFile } from 
  * Featured artist payload with its narrowly-projected artists, digital format
  * (with files), and release. Declared as a `type` (not `interface`) so it stays
  * assignable to `Record<string, unknown>` for `DataView<FeaturedArtist>`. Mirrors
- * `featuredArtistInclude` in featured-artist-repository (drift-checked there).
+ * the reads in `repositories/_internal/featured-artist-relations.ts` (drift-checked
+ * there).
  */
 export type FeaturedArtist = FeaturedArtistScalars & {
   artists: FeaturedArtistArtist[];
