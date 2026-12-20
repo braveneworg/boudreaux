@@ -411,6 +411,21 @@ describe('PlaylistRepository', () => {
         vi.mocked(prisma.playlist.update).mock.calls,
       ]).toEqual([[], []]);
     });
+
+    it('runs again, on the count it reads then, when another write wins the conflict', async () => {
+      vi.mocked(prisma.playlist.findUnique)
+        .mockResolvedValueOnce({ itemCount: 199 } as never)
+        .mockResolvedValueOnce({ itemCount: 200 } as never);
+      vi.mocked(prisma.playlistItem.create).mockRejectedValueOnce(
+        Object.assign(new Error('Transaction failed due to a write conflict'), { code: 'P2034' })
+      );
+
+      await expect(PlaylistRepository.addItem(PLAYLIST_ID, trackItem, CAP)).resolves.toEqual({
+        status: 'full',
+      });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('removeItem', () => {
@@ -463,6 +478,17 @@ describe('PlaylistRepository', () => {
         where: { playlistId: PLAYLIST_ID, sortOrder: { gt: 1 } },
         data: { sortOrder: { decrement: 1 } },
       });
+    });
+
+    it('runs again when another write to the playlist wins the conflict', async () => {
+      vi.mocked(prisma.$transaction).mockRejectedValueOnce(
+        Object.assign(new Error('Transaction failed due to a write conflict'), { code: 'P2034' })
+      );
+      vi.mocked(prisma.playlistItem.delete).mockResolvedValueOnce(middle as never);
+
+      await expect(PlaylistRepository.removeItem(PLAYLIST_ID, ITEM_ID)).resolves.toBeUndefined();
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(2);
     });
   });
 

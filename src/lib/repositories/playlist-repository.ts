@@ -16,6 +16,7 @@ import type {
 
 import { runQuery } from './_internal/map-prisma-error';
 import { containsText } from './_internal/where-kit';
+import { retryOnWriteConflict } from './_internal/write-conflict';
 
 import type { AssertExact, AssertExtends } from './_internal/drift';
 import type { Prisma } from '@prisma/client';
@@ -72,6 +73,31 @@ const toItemRecord = (
  * playlist already at its cap and wrote nothing.
  */
 export type PlaylistItemAppend = { status: 'added'; item: PlaylistItemRecord } | { status: 'full' };
+
+/**
+ * How many times an item's write is tried, the first included, before it is
+ * refused with the conflict it lost to another write on the playlist. One
+ * listener in two tabs is the case that happens; the margin covers more.
+ */
+const ITEM_WRITE_ATTEMPTS = 5;
+
+/**
+ * The models an item's write touches. Both the client and the client a
+ * transaction hands its callback satisfy it.
+ */
+type PlaylistItemClient = Pick<typeof prisma, 'playlist' | 'playlistItem'>;
+
+/**
+ * Run an item's write in a transaction, again when it loses a write conflict.
+ * Two such writes at once both write the playlist row, and MongoDB aborts one
+ * of them, sometimes both. An aborted one wrote nothing, so it runs again and
+ * reads the count and the order the other left.
+ */
+const serialised = <T>(work: (tx: PlaylistItemClient) => Promise<T>): Promise<T> =>
+  retryOnWriteConflict(
+    () => runQuery(() => prisma.$transaction((tx) => work(tx))),
+    ITEM_WRITE_ATTEMPTS
+  );
 
 /** Sum the durations across an item batch (seconds). */
 const sumDurations = (items: AddPlaylistItemData[]): number =>
@@ -194,8 +220,10 @@ export class PlaylistRepository {
    * The cap is checked on the count this transaction read, not on one the
    * caller loaded earlier: two adds from two tabs can both have loaded a
    * playlist one under the cap, and only the transaction sees the other's
-   * commit. Two transactions that overlap both write the playlist row, so
-   * MongoDB aborts the later one with a write conflict instead.
+   * commit. Two that overlap run in turn, so the second may answer `full`.
+   * A source is not checked for being in the playlist already: the caller
+   * asks {@link findDuplicateItem} first, and two adds of one source at once
+   * are both stored.
    * Throws `DataError('NOT_FOUND')` if the playlist is gone.
    */
   static async addItem(
@@ -203,26 +231,24 @@ export class PlaylistRepository {
     data: AddPlaylistItemData,
     { maxItems }: { maxItems: number }
   ): Promise<PlaylistItemAppend> {
-    const row = await runQuery(() =>
-      prisma.$transaction(async (tx) => {
-        const playlist = await tx.playlist.findUnique({
-          where: { id: playlistId },
-          select: { itemCount: true },
-        });
-        if (!playlist) {
-          throw new DataError('NOT_FOUND', 'Playlist not found');
-        }
-        if (playlist.itemCount >= maxItems) return null;
-        const created = await tx.playlistItem.create({
-          data: { ...data, playlistId, sortOrder: playlist.itemCount },
-        });
-        await tx.playlist.update({
-          where: { id: playlistId },
-          data: { itemCount: { increment: 1 }, totalDuration: { increment: data.duration } },
-        });
-        return created;
-      })
-    );
+    const row = await serialised(async (tx) => {
+      const playlist = await tx.playlist.findUnique({
+        where: { id: playlistId },
+        select: { itemCount: true },
+      });
+      if (!playlist) {
+        throw new DataError('NOT_FOUND', 'Playlist not found');
+      }
+      if (playlist.itemCount >= maxItems) return null;
+      const created = await tx.playlistItem.create({
+        data: { ...data, playlistId, sortOrder: playlist.itemCount },
+      });
+      await tx.playlist.update({
+        where: { id: playlistId },
+        data: { itemCount: { increment: 1 }, totalDuration: { increment: data.duration } },
+      });
+      return created;
+    });
     return row ? { status: 'added', item: toItemRecord(row) } : { status: 'full' };
   }
 
@@ -232,21 +258,20 @@ export class PlaylistRepository {
    * of every following item down by one so the range stays gap-free. The delete
    * is scoped to the playlist (like `reorderItems`) so a stray item id can
    * never touch another playlist's items.
+   * Removals that overlap run in turn.
    */
   static async removeItem(playlistId: string, itemId: string): Promise<void> {
-    await runQuery(() =>
-      prisma.$transaction(async (tx) => {
-        const removed = await tx.playlistItem.delete({ where: { id: itemId, playlistId } });
-        await tx.playlist.update({
-          where: { id: playlistId },
-          data: { itemCount: { decrement: 1 }, totalDuration: { decrement: removed.duration } },
-        });
-        await tx.playlistItem.updateMany({
-          where: { playlistId, sortOrder: { gt: removed.sortOrder } },
-          data: { sortOrder: { decrement: 1 } },
-        });
-      })
-    );
+    await serialised(async (tx) => {
+      const removed = await tx.playlistItem.delete({ where: { id: itemId, playlistId } });
+      await tx.playlist.update({
+        where: { id: playlistId },
+        data: { itemCount: { decrement: 1 }, totalDuration: { decrement: removed.duration } },
+      });
+      await tx.playlistItem.updateMany({
+        where: { playlistId, sortOrder: { gt: removed.sortOrder } },
+        data: { sortOrder: { decrement: 1 } },
+      });
+    });
   }
 
   /**
