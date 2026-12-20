@@ -25,13 +25,13 @@ const connectionRunning = (): Connection => {
 
 describe('runTransaction', () => {
   it('runs the work in the connection’s transaction, with its session', async () => {
-    vi.mocked(dataConnection).mockReturnValue(connectionRunning());
+    vi.mocked(dataConnection).mockReturnValueOnce(connectionRunning());
 
     await expect(runTransaction((session) => Promise.resolve(session))).resolves.toBe(SESSION);
   });
 
   it('throws a failure as a DataError', async () => {
-    vi.mocked(dataConnection).mockReturnValue(connectionRunning());
+    vi.mocked(dataConnection).mockReturnValueOnce(connectionRunning());
     const duplicate = new MongoServerError({ code: 11000, errmsg: 'E11000 index: Tag_name_key' });
 
     await expect(runTransaction(() => Promise.reject(duplicate))).rejects.toMatchObject({

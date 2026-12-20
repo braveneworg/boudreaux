@@ -4,7 +4,11 @@
 import { randomUUID } from 'node:crypto';
 
 import { closeDataConnection, dataModel } from '@/lib/mongoose';
-import { deleteRows, ensureUniqueIndex } from '@/test-utils/contract-db/contract-database';
+import {
+  deleteRows,
+  ensureUniqueIndex,
+  insertRow,
+} from '@/test-utils/contract-db/contract-database';
 
 import { runQuery } from './map-mongo-error';
 
@@ -13,8 +17,12 @@ import { runQuery } from './map-mongo-error';
 // `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
+const takenName = `${prefix}taken`;
 
-beforeAll(() => ensureUniqueIndex('producer', ['name'], 'Producer_name_key'));
+beforeAll(async () => {
+  await ensureUniqueIndex('producer', ['name'], 'Producer_name_key');
+  await insertRow('producer', { name: takenName });
+});
 
 afterAll(async () => {
   await deleteRows('producer', { name: { startsWith: prefix } });
@@ -23,10 +31,9 @@ afterAll(async () => {
 
 describe('a Mongoose failure (Docker Mongo contract)', () => {
   it('is DUPLICATE when a unique index already holds the value, naming the index only', async () => {
-    const name = `${prefix}twice`;
-    await dataModel('producer').create({ name });
-
-    await expect(runQuery(() => dataModel('producer').create({ name }))).rejects.toMatchObject({
+    await expect(
+      runQuery(() => dataModel('producer').create({ name: takenName }))
+    ).rejects.toMatchObject({
       code: 'DUPLICATE',
       message: 'Duplicate key on Producer_name_key',
     });
