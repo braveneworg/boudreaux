@@ -113,6 +113,7 @@ describe('ArtistRepository admin listing', () => {
     it('requires every word of a multi-word search to match some name field', async () => {
       await ArtistRepository.findMany({ deleted: true, search: 'Dr. John Smith' });
 
+      // Safe: a search filter is an `$and` of one `$or` of name fields per token.
       const { $and } = listingFilter() as { $and: Array<{ $or: Array<{ firstName?: unknown }> }> };
       expect($and.map(({ $or }) => $or[0]?.firstName)).toEqual([
         containsText('Dr'),

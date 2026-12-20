@@ -16,6 +16,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
 /** The `$set` of the one artist write made. */
+// Safe: an artist write's second argument is its update, and these writes all `$set`.
 const setFields = (): unknown => (artistWrites()[0]?.[1] as { $set: unknown } | undefined)?.$set;
 
 describe('ArtistRepository bio job', () => {

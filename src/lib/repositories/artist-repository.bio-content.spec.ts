@@ -141,6 +141,7 @@ describe('ArtistRepository replaceBioContent', () => {
   it('never writes a display position on the recreated generated rows', async () => {
     await ArtistRepository.replaceBioContent(ARTIST_ID, CONTENT);
 
+    // Safe: insertMany is always called with the array of rows to insert.
     expect((inserted(bioImages) as object[])[0]).not.toHaveProperty('displayOrder');
   });
 
@@ -150,6 +151,7 @@ describe('ArtistRepository replaceBioContent', () => {
       images: [{ ...IMAGE, hasFace: true, faceScore: 97.4 }],
     });
 
+    // Safe: insertMany is always called with the array of rows to insert.
     expect((inserted(bioImages) as object[])[0]).toMatchObject({ hasFace: true, faceScore: 97.4 });
   });
 
