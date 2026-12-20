@@ -4,9 +4,9 @@
 
 /**
  * Artist `where` fragments: the artist states, the admin published filter and
- * the ADR-0015 credit gates, shared by the artist repositories and the backfill
- * script. The public artist rule itself is `publicArtist` in `visibility.ts`.
- * Type-only Prisma import and no `server-only`, so a CLI script can load it.
+ * the ADR-0015 credit gates, shared by the artist repositories. The public
+ * artist rule itself is `publicArtist` in `visibility.ts`. Prisma is imported
+ * for its types alone.
  */
 
 import { allOf, isPresent, isUnset } from './where-kit';

@@ -11,8 +11,8 @@
  * when publishing cannot make it public, because the artist is soft-deleted.
  * Whether the artist is still on the label plays no part (ADR-0016).
  *
- * Pure and client-safe: the repository, the confirmation dialog and the
- * backfill script all describe a credit through here.
+ * Pure and client-safe: the repository and the confirmation dialog both
+ * describe a credit through here.
  */
 
 import { countChosenDisplayImages, type DisplayImageCandidate } from './display-images';

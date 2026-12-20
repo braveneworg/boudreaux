@@ -91,7 +91,8 @@ confirmed that artist by id. `publishedOn` always records a human decision.**
   owns the slug, the new artist takes a numbered slug (`name-2`).
 - **Existing data is backfilled by the same rule.**
   `scripts/backfill-publish-credited-artists.ts` writes a candidates file, a
-  human prunes it, and only the ids left in it are published.
+  human prunes it, and only the ids left in it are published. (The script
+  was deleted on 2026-12-20, #973.)
 - **Free-text names are the admin's responsibility.** `Video.artist`,
   `FeaturedArtist.displayName`, and the titles and descriptions of releases
   and tours are typed by an admin and are not gated.

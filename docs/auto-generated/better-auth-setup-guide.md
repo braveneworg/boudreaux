@@ -24,17 +24,16 @@ on). Everything here is derived from the application code, never from any
 
 ## Source of truth in code
 
-| File                                           | Reads / does                                                                                                                                                 |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/lib/auth.ts`                              | `betterAuth({...})` — reads `AUTH_SECRET`, `AUTH_URL`, `AUTH_DISABLE_SIGNUP`, `E2E_MODE`, `NODE_ENV`; dynamic per-request `baseURL` via `buildAuthBaseURL()` |
-| `src/lib/auth-client.ts`                       | Browser client — `baseURL` from `getApiBaseUrl()` (served origin)                                                                                            |
-| `src/lib/utils/api-base-url.ts`                | `getApiBaseUrl()` — server uses `AUTH_URL`, client uses `location.origin`                                                                                    |
-| `src/lib/auth/social-providers-config.ts`      | Conditionally wires Google / Facebook / Twitter / Apple from env                                                                                             |
-| `src/lib/auth/apple-client-secret.ts`          | Standalone helper to mint the Apple ES256 client-secret JWT (offline)                                                                                        |
-| `src/lib/email/send-magic-link-email.ts`       | Sends the magic-link email via **AWS SES SDK** (`SendRawEmailCommand`)                                                                                       |
-| `src/lib/utils/ses-client.ts`                  | Lazy SES client — reads `AWS_REGION` (+ standard AWS credential chain)                                                                                       |
-| `src/lib/config/env-manifest.ts`               | Boot-time required-env gate (production only)                                                                                                                |
-| `scripts/migrate-email-verified-to-boolean.ts` | One-time `emailVerified` DateTime → Boolean migration                                                                                                        |
+| File                                      | Reads / does                                                                                                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/lib/auth.ts`                         | `betterAuth({...})` — reads `AUTH_SECRET`, `AUTH_URL`, `AUTH_DISABLE_SIGNUP`, `E2E_MODE`, `NODE_ENV`; dynamic per-request `baseURL` via `buildAuthBaseURL()` |
+| `src/lib/auth-client.ts`                  | Browser client — `baseURL` from `getApiBaseUrl()` (served origin)                                                                                            |
+| `src/lib/utils/api-base-url.ts`           | `getApiBaseUrl()` — server uses `AUTH_URL`, client uses `location.origin`                                                                                    |
+| `src/lib/auth/social-providers-config.ts` | Conditionally wires Google / Facebook / Twitter / Apple from env                                                                                             |
+| `src/lib/auth/apple-client-secret.ts`     | Standalone helper to mint the Apple ES256 client-secret JWT (offline)                                                                                        |
+| `src/lib/email/send-magic-link-email.ts`  | Sends the magic-link email via **AWS SES SDK** (`SendRawEmailCommand`)                                                                                       |
+| `src/lib/utils/ses-client.ts`             | Lazy SES client — reads `AWS_REGION` (+ standard AWS credential chain)                                                                                       |
+| `src/lib/config/env-manifest.ts`          | Boot-time required-env gate (production only)                                                                                                                |
 
 ## External services to provision
 
@@ -404,20 +403,8 @@ secrets.
    (Auth.js-era) users' `emailVerified` field from a `DateTime` to the `Boolean`
    that better-auth's schema expects — the mismatch had been throwing `P2023` on
    magic-link verify for those users, blocking their sign-in. After the
-   migration, those legacy accounts verify and sign in normally.
-
-   The script remains in the repo (`scripts/migrate-email-verified-to-boolean.ts`)
-   for reference or for any future environment seeded from old data. It defaults
-   to a dry-run; pass `--execute` to write, and it targets whatever
-   `DATABASE_URL` the process resolves:
-
-   ```bash
-   # Dry-run (counts affected docs) — should now report 0 on migrated DBs
-   pnpm exec tsx scripts/migrate-email-verified-to-boolean.ts
-
-   # Apply (only needed on a not-yet-migrated environment)
-   pnpm exec tsx scripts/migrate-email-verified-to-boolean.ts --execute
-   ```
+   migration, those legacy accounts verify and sign in normally. The
+   migration script was deleted on 2026-12-20 (#973).
 
 7. **Smoke-test sign-in** in production: request a magic link, confirm the email
    arrives via SES, click through, and verify each enabled OAuth provider

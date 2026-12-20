@@ -8,9 +8,8 @@ import { prisma } from '@/lib/prisma';
 import { creditOrderBy } from './_internal/credit-order';
 
 // Contract: `ArtistRelease.position` on a real MongoDB. A credit row written
-// before the field existed has no `position` at all; the deploy pushes the
-// schema before the backfill runs, so every read in between must still work
-// and must still return today's insertion order. Runs only under
+// before the field existed has no `position` at all; every read of one must
+// still work and must still return its insertion order. Runs only under
 // `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
@@ -91,7 +90,7 @@ describe('ArtistRelease.position (Docker Mongo contract)', () => {
     expect(rows.map(({ position }) => position)).toEqual([0, 0, 0]);
   });
 
-  it('orders pre-backfill rows by id, which is the order they were written in', async () => {
+  it('orders rows without a position by id, which is the order they were written in', async () => {
     expect(await surnamesOf(legacyReleaseId)).toEqual([
       'legacy-first',
       'legacy-second',
