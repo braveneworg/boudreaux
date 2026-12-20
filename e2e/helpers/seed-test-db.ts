@@ -1445,7 +1445,7 @@ const seedTestDatabase = async () => {
 
     // The long bio links E2E Album One twice, once its id exists: as a release
     // deep link, which opens the listening modal in place, and in the old
-    // `/releases/<id>` form that the bio backfill rewrites. The link texts
+    // `/releases/<id>` form that older stored bios may still hold. The link texts
     // leave the album title out, so the page's other `E2E Album One` locators
     // stay unambiguous.
     await prisma.artist.update({
