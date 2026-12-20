@@ -9,6 +9,7 @@ import type {
   ArtistMemberScalars,
   ArtistScalars,
 } from '@/lib/types/domain/artist';
+import type { BannerNotificationRecord } from '@/lib/types/domain/banner-notification';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
 import type {
   BoardMemberRecord,
@@ -19,7 +20,7 @@ import type {
 import type { FeaturedArtistScalars } from '@/lib/types/domain/featured-artist';
 import type { ImageRecord } from '@/lib/types/domain/image';
 import type { PlaylistItemRecord, PlaylistRecord } from '@/lib/types/domain/playlist';
-import type { Producer } from '@/lib/types/domain/producer';
+import type { Producer, VideoProducer } from '@/lib/types/domain/producer';
 import type { PurchaseRecord } from '@/lib/types/domain/purchase';
 import type {
   ArtistReleaseScalars,
@@ -29,9 +30,11 @@ import type {
   ReleaseUrlRecord,
 } from '@/lib/types/domain/release';
 import type { UrlRecord } from '@/lib/types/domain/url';
-import type { UserScalars } from '@/lib/types/domain/user';
+import type { AccountRecord, SessionRecord, UserScalars } from '@/lib/types/domain/user';
 import type { Video } from '@/lib/types/domain/video';
 import type { VideoArtistRecord } from '@/lib/types/domain/video-artist';
+import type { VideoEnrichmentSuggestionRecord } from '@/lib/types/domain/video-enrichment';
+import type { ArtistLabel, ArtistUrl, Label, Tag } from '@/lib/types/media-models';
 import type {
   TourDateHeadlinerScalars,
   TourDateImageScalars,
@@ -49,6 +52,33 @@ export interface StoredArtistLinks {
   websites?: Array<Partial<ArtistLink>>;
   social?: Array<Partial<ArtistLink>>;
   contact?: Array<{ heading: string; links: Array<Partial<ArtistContactLink>> }>;
+}
+
+interface AbuseReportRow {
+  id: string;
+  reportedUserId: string;
+  reporterId: string;
+  reporterFingerprint: string | null;
+  createdAt: Date;
+}
+
+interface ArtistFeaturedArtistRow {
+  id: string;
+  artistId: string;
+  featuredArtistId: string;
+}
+
+/** A passkey. Its id is the credential's own, given by the device that made it. */
+interface AuthenticatorRow {
+  id: string;
+  credentialID: string;
+  userId: string;
+  providerAccountId: string;
+  credentialPublicKey: string;
+  counter: number;
+  credentialDeviceType: string;
+  credentialBackedUp: boolean;
+  transports: string | null;
 }
 
 interface BannedIdentityRow {
@@ -103,12 +133,19 @@ interface UserDownloadQuotaRow {
 
 /** The stored fields of each model a contract spec seeds or reads, ids as hex strings. */
 export interface StoredRows {
+  abuseReport: AbuseReportRow;
+  account: AccountRecord;
   artist: Omit<ArtistScalars, 'links'> & { links: StoredArtistLinks | null };
   artistBioImage: ArtistBioImageRecord;
   artistBioLink: ArtistBioLinkRecord;
+  artistFeaturedArtist: ArtistFeaturedArtistRow;
+  artistLabel: Omit<ArtistLabel, 'artist' | 'label'>;
   artistMember: ArtistMemberScalars;
   artistRelease: ArtistReleaseScalars;
+  artistUrl: Omit<ArtistUrl, 'artist'>;
+  authenticator: AuthenticatorRow;
   bannedIdentity: BannedIdentityRow;
+  bannerNotification: BannerNotificationRecord;
   boardAttachment: BoardAttachmentRecord;
   boardMember: BoardMemberRecord;
   boardMessage: BoardMessageRecord;
@@ -117,6 +154,7 @@ export interface StoredRows {
   downloadEvent: DownloadEventRow;
   featuredArtist: FeaturedArtistScalars;
   image: ImageRecord;
+  label: Omit<Label, 'signedOn' | 'artistLabels'> & { signedOn: Date | null };
   playlist: PlaylistRecord;
   playlistItem: PlaylistItemRecord;
   producer: Producer;
@@ -126,6 +164,8 @@ export interface StoredRows {
   releaseDownload: ReleaseDownloadRow;
   releasePurchase: PurchaseRecord;
   releaseUrl: Omit<ReleaseUrlRecord, 'url'>;
+  session: SessionRecord;
+  tag: Tag;
   tour: TourScalars;
   tourDate: TourDateScalars;
   tourDateHeadliner: TourDateHeadlinerScalars;
@@ -137,6 +177,8 @@ export interface StoredRows {
   venue: VenueScalars;
   video: Video;
   videoArtist: VideoArtistRecord;
+  videoEnrichmentSuggestion: VideoEnrichmentSuggestionRecord;
+  videoProducer: VideoProducer;
 }
 
 /** A model the contract specs seed or read, by its Prisma client name. */

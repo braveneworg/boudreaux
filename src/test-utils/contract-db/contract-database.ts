@@ -62,7 +62,7 @@ export const insertRow = async <M extends ContractModel>(
   row: SeedRow<M>
 ): Promise<string> => {
   const { insertedId } = await collectionOf(model).insertOne(toDocument(model, row, new Date()));
-  return insertedId.toHexString();
+  return String(insertedId);
 };
 
 /** Store several rows, in the order given. */
@@ -114,8 +114,17 @@ export const findRowIds = async <M extends ContractModel>(
   const documents = await collectionOf(model)
     .find(toFilter(model, match), { projection: { _id: 1 }, sort: { _id: 1 } })
     .toArray();
-  return documents.map(({ _id }) => _id.toHexString());
+  return documents.map(({ _id }) => String(_id));
 };
+
+/** Every row matched as a whole document, no value converted, in id order. */
+export const readDocuments = async <M extends ContractModel>(
+  model: M,
+  match: RowMatch<M>
+): Promise<Document[]> =>
+  collectionOf(model)
+    .find(toFilter(model, match), { promoteValues: false, sort: { _id: 1 } })
+    .toArray();
 
 /** How many rows are matched. */
 export const countRows = async <M extends ContractModel>(

@@ -13,7 +13,10 @@ import {
   insertRows,
   readRow,
 } from '@/test-utils/contract-db/contract-database';
-import { withFailingTransactionStep, type ReadRowIds } from '@/test-utils/contract-db/data-library';
+import {
+  withFailingTransactionStep,
+  type ReadRowIds,
+} from '@/test-utils/contract-db/library-transactions';
 
 import { ReleaseRepository } from './release-repository';
 
@@ -202,7 +205,7 @@ beforeAll(async () => {
       model: 'release',
       operation: 'delete',
       error: INJECTED,
-      beforeFailing: async (readRowIds) => {
+      beforeFailing: async ({ readRowIds }) => {
         seenAtFailure = await rowsOf(readRowIds, releaseOf.failed, seeded.failed.formats);
       },
     },

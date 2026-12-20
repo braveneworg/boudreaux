@@ -11,9 +11,14 @@ all 42 specs did that.
 - `collection-names.ts` is the only place that knows a collection's name.
 - `stored-shapes.ts` says how each model is stored. Its contract spec stores a
   row through the library and one through the driver, and compares them.
-- `data-library.ts` is the only file that knows the library. Use it for a bare
-  `where` fragment, or to make a step of a transaction fail. For anything a
-  repository method does, call the repository. Lint bans Prisma from the specs.
+- `sample-rows.ts` has a row of every model, for a spec that cares that there is
+  one and not what it holds, and a seeder that takes its rows out again.
+- `data-library.ts` and the `library-*.ts` files are the only ones that know the
+  library. Use them for a bare `where` fragment, a delete no repository offers,
+  or to make a step of a transaction fail (`failing-write.ts` reports what
+  that left). For anything a repository method does, call the repository. Lint
+  bans Prisma from the specs.
+- `delete-rules.ts` writes out the delete rule of every relation.
 
 Rules:
 
@@ -24,6 +29,12 @@ Rules:
   how to seed a document from before the field existed. A field left out gets
   its default.
 - A list left out is absent, not `[]`: that is what Prisma's `create` stores.
-- A new model needs an entry in each table and a sample in
-  `stored-shape.contract.spec.ts`. Name every id field in the sample, or a
-  missing one goes unseen.
+- A new model needs an entry in each table and a row in `sample-rows.ts`. Name
+  every id field in the row, or a missing one goes unseen. A new relation needs
+  its rule in `delete-rules.ts`.
+- A case for a write that fails part-way also asserts that something was
+  written before the failure. Without that it passes on a write that did
+  nothing yet, and proves no rollback. `itUndoesEach` in `failing-write.ts`
+  does both. The step it fails is named in the specs' own words
+  (`StepOperation`): a change of library maps them in `library-transactions.ts`
+  and leaves the specs alone.
