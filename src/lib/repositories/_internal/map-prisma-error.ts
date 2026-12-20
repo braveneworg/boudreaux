@@ -13,6 +13,7 @@ import { DataError, type DataErrorCode } from '@/lib/types/domain/errors';
 const KNOWN_REQUEST_CODE = new Map<string, DataErrorCode>([
   ['P2002', 'DUPLICATE'], // unique constraint violation
   ['P2025', 'NOT_FOUND'], // record required but not found
+  ['P2014', 'VALIDATION'], // change refused: it would break a required relation
   ['P2023', 'VALIDATION'], // malformed identifier / inconsistent column data
 ]);
 

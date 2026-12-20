@@ -35,6 +35,15 @@ describe('toDataError', () => {
     expect(toDataError(error).code).toBe('VALIDATION');
   });
 
+  it('maps P2014 (a delete its relation restricts) to VALIDATION', () => {
+    const error = new Prisma.PrismaClientKnownRequestError('still referenced', {
+      code: 'P2014',
+      clientVersion: '6.0.0',
+    });
+
+    expect(toDataError(error).code).toBe('VALIDATION');
+  });
+
   it('maps an unrecognized known-request code to UNKNOWN', () => {
     const error = new Prisma.PrismaClientKnownRequestError('weird', {
       code: 'P2999',

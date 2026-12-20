@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { VenueRepository } from '@/lib/repositories/tours/venue-repository';
+import { DataError } from '@/lib/types/domain/errors';
 import type { VenueCreateInput } from '@/lib/validation/tours/venue-schema';
 
 import { VenueService } from './venue-service';
@@ -356,14 +357,12 @@ describe('VenueService', () => {
       await expect(VenueService.delete('nonexistent-id')).rejects.toThrow('Record not found');
     });
 
-    it('should throw error when venue has associated tours', async () => {
+    it('refuses with a VALIDATION error while a tour date names the venue', async () => {
       vi.mocked(VenueRepository.delete).mockRejectedValue(
-        new Error('Foreign key constraint failed')
+        new DataError('VALIDATION', 'Venue is in use')
       );
 
-      await expect(VenueService.delete('venue-123')).rejects.toThrow(
-        'Foreign key constraint failed'
-      );
+      await expect(VenueService.delete('venue-123')).rejects.toMatchObject({ code: 'VALIDATION' });
     });
   });
 

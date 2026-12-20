@@ -644,7 +644,7 @@ model TourDate {
   showEndTime   DateTime?
   doorsOpenAt   DateTime?
   venueId       String              @db.ObjectId
-  venue         Venue               @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue         Venue               @relation(fields: [venueId], references: [id], onDelete: Restrict)
   timeZone      String?
   utcOffset     Int?
   ticketsUrl    String?
