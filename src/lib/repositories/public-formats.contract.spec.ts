@@ -3,7 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import {
+  deleteRows,
+  findRowIds,
+  insertRow,
+  insertRows,
+} from '@/test-utils/contract-db/contract-database';
 
 import { ArtistRepository } from './artist-repository';
 import { ReleaseRepository } from './release-repository';
@@ -26,53 +31,44 @@ let mixedReleaseId = '';
 /** Withdrawn MP3 + active FLAC: nothing is playable. */
 let unplayableReleaseId = '';
 
-const createRelease = async (label: string): Promise<string> => {
-  const release = await prisma.release.create({
-    data: {
-      title: `${prefix}${label}`,
-      releasedOn: PUBLISHED,
-      publishedAt: PUBLISHED,
-      coverArt: 'https://cdn.example.com/contract.webp',
-    },
-    select: { id: true },
+const createRelease = (label: string): Promise<string> =>
+  insertRow('release', {
+    title: `${prefix}${label}`,
+    releasedOn: PUBLISHED,
+    publishedAt: PUBLISHED,
+    coverArt: 'https://cdn.example.com/contract.webp',
   });
-  return release.id;
-};
 
 const createFormat = async (
   releaseId: string,
   formatType: string,
   deletedAt: Date | null = null
 ): Promise<void> => {
-  await prisma.releaseDigitalFormat.create({
-    data: {
-      releaseId,
-      formatType,
-      ...(deletedAt && { deletedAt }),
-      files: {
-        create: [1, 2].map((trackNumber) => ({
-          trackNumber,
-          s3Key: `releases/${releaseId}/digital-formats/${formatType}/${trackNumber}`,
-          fileName: `${trackNumber}.bin`,
-          fileSize: BigInt(1),
-          mimeType: 'application/octet-stream',
-        })),
-      },
-    },
+  const formatId = await insertRow('releaseDigitalFormat', {
+    releaseId,
+    formatType,
+    ...(deletedAt && { deletedAt }),
   });
+  await insertRows(
+    'releaseDigitalFormatFile',
+    [1, 2].map((trackNumber) => ({
+      formatId,
+      trackNumber,
+      s3Key: `releases/${releaseId}/digital-formats/${formatType}/${trackNumber}`,
+      fileName: `${trackNumber}.bin`,
+      fileSize: BigInt(1),
+      mimeType: 'application/octet-stream',
+    }))
+  );
 };
 
 beforeAll(async () => {
-  const artist = await prisma.artist.create({
-    data: {
-      firstName: prefix,
-      surname: 'artist',
-      slug: `${prefix}artist`,
-      publishedOn: PUBLISHED,
-    },
-    select: { id: true },
+  artistId = await insertRow('artist', {
+    firstName: prefix,
+    surname: 'artist',
+    slug: `${prefix}artist`,
+    publishedOn: PUBLISHED,
   });
-  artistId = artist.id;
 
   mixedReleaseId = await createRelease('mixed');
   await createFormat(mixedReleaseId, 'MP3_320KBPS');
@@ -83,25 +79,24 @@ beforeAll(async () => {
   await createFormat(unplayableReleaseId, 'MP3_320KBPS', WITHDRAWN);
   await createFormat(unplayableReleaseId, 'FLAC');
 
-  await prisma.artistRelease.createMany({
-    data: [mixedReleaseId, unplayableReleaseId].map((releaseId) => ({
+  await insertRows(
+    'artistRelease',
+    [mixedReleaseId, unplayableReleaseId].map((releaseId) => ({
       artistId,
       releaseId,
       position: 0,
-    })),
-  });
+    }))
+  );
 });
 
 afterAll(async () => {
   const releaseIds = [mixedReleaseId, unplayableReleaseId];
-  await prisma.artistRelease.deleteMany({ where: { releaseId: { in: releaseIds } } });
-  await prisma.releaseDigitalFormatFile.deleteMany({
-    where: { format: { releaseId: { in: releaseIds } } },
-  });
-  await prisma.releaseDigitalFormat.deleteMany({ where: { releaseId: { in: releaseIds } } });
-  await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
-  await prisma.artist.delete({ where: { id: artistId } });
-  await prisma.$disconnect();
+  await deleteRows('artistRelease', { releaseId: releaseIds });
+  const formatIds = await findRowIds('releaseDigitalFormat', { releaseId: releaseIds });
+  await deleteRows('releaseDigitalFormatFile', { formatId: formatIds });
+  await deleteRows('releaseDigitalFormat', { releaseId: releaseIds });
+  await deleteRows('release', { id: releaseIds });
+  await deleteRows('artist', { id: artistId });
 });
 
 const formatTypesOf = (formats: { formatType?: string }[] | undefined): (string | undefined)[] =>

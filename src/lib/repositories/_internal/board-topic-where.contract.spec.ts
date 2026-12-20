@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import type { SeedRow } from '@/test-utils/contract-db/documents';
 
 import { boardTopicMatching, boardTopicWhere } from './board-where';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: the board's topic fragments match exactly the rows the rule says
 // on a real MongoDB: which topics are listed for every way `creatorRemovedAt`
@@ -24,22 +24,18 @@ const META_TITLE = 'meta .*(x';
 const userIds = new Map<string, string>();
 const idOf = (name: string): string => userIds.get(name) ?? '';
 
-const findTopicNames = async (where: Prisma.BoardTopicWhereInput): Promise<string[]> => {
-  const rows = await prisma.boardTopic.findMany({
-    where: { title: { startsWith: prefix }, AND: [where] },
-    select: { title: true },
-  });
+const findTopicNames = async (where: FragmentWhere<'boardTopic'>): Promise<string[]> => {
+  const rows = await rowsMatching.boardTopic({ title: { startsWith: prefix } }, where);
   return rows.map(({ title }) => title.slice(prefix.length)).sort();
 };
 
 const seedUsers = async (): Promise<void> => {
-  const users: Prisma.UserCreateInput[] = [
+  const users: SeedRow<'user'>[] = [
     { email: `${prefix}ann@example.com`, username: `${prefix}ann` },
     { email: `${prefix}named@example.com`, username: `${prefix}${needle.toUpperCase()}-named` },
   ];
-  // Serial creates: concurrent first writes race the read-back on a fresh collection.
   for (const data of users) {
-    const { id } = await prisma.user.create({ data, select: { id: true } });
+    const id = await insertRow('user', data);
     userIds.set((data.username ?? '').slice(prefix.length), id);
   }
 };
@@ -47,7 +43,7 @@ const seedUsers = async (): Promise<void> => {
 const seedTopics = async (): Promise<void> => {
   const base = { creatorId: idOf('ann'), description: '', accent: 'yellow' } as const;
   const named = idOf(`${needle.toUpperCase()}-named`);
-  const rows: Prisma.BoardTopicUncheckedCreateInput[] = [
+  const rows: SeedRow<'boardTopic'>[] = [
     { ...base, title: topicTitle('removed-absent-0') },
     { ...base, title: topicTitle('removed-null-0'), creatorRemovedAt: null },
     { ...base, title: topicTitle('removed-set-0'), creatorRemovedAt: new Date() },
@@ -68,7 +64,7 @@ const seedTopics = async (): Promise<void> => {
     { ...base, title: topicTitle(META_TITLE) },
   ];
   for (const data of rows) {
-    await prisma.boardTopic.create({ data });
+    await insertRow('boardTopic', data);
   }
 };
 
@@ -78,9 +74,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.boardTopic.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.user.deleteMany({ where: { email: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('boardTopic', { title: { startsWith: prefix } });
+  await deleteRows('user', { email: { startsWith: prefix } });
 });
 
 describe('boardTopicWhere (Docker Mongo contract)', () => {

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { ArtistRepository } from './artist-repository';
 import { BannerNotificationRepository } from './banner-notification-repository';
@@ -31,21 +31,20 @@ const PATTERN_SYNTAX = ['(', '[', '*', '\\', '.*', 'a{2', '(?<x'];
 const usernames = async (rows: Promise<Array<{ username: string | null }>>): Promise<string[]> =>
   (await rows).map(({ username }) => (username ?? '').slice(prefix.length)).sort();
 
-// Every row is seeded here: the tests run shuffled and only read. Serial
-// creates, for the fresh-collection read-back race.
+// Every row is seeded here: the tests run shuffled and only read.
 beforeAll(async () => {
   for (const name of ['a.c', 'abc', '(x']) {
-    await prisma.producer.create({ data: { name: `${prefix}${name}` } });
-    await prisma.user.create({
-      data: { email: `${prefix}${name}@example.com`, username: `${prefix}${name}` },
+    await insertRow('producer', { name: `${prefix}${name}` });
+    await insertRow('user', {
+      email: `${prefix}${name}@example.com`,
+      username: `${prefix}${name}`,
     });
   }
 });
 
 afterAll(async () => {
-  await prisma.producer.deleteMany({ where: { name: { startsWith: prefix } } });
-  await prisma.user.deleteMany({ where: { email: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('producer', { name: { startsWith: prefix } });
+  await deleteRows('user', { email: { startsWith: prefix } });
 });
 
 describe('the site’s searches read a term as text (Docker Mongo contract)', () => {

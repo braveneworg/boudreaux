@@ -3,13 +3,22 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import { DataError } from '@/lib/types/domain/errors';
+import {
+  deleteRows,
+  ensureUniqueIndex,
+  insertRow,
+} from '@/test-utils/contract-db/contract-database';
+import { updateInBareTransaction } from '@/test-utils/contract-db/data-library';
+
+import { ReleaseRepository } from '../release-repository';
 
 // Contract: the `data-error-translation` client extension sits on the live
-// client path, so a real MongoDB failure leaves the client as a `DataError`
+// client path, so a real MongoDB failure leaves a repository as a `DataError`
 // with the mapped code — which the unit spec's stub `query` cannot prove.
-// Runs only under `pnpm run test:db`.
+// Each write here is one whose repository method does not translate the failure
+// itself (`runQuery`), so the extension is all that can. Runs only under
+// `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
 const SET_AT = new Date('2026-01-01T00:00:00.000Z');
@@ -25,48 +34,42 @@ beforeAll(async () => {
   // The schema declares `Release.title @unique`; a scratch database only has
   // the index once something creates it, so make the duplicate case
   // deterministic here instead of depending on a prior `prisma db push`.
-  await prisma.$runCommandRaw({
-    createIndexes: 'Release',
-    indexes: [{ key: { title: 1 }, name: 'Release_title_key', unique: true }],
-  });
+  await ensureUniqueIndex('release', ['title'], 'Release_title_key');
 });
 
 afterAll(async () => {
-  await prisma.release.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('release', { title: { startsWith: prefix } });
 });
 
 describe('data-error-translation (Docker Mongo contract)', () => {
   it('a unique-index violation surfaces as DataError DUPLICATE', async () => {
-    await prisma.release.create({ data: release('dup') });
+    await insertRow('release', release('dup'));
+    const otherId = await insertRow('release', release('other'));
 
-    const rejection = prisma.release.create({ data: release('dup') });
+    const rejection = ReleaseRepository.updateData(otherId, release('dup'));
 
     await expect(rejection).rejects.toBeInstanceOf(DataError);
     await expect(rejection).rejects.toMatchObject({ code: 'DUPLICATE' });
   });
 
   it('an update of a missing row surfaces as DataError NOT_FOUND', async () => {
-    const rejection = prisma.release.update({
-      where: { id: MISSING_ID },
-      data: { title: `${prefix}never` },
-    });
+    const rejection = ReleaseRepository.updateData(MISSING_ID, { title: `${prefix}never` });
 
     await expect(rejection).rejects.toBeInstanceOf(DataError);
     await expect(rejection).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('a malformed id surfaces as DataError VALIDATION', async () => {
-    const rejection = prisma.release.findUnique({ where: { id: 'not-an-object-id' } });
+    const rejection = ReleaseRepository.findById('not-an-object-id');
 
     await expect(rejection).rejects.toBeInstanceOf(DataError);
     await expect(rejection).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('operations inside an interactive transaction are translated too', async () => {
-    const rejection = prisma.$transaction(async (tx) =>
-      tx.release.update({ where: { id: MISSING_ID }, data: { title: `${prefix}tx` } })
-    );
+    const rejection = updateInBareTransaction('release', MISSING_ID, {
+      title: `${prefix}tx`,
+    });
 
     await expect(rejection).rejects.toBeInstanceOf(DataError);
     await expect(rejection).rejects.toMatchObject({ code: 'NOT_FOUND' });

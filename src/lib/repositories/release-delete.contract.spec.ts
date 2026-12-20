@@ -3,9 +3,17 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomBytes, randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import { DataError } from '@/lib/types/domain/errors';
 import type { ReleaseForDeletion } from '@/lib/types/domain/release';
+import {
+  countRows,
+  deleteRows,
+  findRowIds,
+  insertRow,
+  insertRows,
+  readRow,
+} from '@/test-utils/contract-db/contract-database';
+import { withFailingTransactionStep, type ReadRowIds } from '@/test-utils/contract-db/data-library';
 
 import { ReleaseRepository } from './release-repository';
 
@@ -21,9 +29,8 @@ const TRACK_NUMBERS = [1, 2];
 const INJECTED = new Error(`${prefix}injected failure of the final release delete`);
 
 type Label = 'deleted' | 'sibling' | 'failed';
-type TransactionClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
-/** The ids of the rows of one release, per collection, sorted. */
+/** The ids of the rows of one release, per model, sorted. */
 interface ReleaseRows {
   release: string[];
   formats: string[];
@@ -87,8 +94,6 @@ let seenAtFailure: ReleaseRows = noRows();
 const s3KeyOf = (label: Label, formatType: string, trackNumber: number): string =>
   `${prefix}${label}/${formatType}/${trackNumber}`;
 
-const sortedIds = (rows: Array<{ id: string }>): string[] => rows.map(({ id }) => id).sort();
-
 /** Run a write and keep what it threw, or null when it went through. */
 const errorOf = async (write: () => Promise<unknown>): Promise<unknown> => {
   try {
@@ -100,132 +105,87 @@ const errorOf = async (write: () => Promise<unknown>): Promise<unknown> => {
 };
 
 const seedRelease = async (label: Label): Promise<string> => {
-  const { id } = await prisma.release.create({
-    data: {
-      title: `${prefix}${label}`,
-      releasedOn: EARLIER,
-      coverArt: `https://cdn.example.com/${prefix}${label}/cover.webp`,
-    },
-    select: { id: true },
+  const id = await insertRow('release', {
+    title: `${prefix}${label}`,
+    releasedOn: EARLIER,
+    coverArt: `https://cdn.example.com/${prefix}${label}/cover.webp`,
   });
   releaseIds.push(id);
   for (const formatType of FORMAT_TYPES) {
-    await prisma.releaseDigitalFormat.create({
-      data: {
-        releaseId: id,
-        formatType,
-        files: {
-          create: TRACK_NUMBERS.map((trackNumber) => ({
-            trackNumber,
-            s3Key: s3KeyOf(label, formatType, trackNumber),
-            fileName: `${trackNumber}.audio`,
-            fileSize: BigInt(1024),
-            mimeType: 'audio/mpeg',
-          })),
-        },
-      },
-    });
+    const formatId = await insertRow('releaseDigitalFormat', { releaseId: id, formatType });
+    await insertRows(
+      'releaseDigitalFormatFile',
+      TRACK_NUMBERS.map((trackNumber) => ({
+        formatId,
+        trackNumber,
+        s3Key: s3KeyOf(label, formatType, trackNumber),
+        fileName: `${trackNumber}.audio`,
+        fileSize: BigInt(1024),
+        mimeType: 'audio/mpeg',
+      }))
+    );
   }
-  await prisma.releasePurchase.create({
-    data: { userId, releaseId: id, amountPaid: 500, stripePaymentIntentId: `${prefix}${label}` },
+  await insertRow('releasePurchase', {
+    userId,
+    releaseId: id,
+    amountPaid: 500,
+    stripePaymentIntentId: `${prefix}${label}`,
   });
-  await prisma.releaseDownload.create({ data: { userId, releaseId: id, downloadCount: 1 } });
-  await prisma.downloadEvent.create({
-    data: { userId, releaseId: id, formatType: 'FLAC', success: true },
+  await insertRow('releaseDownload', { userId, releaseId: id, downloadCount: 1 });
+  await insertRow('downloadEvent', { userId, releaseId: id, formatType: 'FLAC', success: true });
+  const urlId = await insertRow('url', { platform: 'BANDCAMP', url: `${prefix}${label}` });
+  await insertRow('releaseUrl', { releaseId: id, urlId });
+  await insertRow('image', {
+    releaseId: id,
+    src: `https://cdn.example.com/${prefix}${label}/image.webp`,
   });
-  await prisma.releaseUrl.create({
-    data: {
-      release: { connect: { id } },
-      url: { create: { platform: 'BANDCAMP', url: `${prefix}${label}` } },
-    },
-  });
-  await prisma.image.create({
-    data: { releaseId: id, src: `https://cdn.example.com/${prefix}${label}/image.webp` },
-  });
-  await prisma.artistRelease.createMany({
-    data: artistIds.map((artistId, position) => ({ artistId, releaseId: id, position })),
-  });
+  await insertRows(
+    'artistRelease',
+    artistIds.map((artistId, position) => ({ artistId, releaseId: id, position }))
+  );
   return id;
 };
 
 /** Read one release's rows; files are found by the formats it was seeded with. */
 const rowsOf = async (
-  client: TransactionClient,
+  readRowIds: ReadRowIds,
   releaseId: string,
   formatIds: string[]
-): Promise<ReleaseRows> => {
-  const byRelease = { where: { releaseId }, select: { id: true } };
-  return {
-    release: sortedIds(
-      await client.release.findMany({ where: { id: releaseId }, select: { id: true } })
-    ),
-    formats: sortedIds(await client.releaseDigitalFormat.findMany(byRelease)),
-    files: sortedIds(
-      await client.releaseDigitalFormatFile.findMany({
-        where: { formatId: { in: formatIds } },
-        select: { id: true },
-      })
-    ),
-    purchases: sortedIds(await client.releasePurchase.findMany(byRelease)),
-    downloads: sortedIds(await client.releaseDownload.findMany(byRelease)),
-    events: sortedIds(await client.downloadEvent.findMany(byRelease)),
-    releaseUrls: sortedIds(await client.releaseUrl.findMany(byRelease)),
-    images: sortedIds(await client.image.findMany(byRelease)),
-    credits: sortedIds(await client.artistRelease.findMany(byRelease)),
-  };
-};
+): Promise<ReleaseRows> => ({
+  release: await readRowIds('release', { id: releaseId }),
+  formats: await readRowIds('releaseDigitalFormat', { releaseId }),
+  files: await readRowIds('releaseDigitalFormatFile', { formatId: formatIds }),
+  purchases: await readRowIds('releasePurchase', { releaseId }),
+  downloads: await readRowIds('releaseDownload', { releaseId }),
+  events: await readRowIds('downloadEvent', { releaseId }),
+  releaseUrls: await readRowIds('releaseUrl', { releaseId }),
+  images: await readRowIds('image', { releaseId }),
+  credits: await readRowIds('artistRelease', { releaseId }),
+});
 
 /** Read a seeded release's rows, finding its files by its formats. */
-const seededRowsOf = async (releaseId: string): Promise<ReleaseRows> => {
-  const formats = await prisma.releaseDigitalFormat.findMany({
-    where: { releaseId },
-    select: { id: true },
-  });
-  return rowsOf(prisma, releaseId, sortedIds(formats));
-};
-
-/**
- * The transaction client with a `release.delete` that rejects. Before it
- * rejects, it reads C's rows through the same transaction, which shows the
- * failure comes after every child step has written.
- */
-const withFailingReleaseDelete = (tx: TransactionClient): TransactionClient =>
-  new Proxy(tx, {
-    get: (target, key) =>
-      key === 'release'
-        ? new Proxy(target.release, {
-            get: (model, operation) =>
-              operation === 'delete'
-                ? async () => {
-                    seenAtFailure = await rowsOf(target, releaseOf.failed, seeded.failed.formats);
-                    throw INJECTED;
-                  }
-                : Reflect.get(model, operation),
-          })
-        : Reflect.get(target, key),
-  });
+const seededRowsOf = async (releaseId: string): Promise<ReleaseRows> =>
+  rowsOf(findRowIds, releaseId, await findRowIds('releaseDigitalFormat', { releaseId }));
 
 // Every row is seeded, and every write is run, here: the tests run shuffled
-// and only read. Rows whose id is needed back are created one at a time.
+// and only read.
 beforeAll(async () => {
-  ({ id: userId } = await prisma.user.create({
-    data: { email: `${prefix}buyer@example.com` },
-    select: { id: true },
-  }));
+  userId = await insertRow('user', { email: `${prefix}buyer@example.com` });
   for (const label of ['lead', 'guest']) {
-    const { id } = await prisma.artist.create({
-      data: { firstName: prefix, surname: label, slug: `${prefix}${label}` },
-      select: { id: true },
+    const id = await insertRow('artist', {
+      firstName: prefix,
+      surname: label,
+      slug: `${prefix}${label}`,
     });
     artistIds.push(id);
   }
   releaseOf.deleted = await seedRelease('deleted');
   releaseOf.sibling = await seedRelease('sibling');
   releaseOf.failed = await seedRelease('failed');
-  ({ id: featuredArtistId } = await prisma.featuredArtist.create({
-    data: { displayName: `${prefix}featured`, releaseId: releaseOf.deleted },
-    select: { id: true },
-  }));
+  featuredArtistId = await insertRow('featuredArtist', {
+    displayName: `${prefix}featured`,
+    releaseId: releaseOf.deleted,
+  });
 
   seeded.deleted = await seededRowsOf(releaseOf.deleted);
   seeded.sibling = await seededRowsOf(releaseOf.sibling);
@@ -235,44 +195,42 @@ beforeAll(async () => {
     deletedView = await ReleaseRepository.delete(releaseOf.deleted);
   });
 
-  // Wrap the real `$transaction` once, so the rollback is MongoDB's own.
-  const transaction = prisma.$transaction.bind(prisma);
-  const failing = vi
-    .spyOn(prisma, '$transaction')
-    .mockImplementationOnce(((run: (tx: TransactionClient) => Promise<unknown>) =>
-      transaction((tx) => run(withFailingReleaseDelete(tx)))) as typeof prisma.$transaction);
-  outcome.failed = await errorOf(() => ReleaseRepository.delete(releaseOf.failed));
-  failing.mockRestore();
+  // The last step reads the release's rows through its own transaction before
+  // it fails, which shows the failure comes after every child step has written.
+  outcome.failed = await withFailingTransactionStep(
+    {
+      model: 'release',
+      operation: 'delete',
+      error: INJECTED,
+      beforeFailing: async (readRowIds) => {
+        seenAtFailure = await rowsOf(readRowIds, releaseOf.failed, seeded.failed.formats);
+      },
+    },
+    () => errorOf(() => ReleaseRepository.delete(releaseOf.failed))
+  );
 
   outcome.missing = await errorOf(() => ReleaseRepository.delete(randomBytes(12).toString('hex')));
 
-  remaining.deleted = await rowsOf(prisma, releaseOf.deleted, seeded.deleted.formats);
-  remaining.sibling = await rowsOf(prisma, releaseOf.sibling, seeded.sibling.formats);
-  remaining.failed = await rowsOf(prisma, releaseOf.failed, seeded.failed.formats);
+  remaining.deleted = await rowsOf(findRowIds, releaseOf.deleted, seeded.deleted.formats);
+  remaining.sibling = await rowsOf(findRowIds, releaseOf.sibling, seeded.sibling.formats);
+  remaining.failed = await rowsOf(findRowIds, releaseOf.failed, seeded.failed.formats);
 });
 
 afterAll(async () => {
-  const formatIds = sortedIds(
-    await prisma.releaseDigitalFormat.findMany({
-      where: { releaseId: { in: releaseIds } },
-      select: { id: true },
-    })
-  );
-  const byRelease = { where: { releaseId: { in: releaseIds } } };
-  await prisma.releaseDigitalFormatFile.deleteMany({ where: { formatId: { in: formatIds } } });
-  await prisma.releaseDigitalFormat.deleteMany(byRelease);
-  await prisma.releasePurchase.deleteMany(byRelease);
-  await prisma.releaseDownload.deleteMany(byRelease);
-  await prisma.downloadEvent.deleteMany(byRelease);
-  await prisma.releaseUrl.deleteMany(byRelease);
-  await prisma.url.deleteMany({ where: { url: { startsWith: prefix } } });
-  await prisma.image.deleteMany(byRelease);
-  await prisma.artistRelease.deleteMany(byRelease);
-  await prisma.featuredArtist.deleteMany({ where: { displayName: { startsWith: prefix } } });
-  await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
-  await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
-  await prisma.user.deleteMany({ where: { email: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  const formatIds = await findRowIds('releaseDigitalFormat', { releaseId: releaseIds });
+  await deleteRows('releaseDigitalFormatFile', { formatId: formatIds });
+  await deleteRows('releaseDigitalFormat', { releaseId: releaseIds });
+  await deleteRows('releasePurchase', { releaseId: releaseIds });
+  await deleteRows('releaseDownload', { releaseId: releaseIds });
+  await deleteRows('downloadEvent', { releaseId: releaseIds });
+  await deleteRows('releaseUrl', { releaseId: releaseIds });
+  await deleteRows('url', { url: { startsWith: prefix } });
+  await deleteRows('image', { releaseId: releaseIds });
+  await deleteRows('artistRelease', { releaseId: releaseIds });
+  await deleteRows('featuredArtist', { displayName: { startsWith: prefix } });
+  await deleteRows('release', { id: releaseIds });
+  await deleteRows('artist', { id: artistIds });
+  await deleteRows('user', { email: { startsWith: prefix } });
 });
 
 describe('a release delete (Docker Mongo contract)', () => {
@@ -311,11 +269,8 @@ describe('a release delete (Docker Mongo contract)', () => {
     });
 
     it('keeps the credited artists, and the featured artist without the release', async () => {
-      const artists = await prisma.artist.count({ where: { id: { in: artistIds } } });
-      const featured = await prisma.featuredArtist.findUnique({
-        where: { id: featuredArtistId },
-        select: { releaseId: true },
-      });
+      const artists = await countRows('artist', { id: artistIds });
+      const featured = await readRow('featuredArtist', featuredArtistId, ['releaseId']);
 
       expect({ artists, featured }).toEqual({ artists: 2, featured: { releaseId: null } });
     });

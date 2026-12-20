@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import type { PublishedWorkCreditedTo } from '@/lib/utils/credit-confirmation';
+import { deleteRows, insertRow, insertRows } from '@/test-utils/contract-db/contract-database';
 
 import { ArtistCreditRepository } from './artist-credit-repository';
 
@@ -20,27 +20,25 @@ const release = { led: '', guest: '' };
 let artistId = '';
 let work: PublishedWorkCreditedTo = { releases: [], tourDates: [] };
 
-const createArtist = async (label: string): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: { firstName: prefix, surname: label, slug: `${prefix}${label}`, publishedOn: PUBLISHED },
-    select: { id: true },
+const createArtist = (label: string): Promise<string> =>
+  insertRow('artist', {
+    firstName: prefix,
+    surname: label,
+    slug: `${prefix}${label}`,
+    publishedOn: PUBLISHED,
   });
-  return id;
-};
 
 const createRelease = async (label: string, credited: string[]): Promise<string> => {
-  const { id } = await prisma.release.create({
-    data: {
-      title: `${prefix}${label}`,
-      releasedOn: PUBLISHED,
-      coverArt: 'https://cdn.example.com/contract.webp',
-      publishedAt: PUBLISHED,
-    },
-    select: { id: true },
+  const id = await insertRow('release', {
+    title: `${prefix}${label}`,
+    releasedOn: PUBLISHED,
+    coverArt: 'https://cdn.example.com/contract.webp',
+    publishedAt: PUBLISHED,
   });
-  await prisma.artistRelease.createMany({
-    data: credited.map((credited, position) => ({ artistId: credited, releaseId: id, position })),
-  });
+  await insertRows(
+    'artistRelease',
+    credited.map((credited, position) => ({ artistId: credited, releaseId: id, position }))
+  );
   return id;
 };
 
@@ -55,10 +53,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const releaseIds = Object.values(release);
-  await prisma.artistRelease.deleteMany({ where: { releaseId: { in: releaseIds } } });
-  await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
-  await prisma.artist.deleteMany({ where: { slug: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('artistRelease', { releaseId: releaseIds });
+  await deleteRows('release', { id: releaseIds });
+  await deleteRows('artist', { slug: { startsWith: prefix } });
 });
 
 describe('published work before hiding an artist (Docker Mongo contract)', () => {

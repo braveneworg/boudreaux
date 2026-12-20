@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import { digitalFormatWhere } from './digital-format-where';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: `digitalFormatWhere` matches exactly the rows the rule says on a
 // real MongoDB, for every way `deletedAt` can be stored. Runs only under
@@ -24,45 +24,39 @@ const dateFor = (storage: Storage): Date | null | undefined =>
 const prefix = `__contract:${randomUUID()}:`;
 let releaseId = '';
 
-const scope = (): Prisma.ReleaseDigitalFormatWhereInput => ({ releaseId });
+const scope = (): RowMatch<'releaseDigitalFormat'> => ({ releaseId });
 
 const expectTypes = (predicate: (storage: Storage) => boolean): string[] =>
   STORAGES.filter(predicate)
     .map((storage) => `deletedAt=${storage}`)
     .sort();
 
-const findTypes = async (where: Prisma.ReleaseDigitalFormatWhereInput): Promise<string[]> => {
-  const rows = await prisma.releaseDigitalFormat.findMany({
-    where: { ...scope(), AND: [where] },
-    select: { formatType: true },
-  });
+const findTypes = async (where: FragmentWhere<'releaseDigitalFormat'>): Promise<string[]> => {
+  const rows = await rowsMatching.releaseDigitalFormat(scope(), where);
   return rows.map(({ formatType }) => formatType).sort();
 };
 
 beforeAll(async () => {
-  const release = await prisma.release.create({
-    data: {
-      title: `${prefix}release`,
-      releasedOn: SET_AT,
-      coverArt: 'https://cdn.example.com/contract.webp',
-    },
-    select: { id: true },
+  releaseId = await insertRow('release', {
+    title: `${prefix}release`,
+    releasedOn: SET_AT,
+    coverArt: 'https://cdn.example.com/contract.webp',
   });
-  releaseId = release.id;
 
-  // One row per storage, keyed by `formatType` (unique per release). Serial
-  // creates so an omitted field is genuinely absent from the document.
+  // One row per storage, keyed by `formatType` (unique per release). A field
+  // given as `undefined` is absent from the document.
   for (const storage of STORAGES) {
-    await prisma.releaseDigitalFormat.create({
-      data: { releaseId, formatType: `deletedAt=${storage}`, deletedAt: dateFor(storage) },
+    await insertRow('releaseDigitalFormat', {
+      releaseId,
+      formatType: `deletedAt=${storage}`,
+      deletedAt: dateFor(storage),
     });
   }
 });
 
 afterAll(async () => {
-  await prisma.releaseDigitalFormat.deleteMany({ where: scope() });
-  await prisma.release.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('releaseDigitalFormat', scope());
+  await deleteRows('release', { title: { startsWith: prefix } });
 });
 
 describe('digitalFormatWhere (Docker Mongo contract)', () => {
@@ -93,53 +87,49 @@ describe('digitalFormatWhere (Docker Mongo contract)', () => {
     let fileReleaseId = '';
 
     beforeAll(async () => {
-      const release = await prisma.release.create({
-        data: {
-          title: `${prefix}files`,
-          releasedOn: SET_AT,
-          coverArt: 'https://cdn.example.com/contract.webp',
-        },
-        select: { id: true },
+      fileReleaseId = await insertRow('release', {
+        title: `${prefix}files`,
+        releasedOn: SET_AT,
+        coverArt: 'https://cdn.example.com/contract.webp',
       });
-      fileReleaseId = release.id;
-      await prisma.releaseDigitalFormat.create({
-        data: { releaseId: fileReleaseId, formatType: 'fileName=absent' },
+      await insertRow('releaseDigitalFormat', {
+        releaseId: fileReleaseId,
+        formatType: 'fileName=absent',
       });
-      await prisma.releaseDigitalFormat.create({
-        data: { releaseId: fileReleaseId, formatType: 'fileName=null', fileName: null },
+      await insertRow('releaseDigitalFormat', {
+        releaseId: fileReleaseId,
+        formatType: 'fileName=null',
+        fileName: null,
       });
-      await prisma.releaseDigitalFormat.create({
-        data: { releaseId: fileReleaseId, formatType: 'fileName=set', fileName: 'album.zip' },
+      await insertRow('releaseDigitalFormat', {
+        releaseId: fileReleaseId,
+        formatType: 'fileName=set',
+        fileName: 'album.zip',
       });
-      await prisma.releaseDigitalFormat.create({
-        data: {
-          releaseId: fileReleaseId,
-          formatType: 'files=one',
-          files: {
-            create: {
-              trackNumber: 1,
-              s3Key: `${prefix}track.mp3`,
-              fileName: '01.mp3',
-              fileSize: 1,
-              mimeType: 'audio/mpeg',
-            },
-          },
-        },
+      const formatId = await insertRow('releaseDigitalFormat', {
+        releaseId: fileReleaseId,
+        formatType: 'files=one',
+      });
+      await insertRow('releaseDigitalFormatFile', {
+        formatId,
+        trackNumber: 1,
+        s3Key: `${prefix}track.mp3`,
+        fileName: '01.mp3',
+        fileSize: BigInt(1),
+        mimeType: 'audio/mpeg',
       });
     });
 
     afterAll(async () => {
-      await prisma.releaseDigitalFormatFile.deleteMany({
-        where: { format: { releaseId: fileReleaseId } },
-      });
-      await prisma.releaseDigitalFormat.deleteMany({ where: { releaseId: fileReleaseId } });
+      await deleteRows('releaseDigitalFormatFile', { s3Key: { startsWith: prefix } });
+      await deleteRows('releaseDigitalFormat', { releaseId: fileReleaseId });
     });
 
     it('matches a legacy fileName or a track file, never an absent or null fileName alone', async () => {
-      const rows = await prisma.releaseDigitalFormat.findMany({
-        where: { releaseId: fileReleaseId, AND: [digitalFormatWhere.hasFiles] },
-        select: { formatType: true },
-      });
+      const rows = await rowsMatching.releaseDigitalFormat(
+        { releaseId: fileReleaseId },
+        digitalFormatWhere.hasFiles
+      );
       expect(rows.map(({ formatType }) => formatType).sort()).toEqual([
         'fileName=set',
         'files=one',

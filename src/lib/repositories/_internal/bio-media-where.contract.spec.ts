@@ -3,11 +3,15 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import {
+  deleteRows,
+  findRowIds,
+  insertRow,
+  readDocument,
+} from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 
 import { bioLinkWhere, bioMediaWhere } from './bio-media-where';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: the bio-media fragments match exactly the rows the rule says on a
 // real MongoDB, for every way `origin` (both models) and `reference` (links)
@@ -42,72 +46,47 @@ const expectLinks = (
     )
   ).sort();
 
-const findImages = async (where: Prisma.ArtistBioImageWhereInput): Promise<string[]> => {
-  const rows = await prisma.artistBioImage.findMany({
-    where: { artistId, AND: [where] },
-    select: { url: true },
-  });
+const findImages = async (where: FragmentWhere<'artistBioImage'>): Promise<string[]> => {
+  const rows = await rowsMatching.artistBioImage({ artistId }, where);
   return rows.map(({ url }) => url).sort();
 };
-const findLinks = async (where: Prisma.ArtistBioLinkWhereInput): Promise<string[]> => {
-  const rows = await prisma.artistBioLink.findMany({
-    where: { artistId, AND: [where] },
-    select: { url: true },
-  });
+const findLinks = async (where: FragmentWhere<'artistBioLink'>): Promise<string[]> => {
+  const rows = await rowsMatching.artistBioLink({ artistId }, where);
   return rows.map(({ url }) => url).sort();
 };
 
 beforeAll(async () => {
-  const artist = await prisma.artist.create({
-    data: { firstName: prefix, surname: 'contract', slug: `${prefix}slug` },
-    select: { id: true },
+  artistId = await insertRow('artist', {
+    firstName: prefix,
+    surname: 'contract',
+    slug: `${prefix}slug`,
   });
-  artistId = artist.id;
 
   // One image per origin storage, one link per (origin, reference) pair.
-  // Serial creates so an omitted field is genuinely absent from the document;
-  // the schema defaults `reference` to true, so "absent" must be written as a
-  // raw unset, which Prisma's create cannot do — see the note in the test.
+  // An `undefined` field is not stored, `reference` included although it has a
+  // default: the "absent" rows are the documents a legacy write left.
   for (const origin of ORIGINS) {
-    await prisma.artistBioImage.create({
-      data: { artistId, url: imageUrlOf(origin), origin: originFor(origin) },
+    await insertRow('artistBioImage', {
+      artistId,
+      url: imageUrlOf(origin),
+      origin: originFor(origin),
     });
     for (const reference of REFERENCES) {
-      await prisma.artistBioLink.create({
-        data: {
-          artistId,
-          label: 'contract',
-          url: linkUrlOf(origin, reference),
-          origin: originFor(origin),
-          reference: referenceFor(reference),
-        },
+      await insertRow('artistBioLink', {
+        artistId,
+        label: 'contract',
+        url: linkUrlOf(origin, reference),
+        origin: originFor(origin),
+        reference: referenceFor(reference),
       });
     }
   }
-  // `reference` has a schema default, so Prisma writes `true` where the data
-  // omitted it. Unset the field on the "absent" rows the way a legacy document
-  // has it, so the contract covers the storage the fragment exists for.
-  await prisma.$runCommandRaw({
-    update: 'ArtistBioLink',
-    updates: [
-      {
-        q: {
-          url: {
-            $regex: `^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}link:.*:reference=absent$`,
-          },
-        },
-        u: { $unset: { reference: '' } },
-        multi: true,
-      },
-    ],
-  });
 });
 
 afterAll(async () => {
-  await prisma.artistBioImage.deleteMany({ where: { artistId } });
-  await prisma.artistBioLink.deleteMany({ where: { artistId } });
-  await prisma.artist.deleteMany({ where: { id: artistId } });
-  await prisma.$disconnect();
+  await deleteRows('artistBioImage', { artistId });
+  await deleteRows('artistBioLink', { artistId });
+  await deleteRows('artist', { id: artistId });
 });
 
 describe('bioMediaWhere (Docker Mongo contract)', () => {
@@ -138,11 +117,11 @@ describe('bioMediaWhere (Docker Mongo contract)', () => {
 
 describe('bioLinkWhere (Docker Mongo contract)', () => {
   it('the absent-reference rows are genuinely unset, not defaulted', async () => {
-    const rows = await prisma.artistBioLink.findMany({
-      where: { artistId, reference: { isSet: false } },
-      select: { url: true },
-    });
-    expect(rows.map(({ url }) => url).sort()).toEqual(
+    const ids = await findRowIds('artistBioLink', { artistId });
+    const links = await Promise.all(ids.map((id) => readDocument('artistBioLink', id)));
+    const unset = links.filter((link) => link && !('reference' in link));
+
+    expect(unset.map((link) => String(link?.url)).sort()).toEqual(
       expectLinks((_, reference) => reference === 'absent')
     );
   });

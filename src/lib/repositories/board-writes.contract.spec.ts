@@ -3,8 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
+import {
+  countRows,
+  deleteRows,
+  insertRow,
+  readRow,
+} from '@/test-utils/contract-db/contract-database';
 
 import { BoardMessageRepository } from './board-message-repository';
 import { BoardModerationRepository } from './board-moderation-repository';
@@ -73,36 +78,30 @@ const race = <T>(write: (racer: string) => Promise<T>): Promise<T[]> =>
   );
 
 const topicCount = async (id: string): Promise<number> =>
-  (await prisma.boardTopic.findUniqueOrThrow({ where: { id }, select: { replyCount: true } }))
-    .replyCount;
+  (await readRow('boardTopic', id, ['replyCount'])).replyCount;
 
 const messageCounts = async (
   id: string
 ): Promise<{ replyCount: number; upCount: number; downCount: number }> =>
-  prisma.boardMessage.findUniqueOrThrow({
-    where: { id },
-    select: { replyCount: true, upCount: true, downCount: true },
-  });
+  readRow('boardMessage', id, ['replyCount', 'upCount', 'downCount']);
 
 beforeAll(async () => {
-  // Serial creates: concurrent first writes race the read-back on a fresh collection.
   for (const name of ['ann', 'bob', 'cat', 'dee', 'eve', 'mod']) {
-    const { id } = await prisma.user.create({
-      data: { email: `${prefix}${name}@example.com`, username: `${prefix}${name}` },
-      select: { id: true },
+    const id = await insertRow('user', {
+      email: `${prefix}${name}@example.com`,
+      username: `${prefix}${name}`,
     });
     userIds.set(name, id);
   }
 });
 
 afterAll(async () => {
-  const mine = { in: [...userIds.values()] };
-  await prisma.boardVote.deleteMany({ where: { userId: mine } });
-  await prisma.boardMessage.deleteMany({ where: { authorId: mine } });
-  await prisma.boardTopic.deleteMany({ where: { creatorId: mine } });
-  await prisma.boardMember.deleteMany({ where: { userId: mine } });
-  await prisma.user.deleteMany({ where: { id: mine } });
-  await prisma.$disconnect();
+  const mine = [...userIds.values()];
+  await deleteRows('boardVote', { userId: mine });
+  await deleteRows('boardMessage', { authorId: mine });
+  await deleteRows('boardTopic', { creatorId: mine });
+  await deleteRows('boardMember', { userId: mine });
+  await deleteRows('user', { id: mine });
 });
 
 describe('message counts (Docker Mongo contract)', () => {
@@ -211,7 +210,7 @@ describe('votes (Docker Mongo contract)', () => {
 
     await Promise.all([cast(id, topicId, 'bob', 1), cast(id, topicId, 'bob', 1)]);
 
-    const stored = await prisma.boardVote.count({ where: { messageId: id } });
+    const stored = await countRows('boardVote', { messageId: id });
     // The two clicks ran in turn: a vote, then that vote taken back.
     expect([stored, (await messageCounts(id)).upCount]).toEqual([0, 0]);
   });

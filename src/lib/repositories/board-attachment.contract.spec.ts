@@ -4,9 +4,14 @@
 import { randomUUID } from 'node:crypto';
 
 import type { BoardMessageStatus } from '@/lib/constants/board';
-import { prisma } from '@/lib/prisma';
 import type { CreateBoardAttachmentData } from '@/lib/types/domain/board-attachment';
 import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
+import {
+  countRows,
+  deleteRows,
+  ensureUniqueIndex,
+  insertRow,
+} from '@/test-utils/contract-db/contract-database';
 
 import { BoardAttachmentRepository } from './board-attachment-repository';
 import { BoardMessageRepository } from './board-message-repository';
@@ -60,12 +65,11 @@ const post = async (name: string, attachmentId: string, status: BoardMessageStat
 };
 
 const messagesOf = (name: string): Promise<number> =>
-  prisma.boardMessage.count({ where: { authorId: idOf(name) } });
+  countRows('boardMessage', { authorId: idOf(name) });
 
 const wins = (outcomes: boolean[]): number => outcomes.filter(Boolean).length;
 
 beforeAll(async () => {
-  // Serial creates: concurrent first writes race the read-back on a fresh collection.
   for (const name of [
     'ann',
     'bob',
@@ -80,20 +84,17 @@ beforeAll(async () => {
     'kim',
     'lou',
   ]) {
-    const { id } = await prisma.user.create({
-      data: { email: `${prefix}${name}@example.com`, username: `${prefix}${name}` },
-      select: { id: true },
+    const id = await insertRow('user', {
+      email: `${prefix}${name}@example.com`,
+      username: `${prefix}${name}`,
     });
     userIds.set(name, id);
   }
   // The schema's unique index, which `prisma db push` makes everywhere but
   // here: a first write to a member row that two transactions both make
   // collides on it. Creating it again is a no-op.
-  await prisma.$runCommandRaw({
-    createIndexes: 'BoardMember',
-    indexes: [{ key: { userId: 1 }, name: 'BoardMember_userId_key', unique: true }],
-  });
-  await prisma.boardMember.create({ data: { userId: idOf('bob') } });
+  await ensureUniqueIndex('boardMember', ['userId'], 'BoardMember_userId_key');
+  await insertRow('boardMember', { userId: idOf('bob') });
   ({ id: topicId } = await BoardTopicRepository.create({
     creatorId: idOf('ann'),
     title: `${prefix}topic`,
@@ -105,13 +106,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const mine = { in: [...userIds.values()] };
-  await prisma.boardAttachment.deleteMany({ where: { authorId: mine } });
-  await prisma.boardMessage.deleteMany({ where: { authorId: mine } });
-  await prisma.boardTopic.deleteMany({ where: { creatorId: mine } });
-  await prisma.boardMember.deleteMany({ where: { userId: mine } });
-  await prisma.user.deleteMany({ where: { id: mine } });
-  await prisma.$disconnect();
+  const mine = [...userIds.values()];
+  await deleteRows('boardAttachment', { authorId: mine });
+  await deleteRows('boardMessage', { authorId: mine });
+  await deleteRows('boardTopic', { creatorId: mine });
+  await deleteRows('boardMember', { userId: mine });
+  await deleteRows('user', { id: mine });
 });
 
 describe('board attachments (Docker Mongo contract)', () => {
@@ -136,9 +136,7 @@ describe('board attachments (Docker Mongo contract)', () => {
     );
 
     expect(outcomes.map(({ status }) => status).toSorted()).toEqual(['created', 'taken']);
-    await expect(prisma.boardAttachment.count({ where: { authorId: idOf(name) } })).resolves.toBe(
-      1
-    );
+    await expect(countRows('boardAttachment', { authorId: idOf(name) })).resolves.toBe(1);
   });
 
   it('counts a posted attachment as no draft, so its author can make the next', async () => {

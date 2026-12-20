@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, findRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { prismaCounters } from './counters';
 
@@ -30,63 +30,51 @@ const guest = (visitorId: string, visitorIds?: string[]) =>
   ({ kind: 'guest', visitorId, ...(visitorIds ? { visitorIds } : {}) }) as const;
 
 const freeEvent = (owner: { userId?: string; visitorId?: string }, at: Date, mode: string | null) =>
-  prisma.downloadEvent.create({
-    data: {
-      userId: owner.userId ?? null,
-      visitorId: owner.visitorId ?? null,
-      releaseId,
-      formatType: 'AAC',
-      success: true,
-      ...(mode === null ? {} : { mode }),
-      downloadedAt: at,
-    },
+  insertRow('downloadEvent', {
+    userId: owner.userId ?? null,
+    visitorId: owner.visitorId ?? null,
+    releaseId,
+    formatType: 'AAC',
+    success: true,
+    ...(mode === null ? {} : { mode }),
+    downloadedAt: at,
   });
 
 beforeAll(async () => {
   const release = (title: string) =>
-    prisma.release.create({
-      data: { title: `${prefix}${title}`, releasedOn: NOW, coverArt: 'https://cdn/x.webp' },
-      select: { id: true },
+    insertRow('release', {
+      title: `${prefix}${title}`,
+      releasedOn: NOW,
+      coverArt: 'https://cdn/x.webp',
     });
-  // Serial creates: concurrent first writes to a fresh collection race
-  // Prisma's post-insert read-back (docs/lessons/prisma-mongo).
-  releaseId = (await release('r1')).id;
-  otherReleaseId = (await release('r2')).id;
+  releaseId = await release('r1');
+  otherReleaseId = await release('r2');
 
-  const mkUser = (name: string) =>
-    prisma.user.create({ data: { email: `${prefix}${name}@example.com` }, select: { id: true } });
-  userId = (await mkUser('free')).id;
-  buyerId = (await mkUser('buyer')).id;
-  refundedId = (await mkUser('refunded')).id;
+  const mkUser = (name: string) => insertRow('user', { email: `${prefix}${name}@example.com` });
+  userId = await mkUser('free');
+  buyerId = await mkUser('buyer');
+  refundedId = await mkUser('refunded');
 
-  await prisma.releasePurchase.create({
-    data: {
-      userId: buyerId,
-      releaseId,
-      amountPaid: 500,
-      stripePaymentIntentId: `${prefix}pi-buyer`,
-    },
+  await insertRow('releasePurchase', {
+    userId: buyerId,
+    releaseId,
+    amountPaid: 500,
+    stripePaymentIntentId: `${prefix}pi-buyer`,
   });
-  await prisma.releasePurchase.create({
-    data: {
-      userId: refundedId,
-      releaseId,
-      amountPaid: 500,
-      stripePaymentIntentId: `${prefix}pi-refunded`,
-      refundedAt: NOW,
-    },
+  await insertRow('releasePurchase', {
+    userId: refundedId,
+    releaseId,
+    amountPaid: 500,
+    stripePaymentIntentId: `${prefix}pi-refunded`,
+    refundedAt: NOW,
   });
-  await prisma.releaseDownload.create({
-    data: {
-      userId: buyerId,
-      releaseId,
-      downloadCount: 4,
-      lastDownloadedAt: new Date(NOW.getTime() - HOUR),
-    },
+  await insertRow('releaseDownload', {
+    userId: buyerId,
+    releaseId,
+    downloadCount: 4,
+    lastDownloadedAt: new Date(NOW.getTime() - HOUR),
   });
-  await prisma.userDownloadQuota.create({
-    data: { userId, uniqueReleaseIds: [otherReleaseId] },
-  });
+  await insertRow('userDownloadQuota', { userId, uniqueReleaseIds: [otherReleaseId] });
 
   // Free-throttle rows for the free user: two counted, one paid, one legacy
   // (no mode), one outside the window.
@@ -102,15 +90,13 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const ids = [userId, buyerId, refundedId].filter(Boolean);
-  await prisma.downloadEvent.deleteMany({
-    where: { OR: [{ userId: { in: ids } }, { visitorId: { startsWith: prefix } }] },
-  });
-  await prisma.userDownloadQuota.deleteMany({ where: { userId: { in: ids } } });
-  await prisma.releaseDownload.deleteMany({ where: { userId: { in: ids } } });
-  await prisma.releasePurchase.deleteMany({ where: { userId: { in: ids } } });
-  await prisma.user.deleteMany({ where: { id: { in: ids } } });
-  await prisma.release.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('downloadEvent', { userId: ids });
+  await deleteRows('downloadEvent', { visitorId: { startsWith: prefix } });
+  await deleteRows('userDownloadQuota', { userId: ids });
+  await deleteRows('releaseDownload', { userId: ids });
+  await deleteRows('releasePurchase', { userId: ids });
+  await deleteRows('user', { id: ids });
+  await deleteRows('release', { title: { startsWith: prefix } });
 });
 
 describe('prismaCounters.read (Docker Mongo contract)', () => {
@@ -207,7 +193,10 @@ describe('prismaCounters.commit (Docker Mongo contract)', () => {
     });
 
     const after = await prismaCounters.read(buyer, releaseId, NOW);
-    const rows = await prisma.downloadEvent.findMany({ where: { userId: buyerId, releaseId } });
+    const rows = await findRows('downloadEvent', { userId: buyerId, releaseId }, [
+      'formatType',
+      'mode',
+    ]);
     expect(after.purchaseThrottle).toEqual({ count: 5, lastDownloadedAt: NOW });
     expect(after.freeThrottle.count).toBe(0);
     expect(rows.map(({ formatType, mode }) => `${formatType}:${mode}`).sort()).toEqual([
@@ -253,9 +242,10 @@ describe('prismaCounters.commit (Docker Mongo contract)', () => {
     });
 
     const after = await prismaCounters.read(user(), releaseId, NOW);
-    const failed = await prisma.downloadEvent.findMany({
-      where: { userId, releaseId, success: false },
-    });
+    const failed = await findRows('downloadEvent', { userId, releaseId, success: false }, [
+      'errorCode',
+      'mode',
+    ]);
     expect(after.freeThrottle.count).toBe(before.freeThrottle.count);
     expect(failed.map(({ errorCode, mode }) => `${errorCode}:${mode}`)).toEqual(['THROTTLED:free']);
   });

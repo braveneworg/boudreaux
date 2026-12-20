@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { BoardMemberRepository } from './board-member-repository';
 
@@ -20,17 +20,7 @@ const idOf = (name: string): string => userIds.get(name) ?? '';
 
 /** A member row as one stored before the attach fields existed: without any of them. */
 const insertLegacyRow = async (name: string): Promise<void> => {
-  await prisma.$runCommandRaw({
-    insert: 'BoardMember',
-    documents: [
-      {
-        userId: { $oid: idOf(name) },
-        role: 'MEMBER',
-        createdAt: { $date: FIRST.toISOString() },
-        updatedAt: { $date: FIRST.toISOString() },
-      },
-    ],
-  });
+  await insertRow('boardMember', { userId: idOf(name), createdAt: FIRST, updatedAt: FIRST });
 };
 
 /** The usernames of this spec's members who may attach, in the order listed. */
@@ -46,11 +36,10 @@ const stampsOf = async (name: string): Promise<(Date | string | null)[] | null> 
 };
 
 beforeAll(async () => {
-  // Serial creates: concurrent first writes race the read-back on a fresh collection.
   for (const name of ['ann', 'bob', 'cat', 'dee', 'eve', 'mod']) {
-    const { id } = await prisma.user.create({
-      data: { email: `${prefix}${name}@example.com`, username: `${prefix}${name}` },
-      select: { id: true },
+    const id = await insertRow('user', {
+      email: `${prefix}${name}@example.com`,
+      username: `${prefix}${name}`,
     });
     userIds.set(name, id);
   }
@@ -65,10 +54,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const mine = { in: [...userIds.values()] };
-  await prisma.boardMember.deleteMany({ where: { userId: mine } });
-  await prisma.user.deleteMany({ where: { id: mine } });
-  await prisma.$disconnect();
+  const mine = [...userIds.values()];
+  await deleteRows('boardMember', { userId: mine });
+  await deleteRows('user', { id: mine });
 });
 
 describe('who may attach (Docker Mongo contract)', () => {

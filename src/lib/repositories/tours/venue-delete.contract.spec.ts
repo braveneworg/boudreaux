@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { countRows, deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { VenueRepository } from './venue-repository';
 
@@ -17,27 +17,23 @@ const EVENING = new Date('2026-06-01T20:00:00.000Z');
 const ids = { booked: '', free: '', tourDate: '', headliner: '' };
 
 beforeAll(async () => {
-  // Created one at a time: concurrent first creates race Prisma's read-back.
-  const booked = await prisma.venue.create({ data: { name: `${prefix}booked`, city: 'Oakland' } });
-  const free = await prisma.venue.create({ data: { name: `${prefix}free`, city: 'Oakland' } });
-  const tour = await prisma.tour.create({ data: { title: `${prefix}tour` } });
-  const tourDate = await prisma.tourDate.create({
-    data: { tourId: tour.id, venueId: booked.id, startDate: EVENING, showStartTime: EVENING },
+  ids.booked = await insertRow('venue', { name: `${prefix}booked`, city: 'Oakland' });
+  ids.free = await insertRow('venue', { name: `${prefix}free`, city: 'Oakland' });
+  const tourId = await insertRow('tour', { title: `${prefix}tour` });
+  ids.tourDate = await insertRow('tourDate', {
+    tourId,
+    venueId: ids.booked,
+    startDate: EVENING,
+    showStartTime: EVENING,
   });
-  const headliner = await prisma.tourDateHeadliner.create({ data: { tourDateId: tourDate.id } });
-
-  ids.booked = booked.id;
-  ids.free = free.id;
-  ids.tourDate = tourDate.id;
-  ids.headliner = headliner.id;
+  ids.headliner = await insertRow('tourDateHeadliner', { tourDateId: ids.tourDate });
 });
 
 afterAll(async () => {
-  const ofThisRun = { tour: { title: { startsWith: prefix } } };
-  await prisma.tourDateHeadliner.deleteMany({ where: { tourDate: ofThisRun } });
-  await prisma.tourDate.deleteMany({ where: ofThisRun });
-  await prisma.tour.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.venue.deleteMany({ where: { name: { startsWith: prefix } } });
+  await deleteRows('tourDateHeadliner', { tourDateId: ids.tourDate });
+  await deleteRows('tourDate', { id: ids.tourDate });
+  await deleteRows('tour', { title: { startsWith: prefix } });
+  await deleteRows('venue', { name: { startsWith: prefix } });
 });
 
 describe('VenueRepository.delete on MongoDB', () => {
@@ -53,9 +49,9 @@ describe('VenueRepository.delete on MongoDB', () => {
 
     await expect(
       Promise.all([
-        prisma.venue.count({ where: { id: ids.booked } }),
-        prisma.tourDate.count({ where: { id: ids.tourDate } }),
-        prisma.tourDateHeadliner.count({ where: { id: ids.headliner } }),
+        countRows('venue', { id: ids.booked }),
+        countRows('tourDate', { id: ids.tourDate }),
+        countRows('tourDateHeadliner', { id: ids.headliner }),
       ])
     ).resolves.toEqual([1, 1, 1]);
   });
@@ -63,6 +59,6 @@ describe('VenueRepository.delete on MongoDB', () => {
   it('deletes a venue no tour date names', async () => {
     await VenueRepository.delete(ids.free);
 
-    await expect(prisma.venue.count({ where: { id: ids.free } })).resolves.toBe(0);
+    await expect(countRows('venue', { id: ids.free })).resolves.toBe(0);
   });
 });

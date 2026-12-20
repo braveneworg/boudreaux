@@ -3,9 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import {
+  deleteRows,
+  findRows,
+  insertRow,
+  insertRows,
+  readRow,
+} from '@/test-utils/contract-db/contract-database';
 
-import { creditOrderBy } from './_internal/credit-order';
 import { ArtistCreditRepository } from './artist-credit-repository';
 import { ArtistRepository } from './artist-repository';
 
@@ -25,37 +30,31 @@ const read: Record<'ledByMiddle' | 'ledByTail', Array<{ id: string; title: strin
   ledByTail: [],
 };
 
-const createArtist = async (
+const createArtist = (
   label: string,
   published?: { publishedOn: Date; publishedBy: string }
-): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: { firstName: prefix, surname: label, slug: `${prefix}${label}`, ...published },
-    select: { id: true },
+): Promise<string> =>
+  insertRow('artist', {
+    firstName: prefix,
+    surname: label,
+    slug: `${prefix}${label}`,
+    ...published,
   });
-  return id;
-};
 
 const createCreditedRelease = async (label: string, credited: string[]): Promise<string> => {
-  const { id } = await prisma.release.create({
-    data: {
-      title: `${prefix}${label}`,
-      releasedOn: EARLIER,
-      coverArt: 'https://cdn.example.com/contract.webp',
-    },
-    select: { id: true },
+  const id = await insertRow('release', {
+    title: `${prefix}${label}`,
+    releasedOn: EARLIER,
+    coverArt: 'https://cdn.example.com/contract.webp',
   });
-  await prisma.artistRelease.createMany({
-    data: credited.map((artistId, position) => ({ artistId, releaseId: id, position })),
-  });
+  await insertRows(
+    'artistRelease',
+    credited.map((artistId, position) => ({ artistId, releaseId: id, position }))
+  );
   return id;
 };
 
-const publisherOf = (id: string) =>
-  prisma.artist.findUniqueOrThrow({
-    where: { id },
-    select: { publishedOn: true, publishedBy: true },
-  });
+const publisherOf = (id: string) => readRow('artist', id, ['publishedOn', 'publishedBy']);
 
 // Every row is seeded, and every write is run, here: the tests run shuffled
 // and only read.
@@ -84,10 +83,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const releaseIds = Object.values(release);
-  await prisma.artistRelease.deleteMany({ where: { releaseId: { in: releaseIds } } });
-  await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
-  await prisma.artist.deleteMany({ where: { slug: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('artistRelease', { releaseId: releaseIds });
+  await deleteRows('release', { id: releaseIds });
+  await deleteRows('artist', { slug: { startsWith: prefix } });
 });
 
 describe('artist publish and delete (Docker Mongo contract)', () => {
@@ -110,11 +108,12 @@ describe('artist publish and delete (Docker Mongo contract)', () => {
   });
 
   it("renumbers a release's remaining credits 0..n-1 after a hard delete", async () => {
-    const rows = await prisma.artistRelease.findMany({
-      where: { releaseId: release.three },
-      orderBy: creditOrderBy,
-      select: { artistId: true, position: true },
-    });
+    const rows = await findRows(
+      'artistRelease',
+      { releaseId: release.three },
+      ['artistId', 'position'],
+      'position'
+    );
 
     expect(rows).toEqual([
       { artistId: artist.lead, position: 0 },

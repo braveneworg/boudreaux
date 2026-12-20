@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import { featuredArtistWhere, featuredWindowAt } from './featured-artist-where';
-
-import type { Prisma } from '@prisma/client';
 
 // Contract: `featuredArtistWhere` and the window fragment match exactly the
 // rows the rule says on a real MongoDB, for every way `publishedOn` and
@@ -33,7 +33,7 @@ const nameOf = (published: PublishedStorage, until: UntilStorage): string =>
   `${prefix}publishedOn=${published}:featuredUntil=${until}`;
 
 // The storage-pair rows; one extra row, featured in the future, sits outside.
-const scope = (): Prisma.FeaturedArtistWhereInput => ({
+const scope = (): RowMatch<'featuredArtist'> => ({
   displayName: { startsWith: `${prefix}publishedOn=` },
 });
 const FEATURED_AHEAD = `${prefix}featuredOn=future`;
@@ -45,37 +45,33 @@ const expectNames = (
     UNTIL.filter((until) => predicate(published, until)).map((until) => nameOf(published, until))
   ).sort();
 
-const findNames = async (where: Prisma.FeaturedArtistWhereInput): Promise<string[]> => {
-  const rows = await prisma.featuredArtist.findMany({
-    where: { ...scope(), AND: [where] },
-    select: { displayName: true },
-  });
+const findNames = async (where: FragmentWhere<'featuredArtist'>): Promise<string[]> => {
+  const rows = await rowsMatching.featuredArtist(scope(), where);
   return rows.map(({ displayName }) => displayName ?? '').sort();
 };
 
 beforeAll(async () => {
   // One row per (publishedOn, featuredUntil) storage pair, all featured in the
-  // past. Serial creates so an omitted field is genuinely absent.
+  // past. A field given as `undefined` is absent from the document.
   for (const published of PUBLISHED) {
     for (const until of UNTIL) {
-      await prisma.featuredArtist.create({
-        data: {
-          displayName: nameOf(published, until),
-          featuredOn: PAST,
-          publishedOn: publishedFor(published),
-          featuredUntil: untilFor(until),
-        },
+      await insertRow('featuredArtist', {
+        displayName: nameOf(published, until),
+        featuredOn: PAST,
+        publishedOn: publishedFor(published),
+        featuredUntil: untilFor(until),
       });
     }
   }
-  await prisma.featuredArtist.create({
-    data: { displayName: FEATURED_AHEAD, featuredOn: FUTURE, publishedOn: PAST },
+  await insertRow('featuredArtist', {
+    displayName: FEATURED_AHEAD,
+    featuredOn: FUTURE,
+    publishedOn: PAST,
   });
 });
 
 afterAll(async () => {
-  await prisma.featuredArtist.deleteMany({ where: { displayName: { startsWith: prefix } } });
-  await prisma.$disconnect();
+  await deleteRows('featuredArtist', { displayName: { startsWith: prefix } });
 });
 
 describe('featuredArtistWhere (Docker Mongo contract)', () => {
@@ -105,10 +101,10 @@ describe('featuredArtistWhere (Docker Mongo contract)', () => {
   });
 
   it('the window at now excludes a row whose featuredOn is still ahead', async () => {
-    const rows = await prisma.featuredArtist.findMany({
-      where: { displayName: FEATURED_AHEAD, AND: [featuredWindowAt(NOW)] },
-      select: { id: true },
-    });
+    const rows = await rowsMatching.featuredArtist(
+      { displayName: FEATURED_AHEAD },
+      featuredWindowAt(NOW)
+    );
 
     expect(rows).toEqual([]);
   });

@@ -4,8 +4,14 @@
 import { randomUUID } from 'node:crypto';
 
 import { MAX_PLAYLIST_ITEMS } from '@/lib/constants/playlists';
-import { prisma } from '@/lib/prisma';
 import { DataError } from '@/lib/types/domain/errors';
+import {
+  deleteRows,
+  findRows,
+  insertRow,
+  insertRows,
+  readRow,
+} from '@/test-utils/contract-db/contract-database';
 
 import { PlaylistService } from './playlist-service';
 
@@ -54,39 +60,30 @@ const describeResult = (result: PromiseSettledResult<unknown>): string => {
 // Every row is seeded, and every write is run, here: the tests run shuffled
 // and only read.
 beforeAll(async () => {
-  ({ id: userId } = await prisma.user.create({
-    data: { email: `${prefix}owner@example.com` },
-    select: { id: true },
-  }));
-  ({ id: videoId } = await prisma.video.create({
-    data: {
-      title: `${prefix}video`,
-      artist: `${prefix}artist`,
-      category: 'MUSIC',
-      s3Key: `media/videos/${prefix}video.mp4`,
-      fileName: 'video.mp4',
-      mimeType: 'video/mp4',
-      durationSeconds: 60,
-      releasedOn: new Date('2026-01-01T00:00:00.000Z'),
-      publishedAt: new Date('2026-01-01T00:00:00.000Z'),
-    },
-    select: { id: true },
-  }));
+  userId = await insertRow('user', { email: `${prefix}owner@example.com` });
+  videoId = await insertRow('video', {
+    title: `${prefix}video`,
+    artist: `${prefix}artist`,
+    category: 'MUSIC',
+    s3Key: `media/videos/${prefix}video.mp4`,
+    fileName: 'video.mp4',
+    mimeType: 'video/mp4',
+    durationSeconds: 60,
+    releasedOn: new Date('2026-01-01T00:00:00.000Z'),
+    publishedAt: new Date('2026-01-01T00:00:00.000Z'),
+  });
 
-  // One under the cap, seeded one playlist at a time (fresh-collection
-  // read-back race, docs/lessons/prisma-mongo).
+  // Each one under the cap.
   for (let index = 0; index < PLAYLISTS; index++) {
-    const { id } = await prisma.playlist.create({
-      data: {
-        ownerId: userId,
-        title: `${prefix}playlist-${index}`,
-        itemCount: MAX_PLAYLIST_ITEMS - 1,
-        totalDuration: (MAX_PLAYLIST_ITEMS - 1) * 60,
-      },
-      select: { id: true },
+    const id = await insertRow('playlist', {
+      ownerId: userId,
+      title: `${prefix}playlist-${index}`,
+      itemCount: MAX_PLAYLIST_ITEMS - 1,
+      totalDuration: (MAX_PLAYLIST_ITEMS - 1) * 60,
     });
-    await prisma.playlistItem.createMany({
-      data: Array.from({ length: MAX_PLAYLIST_ITEMS - 1 }, (_, sortOrder) => ({
+    await insertRows(
+      'playlistItem',
+      Array.from({ length: MAX_PLAYLIST_ITEMS - 1 }, (_, sortOrder) => ({
         playlistId: id,
         itemType: 'video',
         videoId,
@@ -94,8 +91,8 @@ beforeAll(async () => {
         artistName: `${prefix}artist`,
         duration: 60,
         sortOrder,
-      })),
-    });
+      }))
+    );
     playlistIds.push(id);
   }
 
@@ -110,15 +107,8 @@ beforeAll(async () => {
         });
       })
     );
-    const playlist = await prisma.playlist.findUniqueOrThrow({
-      where: { id: playlistId },
-      select: { itemCount: true },
-    });
-    const items = await prisma.playlistItem.findMany({
-      where: { playlistId },
-      select: { sortOrder: true },
-      orderBy: { sortOrder: 'asc' },
-    });
+    const playlist = await readRow('playlist', playlistId, ['itemCount']);
+    const items = await findRows('playlistItem', { playlistId }, ['sortOrder'], 'sortOrder');
     outcomes.push({
       stored: items.length,
       itemCount: playlist.itemCount,
@@ -130,12 +120,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (playlistIds.length > 0) {
-    await prisma.playlistItem.deleteMany({ where: { playlistId: { in: playlistIds } } });
-    await prisma.playlist.deleteMany({ where: { id: { in: playlistIds } } });
+    await deleteRows('playlistItem', { playlistId: playlistIds });
+    await deleteRows('playlist', { id: playlistIds });
   }
-  if (videoId) await prisma.video.deleteMany({ where: { id: videoId } });
-  if (userId) await prisma.user.deleteMany({ where: { id: userId } });
-  await prisma.$disconnect();
+  if (videoId) await deleteRows('video', { id: videoId });
+  if (userId) await deleteRows('user', { id: userId });
 });
 
 describe('playlist item cap under concurrent adds (Docker Mongo contract)', () => {

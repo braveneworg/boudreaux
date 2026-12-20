@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { ArtistRepository } from './artist-repository';
 
@@ -21,9 +21,11 @@ const createArtist = async (
   label: string,
   data: { displayName?: string; firstName?: string; surname?: string; deletedOn?: Date } = {}
 ): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: { firstName: prefix, surname: label, slug: `${prefix}${label}`, ...data },
-    select: { id: true },
+  const id = await insertRow('artist', {
+    firstName: prefix,
+    surname: label,
+    slug: `${prefix}${label}`,
+    ...data,
   });
   artistIds.push(id);
   return id;
@@ -52,8 +54,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
-  await prisma.$disconnect();
+  await deleteRows('artist', { id: artistIds });
 });
 
 describe('ArtistRepository.findByNameKeys (Docker Mongo contract)', () => {

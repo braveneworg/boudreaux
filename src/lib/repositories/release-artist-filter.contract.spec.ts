@@ -3,7 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import {
+  deleteRows,
+  findRowIds,
+  insertRow,
+  insertRows,
+} from '@/test-utils/contract-db/contract-database';
 
 import { ReleaseRepository } from './release-repository';
 
@@ -35,34 +40,32 @@ let deepLinkFound: string[] = [];
 
 const slugOf = (label: string): string => `${prefix}${label}`;
 
-const createArtist = async (
+const createArtist = (
   label: string,
   gate: { publishedOn?: Date; deletedOn?: Date }
-): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: { firstName: prefix, surname: label, slug: slugOf(label), ...gate },
-    select: { id: true },
+): Promise<string> =>
+  insertRow('artist', {
+    firstName: prefix,
+    surname: label,
+    slug: slugOf(label),
+    ...gate,
   });
-  return id;
-};
 
 const createRelease = async (
   label: string,
   credited: string[],
   state: { publishedAt?: Date; deletedOn?: Date }
 ): Promise<string> => {
-  const { id } = await prisma.release.create({
-    data: {
-      title: `${prefix}${label}`,
-      releasedOn: PUBLISHED,
-      coverArt: 'https://cdn.example.com/contract.webp',
-      ...state,
-    },
-    select: { id: true },
+  const id = await insertRow('release', {
+    title: `${prefix}${label}`,
+    releasedOn: PUBLISHED,
+    coverArt: 'https://cdn.example.com/contract.webp',
+    ...state,
   });
-  await prisma.artistRelease.createMany({
-    data: credited.map((artistId, position) => ({ artistId, releaseId: id, position })),
-  });
+  await insertRows(
+    'artistRelease',
+    credited.map((artistId, position) => ({ artistId, releaseId: id, position }))
+  );
   return id;
 };
 
@@ -80,13 +83,11 @@ beforeAll(async () => {
   const hiddenBand = await createArtist('hidden-band', {});
   const hiddenMember = await createArtist('hidden-member', {});
 
-  await prisma.artistMember.createMany({
-    data: [
-      { artistId: band, memberId: member },
-      { artistId: hiddenBand, memberId: member },
-      { artistId: band, memberId: hiddenMember },
-    ],
-  });
+  await insertRows('artistMember', [
+    { artistId: band, memberId: member },
+    { artistId: hiddenBand, memberId: member },
+    { artistId: band, memberId: hiddenMember },
+  ]);
 
   release.own = await createRelease('own', [member, other], listed);
   release.featured = await createRelease('featured', [other, member], listed);
@@ -113,16 +114,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const releaseIds = Object.values(release);
-  const artists = await prisma.artist.findMany({
-    where: { slug: { startsWith: prefix } },
-    select: { id: true },
-  });
-  const artistIds = artists.map(({ id }) => id);
-  await prisma.artistMember.deleteMany({ where: { artistId: { in: artistIds } } });
-  await prisma.artistRelease.deleteMany({ where: { releaseId: { in: releaseIds } } });
-  await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
-  await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
-  await prisma.$disconnect();
+  const artistIds = await findRowIds('artist', { slug: { startsWith: prefix } });
+  await deleteRows('artistMember', { artistId: artistIds });
+  await deleteRows('artistRelease', { releaseId: releaseIds });
+  await deleteRows('release', { id: releaseIds });
+  await deleteRows('artist', { id: artistIds });
 });
 
 describe('published releases filtered by artist (Docker Mongo contract)', () => {

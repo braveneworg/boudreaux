@@ -3,9 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
 import type { ServiceResponse } from '@/lib/services/service.types';
 import { MAX_IMAGES_PER_TOUR, MAX_IMAGES_PER_TOUR_DATE } from '@/lib/validation/tours/image-schema';
+import {
+  countRows,
+  deleteRows,
+  findRows,
+  insertRow,
+} from '@/test-utils/contract-db/contract-database';
 
 import { tourDateImageRecords, tourImageRecords } from './tour-image-records';
 import { TourImages } from './tour-images';
@@ -98,8 +103,8 @@ const race = async (kind: TourImageOwnerKind, id: string, keyEntity: string): Pr
   );
   const rows =
     kind === 'tour'
-      ? await prisma.tourImage.findMany({ where: { tourId: id } })
-      : await prisma.tourDateImage.findMany({ where: { tourDateId: id } });
+      ? await findRows('tourImage', { tourId: id }, ['displayOrder'])
+      : await findRows('tourDateImage', { tourDateId: id }, ['displayOrder']);
   return {
     confirms: confirms.map((confirm) => (confirm.success ? 'stored' : confirm.code)).sort(),
     displayOrders: rows.map(({ displayOrder }) => displayOrder).sort((a, b) => a - b),
@@ -108,39 +113,27 @@ const race = async (kind: TourImageOwnerKind, id: string, keyEntity: string): Pr
 };
 
 // Every row is seeded, and every write is run, here: the tests run shuffled
-// and only read. Rows are created one at a time (fresh-collection read-back
-// race).
+// and only read.
 beforeAll(async () => {
-  ({ id: tourId } = await prisma.tour.create({
-    data: { title: `${prefix}tour` },
-    select: { id: true },
-  }));
-  ({ id: racing.tour } = await prisma.tour.create({
-    data: { title: `${prefix}racing tour` },
-    select: { id: true },
-  }));
-  ({ id: venueId } = await prisma.venue.create({
-    data: { name: `${prefix}venue`, city: 'Contract City' },
-    select: { id: true },
-  }));
-  ({ id: racing.tourDate } = await prisma.tourDate.create({
-    data: {
-      tourId: racing.tour,
-      venueId,
-      startDate: new Date('2027-01-01T20:00:00.000Z'),
-      showStartTime: new Date('2027-01-01T20:00:00.000Z'),
-    },
-    select: { id: true },
-  }));
+  tourId = await insertRow('tour', { title: `${prefix}tour` });
+  racing.tour = await insertRow('tour', { title: `${prefix}racing tour` });
+  venueId = await insertRow('venue', { name: `${prefix}venue`, city: 'Contract City' });
+  racing.tourDate = await insertRow('tourDate', {
+    tourId: racing.tour,
+    venueId,
+    startDate: new Date('2027-01-01T20:00:00.000Z'),
+    showStartTime: new Date('2027-01-01T20:00:00.000Z'),
+  });
 
   for (const owner of [tourId, racing.tour]) {
     for (let index = 0; index < MAX_IMAGES_PER_TOUR - 1; index++) {
-      await prisma.tourImage.create({ data: { tourId: owner, ...imageRow(owner, index) } });
+      await insertRow('tourImage', { tourId: owner, ...imageRow(owner, index) });
     }
   }
   for (let index = 0; index < MAX_IMAGES_PER_TOUR_DATE - 1; index++) {
-    await prisma.tourDateImage.create({
-      data: { tourDateId: racing.tourDate, ...imageRow(racing.tourDate, index) },
+    await insertRow('tourDateImage', {
+      tourDateId: racing.tourDate,
+      ...imageRow(racing.tourDate, index),
     });
   }
 
@@ -163,7 +156,7 @@ beforeAll(async () => {
     }
   }
 
-  outcome.stored = await prisma.tourImage.count({ where: { tourId } });
+  outcome.stored = await countRows('tourImage', { tourId });
 
   races.tour = await race('tour', racing.tour, 'tours');
   races.tourDate = await race('tourDate', racing.tourDate, 'tour-dates');
@@ -178,11 +171,11 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.tourDateImage.deleteMany({ where: { tourDateId: racing.tourDate } });
-  await prisma.tourImage.deleteMany({ where: { tourId: { in: [tourId, racing.tour] } } });
-  await prisma.tourDate.deleteMany({ where: { tourId: racing.tour } });
-  await prisma.tour.deleteMany({ where: { title: { startsWith: prefix } } });
-  await prisma.venue.deleteMany({ where: { name: { startsWith: prefix } } });
+  await deleteRows('tourDateImage', { tourDateId: racing.tourDate });
+  await deleteRows('tourImage', { tourId: [tourId, racing.tour] });
+  await deleteRows('tourDate', { tourId: racing.tour });
+  await deleteRows('tour', { title: { startsWith: prefix } });
+  await deleteRows('venue', { name: { startsWith: prefix } });
 });
 
 describe('tour image cap on MongoDB', () => {
@@ -210,7 +203,7 @@ describe('tour image cap on MongoDB', () => {
   it('refuses a confirm for a tour that does not exist, storing nothing', async () => {
     expect({
       code: missingOwner?.success === false ? missingOwner.code : 'stored',
-      stored: await prisma.tourImage.count({ where: { tourId: '507f1f77bcf86cd799439099' } }),
+      stored: await countRows('tourImage', { tourId: '507f1f77bcf86cd799439099' }),
     }).toEqual({ code: 'NOT_FOUND', stored: 0 });
   });
 

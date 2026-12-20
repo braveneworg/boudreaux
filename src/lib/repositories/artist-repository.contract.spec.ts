@@ -3,7 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import {
+  deleteRows,
+  findRows,
+  insertRow,
+  insertRows,
+} from '@/test-utils/contract-db/contract-database';
 
 import { ArtistCreditRepository } from './artist-credit-repository';
 import { ArtistRepository } from './artist-repository';
@@ -23,42 +28,36 @@ let movedToFrontId = '';
 let appendedId = '';
 
 const createArtist = async (label: string): Promise<string> => {
-  const artist = await prisma.artist.create({
-    data: {
-      firstName: prefix,
-      surname: label,
-      slug: `${prefix}${label}`,
-      publishedOn: new Date('2026-01-01T00:00:00.000Z'),
-    },
-    select: { id: true },
+  const id = await insertRow('artist', {
+    firstName: prefix,
+    surname: label,
+    slug: `${prefix}${label}`,
+    publishedOn: new Date('2026-01-01T00:00:00.000Z'),
   });
-  artistIds.push(artist.id);
-  return artist.id;
+  artistIds.push(id);
+  return id;
 };
 
 beforeAll(async () => {
   firstInsertedId = await createArtist('first-inserted');
   movedToFrontId = await createArtist('moved-to-front');
   appendedId = await createArtist('appended');
-  const release = await prisma.release.create({
-    data: {
-      title: `${prefix}release`,
-      releasedOn: new Date('2026-01-01T00:00:00.000Z'),
-      publishedAt: new Date('2026-01-01T00:00:00.000Z'),
-      coverArt: 'https://cdn.example.com/contract.webp',
-    },
-    select: { id: true },
+  releaseId = await insertRow('release', {
+    title: `${prefix}release`,
+    releasedOn: new Date('2026-01-01T00:00:00.000Z'),
+    publishedAt: new Date('2026-01-01T00:00:00.000Z'),
+    coverArt: 'https://cdn.example.com/contract.webp',
   });
-  releaseId = release.id;
   // Inserted first-inserted then moved-to-front; an admin then reorders so
   // moved-to-front is the album artist (positions change, ids do not).
-  await prisma.artistRelease.createMany({
-    data: [firstInsertedId, movedToFrontId].map((artistId, position) => ({
+  await insertRows(
+    'artistRelease',
+    [firstInsertedId, movedToFrontId].map((artistId, position) => ({
       artistId,
       releaseId,
       position,
-    })),
-  });
+    }))
+  );
   await ReleaseRepository.updateWithCredits(
     releaseId,
     {},
@@ -69,10 +68,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.artistRelease.deleteMany({ where: { releaseId } });
-  await prisma.release.delete({ where: { id: releaseId } });
-  await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
-  await prisma.$disconnect();
+  await deleteRows('artistRelease', { releaseId });
+  await deleteRows('release', { id: releaseId });
+  await deleteRows('artist', { id: artistIds });
 });
 
 describe('ArtistRepository credit reads (Docker Mongo contract)', () => {
@@ -86,10 +84,7 @@ describe('ArtistRepository credit reads (Docker Mongo contract)', () => {
   });
 
   it('credits one more artist after the existing credits, once', async () => {
-    const rows = await prisma.artistRelease.findMany({
-      where: { releaseId, artistId: appendedId },
-      select: { position: true },
-    });
+    const rows = await findRows('artistRelease', { releaseId, artistId: appendedId }, ['position']);
 
     expect(rows).toEqual([{ position: 2 }]);
   });

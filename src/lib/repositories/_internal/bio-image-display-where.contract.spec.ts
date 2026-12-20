@@ -3,8 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { prisma } from '@/lib/prisma';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
+import { rowsMatching } from '@/test-utils/contract-db/data-library';
 
+import { ArtistBioImageRepository } from '../artist-bio-image-repository';
 import { bioImageWhere } from './bio-media-where';
 
 // Contract: `bioImageWhere.displayCandidate` matches exactly the rows the
@@ -55,57 +57,48 @@ const expectAltUrls = (predicate: (order: OrderStorage, alt: AltStorage) => bool
     ALTS.filter((alt) => predicate(order, alt)).map((alt) => altUrlOf(order, alt))
   ).sort();
 
-const createArtist = async (slug: string): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: { firstName: prefix, surname: 'contract', slug: `${prefix}${slug}` },
-    select: { id: true },
+const createArtist = (slug: string): Promise<string> =>
+  insertRow('artist', {
+    firstName: prefix,
+    surname: 'contract',
+    slug: `${prefix}${slug}`,
   });
-  return id;
-};
 
 beforeAll(async () => {
   artistId = await createArtist('slug');
   altArtistId = await createArtist('alt-slug');
-  // Serial creates so an omitted `displayOrder` or `alt` is genuinely absent.
+  // An omitted `displayOrder` or `alt` is absent from the document.
   for (const order of ORDERS) {
     const displayOrder = orderFor(order);
     for (const isPrimary of PRIMARIES) {
-      await prisma.artistBioImage.create({
-        data: {
-          artistId,
-          url: urlOf(order, isPrimary),
-          isPrimary,
-          ...(displayOrder !== undefined && { displayOrder }),
-        },
+      await insertRow('artistBioImage', {
+        artistId,
+        url: urlOf(order, isPrimary),
+        isPrimary,
+        ...(displayOrder !== undefined && { displayOrder }),
       });
     }
     for (const altStorage of ALTS) {
       const alt = altFor(altStorage);
-      await prisma.artistBioImage.create({
-        data: {
-          artistId: altArtistId,
-          url: altUrlOf(order, altStorage),
-          isPrimary: false,
-          ...(displayOrder !== undefined && { displayOrder }),
-          ...(alt !== undefined && { alt }),
-        },
+      await insertRow('artistBioImage', {
+        artistId: altArtistId,
+        url: altUrlOf(order, altStorage),
+        isPrimary: false,
+        ...(displayOrder !== undefined && { displayOrder }),
+        ...(alt !== undefined && { alt }),
       });
     }
   }
 });
 
 afterAll(async () => {
-  await prisma.artistBioImage.deleteMany({ where: { artistId: { in: [artistId, altArtistId] } } });
-  await prisma.artist.deleteMany({ where: { id: { in: [artistId, altArtistId] } } });
-  await prisma.$disconnect();
+  await deleteRows('artistBioImage', { artistId: [artistId, altArtistId] });
+  await deleteRows('artist', { id: [artistId, altArtistId] });
 });
 
 describe('bioImageWhere.chosen (Docker Mongo contract)', () => {
   it('matches exactly the rows a human has chosen, whatever the stored order', async () => {
-    const rows = await prisma.artistBioImage.findMany({
-      where: { artistId, AND: [bioImageWhere.chosen] },
-      select: { url: true },
-    });
+    const rows = await rowsMatching.artistBioImage({ artistId }, bioImageWhere.chosen);
 
     expect(rows.map(({ url }) => url).sort()).toEqual(
       expectUrls((order) => order === 'zero' || order === 'two')
@@ -113,9 +106,7 @@ describe('bioImageWhere.chosen (Docker Mongo contract)', () => {
   });
 
   it('counts the same rows, the publish gate’s read', async () => {
-    const count = await prisma.artistBioImage.count({
-      where: { artistId, AND: [bioImageWhere.chosen] },
-    });
+    const count = await ArtistBioImageRepository.countChosen(artistId);
 
     expect(count).toBe(expectUrls((order) => order === 'zero' || order === 'two').length);
   });
@@ -123,10 +114,7 @@ describe('bioImageWhere.chosen (Docker Mongo contract)', () => {
 
 describe('bioImageWhere.displayCandidate (Docker Mongo contract)', () => {
   it('matches a chosen row or a suggested row, whatever the stored order', async () => {
-    const rows = await prisma.artistBioImage.findMany({
-      where: { artistId, AND: [bioImageWhere.displayCandidate] },
-      select: { url: true },
-    });
+    const rows = await rowsMatching.artistBioImage({ artistId }, bioImageWhere.displayCandidate);
 
     expect(rows.map(({ url }) => url).sort()).toEqual(
       expectUrls((order, primary) => primary || order === 'zero' || order === 'two')
@@ -138,10 +126,10 @@ describe('bioImageWhere.pageCandidate (Docker Mongo contract)', () => {
   // An empty alt is set, so it is read; the resolver then skips it, as it
   // skips whitespace (`isDisplayEligible`).
   it('matches a chosen row or a row whose alt is set, whatever the stored order and alt', async () => {
-    const rows = await prisma.artistBioImage.findMany({
-      where: { artistId: altArtistId, AND: [bioImageWhere.pageCandidate] },
-      select: { url: true },
-    });
+    const rows = await rowsMatching.artistBioImage(
+      { artistId: altArtistId },
+      bioImageWhere.pageCandidate
+    );
 
     expect(rows.map(({ url }) => url).sort()).toEqual(
       expectAltUrls(
