@@ -18,16 +18,16 @@ import { getArtistDisplayName, type ArtistNameFields } from '@/lib/utils/get-art
 import { tokenizeSearchQuery } from '@/lib/utils/tokenize-search-query';
 
 import { artistAdminReads } from './_internal/artist-admin-reads';
+import { replaceBioContent } from './_internal/artist-bio-content';
 import { artistJobs } from './_internal/artist-jobs';
 import { artistCreditSelect, artistPublicSelect } from './_internal/artist-public-select';
 import { artistWrites } from './_internal/artist-writes';
-import { bioImageWhere, bioMediaWhere } from './_internal/bio-media-where';
+import { bioImageWhere } from './_internal/bio-media-where';
 import { orderedCredits } from './_internal/credit-order';
-import { runQuery } from './_internal/map-prisma-error';
 import { playableFormats, playableFormatWhere } from './_internal/playable-formats';
 import { publicVideoWhere } from './_internal/video-where';
 import { listedRelease, publicArtist } from './_internal/visibility';
-import { containsText, isUnsetOr } from './_internal/where-kit';
+import { containsText } from './_internal/where-kit';
 
 import type { AssertExact } from './_internal/drift';
 import type { Prisma } from '@prisma/client';
@@ -487,51 +487,6 @@ const compareByNewest = (a: ArtistListingRecord, b: ArtistListingRecord): number
   getArtistDisplayName(a).localeCompare(getArtistDisplayName(b));
 
 /** A regenerated bio-link row before it is stamped `origin: 'generated'`. */
-type GeneratedLinkInput = { label: string; url: string; kind: string | null; sortOrder: number };
-
-/**
- * Genres are human-owned (ADR-0009): a bio generation job's genres fill only a
- * field that is blank NOW. One conditional write decides it against the row as
- * it is, not against the snapshot sent to the Lambda at dispatch, so an admin
- * who set genres while the run was in flight keeps them, and a run that
- * produced none clears nothing. Proved by `artist-bio-content.contract.spec.ts`.
- */
-const fillBlankGenres = async (
-  tx: { artist: Pick<typeof prisma.artist, 'updateMany'> },
-  artistId: string,
-  genres: string | null
-): Promise<void> => {
-  if (!genres) return;
-  await tx.artist.updateMany({
-    where: { id: artistId, ...isUnsetOr('genres', '') },
-    data: { genres },
-  });
-};
-
-/**
- * Builds the generated bio-link rows to insert during a regeneration: drops any
- * whose URL matches a surviving custom row and any that repeats an earlier URL,
- * so the `@@unique([artistId, url])` index is never violated. Both checks are
- * case-insensitive (matching the custom-survivor set), and the first occurrence
- * of each URL is kept.
- */
-const buildGeneratedLinks = (
-  links: GeneratedLinkInput[],
-  customLinkUrls: Set<string>
-): Array<GeneratedLinkInput & { origin: string }> => {
-  const seen = new Set<string>();
-  return links
-    .filter((link) => {
-      const key = link.url.toLowerCase();
-      if (customLinkUrls.has(key) || seen.has(key)) {
-        return false;
-      }
-      seen.add(key);
-      return true;
-    })
-    .map((link) => ({ ...link, origin: 'generated' }));
-};
-
 /**
  * Data-access layer for the Artist and ArtistRelease models. The only layer that
  * touches Prisma for artists: it owns the query shapes (includes/where DSL),
@@ -636,102 +591,8 @@ export class ArtistRepository {
     });
   }
 
-  /**
-   * Replace an artist's AI-generated bio content in a single interactive
-   * transaction: overwrite the short/long/alt bio and provenance fields, fill
-   * genres only while the stored field is blank (ADR-0009), then delete and
-   * recreate ONLY the generated media, preserving admin-authored
-   * (`origin: 'custom'`) images and links so a regeneration never destroys them.
-   *
-   * The transaction (a) reads the surviving custom rows, (b) deletes generated and
-   * legacy rows (`bioMediaWhere.generatedOrLegacy` — legacy rows have `origin`
-   * null or absent), then (c) recreates the incoming rows stamped
-   * `origin: 'generated'`, skipping any whose URL case-insensitively matches a
-   * surviving custom row (the custom copy wins). Note: `altBio` is AI-generated, so
-   * regeneration overwrites any hand-authored alt bio.
-   */
-  static async replaceBioContent(
-    artistId: string,
-    content: {
-      shortBio: string;
-      bio: string;
-      altBio: string;
-      genres: string | null;
-      bioModel: string;
-      images: Array<{
-        url: string;
-        thumbnailUrl: string | null;
-        title: string | null;
-        attribution: string | null;
-        license: string | null;
-        licenseUrl: string | null;
-        sourceUrl: string | null;
-        originalUrl: string | null;
-        width: number | null;
-        height: number | null;
-        isPrimary: boolean;
-        kind: string | null;
-        alt: string | null;
-        hasFace: boolean | null;
-        faceScore: number | null;
-        contentHash?: string | null;
-        perceptualHash?: string | null;
-        sortOrder: number;
-      }>;
-      links: Array<{ label: string; url: string; kind: string | null; sortOrder: number }>;
-    }
-  ): Promise<void> {
-    await runQuery(() =>
-      prisma.$transaction(
-        async (tx) => {
-          // (a) Read surviving custom (and, for images, linked) rows so their
-          // URLs can shield matching generated rows from re-insertion.
-          const [customImages, customLinks] = await Promise.all([
-            tx.artistBioImage.findMany({
-              where: { artistId, origin: { in: ['custom', 'linked'] } },
-              select: { url: true },
-            }),
-            tx.artistBioLink.findMany({
-              where: { artistId, ...bioMediaWhere.custom },
-              select: { url: true },
-            }),
-          ]);
-
-          // (b) Delete generated + legacy rows only; custom and linked rows stay.
-          const legacyOrigin = { artistId, ...bioMediaWhere.generatedOrLegacy };
-          await tx.artistBioImage.deleteMany({ where: legacyOrigin });
-          await tx.artistBioLink.deleteMany({ where: legacyOrigin });
-
-          // (c) Recreate incoming rows as generated, dropping any whose URL matches a
-          // surviving custom row (case-insensitive, no normalization beyond lowercasing).
-          const customImageUrls = new Set(customImages.map(({ url }) => url.toLowerCase()));
-          const customLinkUrls = new Set(customLinks.map(({ url }) => url.toLowerCase()));
-          const imagesToCreate = content.images
-            .filter((image) => !customImageUrls.has(image.url.toLowerCase()))
-            .map((image) => ({ ...image, origin: 'generated' }));
-          const linksToCreate = buildGeneratedLinks(content.links, customLinkUrls);
-
-          await tx.artist.update({
-            where: { id: artistId },
-            data: {
-              shortBio: content.shortBio,
-              bio: content.bio,
-              altBio: content.altBio,
-              bioModel: content.bioModel,
-              bioGeneratedAt: new Date(),
-              bioImages: { create: imagesToCreate },
-              bioLinks: { create: linksToCreate },
-            },
-          });
-
-          // (d) Genres are human-owned (ADR-0009): fill only a blank field.
-          await fillBlankGenres(tx, artistId, content.genres);
-        },
-        // Regen payload scales with image/link volume; default 5s timeout is too tight.
-        { timeout: 15_000, maxWait: 5_000 }
-      )
-    );
-  }
+  // The bio regeneration's write; see `_internal/artist-bio-content.ts`.
+  static replaceBioContent = replaceBioContent;
 
   // The admin's and the find-or-create flow's writes; see `_internal/artist-writes.ts`.
   static create = artistWrites.create;
