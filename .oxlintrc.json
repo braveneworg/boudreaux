@@ -685,7 +685,9 @@
         "src/lib/utils/database-utils.ts",
         // What the contract specs (`pnpm run test:db`) need of the library and no
         // repository offers; the specs themselves are banned from it below.
-        "src/test-utils/contract-db/data-library.ts"
+        "src/test-utils/contract-db/data-library.ts",
+        "src/test-utils/contract-db/library-deletes.ts",
+        "src/test-utils/contract-db/library-transactions.ts"
       ],
       "rules": {
         "no-restricted-imports": "off"

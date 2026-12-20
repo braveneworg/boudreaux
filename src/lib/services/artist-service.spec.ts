@@ -9,6 +9,7 @@ import type { AssertExact } from '@/lib/types/assert';
 import type { ArtistDetail, CreateArtistData, UpdateArtistData } from '@/lib/types/domain/artist';
 import { DataError } from '@/lib/types/domain/errors';
 import { isPubliclyRoutableUrl } from '@/lib/utils/ip-guard';
+import { loggers } from '@/lib/utils/logger';
 import { invalidatePublicNameCaches } from '@/lib/utils/public-name-caches';
 import { deleteS3Object } from '@/lib/utils/s3-client';
 
@@ -984,6 +985,17 @@ describe('ArtistService', () => {
       const result = await ArtistService.deleteArtist('artist-123');
 
       expect(result).toMatchObject({ success: false, error: 'Artist not found' });
+    });
+
+    it('logs why the database refused the delete, which the message does not say', async () => {
+      const logged = vi.spyOn(loggers.database, 'error').mockImplementationOnce(() => undefined);
+      const refused = new DataError('VALIDATION', 'a row still points at it');
+      vi.mocked(ArtistRepository.delete).mockRejectedValueOnce(refused);
+
+      const result = await ArtistService.deleteArtist('artist-123');
+
+      expect(result).toMatchObject({ success: false, error: 'Failed to delete artist' });
+      expect(logged).toHaveBeenCalledWith('a row still points at it', refused);
     });
 
     // The re-hosted bio images live in our bucket; the row cascade removed

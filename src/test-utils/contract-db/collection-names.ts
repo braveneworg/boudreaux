@@ -9,12 +9,19 @@ import type { ContractModel } from './stored-rows';
  * this file alone.
  */
 export const COLLECTION_NAMES: Record<ContractModel, string> = {
+  abuseReport: 'AbuseReport',
+  account: 'Account',
   artist: 'Artist',
   artistBioImage: 'ArtistBioImage',
   artistBioLink: 'ArtistBioLink',
+  artistFeaturedArtist: 'ArtistFeaturedArtist',
+  artistLabel: 'ArtistLabel',
   artistMember: 'ArtistMember',
   artistRelease: 'ArtistRelease',
+  artistUrl: 'ArtistUrl',
+  authenticator: 'Authenticator',
   bannedIdentity: 'BannedIdentity',
+  bannerNotification: 'BannerNotification',
   boardAttachment: 'BoardAttachment',
   boardMember: 'BoardMember',
   boardMessage: 'BoardMessage',
@@ -23,6 +30,7 @@ export const COLLECTION_NAMES: Record<ContractModel, string> = {
   downloadEvent: 'DownloadEvent',
   featuredArtist: 'FeaturedArtist',
   image: 'Image',
+  label: 'Label',
   playlist: 'Playlist',
   playlistItem: 'PlaylistItem',
   producer: 'Producer',
@@ -32,6 +40,8 @@ export const COLLECTION_NAMES: Record<ContractModel, string> = {
   releaseDownload: 'ReleaseDownload',
   releasePurchase: 'ReleasePurchase',
   releaseUrl: 'ReleaseUrl',
+  session: 'Session',
+  tag: 'Tag',
   tour: 'Tour',
   tourDate: 'TourDate',
   tourDateHeadliner: 'TourDateHeadliner',
@@ -43,4 +53,6 @@ export const COLLECTION_NAMES: Record<ContractModel, string> = {
   venue: 'Venue',
   video: 'Video',
   videoArtist: 'VideoArtist',
+  videoEnrichmentSuggestion: 'VideoEnrichmentSuggestion',
+  videoProducer: 'VideoProducer',
 };

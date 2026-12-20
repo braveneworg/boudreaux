@@ -7,6 +7,8 @@ import type { ContractModel, StoredRows } from './stored-rows';
 interface StoredShape<M extends ContractModel> {
   /** Fields stored as an ObjectId. An id a model keeps as text is not listed. */
   objectIds: ReadonlyArray<keyof StoredRows[M]>;
+  /** The field an application-given text id goes by. Every other model's id is an ObjectId. */
+  textId?: keyof StoredRows[M];
   /** Fields stamped with the moment of the write when a row does not name them. */
   timestamps?: ReadonlyArray<keyof StoredRows[M]>;
   /** What is stored for a field a row does not name. Every other one stays absent, lists included. */
@@ -27,6 +29,8 @@ const IMAGE_FILE = { timestamps: CREATED, defaults: { displayOrder: 0 } } as con
  * leave it. `stored-shape.contract.spec.ts` holds this table to a real write.
  */
 export const STORED_SHAPES = {
+  abuseReport: { objectIds: ['reportedUserId', 'reporterId'], timestamps: CREATED },
+  account: { objectIds: ['userId'], timestamps: CREATED_AND_UPDATED },
   artist: {
     objectIds: ['featuredArtistId'],
     timestamps: CREATED_AND_UPDATED,
@@ -42,9 +46,17 @@ export const STORED_SHAPES = {
     objectIds: ['artistId'],
     defaults: { sortOrder: 0, reference: true, imageSource: false },
   },
+  artistFeaturedArtist: { objectIds: ['artistId', 'featuredArtistId'] },
+  artistLabel: { objectIds: ['artistId', 'labelId'] },
   artistMember: { objectIds: ['artistId', 'memberId'] },
   artistRelease: { objectIds: ['artistId', 'releaseId'], defaults: { position: 0 } },
+  artistUrl: { objectIds: ['artistId'] },
+  authenticator: { objectIds: ['userId'], textId: 'credentialID' },
   bannedIdentity: { objectIds: ['userId', 'bannedByAdminId'], timestamps: ['bannedAt'] },
+  bannerNotification: {
+    objectIds: ['repostedFromId', 'addedById'],
+    timestamps: CREATED_AND_UPDATED,
+  },
   boardAttachment: { objectIds: ['authorId', 'messageId'], timestamps: CREATED },
   boardMember: {
     objectIds: ['userId', 'removedBy', 'attachAllowedBy', 'attachExemptBy'],
@@ -73,6 +85,7 @@ export const STORED_SHAPES = {
     timestamps: CREATED_AND_UPDATED,
     defaults: { sortOrder: 0 },
   },
+  label: { objectIds: [], timestamps: CREATED_AND_UPDATED },
   playlist: {
     objectIds: ['ownerId'],
     timestamps: CREATED_AND_UPDATED,
@@ -103,6 +116,8 @@ export const STORED_SHAPES = {
     defaults: { currency: 'usd' },
   },
   releaseUrl: { objectIds: ['releaseId', 'urlId'] },
+  session: { objectIds: ['userId'], timestamps: CREATED_AND_UPDATED },
+  tag: { objectIds: [], timestamps: CREATED_AND_UPDATED },
   tour: { objectIds: AUTHORED_BY, timestamps: CREATED_AND_UPDATED },
   tourDate: { objectIds: ['tourId', 'venueId'], timestamps: CREATED_AND_UPDATED },
   tourDateHeadliner: {
@@ -137,4 +152,10 @@ export const STORED_SHAPES = {
     objectIds: ['videoId', 'artistId'],
     defaults: { role: 'PRIMARY', sortOrder: 0 },
   },
+  videoEnrichmentSuggestion: {
+    objectIds: ['videoId', 'artistId', 'appliedBy'],
+    timestamps: CREATED,
+    defaults: { status: 'pending' },
+  },
+  videoProducer: { objectIds: ['videoId', 'producerId'], defaults: { sortOrder: 0 } },
 } as const satisfies { [M in ContractModel]: StoredShape<M> };

@@ -3,29 +3,23 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { prisma } from '@/lib/prisma';
 
-import { namedFields, type RowMatch, type SeedRow } from './documents';
+import { shapeOf, type RowMatch, type SeedRow } from './documents';
+import { delegateOf, toWhere } from './library-delegate';
 
 import type { ContractModel } from './stored-rows';
 import type { Prisma } from '@prisma/client';
 
 /**
- * The one contract-spec module that knows which library the repositories
- * use. Contract specs reach that library through a repository; what no
- * repository offers is here: running a bare `where` fragment, writing a row
- * of any model, and making a step of a transaction fail. Moving to another
- * library (ADR-0036) rewrites this file. A spec still changes where it writes
- * a filter of its own beside the repository's fragment, in that library's
- * syntax.
+ * This module and the `library-*` ones beside it are all the contract specs
+ * have that knows which library the repositories use. The specs reach that
+ * library through a repository; what no repository offers is here: running a
+ * bare `where` fragment and writing a row of any model here, deleting one in
+ * `library-deletes.ts`, and making a step of a transaction fail in
+ * `library-transactions.ts`. Moving to another library (ADR-0036) rewrites
+ * these files. A spec still changes where it writes a filter of its own
+ * beside the repository's fragment, in that library's syntax. The steps a
+ * spec fails are named in words of the specs' own (`StepOperation`).
  */
-
-/** A row match as the library's filter: the same, but for one of several values. */
-const toWhere = <M extends ContractModel>(model: M, match: RowMatch<M>): Record<string, unknown> =>
-  Object.fromEntries(
-    namedFields(model, match).map(([field, value]) => [
-      field,
-      Array.isArray(value) ? { in: value } : value,
-    ])
-  );
 
 /** A fragment, asked only of the rows in scope. */
 const within = <M extends ContractModel, W>(
@@ -95,23 +89,15 @@ export type FragmentWhere<M extends keyof typeof rowsMatching> = NonNullable<
   Parameters<(typeof rowsMatching)[M]>[1]
 >;
 
-/** The calls this module makes on a model it is handed by name. */
-interface ModelDelegate {
-  create: (args: { data: object }) => Promise<{ id: string }>;
-  update: (args: { where: { id: string }; data: object }) => Promise<{ id: string }>;
-  findMany: (args: { where: object; select: { id: true } }) => Promise<Array<{ id: string }>>;
-}
-
-// Safe: every `ContractModel` is the client name of a model, whose delegate has
-// these calls. `stored-shape.contract.spec.ts` creates a row of each.
-const delegateOf = (client: object, model: ContractModel): ModelDelegate =>
-  Reflect.get(client, model) as ModelDelegate;
+/** The name the library gives a model's id. */
+const idFieldOf = (model: ContractModel): string => shapeOf(model).textId ?? 'id';
 
 /** Store a row the way the repositories' own writes do, and answer its id. */
 export const createThroughLibrary = async <M extends ContractModel>(
   model: M,
   row: SeedRow<M>
-): Promise<string> => (await delegateOf(prisma, model).create({ data: row })).id;
+): Promise<string> =>
+  String(Reflect.get(await delegateOf(prisma, model).create({ data: row }), idFieldOf(model)));
 
 /**
  * Update a row inside a bare transaction. A repository's own transactions
@@ -123,78 +109,6 @@ export const updateInBareTransaction = async <M extends ContractModel>(
   data: Partial<SeedRow<M>>
 ): Promise<void> => {
   await prisma.$transaction((tx) => delegateOf(tx, model).update({ where: { id }, data }));
-};
-
-/** The ids of every row matched, in id order. */
-export type ReadRowIds = <M extends ContractModel>(
-  model: M,
-  match: RowMatch<M>
-) => Promise<string[]>;
-
-type TransactionClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
-
-/** Reads through an open transaction, which sees what it has written and not committed. */
-const readRowIdsIn =
-  (tx: TransactionClient): ReadRowIds =>
-  async (model, match) => {
-    const rows = await delegateOf(tx, model).findMany({
-      where: toWhere(model, match),
-      select: { id: true },
-    });
-    return rows.map(({ id }) => id).sort();
-  };
-
-interface FailingStep {
-  /** The model the failing step writes. */
-  model: ContractModel;
-  /** The client method the failing step calls. */
-  operation: string;
-  /** What the step rejects with. */
-  error: Error;
-  /** Runs in place of the step, inside the transaction, before it rejects. */
-  beforeFailing: (readRowIds: ReadRowIds) => Promise<void>;
-}
-
-/** The transaction client with one step that rejects. */
-const withFailingStep = (
-  tx: TransactionClient,
-  { model, operation, error, beforeFailing }: FailingStep
-): TransactionClient =>
-  new Proxy(tx, {
-    get: (target, key) =>
-      key === model
-        ? new Proxy(delegateOf(target, model), {
-            get: (delegate, name) =>
-              name === operation
-                ? async () => {
-                    await beforeFailing(readRowIdsIn(target));
-                    throw error;
-                  }
-                : Reflect.get(delegate, name),
-          })
-        : Reflect.get(target, key),
-  });
-
-/**
- * Run a write whose first transaction fails at one step. Every other step is
- * real, and so is the rollback: it is the database's own.
- */
-export const withFailingTransactionStep = async <T>(
-  step: FailingStep,
-  write: () => Promise<T>
-): Promise<T> => {
-  const transaction = prisma.$transaction.bind(prisma);
-  // Safe: the repositories only ever pass `$transaction` a function, and the
-  // stand-in hands that function to the real one.
-  const failing = vi
-    .spyOn(prisma, '$transaction')
-    .mockImplementationOnce(((run: (tx: TransactionClient) => Promise<unknown>) =>
-      transaction((tx) => run(withFailingStep(tx, step)))) as typeof prisma.$transaction);
-  try {
-    return await write();
-  } finally {
-    failing.mockRestore();
-  }
 };
 
 /** Close the library's connection. `setupTests.db.ts` calls it after each spec file. */

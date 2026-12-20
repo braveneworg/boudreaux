@@ -20,5 +20,9 @@ Rules:
   row, and scope the base finder to the rows it owns.
 - A test that must observe one row queries that row by name; it does not
   filter the shared listing after the fact.
+- One exception: a file whose every test stores the rows of its own it reads,
+  under parents of its own, and reads no listing (`delete-rules`, the
+  `*-rollback` specs). Nothing is shared, so no order can matter, and the rows
+  stand beside the case they belong to.
 - Clean up by the broad prefix in `afterAll`, since the rows now come from
   more than one shape.

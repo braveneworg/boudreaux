@@ -601,10 +601,13 @@ export class ArtistService {
       ArtistVocabularyService.invalidate();
       return { success: true, data: artist };
     } catch (error) {
-      return failFromError(error, {
-        NOT_FOUND: 'Artist not found',
-        UNKNOWN: 'Failed to delete artist',
-      });
+      // The repository clears every row in the way that the app writes, so a
+      // refusal means one written some other way, which only the log can name.
+      return failFromError(
+        error,
+        { NOT_FOUND: 'Artist not found', UNKNOWN: 'Failed to delete artist' },
+        ['VALIDATION']
+      );
     }
   }
 
