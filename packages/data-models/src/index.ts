@@ -8,7 +8,7 @@
  * environment variable or credential: `src/lib/mongoose.ts` binds the schemas
  * to a connection.
  */
-export { MODEL_DEFINITIONS } from './registry';
+export { MODEL_DEFINITIONS, modelNameOf } from './registry';
 export type { ModelKey } from './registry';
 export type { ModelDefinition } from './kit';
 export type { JsonValue, StoredRow } from './stored-row';

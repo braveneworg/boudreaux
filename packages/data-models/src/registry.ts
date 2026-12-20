@@ -112,3 +112,14 @@ export const MODEL_DEFINITIONS = {
 
 /** The name the application calls a model by. */
 export type ModelKey = keyof typeof MODEL_DEFINITIONS;
+
+const MODEL_NAMES = new Map<string, string>(
+  Object.entries(MODEL_DEFINITIONS).map(([key, { name }]) => [key, name])
+);
+
+/** A model's name, and its collection's: the Prisma model name. */
+export const modelNameOf = (key: ModelKey): string => {
+  const name = MODEL_NAMES.get(key);
+  if (name === undefined) throw new Error(`No model is defined as ${key}`);
+  return name;
+};
