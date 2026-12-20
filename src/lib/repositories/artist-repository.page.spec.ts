@@ -1,0 +1,170 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { ARTIST_OWN_PAGE_FIELDS, ARTIST_PRIVATE_FIELDS } from '@/lib/types/domain/artist';
+import {
+  answers,
+  artists,
+  bioImages,
+  credits,
+  formats,
+  idOf,
+  members,
+  oid,
+  releases,
+  tracks,
+  usePublicArtistFakes,
+} from '@/test-utils/artist-public-rows';
+import { fakeQuery } from '@/test-utils/fake-data-model';
+
+import { bioImageFilter } from './_internal/bio-media-where';
+import { creditSort } from './_internal/credit-order';
+import { playableFormatFilter } from './_internal/playable-formats';
+import { publicArtist } from './_internal/visibility';
+import { ArtistRepository } from './artist-repository';
+
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
+
+const ARTIST = oid(1);
+const BAND = oid(2);
+const OWN_RELEASE = oid(10);
+const BAND_RELEASE = oid(11);
+const FORMAT = oid(20);
+
+/** The page artist is found, belongs to one band, and each holds one release. */
+const seedGraph = (): void => {
+  artists.findOne.mockReturnValueOnce(
+    fakeQuery({ _id: ARTIST, slug: 'ceschi', bio: '<p>bio</p>' })
+  );
+  answers(members, [{ _id: oid(3), artistId: BAND, memberId: ARTIST }]);
+  answers(artists, [{ _id: BAND, slug: 'band' }], [{ _id: ARTIST }, { _id: BAND }]);
+  answers(credits, [
+    { _id: oid(4), artistId: ARTIST, releaseId: OWN_RELEASE, position: 0 },
+    { _id: oid(5), artistId: BAND, releaseId: BAND_RELEASE, position: 0 },
+  ]);
+  answers(releases, [{ _id: OWN_RELEASE }, { _id: BAND_RELEASE }]);
+};
+
+/** The projection each artist read was given, page artist first. */
+const artistProjections = (): string[][] => [
+  Object.keys(artists.findOne.mock.calls[0]?.[1] ?? {}),
+  ...artists.find.mock.calls.map(([, projection]) => Object.keys(projection ?? {})),
+];
+
+describe('ArtistRepository.findPublishedBySlugWithReleases', () => {
+  beforeEach(() => {
+    usePublicArtistFakes();
+  });
+
+  it('finds only a public artist by its slug, and reads nothing else when there is none', async () => {
+    expect(await ArtistRepository.findPublishedBySlugWithReleases('ceschi')).toBeNull();
+    expect([artists.findOne.mock.calls[0]?.[0], members.find.mock.calls.length]).toEqual([
+      { slug: 'ceschi', ...publicArtist.filter },
+      0,
+    ]);
+  });
+
+  // Only the rows display-image resolution can return, in pool order. No
+  // cap: Mongo sorts nulls first, so a limit would return unchosen rows (ADR-0008).
+  it('reads the page-candidate bio images in pool order, uncapped, with the page fields', async () => {
+    seedGraph();
+    const read = fakeQuery([]);
+    bioImages.find.mockReturnValueOnce(read);
+
+    await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
+
+    expect([bioImages.find.mock.calls[0], read.chain]).toEqual([
+      [
+        { artistId: idOf(1), ...bioImageFilter.pageCandidate },
+        Object.fromEntries(
+          ['_id', 'url', 'thumbnailUrl', 'alt', 'title', 'attribution', 'license', 'sourceUrl']
+            .concat(['width', 'height', 'isPrimary', 'displayOrder'])
+            .map((field) => [field, 1])
+        ),
+      ],
+      [['sort', { sortOrder: 1, _id: 1 }], ['lean']],
+    ]);
+  });
+
+  it("loads the band's releases with the same graph as the artist's own", async () => {
+    seedGraph();
+
+    const page = await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
+
+    expect({
+      credits: credits.find.mock.calls[0]?.[0],
+      own: page?.releases.map(({ release }) => release.id),
+      band: page?.memberOf.map(({ artist }) => [
+        artist.id,
+        artist.releases.map(({ release }) => release.id),
+      ]),
+    }).toEqual({
+      credits: { artistId: { $in: [idOf(1), idOf(2)] } },
+      own: [idOf(10)],
+      band: [[idOf(2), [idOf(11)]]],
+    });
+  });
+
+  it.each(ARTIST_PRIVATE_FIELDS)('reads %s at no artist level', async (field) => {
+    seedGraph();
+
+    await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
+
+    expect(artistProjections().filter((fields) => fields.includes(field))).toEqual([]);
+  });
+
+  // Nothing gates a nested artist on publication, so a draft artist credited
+  // on a release, or a band, must not carry its bio.
+  it.each(ARTIST_OWN_PAGE_FIELDS)('reads %s on the page artist only', async (field) => {
+    seedGraph();
+
+    await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
+
+    expect(artistProjections().map((fields) => fields.includes(field))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('reads each release credit in credit order', async () => {
+    seedGraph();
+    const read = fakeQuery([]);
+    credits.find.mockReturnValueOnce(read);
+
+    await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
+
+    expect([credits.find.mock.calls[1]?.[0], read.chain]).toEqual([
+      { releaseId: { $in: [idOf(10), idOf(11)] } },
+      [['sort', creditSort], ['lean']],
+    ]);
+  });
+
+  // The page reads only track 1 of each release; the listening modal loads the rest.
+  it("reads only the playable format, and only each format's first track", async () => {
+    seedGraph();
+    formats.find.mockReturnValueOnce(fakeQuery([{ _id: FORMAT, releaseId: OWN_RELEASE }]));
+    tracks.aggregate.mockReturnValueOnce(
+      fakeQuery([{ first: { _id: oid(30), formatId: FORMAT, trackNumber: 1 } }])
+    );
+
+    const page = await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
+
+    expect({
+      formats: formats.find.mock.calls[0]?.[0],
+      pipeline: tracks.aggregate.mock.calls[0]?.[0],
+      files: page?.releases[0]?.release.digitalFormats.map(({ files }) =>
+        files.map(({ id }) => id)
+      ),
+    }).toEqual({
+      formats: { releaseId: { $in: [idOf(10), idOf(11)] }, ...playableFormatFilter },
+      pipeline: [
+        { $match: { formatId: { $in: [FORMAT] } } },
+        { $sort: { formatId: 1, trackNumber: 1, _id: 1 } },
+        { $group: { _id: '$formatId', first: { $first: '$$ROOT' } } },
+      ],
+      files: [[idOf(30)]],
+    });
+  });
+});

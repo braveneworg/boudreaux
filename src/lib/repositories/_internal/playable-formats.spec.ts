@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { lineOf, repositorySources } from '@/test-utils/repository-sources';
+import { lineOf, prismaRepositorySources } from '@/test-utils/repository-sources';
 
 import { digitalFormatWhere } from './digital-format-where';
 import { playableFormatFilter, playableFormats, playableFormatWhere } from './playable-formats';
@@ -77,7 +77,7 @@ describe('playableFormats', () => {
 
   it('is how every public read loads formats; full loads are only the listed ones', () => {
     const fullLoads = Object.fromEntries(
-      repositorySources()
+      prismaRepositorySources()
         .map(({ path, source }) => [path, fullFormatLoads(source).length] as const)
         .filter(([, count]) => count > 0)
     );
