@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 
 import { shapeOf, type RowMatch } from './documents';
 import { delegateOf, toWhere } from './library-delegate';
+import { failMongooseStepOnce } from './mongoose-transactions';
 
 import type { ContractModel } from './stored-rows';
 
@@ -40,19 +41,23 @@ const readRowIdsIn =
 export const readRowsThroughLibrary: ReadRows = readRowsIn(prisma);
 
 /**
- * What a failing step does, in the words the specs use. They are Prisma's
- * today; another library's module maps each to its own call, so the specs
+ * What a failing step does, in the words the specs use. They are Prisma's;
+ * `mongoose-transactions.ts` maps each to Mongoose's calls, so the specs
  * stay as they are.
  */
 export type StepOperation = 'count' | 'create' | 'createMany' | 'delete' | 'update' | 'updateMany';
 
-/** Reads through the open transaction, which sees what it has written and not committed. */
-interface TransactionReaders {
+/**
+ * Reads through the open transaction, which sees what it has written and not
+ * committed, and the committed rows to compare with, read the same way.
+ */
+export interface TransactionReaders {
   readRowIds: ReadRowIds;
   readRows: ReadRows;
+  readCommittedRows: ReadRows;
 }
 
-interface FailingStep {
+export interface FailingStep {
   /** The model the failing step writes. */
   model: ContractModel;
   /** What the failing step does to it. */
@@ -78,6 +83,7 @@ const withFailingStep = (
                     await beforeFailing({
                       readRowIds: readRowIdsIn(target),
                       readRows: readRowsIn(target),
+                      readCommittedRows: readRowsThroughLibrary,
                     });
                     throw error;
                   }
@@ -87,8 +93,9 @@ const withFailingStep = (
   });
 
 /**
- * Run a write whose first transaction fails at one step. Every other step is
- * real, and so is the rollback: it is the database's own.
+ * Run a write whose first transaction fails at one step, through whichever
+ * library the write uses: Prisma's or Mongoose's. Every other step is real,
+ * and so is the rollback: it is the database's own.
  */
 export const withFailingTransactionStep = async <T>(
   step: FailingStep,
@@ -101,9 +108,11 @@ export const withFailingTransactionStep = async <T>(
     .spyOn(prisma, '$transaction')
     .mockImplementationOnce(((run: (tx: TransactionClient) => Promise<unknown>) =>
       transaction((tx) => run(withFailingStep(tx, step)))) as typeof prisma.$transaction);
+  const restoreMongoose = failMongooseStepOnce(step);
   try {
     return await write();
   } finally {
     failing.mockRestore();
+    restoreMongoose();
   }
 };

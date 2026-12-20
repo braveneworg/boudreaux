@@ -720,7 +720,9 @@
         // The fake models the artist job methods read and write.
         "src/test-utils/artist-job-rows.ts",
         "src/test-utils/contract-db/library-deletes.ts",
-        "src/test-utils/contract-db/library-transactions.ts"
+        "src/test-utils/contract-db/library-transactions.ts",
+        // Fails a step of a write through Mongoose, for the rollback specs.
+        "src/test-utils/contract-db/mongoose-transactions.ts"
       ],
       "rules": {
         "no-restricted-imports": "off"
