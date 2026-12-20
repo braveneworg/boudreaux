@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import * as filterKit from './filter-kit';
 import { allOf, isPresent, isUnset } from './where-kit';
 
 import type { Prisma } from '@prisma/client';
@@ -37,6 +38,16 @@ export const videoLiveAt = (now: Date): Prisma.VideoWhereInput => ({
  */
 export const publicVideoWhere = (now: Date): Prisma.VideoWhereInput =>
   allOf(videoWhere.notArchived, videoLiveAt(now));
+
+/**
+ * {@link publicVideoWhere} as a Mongo filter, for the reads that have switched
+ * (ADR-0036): not archived, with a go-live moment that has arrived by `now`.
+ * Proved beside the `where` by `video-where.contract.spec.ts`.
+ */
+export const publicVideoFilter = (now: Date): object => ({
+  ...filterKit.isUnset('archivedAt'),
+  publishedAt: { $ne: null, $lte: now },
+});
 
 /** Scheduled at `now`: published, but the go-live moment is still ahead. */
 export const videoScheduledAt = (now: Date): Prisma.VideoWhereInput => ({

@@ -3,11 +3,18 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
-import { publicVideoWhere, videoLiveAt, videoScheduledAt, videoWhere } from './video-where';
+import {
+  publicVideoFilter,
+  publicVideoWhere,
+  videoLiveAt,
+  videoScheduledAt,
+  videoWhere,
+} from './video-where';
 
 // Contract: `videoWhere` and the two dated fragments match exactly the rows the
 // rule says on a real MongoDB, for every way `publishedAt` and `archivedAt`
@@ -119,5 +126,16 @@ describe('videoWhere (Docker Mongo contract)', () => {
     expect(await findTitles(publicVideoWhere(NOW))).toEqual(
       expectTitles((published, archived) => published === 'past' && archived !== 'set')
     );
+  });
+
+  it('the public filter matches the same rows as the public where', async () => {
+    const titles = PUBLISHED.flatMap((published) =>
+      ARCHIVED.map((archived) => titleOf(published, archived))
+    );
+    const rows = await dataModel('video')
+      .find({ title: { $in: titles }, ...publicVideoFilter(NOW) }, { title: 1 })
+      .lean();
+
+    expect(rows.map(({ title }) => title).sort()).toEqual(await findTitles(publicVideoWhere(NOW)));
   });
 });
