@@ -10,13 +10,11 @@ import type {
   ArtistDetail,
   ArtistHomeSearchMatch,
   ArtistListFilters,
-  ArtistListItem,
   ArtistListingFilters,
   ArtistListingRecord,
   ArtistNameRecord,
   ArtistScalars,
   ArtistSearchMatch,
-  ArtistVocabularyField,
   ArtistWithReleaseGraph,
   CreateArtistData,
   UpdateArtistData,
@@ -25,9 +23,10 @@ import { summarizeListedReleases } from '@/lib/utils/artist-release-credits';
 import { getArtistDisplayName, type ArtistNameFields } from '@/lib/utils/get-artist-display-name';
 import { tokenizeSearchQuery } from '@/lib/utils/tokenize-search-query';
 
+import { artistAdminReads } from './_internal/artist-admin-reads';
 import { artistJobs } from './_internal/artist-jobs';
 import { artistCreditSelect, artistPublicSelect } from './_internal/artist-public-select';
-import { artistPublishedFilter, artistWhere } from './_internal/artist-where';
+import { artistWhere } from './_internal/artist-where';
 import { bioImageWhere, bioMediaWhere } from './_internal/bio-media-where';
 import { orderedCredits } from './_internal/credit-order';
 import { runQuery } from './_internal/map-prisma-error';
@@ -35,30 +34,13 @@ import { playableFormats, playableFormatWhere } from './_internal/playable-forma
 import { renumberCredits } from './_internal/release-credits';
 import { publicVideoWhere } from './_internal/video-where';
 import { listedRelease, publicArtist } from './_internal/visibility';
-import { containsText, equalsText, isUnsetOr } from './_internal/where-kit';
+import { containsText, isUnsetOr } from './_internal/where-kit';
 
 import type { AssertExact } from './_internal/drift';
 import type { Prisma } from '@prisma/client';
 
+export type { ArtistCountFilters, ArtistNameKeys } from './_internal/artist-admin-reads';
 export type { BioGenerationStateRecord, ImageLinksJobStateRecord } from './_internal/artist-jobs';
-
-/** Count filters for the admin dashboard (Prisma-free at the boundary). */
-export interface ArtistCountFilters {
-  published?: boolean;
-}
-
-/**
- * The keys a typed artist name is looked up by (see
- * {@link ArtistRepository.findByNameKeys}). An empty or absent slug, display
- * name or first name skips its step.
- */
-export interface ArtistNameKeys {
-  slug?: string;
-  displayName?: string;
-  firstName?: string;
-  /** Compared with `firstName`; absent reads as the empty surname of a one-word name. */
-  surname?: string;
-}
 
 // =============================================================================
 // Query shapes (single source of truth for both the query and the drift check)
@@ -70,23 +52,6 @@ const artistAdminInclude = {
   urls: true,
   releases: { include: { release: true } },
 } as const satisfies Prisma.ArtistInclude;
-
-/**
- * Admin listing include: the admin payload plus one chosen display image, if
- * any, so the list can say whether the artist may be published (ADR-0019).
- */
-const artistListInclude = {
-  ...artistAdminInclude,
-  bioImages: { where: bioImageWhere.chosen, select: { id: true }, take: 1 },
-} as const satisfies Prisma.ArtistInclude;
-
-type ArtistListRow = Prisma.ArtistGetPayload<{ include: typeof artistListInclude }>;
-
-/** The listing row as the admin sees it: the one chosen image becomes a flag. */
-const toArtistListItem = ({ bioImages, ...artist }: ArtistListRow): ArtistListItem => ({
-  ...artist,
-  hasDisplayImage: bioImages.length > 0,
-});
 
 /** The name projection the find-or-create-by-name flow reads and creates. */
 const artistNameSelect = {
@@ -433,28 +398,6 @@ const toPrismaUpdate = (data: UpdateArtistData): Prisma.ArtistUpdateInput => {
 };
 
 /**
- * The name lookup's `where`s, in the order they are tried: the slug (unique,
- * most reliable), then the display name, then first name + surname, the last
- * two case-insensitive. A step whose key is empty is left out.
- */
-const nameKeyWheres = ({
-  slug,
-  displayName,
-  firstName,
-  surname = '',
-}: ArtistNameKeys): Prisma.ArtistWhereInput[] => [
-  ...(slug ? [{ slug }] : []),
-  ...(displayName ? [{ displayName: equalsText(displayName) }] : []),
-  ...(firstName
-    ? [
-        {
-          AND: [{ firstName: equalsText(firstName) }, { surname: equalsText(surname) }],
-        },
-      ]
-    : []),
-];
-
-/**
  * The clauses one search token may match among an artist's name fields — every
  * part `getArtistDisplayName` can compose a name from, plus the slug, so a name
  * typed (or picked) as it is displayed always finds its artist.
@@ -480,55 +423,6 @@ const buildTokenSearch = (
   clausesFor: (token: string) => Prisma.ArtistWhereInput[]
 ): Prisma.ArtistWhereInput[] =>
   tokenizeSearchQuery(search).map((token) => ({ OR: clausesFor(token) }));
-
-/** Build the admin-listing `where` from domain filters (Mongo null-safe). */
-const buildListWhere = (filters: ArtistListFilters): Prisma.ArtistWhereInput => {
-  const { search, published, deleted } = filters;
-  const and: Prisma.ArtistWhereInput[] = [];
-
-  if (!deleted) {
-    and.push(artistWhere.notDeleted);
-  }
-  if (published !== undefined) {
-    and.push(artistPublishedFilter(published));
-  }
-  if (search) {
-    and.push(...buildTokenSearch(search, nameFieldClauses));
-  }
-
-  return and.length > 0 ? { AND: and } : {};
-};
-
-/** A row of the vocabulary source read — only ever the one selected column. */
-type VocabularyRow = { genres?: string | null; tags?: string | null };
-
-/**
- * Per-field Prisma `select` for the vocabulary source read. An exhaustive
- * switch rather than a keyed lookup: the column name never reaches Prisma as
- * a string, and adding a field to `ArtistVocabularyField` makes this function
- * fail to compile instead of silently falling through to another column.
- */
-const vocabularySelect = (field: ArtistVocabularyField): Prisma.ArtistSelect => {
-  switch (field) {
-    case 'genres':
-      return { genres: true };
-    case 'tags':
-      return { tags: true };
-  }
-};
-
-/** Reads the selected column back off a row, closed over the same fields. */
-const readVocabularyColumn = (
-  field: ArtistVocabularyField,
-  row: VocabularyRow
-): string | null | undefined => {
-  switch (field) {
-    case 'genres':
-      return row.genres;
-    case 'tags':
-      return row.tags;
-  }
-};
 
 /**
  * The clauses one search token may match on a public artist — the name fields,
@@ -722,41 +616,12 @@ export interface ArtistPublisher {
  * types; failures surface as vendor-neutral `DataError`s.
  */
 export class ArtistRepository {
-  /**
-   * Every non-empty value of one vocabulary column across all non-deleted
-   * artists, raw and un-split — the source the vocabulary service derives its
-   * usage-ranked suggestions from.
-   *
-   * Published and unpublished artists both count: the suggestions serve the
-   * admin form, where an unpublished artist's genres are just as real.
-   *
-   * Rows written before the column existed have no `deletedOn` at all, which
-   * is why the filter is the null-safe fragment.
-   */
-  static async listVocabularySource(field: ArtistVocabularyField): Promise<string[]> {
-    const rows = await prisma.artist.findMany({
-      where: artistWhere.notDeleted,
-      select: vocabularySelect(field),
-    });
-
-    return rows.map((row) => readVocabularyColumn(field, row) ?? '').filter(Boolean);
-  }
-
   /** Create a new artist, returning the full admin payload. */
   static async create(data: CreateArtistData): Promise<Artist> {
     return prisma.artist.create({
       data: toPrismaCreate(data),
       include: artistAdminInclude,
     }) as Promise<Artist>;
-  }
-
-  /**
-   * Find an artist by id (scalars only). The honest return is `ArtistDetail` —
-   * not the admin `Artist`, which also carries labels/urls/releases the by-id
-   * shape omits.
-   */
-  static async findById(id: string): Promise<ArtistDetail | null> {
-    return prisma.artist.findUnique({ where: { id } });
   }
 
   /**
@@ -788,32 +653,6 @@ export class ArtistRepository {
     });
     const compare = sort === 'alpha' ? compareByDisplayName : compareByNewest;
     return [...records].sort(compare).slice(skip, skip + take);
-  }
-
-  /**
-   * List artists for the admin listing in the shape `artistListItemSchema`
-   * parses: the full admin include plus the display-image flag (ADR-0019).
-   * Builds the filter `where` from domain filters.
-   */
-  static async findMany(filters: ArtistListFilters): Promise<ArtistListItem[]> {
-    const { skip = 0, take = 50 } = filters;
-    const rows = await prisma.artist.findMany({
-      where: buildListWhere(filters),
-      skip,
-      take,
-      orderBy: { createdAt: 'desc' },
-      include: artistListInclude,
-    });
-    return rows.map(toArtistListItem);
-  }
-
-  /**
-   * Count artists matching an optional published filter (admin dashboard),
-   * through the admin listing's {@link buildListWhere}. Soft-deleted artists
-   * never count — the trash view has its own list.
-   */
-  static async count({ published }: ArtistCountFilters = {}): Promise<number> {
-    return prisma.artist.count({ where: buildListWhere({ published }) });
   }
 
   /**
@@ -886,17 +725,6 @@ export class ArtistRepository {
     ) as Promise<ArtistScalars>;
   }
 
-  /** Whether an artist has the id, read through its id alone. */
-  static async existsById(artistId: string): Promise<boolean> {
-    const found = await prisma.artist.findUnique({ where: { id: artistId }, select: { id: true } });
-    return found !== null;
-  }
-
-  /** Find an artist by id returning only the name projection (or null). */
-  static async findNameById(artistId: string): Promise<ArtistNameRecord | null> {
-    return prisma.artist.findUnique({ where: { id: artistId }, select: artistNameSelect });
-  }
-
   /**
    * Search the artists holding a direct credit on a listed release
    * ({@link buildReleaseCreditedWhere}, the playlist "By artist" search —
@@ -961,27 +789,6 @@ export class ArtistRepository {
       where: { slug, ...publicArtist.where },
       select: artistWithReleaseGraphSelect,
     });
-  }
-
-  /**
-   * Find the artist a typed name refers to (the find-or-create flow and the
-   * admin name lookup), trying its keys in order — the slug, then the display
-   * name, then first name + surname ({@link nameKeyWheres}) — and returning
-   * the first match's name projection, or `null`. Only non-deleted artists
-   * match on any key: a name lookup must never hand back an artist that stays
-   * hidden (ADR-0015).
-   */
-  static async findByNameKeys(keys: ArtistNameKeys): Promise<ArtistNameRecord | null> {
-    for (const where of nameKeyWheres(keys)) {
-      const match = await prisma.artist.findFirst({
-        where: { ...where, ...artistWhere.notDeleted },
-        select: artistNameSelect,
-      });
-      if (match) {
-        return match;
-      }
-    }
-    return null;
   }
 
   /** Create an artist returning only the name projection (find-or-create flow). */
@@ -1085,6 +892,15 @@ export class ArtistRepository {
       )
     );
   }
+
+  // The admin's reads and the lookups by id and name; see `_internal/artist-admin-reads.ts`.
+  static listVocabularySource = artistAdminReads.listVocabularySource;
+  static findById = artistAdminReads.findById;
+  static findMany = artistAdminReads.findMany;
+  static count = artistAdminReads.count;
+  static existsById = artistAdminReads.existsById;
+  static findNameById = artistAdminReads.findNameById;
+  static findByNameKeys = artistAdminReads.findByNameKeys;
 
   // An artist's two async jobs; see `_internal/artist-jobs.ts`.
   static setBioStatus = artistJobs.setBioStatus;

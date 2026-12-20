@@ -719,6 +719,8 @@
         "src/test-utils/bio-image-rows.ts",
         // The fake models the artist job methods read and write.
         "src/test-utils/artist-job-rows.ts",
+        // The fake models the artist admin reads use.
+        "src/test-utils/artist-admin-rows.ts",
         "src/test-utils/contract-db/library-deletes.ts",
         "src/test-utils/contract-db/library-transactions.ts",
         // Fails a step of a write through Mongoose, for the rollback specs.
