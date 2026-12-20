@@ -120,6 +120,20 @@ describe('failFromError', () => {
     expect(loggers.database.error).not.toHaveBeenCalled();
   });
 
+  it('does not log a VALIDATION failure the caller did not name', () => {
+    failFromError(new DataError('VALIDATION', 'malformed id'));
+
+    expect(loggers.database.error).not.toHaveBeenCalled();
+  });
+
+  it('logs a code the caller names, with the failure’s own message', () => {
+    const refused = new DataError('VALIDATION', 'the change would violate a required relation');
+
+    failFromError(refused, { UNKNOWN: 'Failed to delete artist' }, ['VALIDATION']);
+
+    expect(loggers.database.error).toHaveBeenCalledWith(refused.message, refused);
+  });
+
   describe('code propagation', () => {
     it('carries the originating DataError code', () => {
       const result = failFromError(new DataError('NOT_FOUND', 'x'));

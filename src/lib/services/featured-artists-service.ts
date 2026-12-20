@@ -151,10 +151,13 @@ export class FeaturedArtistsService {
 
       return { success: true, data: featuredArtist };
     } catch (error) {
-      return failFromError(error, {
-        NOT_FOUND: 'Featured artist not found',
-        UNKNOWN: 'Failed to delete featured artist',
-      });
+      // Nothing in the app links an artist through `ArtistFeaturedArtist`, so a
+      // refusal means a row written some other way, which only the log can name.
+      return failFromError(
+        error,
+        { NOT_FOUND: 'Featured artist not found', UNKNOWN: 'Failed to delete featured artist' },
+        ['VALIDATION']
+      );
     }
   }
 

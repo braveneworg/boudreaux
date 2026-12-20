@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { FeaturedArtistRepository } from '@/lib/repositories/featured-artist-repository';
 import { DataError } from '@/lib/types/domain/errors';
+import { loggers } from '@/lib/utils/logger';
 
 import { FeaturedArtistsService } from './featured-artists-service';
 
@@ -349,6 +350,17 @@ describe('FeaturedArtistsService', () => {
       const result = await FeaturedArtistsService.hardDeleteFeaturedArtist('fa-1');
 
       expect(result).toMatchObject({ success: false, error: 'Database unavailable' });
+    });
+
+    it('logs why the database refused the delete, which the message does not say', async () => {
+      const logged = vi.spyOn(loggers.database, 'error').mockImplementationOnce(() => undefined);
+      const refused = new DataError('VALIDATION', 'a row still points at it');
+      mockDelete.mockRejectedValueOnce(refused);
+
+      const result = await FeaturedArtistsService.hardDeleteFeaturedArtist('fa-1');
+
+      expect(result).toMatchObject({ success: false, error: 'Failed to delete featured artist' });
+      expect(logged).toHaveBeenCalledWith('a row still points at it', refused);
     });
 
     it('should return error on generic exception', async () => {

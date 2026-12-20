@@ -27,6 +27,11 @@ const LOGGED_CODES: ReadonlySet<DataErrorCode> = new Set(['UNAVAILABLE', 'UNKNOW
  */
 const GENERIC_CODES: ReadonlySet<DataErrorCode> = new Set(['TIMEOUT', 'VALIDATION', 'UNKNOWN']);
 
+/** Log a failure with its own message, which may name what the user is not told. */
+const logFailure = (error: unknown): void => {
+  loggers.database.error(error instanceof DataError ? error.message : 'Unexpected error', error);
+};
+
 /**
  * Translate a thrown error into a `ServiceResponse` failure. Repositories throw
  * a {@link DataError} with a vendor-neutral code; this maps that code to a
@@ -36,15 +41,19 @@ const GENERIC_CODES: ReadonlySet<DataErrorCode> = new Set(['TIMEOUT', 'VALIDATIO
  *
  * Infrastructure faults (`UNAVAILABLE`, `UNKNOWN`) are logged; routine outcomes
  * like `NOT_FOUND` are not.
+ *
+ * @param alsoLog - Codes that are no routine outcome of this call, and are
+ *   logged too: a delete that should never be refused names `VALIDATION`.
  */
 export const failFromError = (
   error: unknown,
-  overrides?: Partial<Record<DataErrorCode, string>>
+  overrides?: Partial<Record<DataErrorCode, string>>,
+  alsoLog: readonly DataErrorCode[] = []
 ): { success: false; error: string; code: DataErrorCode } => {
   const code: DataErrorCode = error instanceof DataError ? error.code : 'UNKNOWN';
 
-  if (LOGGED_CODES.has(code)) {
-    loggers.database.error(error instanceof DataError ? error.message : 'Unexpected error', error);
+  if (LOGGED_CODES.has(code) || alsoLog.includes(code)) {
+    logFailure(error);
   }
 
   const overrideMap = new Map<string, string>(Object.entries(overrides ?? {}));
