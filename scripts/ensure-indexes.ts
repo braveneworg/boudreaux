@@ -30,6 +30,12 @@ interface IndexPlan {
   conflicts: string[];
 }
 
+/** What a run did: the indexes created, as `collection.name`, and each conflict found. */
+interface IndexRun {
+  created: string[];
+  conflicts: string[];
+}
+
 /** The index MongoDB makes for every collection; no schema declares it. */
 const ID_INDEX = '_id_';
 
@@ -79,9 +85,7 @@ const storedIndexes = async (db: Db, collection: string): Promise<StoredIndex[]>
  * have to be dropped, create none. Answers the indexes created, as
  * `collection.name`, and each conflict found.
  */
-export const ensureIndexes = async (
-  db: Db
-): Promise<{ created: string[]; conflicts: string[] }> => {
+export const ensureIndexes = async (db: Db): Promise<IndexRun> => {
   const plans = await Promise.all(
     Object.values(MODEL_DEFINITIONS).map(async ({ collection, indexes }) => ({
       collection,

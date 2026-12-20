@@ -35,14 +35,14 @@ type Value<T> =
                   : never;
 
 /** One element of a list: one of its words, or a value. */
-type Element<E> = E extends { readonly enum: ReadonlyArray<infer W> } ? W : Value<E>;
+type ListElement<E> = E extends { readonly enum: ReadonlyArray<infer W> } ? W : Value<E>;
 
 /** A field that is not a list: `null` unless it is required. */
 type Single<F, V> = F extends { readonly required: true } ? V : V | null;
 
 /** One field, as `fields.ts` declares them: a list is always a list, read as `[]` when absent. */
 type Field<F> = F extends { readonly type: readonly [infer E] }
-  ? Array<Element<E>>
+  ? Array<ListElement<E>>
   : F extends { readonly enum: ReadonlyArray<infer W> }
     ? Single<F, W>
     : F extends { readonly type: infer T }

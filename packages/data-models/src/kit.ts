@@ -64,7 +64,10 @@ export const index = (key: IndexEntry['key']): IndexEntry => ({ key, unique: fal
 export const unique = (key: IndexEntry['key']): IndexEntry => ({ key, unique: true });
 
 /** Which of `createdAt` and `updatedAt` the model stamps on its own. */
-type Timestamps = { createdAt: boolean; updatedAt: boolean };
+interface Timestamps {
+  createdAt: boolean;
+  updatedAt: boolean;
+}
 
 /** A model: its name, the collection it is stored in, its schema and its indexes. */
 export interface ModelDefinition<D extends SchemaDefinition = SchemaDefinition> {
@@ -73,6 +76,12 @@ export interface ModelDefinition<D extends SchemaDefinition = SchemaDefinition> 
   definition: D;
   schema: Schema;
   indexes: readonly IndexSpec[];
+}
+
+/** What a model stamps on its own, and its indexes; neither by default. */
+interface ModelOptions {
+  timestamps?: Timestamps;
+  indexes?: readonly IndexEntry[];
 }
 
 /**
@@ -85,10 +94,7 @@ export interface ModelDefinition<D extends SchemaDefinition = SchemaDefinition> 
 export const defineModel = <const D extends SchemaDefinition>(
   name: string,
   definition: D,
-  {
-    timestamps = { createdAt: false, updatedAt: false },
-    indexes = [],
-  }: { timestamps?: Timestamps; indexes?: readonly IndexEntry[] } = {}
+  { timestamps = { createdAt: false, updatedAt: false }, indexes = [] }: ModelOptions = {}
 ): ModelDefinition<D> => {
   const schema = new Schema(definition, {
     collection: name,

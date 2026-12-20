@@ -33,7 +33,7 @@ const open = (connection: Connection, url: string): void => {
 /**
  * A connection to the database at `url`, opening, with every model
  * registered on it; operations wait until it is open. The application's own
- * is {@link dataConnection}; the index script and contract specs make others.
+ * is {@link dataConnection}; contract specs make others.
  */
 export const createDataConnection = (url: string): Connection => {
   const connection = mongoose.createConnection();
@@ -54,7 +54,7 @@ const requireDatabaseUrl = (): string => {
 // which only this module sets.
 const globalForMongoose = globalThis as unknown as { dataConnection?: Connection };
 
-let current = globalForMongoose.dataConnection;
+let applicationConnection = globalForMongoose.dataConnection;
 
 /**
  * The application's connection, to `DATABASE_URL`: made on first use, not on
@@ -62,13 +62,14 @@ let current = globalForMongoose.dataConnection;
  * failed open. Kept on `globalThis` in development so a reload reuses it.
  */
 export const dataConnection = (): Connection => {
-  if (!current) {
-    current = createDataConnection(requireDatabaseUrl());
-    if (process.env.NODE_ENV !== 'production') globalForMongoose.dataConnection = current;
-  } else if (current.readyState === ConnectionStates.disconnected) {
-    open(current, requireDatabaseUrl());
+  if (!applicationConnection) {
+    applicationConnection = createDataConnection(requireDatabaseUrl());
+    if (process.env.NODE_ENV !== 'production')
+      globalForMongoose.dataConnection = applicationConnection;
+  } else if (applicationConnection.readyState === ConnectionStates.disconnected) {
+    open(applicationConnection, requireDatabaseUrl());
   }
-  return current;
+  return applicationConnection;
 };
 
 /** One model, by the name the application calls it, on the application's connection. */
@@ -77,7 +78,7 @@ export const dataModel = <K extends ModelKey>(key: K): Model<DataDocument<K>> =>
 
 /** Close the application's connection, if it was made; the next use makes another. */
 export const closeDataConnection = async (): Promise<void> => {
-  await current?.close();
-  current = undefined;
+  await applicationConnection?.close();
+  applicationConnection = undefined;
   globalForMongoose.dataConnection = undefined;
 };
