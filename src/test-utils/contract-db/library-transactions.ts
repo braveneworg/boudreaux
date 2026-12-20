@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { prisma } from '@/lib/prisma';
 
+import { shapeOf, type RowMatch } from './documents';
 import { delegateOf, toWhere } from './library-delegate';
 
-import type { RowMatch } from './documents';
 import type { ContractModel } from './stored-rows';
 
 /** Every row matched, in id order, as the library hands it back. */
@@ -25,7 +25,11 @@ type TransactionClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0
 const readRowsIn =
   (client: object): ReadRows =>
   (model, match) =>
-    delegateOf(client, model).findMany({ where: toWhere(model, match), orderBy: { id: 'asc' } });
+    delegateOf(client, model).findMany({
+      where: toWhere(model, match),
+      // A model keyed by text has no `id`, only that key.
+      orderBy: { [shapeOf(model).textId ?? 'id']: 'asc' },
+    });
 
 const readRowIdsIn =
   (client: object): ReadRowIds =>

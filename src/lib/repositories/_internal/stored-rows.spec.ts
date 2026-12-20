@@ -1,0 +1,126 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { Long } from 'mongodb';
+import { Types } from 'mongoose';
+
+import { toPartialRow, toRow } from './stored-rows';
+
+const RELEASE_ID = new Types.ObjectId('64b7f0c2a1b2c3d4e5f60718');
+const IMAGE_ID = new Types.ObjectId('64b7f0c2a1b2c3d4e5f60719');
+const CREATED = new Date('2026-01-02T03:04:05.000Z');
+
+describe('toRow', () => {
+  it('reads ids as text and an absent optional field as null', () => {
+    const row = toRow('image', {
+      _id: IMAGE_ID,
+      src: 'https://cdn/x.jpg',
+      releaseId: RELEASE_ID,
+      sortOrder: 2,
+      createdAt: CREATED,
+    });
+
+    expect(row).toEqual({
+      id: IMAGE_ID.toHexString(),
+      src: 'https://cdn/x.jpg',
+      caption: null,
+      altText: null,
+      sortOrder: 2,
+      releaseId: RELEASE_ID.toHexString(),
+      urlId: null,
+      createdAt: CREATED,
+      updatedAt: null,
+    });
+  });
+
+  it('reads an absent list as empty, as Prisma does', () => {
+    const row = toRow('artist', { _id: IMAGE_ID, firstName: 'A', surname: 'B', slug: 'a-b' });
+
+    expect({ notes: row.notes, links: row.links }).toEqual({ notes: [], links: null });
+  });
+
+  it('reads the lists inside an embedded document as empty when absent', () => {
+    const row = toRow('artist', {
+      _id: IMAGE_ID,
+      firstName: 'A',
+      surname: 'B',
+      slug: 'a-b',
+      links: { websites: [{ url: 'https://a.example' }], contact: [{ heading: 'Booking' }] },
+    });
+
+    expect(row.links).toEqual({
+      websites: [{ label: null, url: 'https://a.example' }],
+      social: [],
+      contact: [{ heading: 'Booking', links: [] }],
+    });
+  });
+
+  it('reads a 64-bit integer as a number, whether or not the driver promoted it', () => {
+    const row = toRow('image', { _id: IMAGE_ID, src: 'x', sortOrder: Long.fromNumber(7) });
+
+    expect(row.sortOrder).toBe(7);
+  });
+
+  it.each([
+    ['a number', 1_234],
+    ['a Long', Long.fromNumber(1_234)],
+  ])('reads a big integer stored as %s as a bigint', (_stored, fileSize) => {
+    const row = toRow('releaseDigitalFormat', {
+      _id: IMAGE_ID,
+      releaseId: RELEASE_ID,
+      formatType: 'MP3_320KBPS',
+      fileSize,
+    });
+
+    expect(row.fileSize).toBe(1_234n);
+  });
+
+  it('keeps a model keyed by text keyed by its text', () => {
+    const row = toRow('authenticator', {
+      _id: 'credential-1',
+      userId: RELEASE_ID,
+      credentialPublicKey: 'key',
+      counter: 0,
+      credentialDeviceType: 'singleDevice',
+      credentialBackedUp: false,
+    });
+
+    expect(row.id).toBe('credential-1');
+  });
+
+  it('passes a JSON value through as it is stored', () => {
+    const progress = { step: 'research', done: 2, of: [1, 2] };
+
+    const row = toRow('artist', {
+      _id: IMAGE_ID,
+      firstName: 'A',
+      surname: 'B',
+      slug: 'a-b',
+      bioProgress: progress,
+    });
+
+    expect(row.bioProgress).toEqual(progress);
+  });
+
+  it('leaves out a stored field the schema no longer names, as Prisma does', () => {
+    const row = toRow('image', { _id: IMAGE_ID, src: 'x', sortOrder: 0, legacyField: 'old' });
+
+    expect(Object.keys(row)).not.toContain('legacyField');
+  });
+
+  it('refuses something that is not a document', () => {
+    expect(() => toRow('image', null)).toThrow('Not a stored Image');
+  });
+});
+
+describe('toPartialRow', () => {
+  it('reads only the fields asked for, an absent one as null', () => {
+    const row = toPartialRow('image', { _id: IMAGE_ID, src: 'x', sortOrder: 0 }, [
+      'id',
+      'src',
+      'caption',
+    ]);
+
+    expect(row).toEqual({ id: IMAGE_ID.toHexString(), src: 'x', caption: null });
+  });
+});

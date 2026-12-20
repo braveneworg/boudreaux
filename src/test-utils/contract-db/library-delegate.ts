@@ -21,7 +21,11 @@ export const toWhere = <M extends ContractModel>(
 interface ModelDelegate {
   create: (args: { data: object }) => Promise<object>;
   update: (args: { where: { id: string }; data: object }) => Promise<{ id: string }>;
-  findMany: (args: { where: object; orderBy: { id: 'asc' } }) => Promise<Array<{ id: string }>>;
+  /** Ordered by the model's key: `id`, or the text key of a model keyed by text. */
+  findMany: (args: {
+    where: object;
+    orderBy: Record<string, 'asc'>;
+  }) => Promise<Array<{ id: string }>>;
   delete: (args: { where: { id: string } }) => Promise<object>;
   deleteMany: (args: { where: object }) => Promise<{ count: number }>;
 }
