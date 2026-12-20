@@ -40,14 +40,12 @@ export const repositorySources = (): RepositorySource[] =>
 const PRISMA_IMPORT = /from '(?:@\/lib\/prisma|@prisma\/client)'/;
 
 /**
- * The repository sources that query through Prisma, where a relation load is
- * written as a key of the query's arguments. A module on Mongoose names
- * those keys only on the result it assembles; its loads go through the
- * loaders of `_internal/release-graph.ts`, whose specs pin the same rules
- * (ADR-0036).
+ * Whether a repository source queries through Prisma, where a relation load
+ * is a key of the query's arguments. A module on Mongoose names those keys
+ * only on the result it assembles, so its loads are read off its `find`
+ * calls instead (ADR-0036).
  */
-export const prismaRepositorySources = (): RepositorySource[] =>
-  repositorySources().filter(({ source }) => PRISMA_IMPORT.test(source));
+export const queriesThroughPrisma = (source: string): boolean => PRISMA_IMPORT.test(source);
 
 /** The 1-based line a match index falls on. */
 export const lineOf = (source: string, index: number | undefined): number =>

@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { lineOf, prismaRepositorySources } from '@/test-utils/repository-sources';
+import { lineOf, queriesThroughPrisma, repositorySources } from '@/test-utils/repository-sources';
 
 import { digitalFormatWhere } from './digital-format-where';
 import { playableFormatFilter, playableFormats, playableFormatWhere } from './playable-formats';
@@ -40,6 +40,21 @@ const fullFormatLoads = (source: string): number[] => {
     .map((match) => lineOf(source, match.index));
 };
 
+// On Mongoose a release's formats are a `releaseDigitalFormat` find by
+// `releaseId`; its filter must spread `playableFormatFilter`. A read of one
+// chosen format by its own id (a featured row's) is not a release's formats.
+const RELEASE_FORMAT_READ =
+  /dataModel\('releaseDigitalFormat'\)\s*\.find\(\s*\{\s*releaseId\b[^)]*\)/g;
+
+const unfilteredFormatReads = (source: string): number[] =>
+  [...source.matchAll(RELEASE_FORMAT_READ)]
+    .filter(([read]) => !read.includes('...playableFormatFilter'))
+    .map((match) => lineOf(source, match.index));
+
+/** The format loads of a source that are not limited to the playable one, by the client it queries through. */
+const formatLoadsOfEveryFormat = (source: string): number[] =>
+  (queriesThroughPrisma(source) ? fullFormatLoads : unfilteredFormatReads)(source);
+
 describe('playableFormats', () => {
   it('limits any projection to the active playable format', () => {
     expect(playableFormats({ select: { id: true } })).toEqual({
@@ -75,10 +90,26 @@ describe('playableFormats', () => {
     ).toEqual([7, 8, 9]);
   });
 
+  it("flags a Mongoose read of a release's formats that does not spread playableFormatFilter", () => {
+    expect(
+      unfilteredFormatReads(
+        [
+          "a = dataModel('releaseDigitalFormat').find({ releaseId, ...playableFormatFilter }).lean();",
+          "b = dataModel('releaseDigitalFormat')",
+          '  .find({ releaseId: { $in: ids }, ...playableFormatFilter }, { _id: 1 })',
+          '  .lean();',
+          "c = dataModel('releaseDigitalFormat').find({ _id: { $in: ids } }).lean();",
+          "d = dataModel('releaseDigitalFormat').find({ releaseId }).lean();",
+          "e = dataModel('releaseDigitalFormat').find({ releaseId: { $in: ids } }, { _id: 1 }).lean();",
+        ].join('\n')
+      )
+    ).toEqual([6, 7]);
+  });
+
   it('is how every public read loads formats; full loads are only the listed ones', () => {
     const fullLoads = Object.fromEntries(
-      prismaRepositorySources()
-        .map(({ path, source }) => [path, fullFormatLoads(source).length] as const)
+      repositorySources()
+        .map(({ path, source }) => [path, formatLoadsOfEveryFormat(source).length] as const)
         .filter(([, count]) => count > 0)
     );
 

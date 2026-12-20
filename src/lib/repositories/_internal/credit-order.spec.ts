@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { lineOf, prismaRepositorySources } from '@/test-utils/repository-sources';
+import { lineOf, queriesThroughPrisma, repositorySources } from '@/test-utils/repository-sources';
 
 import { creditOrderBy, orderedCredits } from './credit-order';
 
@@ -23,6 +23,21 @@ const unorderedLoads = (source: string): number[] => {
     .map((match) => lineOf(source, match.index));
 };
 
+// On Mongoose a release's credits are an `artistRelease` find by
+// `releaseId`; its chain, up to `.lean(`, must sort by `creditSort`. An
+// artist's own joins (a find by `artistId`) carry no credit order.
+const RELEASE_CREDIT_READ =
+  /dataModel\('artistRelease'\)\s*\.find\(\s*\{\s*releaseId\b[^;]*?\.lean\(/g;
+
+const unsortedCreditReads = (source: string): number[] =>
+  [...source.matchAll(RELEASE_CREDIT_READ)]
+    .filter(([read]) => !read.includes('.sort(creditSort)'))
+    .map((match) => lineOf(source, match.index));
+
+/** The credit loads of a source that skip the credit order, by the client it queries through. */
+const creditLoadsOutOfOrder = (source: string): number[] =>
+  (queriesThroughPrisma(source) ? unorderedLoads : unsortedCreditReads)(source);
+
 describe('orderedCredits', () => {
   it('flags a load that is not built from orderedCredits', () => {
     expect(
@@ -41,6 +56,24 @@ describe('orderedCredits', () => {
     ).toEqual([7, 8, 9]);
   });
 
+  it("flags a Mongoose read of a release's credits that does not sort by creditSort", () => {
+    expect(
+      unsortedCreditReads(
+        [
+          "a = dataModel('artistRelease').find({ releaseId }).sort(creditSort).lean();",
+          "b = dataModel('artistRelease')",
+          '  .find({ releaseId: { $in: ids } }, fields)',
+          '  .sort(creditSort)',
+          '  .session(session)',
+          '  .lean();',
+          "c = dataModel('artistRelease').find({ artistId }).lean();",
+          "d = dataModel('artistRelease').find({ releaseId }).lean();",
+          "e = dataModel('artistRelease').find({ releaseId }).sort({ _id: 1 }).lean();",
+        ].join('\n')
+      )
+    ).toEqual([8, 9]);
+  });
+
   it('adds the credit order to any projection', () => {
     expect(orderedCredits({ select: { artistId: true } })).toEqual({
       select: { artistId: true },
@@ -49,8 +82,8 @@ describe('orderedCredits', () => {
   });
 
   it('is the only way a repository loads artistReleases', () => {
-    const unordered = prismaRepositorySources().flatMap(({ path, source }) =>
-      unorderedLoads(source).map((line) => `${path}:${line}`)
+    const unordered = repositorySources().flatMap(({ path, source }) =>
+      creditLoadsOutOfOrder(source).map((line) => `${path}:${line}`)
     );
 
     expect(unordered).toEqual([]);
