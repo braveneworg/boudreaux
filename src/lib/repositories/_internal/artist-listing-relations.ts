@@ -16,7 +16,7 @@ import { LISTING_NAME_FIELDS } from './artist-public-fields';
 import { bioImageFilter } from './bio-media-where';
 import { groupBy } from './group-by';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
-import { publicVideoFilter } from './video-where';
+import { publicVideoFilter } from './video-filter';
 import { publicArtist } from './visibility';
 
 type ImageField = keyof Row<'artistBioImage'> & string;

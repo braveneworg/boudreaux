@@ -21,7 +21,7 @@ import {
 } from './artist-listing-filter';
 import { containsText } from './filter-kit';
 import { playableFormatFilter } from './playable-formats';
-import { publicVideoFilter } from './video-where';
+import { publicVideoFilter } from './video-filter';
 import { listedRelease, publicArtist } from './visibility';
 
 vi.mock('server-only', () => ({}));

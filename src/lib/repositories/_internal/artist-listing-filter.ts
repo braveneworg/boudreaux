@@ -17,7 +17,7 @@ import { tokenizeSearchQuery } from '@/lib/utils/tokenize-search-query';
 import { nameFieldFilters } from './artist-admin-reads';
 import { containsText } from './filter-kit';
 import { playableFormatFilter } from './playable-formats';
-import { publicVideoFilter } from './video-where';
+import { publicVideoFilter } from './video-filter';
 import { listedRelease, publicArtist } from './visibility';
 
 /** The ids `ids` hold, as text. */

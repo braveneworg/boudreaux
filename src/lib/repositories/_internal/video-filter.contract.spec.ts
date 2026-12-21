@@ -4,19 +4,12 @@
 import { randomUUID } from 'node:crypto';
 
 import { dataModel } from '@/lib/mongoose';
-import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
-import {
-  publicVideoFilter,
-  publicVideoWhere,
-  videoLiveAt,
-  videoScheduledAt,
-  videoWhere,
-} from './video-where';
+import { liveVideoFilter, publicVideoFilter, videoFilter } from './video-filter';
 
-// Contract: `videoWhere` and the two dated fragments match exactly the rows the
+// Contract: `videoFilter` and the two dated filters match exactly the rows the
 // rule says on a real MongoDB, for every way `publishedAt` and `archivedAt`
 // can be stored. Runs only under `pnpm run test:db`.
 
@@ -50,8 +43,11 @@ const expectTitles = (
     )
   ).sort();
 
-const findTitles = async (where: FragmentWhere<'video'>): Promise<string[]> => {
-  const rows = await rowsMatching.video(scope(), where);
+const findTitles = async (filter: object): Promise<string[]> => {
+  const ids = await findRowIds('video', scope());
+  const rows = await dataModel('video')
+    .find({ _id: { $in: ids }, ...filter }, { title: 1 })
+    .lean();
   return rows.map(({ title }) => title).sort();
 };
 
@@ -78,64 +74,41 @@ afterAll(async () => {
   await deleteRows('video', scope());
 });
 
-describe('videoWhere (Docker Mongo contract)', () => {
+describe('videoFilter (Docker Mongo contract)', () => {
   it('seeds one row per storage pair', async () => {
     expect(await findTitles({})).toEqual(expectTitles(() => true));
   });
 
   it('draft matches absent and null publishedAt', async () => {
-    expect(await findTitles(videoWhere.draft)).toEqual(
+    expect(await findTitles(videoFilter.draft)).toEqual(
       expectTitles((published) => published === 'absent' || published === 'null')
     );
   });
 
-  it('a bare null filter misses the absent row (the defect the fragments replace)', async () => {
-    expect(await findTitles({ publishedAt: null })).toEqual(
-      expectTitles((published) => published === 'null')
-    );
-  });
-
   it('published matches a past or future go-live moment: scheduled ∪ live', async () => {
-    expect(await findTitles(videoWhere.published)).toEqual(
+    expect(await findTitles(videoFilter.published)).toEqual(
       expectTitles((published) => published === 'past' || published === 'future')
     );
   });
 
   it('live at now matches only a go-live moment that has arrived', async () => {
-    expect(await findTitles(videoLiveAt(NOW))).toEqual(
+    expect(await findTitles(liveVideoFilter(NOW))).toEqual(
       expectTitles((published) => published === 'past')
     );
   });
 
-  it('scheduled at now matches only a go-live moment still ahead', async () => {
-    expect(await findTitles(videoScheduledAt(NOW))).toEqual(
-      expectTitles((published) => published === 'future')
-    );
-  });
-
   it('notArchived matches absent and null archivedAt; archived only a set one', async () => {
-    expect(await findTitles(videoWhere.notArchived)).toEqual(
+    expect(await findTitles(videoFilter.notArchived)).toEqual(
       expectTitles((_, archived) => archived !== 'set')
     );
-    expect(await findTitles(videoWhere.archived)).toEqual(
+    expect(await findTitles(videoFilter.archived)).toEqual(
       expectTitles((_, archived) => archived === 'set')
     );
   });
 
   it('public at now matches only a live row that is not archived', async () => {
-    expect(await findTitles(publicVideoWhere(NOW))).toEqual(
+    expect(await findTitles(publicVideoFilter(NOW))).toEqual(
       expectTitles((published, archived) => published === 'past' && archived !== 'set')
     );
-  });
-
-  it('the public filter matches the same rows as the public where', async () => {
-    const titles = PUBLISHED.flatMap((published) =>
-      ARCHIVED.map((archived) => titleOf(published, archived))
-    );
-    const rows = await dataModel('video')
-      .find({ title: { $in: titles }, ...publicVideoFilter(NOW) }, { title: 1 })
-      .lean();
-
-    expect(rows.map(({ title }) => title).sort()).toEqual(await findTitles(publicVideoWhere(NOW)));
   });
 });
