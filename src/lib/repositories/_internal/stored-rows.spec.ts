@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { Long } from 'mongodb';
+import { Double, Long } from 'mongodb';
 import { Types } from 'mongoose';
 
 import { projectionOf, toPartialRow, toRow } from './stored-rows';
@@ -80,6 +80,23 @@ describe('toRow', () => {
     });
 
     expect(row.fileSize).toBe(1_234n);
+  });
+
+  // A record just created holds what the write was cast to, the driver's own decimal.
+  it('reads a decimal as a number, on the row and inside a list', () => {
+    const row = toPartialRow(
+      'video',
+      {
+        frameRate: new Double(29.97),
+        posterCandidates: [{ url: 'x', atSeconds: new Double(1.5), score: 3 }],
+      },
+      ['frameRate', 'posterCandidates']
+    );
+
+    expect(row).toEqual({
+      frameRate: 29.97,
+      posterCandidates: [{ url: 'x', atSeconds: 1.5, score: 3 }],
+    });
   });
 
   it('keeps a model keyed by text keyed by its text', () => {

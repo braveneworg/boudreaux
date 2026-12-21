@@ -7,16 +7,16 @@ import {
   type ModelKey,
   type StoredRow,
 } from '@fakefour/data-models';
-import { Long } from 'mongodb';
+import { Double, Long } from 'mongodb';
 import { Schema, SchemaType, Types } from 'mongoose';
 
 /**
  * The row a model's documents are read as (ADR-0036): what Prisma read and
  * the hand-written domain types are held to. `lean()` hands back what is
  * stored; these turn it into that row. An id reads as text, a 64-bit
- * integer as a number, a big integer as a `bigint`, an absent optional
- * field as `null` and an absent list as `[]`. A stored field the schema no
- * longer names is left out, as Prisma left it out.
+ * integer or a decimal as a number, a big integer as a `bigint`, an absent
+ * optional field as `null` and an absent list as `[]`. A stored field the
+ * schema no longer names is left out, as Prisma left it out.
  */
 export type Row<K extends ModelKey> = StoredRow<(typeof MODEL_DEFINITIONS)[K]>;
 
@@ -34,7 +34,10 @@ const isAbsent = (stored: unknown): stored is null | undefined =>
 const asText: Decode = (stored) =>
   stored instanceof Types.ObjectId ? stored.toHexString() : stored;
 
-const asNumber: Decode = (stored) => (stored instanceof Long ? stored.toNumber() : stored);
+const asNumber: Decode = (stored) => {
+  if (stored instanceof Long) return stored.toNumber();
+  return stored instanceof Double ? stored.valueOf() : stored;
+};
 
 const asBigInt: Decode = (stored) => {
   if (stored instanceof Long) return BigInt(stored.toString());
