@@ -43,14 +43,6 @@ export const rowsMatching = {
     scope: RowMatch<'artistBioLink'>,
     fragment: Prisma.ArtistBioLinkWhereInput = {}
   ) => prisma.artistBioLink.findMany({ where: within('artistBioLink', scope, fragment) }),
-  artistRelease: (
-    scope: RowMatch<'artistRelease'>,
-    fragment: Prisma.ArtistReleaseWhereInput = {}
-  ) =>
-    prisma.artistRelease.findMany({
-      where: within('artistRelease', scope, fragment),
-      include: { artist: true },
-    }),
   bannedIdentity: (
     scope: RowMatch<'bannedIdentity'>,
     fragment: Prisma.BannedIdentityWhereInput = {}
@@ -59,18 +51,10 @@ export const rowsMatching = {
     prisma.boardMessage.findMany({ where: within('boardMessage', scope, fragment) }),
   boardTopic: (scope: RowMatch<'boardTopic'>, fragment: Prisma.BoardTopicWhereInput = {}) =>
     prisma.boardTopic.findMany({ where: within('boardTopic', scope, fragment) }),
-  featuredArtist: (
-    scope: RowMatch<'featuredArtist'>,
-    fragment: Prisma.FeaturedArtistWhereInput = {}
-  ) => prisma.featuredArtist.findMany({ where: within('featuredArtist', scope, fragment) }),
   producer: (scope: RowMatch<'producer'>, fragment: Prisma.ProducerWhereInput = {}) =>
     prisma.producer.findMany({ where: within('producer', scope, fragment) }),
-  release: (scope: RowMatch<'release'>, fragment: Prisma.ReleaseWhereInput = {}) =>
-    prisma.release.findMany({ where: within('release', scope, fragment) }),
   user: (scope: RowMatch<'user'>, fragment: Prisma.UserWhereInput = {}) =>
     prisma.user.findMany({ where: within('user', scope, fragment) }),
-  video: (scope: RowMatch<'video'>, fragment: Prisma.VideoWhereInput = {}) =>
-    prisma.video.findMany({ where: within('video', scope, fragment) }),
 };
 
 /** The `where` a fragment of one model is written in. */

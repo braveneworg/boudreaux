@@ -5,16 +5,15 @@ import { randomUUID } from 'node:crypto';
 
 import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import { containsText } from './filter-kit';
 import { listedRelease, publicArtist } from './visibility';
 
-// Contract: on a real MongoDB, each visibility rule's `where` and `filter`
-// match exactly the rows the rule says, its predicate agrees with them on the
-// rows Prisma and `lean()` hand back, and the `where` keeps working beside a
-// caller's own `OR`. Each field a rule reads takes all three ways a nullable field can be
+// Contract: on a real MongoDB, each visibility rule's `filter` matches
+// exactly the rows the rule says, its predicate agrees with it on the rows
+// `lean()` hands back, and the `filter` keeps working beside a caller's own
+// `$or`. Each field a rule reads takes all three ways a nullable field can be
 // stored: absent, explicit null, set. Runs only under `pnpm run test:db`.
 
 /** How a nullable DateTime is written into the seeded document. */
@@ -56,25 +55,16 @@ const isVisible = ({ published, deletedOn }: SeededRow): boolean =>
 const prefix = `__contract:${randomUUID()}:`;
 const releasePrefix = `${prefix}release:`;
 const artistScope = { slug: { startsWith: prefix } } satisfies RowMatch<'artist'>;
-// The release every artist is credited on is named outside this scope, so it
-// is never one of the seeded releases.
 const releaseScope = { title: { startsWith: releasePrefix } } satisfies RowMatch<'release'>;
 
 const artists = rowsFor('publishedOn');
 const releases = rowsFor('publishedAt');
-let creditedReleaseId = '';
 
 const artistKeys = (found: Array<{ slug: string }>): string[] =>
   found.map(({ slug }) => slug.slice(prefix.length)).sort();
 
 const releaseKeys = (found: Array<{ title: string }>): string[] =>
   found.map(({ title }) => title.slice(releasePrefix.length)).sort();
-
-const findArtistKeys = async (where: FragmentWhere<'artist'>): Promise<string[]> =>
-  artistKeys(await rowsMatching.artist(artistScope, where));
-
-const findReleaseKeys = async (where: FragmentWhere<'release'>): Promise<string[]> =>
-  releaseKeys(await rowsMatching.release(releaseScope, where));
 
 const filterArtists = (
   filter: object
@@ -96,22 +86,14 @@ const filterReleases = (
 // Every row is seeded here: the tests run shuffled and only read. A field
 // given as `undefined` is absent from the document.
 beforeAll(async () => {
-  creditedReleaseId = await insertRow('release', {
-    title: `${prefix}credited`,
-    releasedOn: SET_AT,
-    coverArt: 'https://cdn.example.com/contract.webp',
-    publishedAt: SET_AT,
-  });
-
   for (const artist of artists) {
-    const artistId = await insertRow('artist', {
+    await insertRow('artist', {
       firstName: 'Contract',
       surname: artist.key,
       slug: `${prefix}${artist.key}`,
       publishedOn: dateFor(artist.published),
       deletedOn: dateFor(artist.deletedOn),
     });
-    await insertRow('artistRelease', { artistId, releaseId: creditedReleaseId });
   }
 
   for (const release of releases) {
@@ -126,33 +108,18 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await deleteRows('artistRelease', { releaseId: creditedReleaseId });
   await deleteRows('artist', artistScope);
-  await deleteRows('release', { title: { startsWith: prefix } });
+  await deleteRows('release', releaseScope);
 });
 
 describe('publicArtist (Docker Mongo contract)', () => {
-  it('where matches published artists that are not deleted, however each field is stored', async () => {
-    expect(await findArtistKeys(publicArtist.where)).toEqual(keysWhere(artists, isVisible));
-  });
-
-  it('matches agrees with where on the rows Prisma hands back', async () => {
-    // Prisma hands an absent field back as null, so the predicate sees two
-    // storages where the database sees three.
-    const all = await rowsMatching.artist(artistScope);
-
-    expect(artistKeys(all.filter(publicArtist.matches))).toEqual(
-      await findArtistKeys(publicArtist.where)
-    );
-  });
-
-  it('where composes with a caller-supplied OR without the two colliding', async () => {
+  it('filter composes with a caller-supplied $or without the two colliding', async () => {
     const withOr = {
-      ...publicArtist.where,
-      OR: [{ slug: { contains: 'deletedOn=absent' } }, { slug: { contains: 'deletedOn=set' } }],
+      ...publicArtist.filter,
+      $or: [{ slug: containsText('deletedOn=absent') }, { slug: containsText('deletedOn=set') }],
     };
 
-    expect(await findArtistKeys(withOr)).toEqual(
+    expect(artistKeys(await filterArtists(withOr))).toEqual(
       keysWhere(
         artists,
         ({ published, deletedOn }) => published === 'set' && deletedOn === 'absent'
@@ -171,32 +138,9 @@ describe('publicArtist (Docker Mongo contract)', () => {
       artistKeys(await filterArtists(publicArtist.filter))
     );
   });
-
-  it('where nested on a credit as `artist: { is: … }` matches the same artists', async () => {
-    const credits = await rowsMatching.artistRelease(
-      { releaseId: creditedReleaseId },
-      { artist: { is: publicArtist.where } }
-    );
-
-    expect(artistKeys(credits.map(({ artist }) => artist))).toEqual(keysWhere(artists, isVisible));
-  });
 });
 
 describe('listedRelease (Docker Mongo contract)', () => {
-  it('where matches published releases that are not deleted, however each field is stored', async () => {
-    expect(await findReleaseKeys(listedRelease.where)).toEqual(keysWhere(releases, isVisible));
-  });
-
-  it('matches agrees with where on the rows Prisma hands back', async () => {
-    // Prisma hands an absent field back as null, so the predicate sees two
-    // storages where the database sees three.
-    const all = await rowsMatching.release(releaseScope);
-
-    expect(releaseKeys(all.filter(listedRelease.matches))).toEqual(
-      await findReleaseKeys(listedRelease.where)
-    );
-  });
-
   it('filter matches published releases that are not deleted, however each field is stored', async () => {
     expect(releaseKeys(await filterReleases(listedRelease.filter))).toEqual(
       keysWhere(releases, isVisible)
@@ -209,13 +153,13 @@ describe('listedRelease (Docker Mongo contract)', () => {
     );
   });
 
-  it('where composes with a caller-supplied OR without the two colliding', async () => {
+  it('filter composes with a caller-supplied $or without the two colliding', async () => {
     const withOr = {
-      ...listedRelease.where,
-      OR: [{ title: { contains: 'deletedOn=absent' } }, { title: { contains: 'deletedOn=set' } }],
+      ...listedRelease.filter,
+      $or: [{ title: containsText('deletedOn=absent') }, { title: containsText('deletedOn=set') }],
     };
 
-    expect(await findReleaseKeys(withOr)).toEqual(
+    expect(releaseKeys(await filterReleases(withOr))).toEqual(
       keysWhere(
         releases,
         ({ published, deletedOn }) => published === 'set' && deletedOn === 'absent'
