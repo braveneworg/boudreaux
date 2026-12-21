@@ -62,6 +62,29 @@ export const creditsByRelease = async <F extends ArtistField>(
 };
 
 /**
+ * The first track of each of these formats, by format id: lowest track
+ * number, then oldest. A format with no track has no entry.
+ *
+ * @param storedIds - The formats' ids as `lean()` read them; a pipeline is
+ * not cast by the schema, so it matches on the stored ObjectIds.
+ */
+export const firstFilesByFormat = async (
+  storedIds: readonly unknown[]
+): Promise<Map<string, Row<'releaseDigitalFormatFile'>>> => {
+  const firstFiles = await dataModel('releaseDigitalFormatFile').aggregate<{ first: unknown }>([
+    { $match: { formatId: { $in: storedIds } } },
+    { $sort: { formatId: 1, trackNumber: 1, _id: 1 } },
+    { $group: { _id: '$formatId', first: { $first: '$$ROOT' } } },
+  ]);
+  return new Map(
+    firstFiles.map(({ first }) => {
+      const file = toRow('releaseDigitalFormatFile', first);
+      return [file.formatId, file];
+    })
+  );
+};
+
+/**
  * The playable format of each of these releases with its first track only:
  * the listening modal loads the full track list itself. A format with no
  * track carries none.
@@ -73,18 +96,7 @@ export const playableFormatsByRelease = async (
     .find({ releaseId: { $in: releaseIds }, ...playableFormatFilter })
     .sort({ _id: 1 })
     .lean();
-  // A pipeline is not cast by the schema: match on the stored ObjectIds.
-  const firstFiles = await dataModel('releaseDigitalFormatFile').aggregate<{ first: unknown }>([
-    { $match: { formatId: { $in: storedFormats.map(({ _id }) => _id) } } },
-    { $sort: { formatId: 1, trackNumber: 1, _id: 1 } },
-    { $group: { _id: '$formatId', first: { $first: '$$ROOT' } } },
-  ]);
-  const fileByFormat = new Map(
-    firstFiles.map(({ first }) => {
-      const file = toRow('releaseDigitalFormatFile', first);
-      return [file.formatId, file];
-    })
-  );
+  const fileByFormat = await firstFilesByFormat(storedFormats.map(({ _id }) => _id));
   return groupBy(
     storedFormats.map((stored) => {
       const format = toRow('releaseDigitalFormat', stored);
