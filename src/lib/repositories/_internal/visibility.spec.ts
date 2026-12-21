@@ -5,10 +5,10 @@ import { lineOf, repositorySources } from '@/test-utils/repository-sources';
 
 import { listedRelease, publicArtist } from './visibility';
 
-// A publication or deletion gate written by hand: a `{ not` or `{ isSet`
+// A publication or deletion gate written by hand: a `{ $ne`, `{ not` or `{ isSet`
 // clause on a field the visibility rules read, or a where-kit call naming one.
 const HAND_WRITTEN_GATE =
-  /(?:publishedOn|publishedAt|deletedOn)\s*:\s*\{\s*(?:not|isSet)\b|is(?:Present|Unset)(?:Or)?\(\s*'(?:publishedOn|publishedAt|deletedOn)'/g;
+  /(?:publishedOn|publishedAt|deletedOn)\s*:\s*\{\s*(?:\$ne|not|isSet)\b|is(?:Present|Unset)(?:Or)?\(\s*'(?:publishedOn|publishedAt|deletedOn)'/g;
 
 const handWrittenGates = (source: string): number[] =>
   [...source.matchAll(HAND_WRITTEN_GATE)].map((match) => lineOf(source, match.index));
@@ -112,9 +112,10 @@ describe('visibility rules in the repositories', () => {
           "g: { ...isUnsetOr('genres', '') }",
           'h: { where: { slug, ...publicArtist.filter } }',
           'i: { publishedAt: { lte: now } }',
+          'j: { publishedOn: { $ne: null } }',
         ].join('\n')
       )
-    ).toEqual([1, 2, 4, 5, 6]);
+    ).toEqual([1, 2, 4, 5, 6, 11]);
   });
 
   it('are written by hand nowhere outside the fragment modules', () => {

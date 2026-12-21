@@ -172,5 +172,16 @@ describe('VideoRepository public reads', () => {
       ]);
       expect(reading.chain).toEqual([['sort', { title: 1 }], ['limit', 8], ['lean']]);
     });
+
+    it('searchPublished returns an empty array when nothing matches', async () => {
+      videosStored();
+
+      expect(await VideoRepository.searchPublished('zzz', 8)).toEqual([]);
+    });
+
+    it('searchPublished answers none to a take of 0, which MongoDB would read as no limit', async () => {
+      expect(await VideoRepository.searchPublished('foo', 0)).toEqual([]);
+      expect(videos.find).not.toHaveBeenCalled();
+    });
   });
 });

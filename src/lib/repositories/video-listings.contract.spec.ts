@@ -10,7 +10,7 @@ import { VideoRepository } from './video-repository';
 
 // Contract: the video listings, searches and counts on a real MongoDB, each
 // narrowed to this spec's own rows by a word only they hold. The artist
-// filter is `video-artist-filter`'s and the state filters `video-where`'s.
+// filter is `video-artist-filter`'s and the state filters `video-filter`'s.
 // Runs only under `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
@@ -128,6 +128,10 @@ describe('VideoRepository public reads (Docker Mongo contract)', () => {
         s3Key: expect.any(String),
       },
     ]);
+  });
+
+  it('answers none to a search for none', async () => {
+    expect(await VideoRepository.searchPublished(word, 0)).toEqual([]);
   });
 
   it('resolves only the live videos of the ids asked for', async () => {

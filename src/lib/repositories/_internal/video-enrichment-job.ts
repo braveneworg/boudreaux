@@ -11,6 +11,7 @@
 import { dataModel } from '@/lib/mongoose';
 import type { Video } from '@/lib/types/domain/video';
 import type { VideoEnrichmentState } from '@/lib/types/domain/video-enrichment';
+import type { AsyncJobStatus } from '@/utils/async-job-lifecycle';
 
 import { mayBeginRunFilter } from './async-job-where';
 import { runQuery } from './map-mongo-error';
@@ -73,7 +74,7 @@ export const videoEnrichmentJob = {
    */
   setEnrichmentStatus: async (
     videoId: string,
-    status: 'pending' | 'processing' | 'succeeded' | 'failed',
+    status: AsyncJobStatus,
     opts: { error?: string | null } = {}
   ): Promise<void> =>
     setOnVideo(videoId, {

@@ -139,6 +139,8 @@ export const videoListings = {
    */
   searchPublished: async (q: string, take: number): Promise<VideoSummary[]> =>
     runQuery(async () => {
+      // MongoDB reads a limit of 0 as no limit.
+      if (take === 0) return [];
       const stored = await dataModel('video')
         .find(await publishedFilter({ search: q }), projectionOf(SUMMARY_FIELDS))
         .sort({ title: 1 })

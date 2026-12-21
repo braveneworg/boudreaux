@@ -23,7 +23,7 @@ export const videoFilter = {
 
 /** Live at `now`: the go-live moment has arrived. */
 export const liveVideoFilter = (now: Date): { publishedAt: { $ne: null; $lte: Date } } => ({
-  publishedAt: { $ne: null, $lte: now },
+  publishedAt: { ...videoFilter.published.publishedAt, $lte: now },
 });
 
 /** Public at `now`: not archived and live. What every public video read filters on. */

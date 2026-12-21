@@ -43,6 +43,11 @@ describe('ProducerRepository', () => {
       expect(producers.find.mock.calls).toEqual([[{ name: containsText('rick') }, SUMMARY]]);
       expect(reading.chain).toEqual([['sort', { name: 1 }], ['limit', 10], ['lean']]);
     });
+
+    it('answers none to a take of 0, which MongoDB would read as no limit', async () => {
+      expect(await ProducerRepository.search('rick', 0)).toEqual([]);
+      expect(producers.find).not.toHaveBeenCalled();
+    });
   });
 
   describe('findOrCreateByName', () => {
@@ -95,11 +100,13 @@ describe('ProducerRepository', () => {
 
     it('throws when create fails and the recovery re-find yields nothing', async () => {
       lookupsAnswer(null, null);
-      producers.create.mockRejectedValueOnce(new Error('boom'));
+      const failure = new Error('boom');
+      producers.create.mockRejectedValueOnce(failure);
 
-      await expect(ProducerRepository.findOrCreateByName('Ghost')).rejects.toThrow(
-        'Failed to create producer "Ghost"'
-      );
+      await expect(ProducerRepository.findOrCreateByName('Ghost')).rejects.toMatchObject({
+        message: 'Failed to create producer "Ghost"',
+        cause: failure,
+      });
     });
   });
 

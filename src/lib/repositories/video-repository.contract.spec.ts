@@ -88,7 +88,11 @@ describe('VideoRepository create and find (Docker Mongo contract)', () => {
 
 describe('VideoRepository update (Docker Mongo contract)', () => {
   it('writes the fields given, null included, and leaves the undefined ones', async () => {
-    const id = await seed('video', { description: 'kept', publishedAt: PAST });
+    const id = await seed('video', {
+      description: 'kept',
+      publishedAt: PAST,
+      updatedAt: PAST,
+    });
 
     const updated = await VideoRepository.update(id, {
       title: `${prefix}renamed`,
@@ -104,6 +108,7 @@ describe('VideoRepository update (Docker Mongo contract)', () => {
       publishedAt: null,
       posterCandidates: [{ url: 'u', atSeconds: 2, score: 9 }],
     });
+    expect(updated.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
     expect(await VideoRepository.findById(id)).toEqual(updated);
   });
 
@@ -123,7 +128,7 @@ describe('VideoRepository saveProbeResult (Docker Mongo contract)', () => {
   };
 
   it('stores the probe of the file it read, whole', async () => {
-    const id = await seed('video', { s3Key: 'videos/new.mp4' });
+    const id = await seed('video', { s3Key: 'videos/new.mp4', updatedAt: PAST });
 
     const saved = await VideoRepository.saveProbeResult(id, 'videos/new.mp4', {
       probedAt: PAST,
@@ -134,12 +139,9 @@ describe('VideoRepository saveProbeResult (Docker Mongo contract)', () => {
     });
 
     expect(saved).toBe(true);
-    expect(await VideoRepository.findById(id)).toMatchObject({
-      probedAt: PAST,
-      frameRate: 29.97,
-      width: 1920,
-      probeData,
-    });
+    const probed = await VideoRepository.findById(id);
+    expect(probed).toMatchObject({ probedAt: PAST, frameRate: 29.97, width: 1920, probeData });
+    expect(probed?.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
   });
 
   it('keeps the last probe when a later one failed, and clears it with null', async () => {

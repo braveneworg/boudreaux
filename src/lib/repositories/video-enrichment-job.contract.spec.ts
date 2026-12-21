@@ -104,7 +104,11 @@ describe('a video enrichment job (Docker Mongo contract)', () => {
   });
 
   it('is begun by one of the runners racing for it', async () => {
-    const id = await seed('video', { ...LAST_RUN, enrichmentStatus: 'pending' });
+    const id = await seed('video', {
+      ...LAST_RUN,
+      enrichmentStatus: 'pending',
+      updatedAt: PAST,
+    });
     const now = new Date();
 
     const began = await Promise.all(
@@ -117,6 +121,8 @@ describe('a video enrichment job (Docker Mongo contract)', () => {
       enrichmentStartedAt: now,
       enrichmentError: null,
     });
+    const begun = await VideoRepository.findById(id);
+    expect(begun?.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
   });
 
   it('is claimed by one of the callbacks racing with its token, while processing', async () => {

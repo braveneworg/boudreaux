@@ -29,6 +29,9 @@ archived).**
     and holds no top-level `OR`; it goes in as one more `AND` member. The
     credit `OR` still comes after the search tokens, because two filters on
     one relation share one join on MongoDB and the deepest must be last.
+  - Amended 2026-12-20 (#980): the rule is `publicArtist.filter`, a Mongo
+    filter spread beside the other clauses. A condition on a related record
+    is read first as ids (ADR-0036), so no relation shares a join.
 - The index search also matches the titles of the artist's live videos, so a
   video-only artist can be found by what they made.
 - One `now` decides which videos are live for the whole read.

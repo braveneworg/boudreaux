@@ -26,11 +26,15 @@ const _suggestionDrift: _SuggestionDrift = true;
 
 const FACT_FIELDS = ['artistId', 'field', 'value'] as const;
 
+/** What resolving a suggestion writes: its new status, and who applied it when. */
+type Resolution = Pick<VideoEnrichmentSuggestionRecord, 'status'> &
+  Partial<Pick<VideoEnrichmentSuggestionRecord, 'appliedAt' | 'appliedBy'>>;
+
 /**
  * Resolve a suggestion with one conditional write, which matches only while
  * it is pending; true iff this caller's write matched it.
  */
-const resolveIfPending = async (id: string, fields: object): Promise<boolean> =>
+const resolveIfPending = async (id: string, fields: Resolution): Promise<boolean> =>
   runQuery(async () => {
     const { matchedCount } = await dataModel('videoEnrichmentSuggestion').updateOne(
       { _id: id, status: 'pending' },

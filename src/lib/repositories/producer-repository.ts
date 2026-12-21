@@ -50,6 +50,8 @@ export class ProducerRepository {
    * Results ordered by name ascending, capped at `take`.
    */
   static async search(q: string, take: number): Promise<ProducerSummary[]> {
+    // MongoDB reads a limit of 0 as no limit.
+    if (take === 0) return [];
     return runQuery(async () => {
       const stored = await dataModel('producer')
         .find({ name: containsText(q) }, projectionOf(SUMMARY_FIELDS))
@@ -72,11 +74,11 @@ export class ProducerRepository {
     const data: CreateProducerData = { name: trimmed, createdBy: createdBy ?? null };
     try {
       return toSummary((await dataModel('producer').create(data)).toObject());
-    } catch {
+    } catch (error) {
       // Unique-name race: another request created the same name first — re-find.
       const recovered = await findByName(trimmed);
       if (recovered) return recovered;
-      throw new Error(`Failed to create producer "${trimmed}"`);
+      throw new Error(`Failed to create producer "${trimmed}"`, { cause: error });
     }
   }
 

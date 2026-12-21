@@ -15,5 +15,5 @@ its formats refused as belonging to no release. Every spec was green: none
 passed an `id`. The review found it.
 
 `defineModel` now sets `id: false`, which removes the getter, so a write that
-names `id` is refused. `VideoRepository.create` takes a chosen id too: map it
-when that repository moves.
+names `id` is refused. `ReleaseRepository.create` and `VideoRepository.create`
+take a chosen id, and both map it.

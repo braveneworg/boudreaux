@@ -119,6 +119,7 @@ describe('ProducerRepository (Docker Mongo contract)', () => {
       { id: ids.first, name: `${prefix}a ${word.toUpperCase()}` },
       { id: ids.second, name: `${prefix}b ${word}` },
     ]);
+    expect(await ProducerRepository.search(word, 0)).toEqual([]);
   });
 
   it('replaces the producers of a video, reading them in the order given', async () => {

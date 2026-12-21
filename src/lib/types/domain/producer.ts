@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Hand-written, Prisma-free mirror of the `Producer` model. Drift-checked
- * against `Prisma.ProducerGetPayload` in `video-repository`.
+ * Hand-written mirror of the `Producer` model. Drift-checked against its
+ * stored row in `producer-repository`.
  */
 export interface Producer {
   id: string;
@@ -22,7 +22,7 @@ export interface CreateProducerData {
 
 /**
  * Hand-written mirror of the `VideoProducer` join. Drift-checked against
- * `Prisma.VideoProducerGetPayload` in `video-repository`.
+ * its stored row in `producer-repository`.
  */
 export interface VideoProducer {
   id: string;

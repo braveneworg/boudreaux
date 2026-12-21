@@ -4,8 +4,8 @@
 import type { Json } from './shared';
 
 /**
- * Hand-written, Prisma-free mirror of the `Video` model. Drift-checked against
- * its `Prisma.VideoGetPayload` counterpart in `video-repository`.
+ * Hand-written mirror of the `Video` model. Drift-checked against its stored
+ * row in `video-repository`.
  */
 
 /**
