@@ -10,6 +10,7 @@ import type {
 } from '@/lib/types/domain/playlist';
 
 import { containsText } from './filter-kit';
+import { joinRows } from './join-rows';
 import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 import { runTransaction } from './transaction';
@@ -188,11 +189,12 @@ export const playlistItems = {
         .sort({ _id: 1 })
         .limit(take)
         .lean();
-      return stored.flatMap((document) => {
-        const item = toItemRecord(document);
-        const playlist = playlistById.get(item.playlistId);
-        return playlist ? [{ ...item, playlist }] : [];
-      });
+      return joinRows(
+        stored.map(toItemRecord),
+        playlistById,
+        ({ playlistId }) => playlistId,
+        (item, playlist) => ({ ...item, playlist })
+      );
     });
   },
 };

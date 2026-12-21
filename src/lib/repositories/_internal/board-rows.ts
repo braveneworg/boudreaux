@@ -10,6 +10,7 @@ import type {
 } from '@/lib/types/domain/board-records';
 import { DataError } from '@/lib/types/domain/errors';
 
+import { joinRows } from './join-rows';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 
 import type { AssertExact } from './drift';
@@ -79,10 +80,12 @@ type BoardMessageOrder = typeof boardNewestFirst | typeof boardOldestFirst;
 export const withAuthors = async (stored: object[]): Promise<BoardMessageWithAuthorRecord[]> => {
   const messages = stored.map((message) => toRow('boardMessage', message));
   const authors = await authorsById(messages.map(({ authorId }) => authorId));
-  return messages.flatMap((message) => {
-    const author = authors.get(message.authorId);
-    return author ? [{ ...message, author }] : [];
-  });
+  return joinRows(
+    messages,
+    authors,
+    ({ authorId }) => authorId,
+    (message, author) => ({ ...message, author })
+  );
 };
 
 /** The first `take` messages a filter finds in an order, each with its author. */
@@ -107,8 +110,10 @@ export const findMessagesInTopics = async (
     .find({ _id: { $in: messages.map(({ topicId }) => topicId) } }, projectionOf(['id', 'title']))
     .lean();
   const titles = new Map(topics.map(({ _id, title }) => [String(_id), title]));
-  return messages.flatMap((message) => {
-    const title = titles.get(message.topicId);
-    return title === undefined ? [] : [{ ...message, topic: { title } }];
-  });
+  return joinRows(
+    messages,
+    titles,
+    ({ topicId }) => topicId,
+    (message, title) => ({ ...message, topic: { title } })
+  );
 };

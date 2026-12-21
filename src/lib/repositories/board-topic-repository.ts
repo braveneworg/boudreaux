@@ -14,6 +14,7 @@ import type {
 import { authorsById, requireAuthor } from './_internal/board-rows';
 import { boardTopicFilter, boardTopicMatching } from './_internal/board-topic-filter';
 import { allOf } from './_internal/filter-kit';
+import { joinRows } from './_internal/join-rows';
 import { runQuery } from './_internal/map-mongo-error';
 import { toRow, type Row } from './_internal/stored-rows';
 
@@ -33,10 +34,12 @@ const listedClauses = async (search = ''): Promise<object[]> => [
 const withCreators = async (stored: object[]): Promise<BoardTopicWithCreatorRecord[]> => {
   const topics = stored.map((topic) => toRow('boardTopic', topic));
   const creators = await authorsById(topics.map(({ creatorId }) => creatorId));
-  return topics.flatMap((topic) => {
-    const creator = creators.get(topic.creatorId);
-    return creator ? [{ ...topic, creator }] : [];
-  });
+  return joinRows(
+    topics,
+    creators,
+    ({ creatorId }) => creatorId,
+    (topic, creator) => ({ ...topic, creator })
+  );
 };
 
 /**

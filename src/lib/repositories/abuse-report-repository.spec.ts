@@ -183,10 +183,7 @@ describe('AbuseReportRepository.listReportedUsers', () => {
     stored(
       [ALICE, BOB, CY].map((_id) => ({ _id, reportCount: 1, latestReportedAt: MAY })),
       [userNamed(ALICE, 'alice'), userNamed(BOB, 'bob'), userNamed(CY, 'cy')],
-      [
-        { userId: ALICE, removedAt: LATER },
-        { userId: BOB, removedAt: null },
-      ]
+      [{ userId: ALICE }]
     );
 
     const rows = await AbuseReportRepository.listReportedUsers({});
@@ -195,7 +192,7 @@ describe('AbuseReportRepository.listReportedUsers', () => {
       Object.fromEntries(rows.map(({ userId, removedFromBoard }) => [userId, removedFromBoard]))
     ).toEqual({ [ALICE]: true, [BOB]: false, [CY]: false });
     expect(members.find.mock.calls).toEqual([
-      [{ userId: { $in: [ALICE, BOB, CY] } }, { userId: 1, removedAt: 1 }],
+      [{ userId: { $in: [ALICE, BOB, CY] }, removedAt: { $ne: null } }, { userId: 1 }],
     ]);
   });
 

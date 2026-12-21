@@ -14,6 +14,7 @@ import type {
 
 import { findAuthors } from './_internal/board-rows';
 import { inTexts, isPresent } from './_internal/filter-kit';
+import { joinRows } from './_internal/join-rows';
 import { runQuery } from './_internal/map-mongo-error';
 import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
@@ -38,10 +39,12 @@ const withUsers = async <F extends ShownUserField>(
   const userById = new Map(
     users.map((user) => [String(user._id), toPartialRow('user', user, fields)])
   );
-  return members.flatMap((member) => {
-    const user = userById.get(member.userId);
-    return user ? [{ ...member, user }] : [];
-  });
+  return joinRows(
+    members,
+    userById,
+    ({ userId }) => userId,
+    (member, user) => ({ ...member, user })
+  );
 };
 
 /** Write to a user's member row, making it when they have none. */

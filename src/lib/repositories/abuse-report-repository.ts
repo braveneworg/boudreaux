@@ -5,7 +5,8 @@ import 'server-only';
 
 import { dataModel } from '@/lib/mongoose';
 
-import { containsText } from './_internal/filter-kit';
+import { containsText, isPresent } from './_internal/filter-kit';
+import { joinRows } from './_internal/join-rows';
 import { runQuery } from './_internal/map-mongo-error';
 import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
@@ -55,9 +56,9 @@ const within = (sinceMs: number): { createdAt: { $gte: Date } } => ({
 /** The ids of those among the users whom a moderator has removed from the board. */
 const removedFromBoard = async (userIds: Types.ObjectId[]): Promise<Set<string>> => {
   const members = await dataModel('boardMember')
-    .find({ userId: { $in: userIds } }, { userId: 1, removedAt: 1 })
+    .find({ userId: { $in: userIds }, ...isPresent('removedAt') }, { userId: 1 })
     .lean();
-  return new Set(members.filter(({ removedAt }) => removedAt).map(({ userId }) => String(userId)));
+  return new Set(members.map(({ userId }) => String(userId)));
 };
 
 /**
@@ -147,23 +148,19 @@ export class AbuseReportRepository {
         users.map((user) => [String(user._id), toPartialRow('user', user, USER_FIELDS)])
       );
 
-      return groups
-        .flatMap(({ _id, reportCount, latestReportedAt }): ReportedUserSummary[] => {
-          const user = userById.get(String(_id));
-          if (!user) return [];
-          const { id: userId, username, email } = user;
-          return [
-            {
-              userId,
-              username,
-              email,
-              reportCount,
-              latestReportedAt: latestReportedAt ?? new Date(0),
-              removedFromBoard: removed.has(userId),
-            },
-          ];
+      return joinRows(
+        groups,
+        userById,
+        ({ _id }) => String(_id),
+        ({ reportCount, latestReportedAt }, { id: userId, username, email }) => ({
+          userId,
+          username,
+          email,
+          reportCount,
+          latestReportedAt: latestReportedAt ?? new Date(0),
+          removedFromBoard: removed.has(userId),
         })
-        .sort((a, b) => b.latestReportedAt.getTime() - a.latestReportedAt.getTime());
+      ).sort((a, b) => b.latestReportedAt.getTime() - a.latestReportedAt.getTime());
     });
   }
 }
