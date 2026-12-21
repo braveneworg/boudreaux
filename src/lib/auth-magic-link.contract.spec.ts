@@ -139,6 +139,31 @@ describe('magic-link sign-in (Docker Mongo contract)', () => {
     expect(stored?.updatedAt).toBeInstanceOf(Date);
   });
 
+  it('stores what a new user agreed to on the signup card', async () => {
+    const at = new Date('2026-12-01T10:00:00.000Z');
+    consentCookie.value = JSON.stringify({ t: at.toISOString(), sms: true, email: true });
+
+    const browser = authBrowser(auth);
+    await browser.get(await linkFor(emailOf('agreed')));
+
+    const fields = [
+      'termsAcceptedAt',
+      'termsAndConditions',
+      'allowSmsNotifications',
+      'allowEmailNotifications',
+    ] as const;
+    expect(await readRow('user', await idOf('agreed'), fields)).toEqual({
+      termsAcceptedAt: at,
+      termsAndConditions: true,
+      allowSmsNotifications: true,
+      allowEmailNotifications: true,
+    });
+    // The profile form fills its toggles from the session, and saves them back.
+    expect(await browser.session()).toMatchObject({
+      user: { allowSmsNotifications: true, allowEmailNotifications: true },
+    });
+  });
+
   it('is spent once used, even by two clicks at once', async () => {
     const link = await linkFor(emailOf('twice'));
     const browsers = [authBrowser(auth), authBrowser(auth)];
