@@ -3,11 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
-import { purchaseWhere } from './purchase-where';
+import { purchaseFilter, purchaseWhere } from './purchase-where';
 
 // Contract: `purchaseWhere` matches exactly the rows the rule says on a real
 // MongoDB, for every way `refundedAt` can be stored. Runs only under
@@ -80,6 +81,16 @@ describe('purchaseWhere (Docker Mongo contract)', () => {
   it('refunded matches only a set refundedAt', async () => {
     expect(await findIntents(purchaseWhere.refunded)).toEqual(
       expectIntents((storage) => storage === 'set')
+    );
+  });
+
+  it('the active Mongo filter matches the same rows as the active where', async () => {
+    const byFilter = await dataModel('releasePurchase')
+      .find({ userId, ...purchaseFilter.active }, { stripePaymentIntentId: 1 })
+      .lean();
+
+    expect(byFilter.map(({ stripePaymentIntentId }) => stripePaymentIntentId).sort()).toEqual(
+      await findIntents(purchaseWhere.active)
     );
   });
 });
