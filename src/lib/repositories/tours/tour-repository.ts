@@ -1,25 +1,18 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type { TourScalars, TourWithRelations } from '@/lib/types/tours';
 import { OBJECT_ID_REGEX } from '@/lib/utils/validation/object-id';
 
-import { artistCreditSelect } from '../_internal/artist-public-select';
-import { runQuery } from '../_internal/map-prisma-error';
-import {
-  publicHeadlinerWhere,
-  visibleTourDateWhere,
-  visibleTourWhere,
-} from '../_internal/tour-where';
-import { publicArtist } from '../_internal/visibility';
-import { containsText } from '../_internal/where-kit';
-
-import type { AssertExact } from '../_internal/drift';
-import type { Prisma } from '@prisma/client';
+import { deleteRecord } from '../_internal/delete-records';
+import { givenFields } from '../_internal/given-fields';
+import { runQuery } from '../_internal/map-mongo-error';
+import { toRow } from '../_internal/stored-rows';
+import { readHiddenTours, tourListFilter, type HiddenTours } from '../_internal/tour-filter';
+import { withTourRelations } from '../_internal/tour-graph';
 
 export interface TourQueryParams {
   search?: string;
@@ -48,207 +41,56 @@ export interface TourUpdateData {
   notes?: string | null;
 }
 
-// =============================================================================
-// Query shapes (single source of truth for both the query and the drift check)
-// =============================================================================
-
-/** Tour include — ordered images plus tour dates with venue + headliners. */
-const tourInclude = {
-  images: {
-    orderBy: { displayOrder: 'asc' as const },
-  },
-  tourDates: {
-    include: {
-      venue: true,
-      headliners: {
-        // Headliners carry public scalars only (#765) and no bio, whoever
-        // reads them.
-        include: {
-          artist: { select: artistCreditSelect },
-        },
-        orderBy: { sortOrder: 'asc' as const },
-      },
-    },
-    orderBy: { startDate: 'asc' as const },
-  },
-} satisfies Prisma.TourInclude;
-
-/**
- * The include for public reads: the same shape, returning only the dates the
- * public may see and naming only the headliners that are public artists
- * (ADR-0015). Admin reads keep {@link tourInclude}.
- */
-const publicTourInclude = {
-  ...tourInclude,
-  tourDates: {
-    ...tourInclude.tourDates,
-    where: visibleTourDateWhere,
-    include: {
-      ...tourInclude.tourDates.include,
-      headliners: { ...tourInclude.tourDates.include.headliners, where: publicHeadlinerWhere },
-    },
-  },
-} satisfies Prisma.TourInclude;
-
-// Compile-time drift guard: fail `pnpm run typecheck` if the hand-written
-// `TourWithRelations` diverges from the Prisma payload this include returns.
-type _TourDrift = AssertExact<
-  TourWithRelations,
-  Prisma.TourGetPayload<{ include: typeof tourInclude }>
->;
-const _tourDrift: _TourDrift = true;
-
-/**
- * Re-export of the full tour payload type. Historically defined here; the
- * hand-written, Prisma-free source of truth now lives in `@/lib/types/tours`
- * and is drift-checked above.
- */
+/** The full tour payload; its source of truth is `@/lib/types/tours`. */
 export type { TourWithRelations };
 
-/**
- * Builds the case-insensitive search filter shared by `findAll` and `count`.
- * Mirrors the fields the public tours page previously matched client-side: tour
- * title/subtitles/description, venue name/city/state, and headliner artist
- * names. Returns `undefined` when no search term is given.
- */
-const buildSearchWhere = (search?: string): Prisma.TourWhereInput | undefined => {
-  if (!search) return undefined;
+type Paging = Pick<TourQueryParams, 'skip' | 'take'>;
 
-  const contains = containsText(search);
+/** The skip and take a query asks for, preferred over its page and limit; a page needs both. */
+const pagingOf = ({ skip, take, page, limit }: TourQueryParams): Paging => {
+  if (skip !== undefined || take !== undefined) return { skip, take };
+  if (page === undefined || limit === undefined) return {};
+  return { skip: (page - 1) * limit, take: limit };
+};
 
-  return {
-    OR: [
-      { title: contains },
-      { subtitle: contains },
-      { subtitle2: contains },
-      { description: contains },
-      // Venue and headliner matches share a SINGLE `tourDates: { some }` with
-      // an inner OR. Two separate `tourDates: { some }` clauses under the outer
-      // OR make Prisma's MongoDB connector emit a `$size` on a null array
-      // (error 17124) for tours that have no tour dates.
-      {
-        tourDates: {
-          some: {
-            OR: [
-              { venue: { OR: [{ name: contains }, { city: contains }, { state: contains }] } },
-              {
-                headliners: {
-                  some: {
-                    artist: {
-                      OR: [
-                        { firstName: contains },
-                        { surname: contains },
-                        { displayName: contains },
-                      ],
-                    },
-                  },
-                },
-              },
-            ],
-          },
-        },
-      },
-    ],
-  };
+/** The tours of `filter`, newest first, one page of them when asked. */
+const listTours = async (
+  filter: object,
+  { skip, take }: Paging,
+  hidden?: HiddenTours
+): Promise<TourWithRelations[]> => {
+  if (take === 0) return [];
+  const tours = dataModel('tour').find(filter).sort({ createdAt: -1, _id: -1 });
+  if (skip !== undefined) tours.skip(skip);
+  if (take !== undefined) tours.limit(take);
+  return withTourRelations(await tours.lean(), hidden);
+};
+
+/** One stored tour with its relations, or null for none. */
+const withRelationsOf = async (
+  stored: unknown,
+  hidden?: HiddenTours
+): Promise<TourWithRelations | null> => {
+  if (!stored) return null;
+  const [tour] = await withTourRelations([stored], hidden);
+  return tour;
 };
 
 /**
- * The public variant of the tour search (ADR-0015). Venue and headliner
- * matches count only on dates the public may see, and headliner names match
- * on public artists only, so a search cannot confirm that a hidden artist
- * exists. As in {@link buildSearchWhere}, both matches share a single
- * `tourDates: { some }`.
- */
-const buildPublicSearchWhere = (search: string): Prisma.TourWhereInput => {
-  const contains = containsText(search);
-
-  return {
-    OR: [
-      { title: contains },
-      { subtitle: contains },
-      { subtitle2: contains },
-      { description: contains },
-      {
-        tourDates: {
-          some: {
-            AND: [
-              visibleTourDateWhere,
-              {
-                OR: [
-                  { venue: { OR: [{ name: contains }, { city: contains }, { state: contains }] } },
-                  {
-                    headliners: {
-                      some: {
-                        artist: {
-                          is: {
-                            AND: [
-                              publicArtist.where,
-                              {
-                                OR: [
-                                  { firstName: contains },
-                                  { surname: contains },
-                                  { displayName: contains },
-                                ],
-                              },
-                            ],
-                          },
-                        },
-                      },
-                    },
-                  },
-                ],
-              },
-            ],
-          },
-        },
-      },
-    ],
-  };
-};
-
-/** The public listing `where`: tours the public may see, narrowed by an optional search. */
-const buildPublicWhere = (search?: string): Prisma.TourWhereInput => ({
-  AND: [visibleTourWhere, ...(search ? [buildPublicSearchWhere(search)] : [])],
-});
-
-/**
- * Repository for Tour data access operations. The only layer that touches Prisma
- * for tours: it owns the query shapes (include/search DSL), surfaces failures
- * as vendor-neutral `DataError`s, and returns hand-written, Prisma-free domain
- * types.
+ * Data access for tours. Returns hand-written domain types; failures surface
+ * as a `DataError`.
  */
 export class TourRepository {
   /**
-   * Find all tours with optional filtering, search, and pagination.
-   * Returns tours with tourDates (including venues and headliners) and images.
-   * Unfiltered: for admin reads. The public reads {@link findAllPublic}.
+   * Find tours, newest first, with their dates (venues and headliners) and
+   * images, with optional search and pagination. Unfiltered: for admin
+   * reads. The public reads {@link findAllPublic}.
    *
-   * Pagination accepts either `skip`/`take` (preferred, drives infinite scroll)
-   * or legacy `page`/`limit`.
+   * Pagination accepts either `skip`/`take` (preferred, drives infinite
+   * scroll) or legacy `page`/`limit`.
    */
-  static async findAll(params?: TourQueryParams): Promise<TourWithRelations[]> {
-    const { search, page, limit, skip, take } = params ?? {};
-
-    const query: Prisma.TourFindManyArgs = {
-      orderBy: { createdAt: 'desc' },
-      include: tourInclude,
-    };
-
-    const where = buildSearchWhere(search);
-    if (where) {
-      query.where = where;
-    }
-
-    // Prefer explicit skip/take; fall back to page/limit for legacy callers.
-    if (skip !== undefined || take !== undefined) {
-      if (skip !== undefined) query.skip = skip;
-      if (take !== undefined) query.take = take;
-    } else if (page !== undefined && limit !== undefined) {
-      query.skip = (page - 1) * limit;
-      query.take = limit;
-    }
-
-    return prisma.tour.findMany(query) as Promise<TourWithRelations[]>;
+  static async findAll(params: TourQueryParams = {}): Promise<TourWithRelations[]> {
+    return runQuery(async () => listTours(await tourListFilter(params.search), pagingOf(params)));
   }
 
   /**
@@ -259,14 +101,10 @@ export class TourRepository {
   static async findAllPublic(
     params: Pick<TourQueryParams, 'search' | 'skip' | 'take'> = {}
   ): Promise<TourWithRelations[]> {
-    const { search, skip, take } = params;
-    return prisma.tour.findMany({
-      where: buildPublicWhere(search),
-      orderBy: { createdAt: 'desc' },
-      include: publicTourInclude,
-      ...(skip !== undefined && { skip }),
-      ...(take !== undefined && { take }),
-    }) as Promise<TourWithRelations[]>;
+    return runQuery(async () => {
+      const hidden = await readHiddenTours();
+      return listTours(await tourListFilter(params.search, hidden), params, hidden);
+    });
   }
 
   /**
@@ -274,95 +112,60 @@ export class TourRepository {
    * of the tour is hidden.
    */
   static async findPublicById(id: string): Promise<TourWithRelations | null> {
-    if (!OBJECT_ID_REGEX.test(id)) {
-      return null;
-    }
-
-    return prisma.tour.findFirst({
-      where: { id, ...visibleTourWhere },
-      include: publicTourInclude,
+    if (!OBJECT_ID_REGEX.test(id)) return null;
+    return runQuery(async () => {
+      const hidden = await readHiddenTours();
+      if (hidden.tourIds.includes(id.toLowerCase())) return null;
+      return withRelationsOf(await dataModel('tour').findById(id).lean(), hidden);
     });
   }
 
-  /**
-   * Find a single tour by ID with all relations. Unfiltered: for admin reads.
-   */
+  /** Find a single tour by id with all relations. Unfiltered: for admin reads. */
   static async findById(id: string): Promise<TourWithRelations | null> {
-    if (!OBJECT_ID_REGEX.test(id)) {
-      return null;
-    }
-
-    return prisma.tour.findUnique({
-      where: { id },
-      include: tourInclude,
-    });
+    if (!OBJECT_ID_REGEX.test(id)) return null;
+    return runQuery(async () => withRelationsOf(await dataModel('tour').findById(id).lean()));
   }
 
-  /**
-   * Create a new tour (without tour dates - add dates separately).
-   */
+  /** Create a tour without dates; `TourDateRepository` adds those. */
   static async create(data: TourCreateData): Promise<TourScalars> {
-    return prisma.tour.create({ data });
+    return runQuery(async () => toRow('tour', (await dataModel('tour').create(data)).toObject()));
   }
 
   /**
-   * Update an existing tour (basic info only).
-   * Manage tour dates separately via TourDateRepository.
+   * Update the fields given, stamping the admin, and answer the tour whole;
+   * NOT_FOUND when no tour has the id. `TourDateRepository` changes its dates.
    */
   static async update(
     id: string,
     data: TourUpdateData,
     userId: string
   ): Promise<TourWithRelations> {
-    return prisma.tour.update({
-      where: { id },
-      data: {
-        ...data,
-        updatedBy: userId,
-      },
-      include: tourInclude,
+    return runQuery(async () => {
+      const stored = await dataModel('tour')
+        .findOneAndUpdate(
+          { _id: id },
+          { $set: givenFields({ ...data, updatedBy: userId }) },
+          { returnDocument: 'after' }
+        )
+        .orFail()
+        .lean();
+      const [tour] = await withTourRelations([stored]);
+      return tour;
     });
   }
 
   /**
-   * Delete a tour. Cascades to related records (headliners, dates, images)
-   * inside a transaction so a tour never leaves orphaned children behind.
+   * Delete a tour with its dates, their headliners and images, and its own
+   * images, in one transaction; NOT_FOUND when no tour has the id.
    */
   static async delete(id: string): Promise<TourScalars> {
-    return runQuery(() =>
-      prisma.$transaction(async (tx) => {
-        await tx.tourDateHeadliner.deleteMany({
-          where: {
-            tourDate: {
-              tourId: id,
-            },
-          },
-        });
-
-        await tx.tourDate.deleteMany({
-          where: { tourId: id },
-        });
-
-        await tx.tourImage.deleteMany({
-          where: { tourId: id },
-        });
-
-        return tx.tour.delete({
-          where: { id },
-        });
-      })
-    );
+    return toRow('tour', await deleteRecord('tour', id));
   }
 
-  /**
-   * Count total tours matching the query. Used for pagination metadata.
-   */
-  static async count(params?: TourQueryParams): Promise<number> {
-    const { search } = params ?? {};
-
-    // Apply the same search filter as findAll.
-    const where = buildSearchWhere(search) ?? {};
-
-    return prisma.tour.count({ where });
+  /** Count the tours {@link findAll} finds, whatever the page. */
+  static async count(params: Pick<TourQueryParams, 'search'> = {}): Promise<number> {
+    return runQuery(async () =>
+      dataModel('tour').countDocuments(await tourListFilter(params.search))
+    );
   }
 }
