@@ -9,6 +9,9 @@ import type * as MongooseLibrary from 'mongoose';
 
 vi.mock('server-only', () => ({}));
 
+const { logSlowOperations } = vi.hoisted(() => ({ logSlowOperations: vi.fn() }));
+vi.mock('@/lib/utils/slow-operation-log', () => ({ logSlowOperations }));
+
 /** What the module asks of a connection, recorded. */
 interface FakeConnection {
   readyState: number;
@@ -49,6 +52,7 @@ const URL = 'mongodb://localhost:27018/unit';
 /** The module, loaded afresh with nothing kept from an earlier case. */
 const loadModule = async (): Promise<typeof MongooseModule> => {
   Reflect.deleteProperty(globalThis, 'dataConnection');
+  Reflect.deleteProperty(globalThis, 'logsSlowOperations');
   vi.resetModules();
   return import('@/lib/mongoose');
 };
@@ -100,6 +104,18 @@ describe('the application connection', () => {
     const second = dataConnection();
 
     expect({ same: first === second, made: connections.length }).toEqual({ same: true, made: 1 });
+  });
+
+  it('starts the slow-operation log once, however many copies of the module connect', async () => {
+    const { closeDataConnection, dataConnection } = await loadModule();
+    dataConnection();
+    await closeDataConnection();
+    dataConnection();
+    vi.resetModules();
+    const copy = await import('@/lib/mongoose');
+    copy.dataConnection();
+
+    expect(logSlowOperations).toHaveBeenCalledOnce();
   });
 
   it('is opened again on the next use after a failed open', async () => {

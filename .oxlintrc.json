@@ -699,7 +699,10 @@
         // takes the database, and the health check pings it.
         "src/lib/auth/auth-database.ts",
         "src/lib/auth/auth-database.spec.ts",
-        "src/lib/utils/database-utils.ts",
+        "src/lib/utils/database-health.ts",
+        "src/lib/utils/database-health.spec.ts",
+        // Names the type of what Mongoose reports about a call; no data access.
+        "src/lib/utils/slow-operation-log.ts",
         // What the contract specs (`pnpm run test:db`) need of the library and no
         // repository offers; the specs themselves are banned from it below.
         "src/test-utils/contract-db/data-library.ts",
@@ -784,7 +787,8 @@
       // after the block above, which it replaces for these files.
       "files": [
         "src/lib/mongoose.contract.spec.ts",
-        "src/lib/repositories/_internal/*.contract.spec.ts"
+        "src/lib/repositories/_internal/*.contract.spec.ts",
+        "src/lib/utils/database-observability.contract.spec.ts"
       ],
       "rules": {
         "no-restricted-imports": [

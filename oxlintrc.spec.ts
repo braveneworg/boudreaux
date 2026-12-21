@@ -166,6 +166,7 @@ describe('.oxlintrc.json', () => {
       freedFiles: [
         'src/lib/mongoose.contract.spec.ts',
         'src/lib/repositories/_internal/*.contract.spec.ts',
+        'src/lib/utils/database-observability.contract.spec.ts',
       ],
       stillNoPrisma: true,
     });

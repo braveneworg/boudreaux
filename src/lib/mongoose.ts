@@ -7,6 +7,7 @@ import { bindModels, boundModel, type DataDocument, type ModelKey } from '@fakef
 import mongoose, { ConnectionStates, type Connection, type Model } from 'mongoose';
 
 import { loggers } from '@/lib/utils/logger';
+import { logSlowOperations } from '@/lib/utils/slow-operation-log';
 
 /**
  * Open `connection` to `url`, with no index or collection made on connect:
@@ -37,9 +38,19 @@ const requireDatabaseUrl = (): string => {
   return url;
 };
 
-// Safe: `globalThis` is an object that may carry this one optional property,
+// Safe: `globalThis` is an object that may carry these optional properties,
 // which only this module sets.
-const globalForMongoose = globalThis as unknown as { dataConnection?: Connection };
+const globalForMongoose = globalThis as unknown as {
+  dataConnection?: Connection;
+  logsSlowOperations?: boolean;
+};
+
+/** Start the slow-operation log, once for the process: this module may be loaded more than once. */
+const logSlowOperationsOnce = (): void => {
+  if (globalForMongoose.logsSlowOperations) return;
+  globalForMongoose.logsSlowOperations = true;
+  logSlowOperations();
+};
 
 let applicationConnection = globalForMongoose.dataConnection;
 
@@ -50,6 +61,7 @@ let applicationConnection = globalForMongoose.dataConnection;
  */
 export const dataConnection = (): Connection => {
   if (!applicationConnection) {
+    logSlowOperationsOnce();
     applicationConnection = createDataConnection(requireDatabaseUrl());
     if (process.env.NODE_ENV !== 'production')
       globalForMongoose.dataConnection = applicationConnection;
