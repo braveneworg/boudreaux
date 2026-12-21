@@ -19,8 +19,16 @@ import type { DisplayImageCandidate } from '@/lib/utils/display-images';
 
 import { awaitingConfirmationGate, staysHiddenGate } from './artist-filter';
 import { creditSort } from './credit-order';
-import { byDisplayedName } from './release-credits';
 import { projectionOf, toPartialRow } from './stored-rows';
+
+import type { ClientSession } from 'mongoose';
+
+/** The caller's transaction, or null outside one. */
+type Session = ClientSession | null;
+
+/** Orders described credits by displayed name, ignoring case and accents. */
+export const byDisplayedName = (a: { name: string }, b: { name: string }): number =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
 /** The name parts every credit description composes its displayed name from. */
 const NAME_FIELDS = [
@@ -50,10 +58,14 @@ const HIDDEN_FIELDS = [...NAME_FIELDS, 'deletedOn'] as const;
 const IMAGE_FIELDS = ['id', 'artistId', 'isPrimary', 'displayOrder', 'alt'] as const;
 
 /** The artists' bio images, each artist's in `sortOrder`. */
-const bioImagesOf = async (artistIds: string[]): Promise<Map<string, DisplayImageCandidate[]>> => {
+const bioImagesOf = async (
+  artistIds: string[],
+  session: Session
+): Promise<Map<string, DisplayImageCandidate[]>> => {
   const stored = await dataModel('artistBioImage')
     .find({ artistId: { $in: artistIds } }, projectionOf(IMAGE_FIELDS))
     .sort({ sortOrder: 1 })
+    .session(session)
     .lean();
   const byArtist = new Map<string, DisplayImageCandidate[]>();
   for (const document of stored) {
@@ -73,7 +85,8 @@ const bioImagesOf = async (artistIds: string[]): Promise<Map<string, DisplayImag
  * read only to classify it and never leaves here.
  */
 export const readAwaitingConfirmationAmong = async (
-  artistIds: string[]
+  artistIds: string[],
+  session: Session = null
 ): Promise<CreditAwaitingConfirmation[]> => {
   if (artistIds.length === 0) return [];
   const stored = await dataModel('artist')
@@ -81,9 +94,13 @@ export const readAwaitingConfirmationAmong = async (
       { _id: { $in: artistIds }, ...awaitingConfirmationGate },
       projectionOf(CONFIRMATION_FIELDS)
     )
+    .session(session)
     .lean();
   const artists = stored.map((artist) => toPartialRow('artist', artist, CONFIRMATION_FIELDS));
-  const images = await bioImagesOf(artists.map(({ id }) => id));
+  const images = await bioImagesOf(
+    artists.map(({ id }) => id),
+    session
+  );
   return artists
     .map((artist) =>
       toCreditAwaitingConfirmation({ ...artist, bioImages: images.get(artist.id) ?? [] })
@@ -105,8 +122,13 @@ export const readThatStayHiddenAmong = async (
 };
 
 /** The ids of the artists a release credits. */
-export const creditedArtistIds = async (releaseId: string): Promise<string[]> => {
-  const ids: unknown[] = await dataModel('artistRelease').distinct('artistId', { releaseId });
+export const creditedArtistIds = async (
+  releaseId: string,
+  session: Session = null
+): Promise<string[]> => {
+  const ids: unknown[] = await dataModel('artistRelease')
+    .distinct('artistId', { releaseId })
+    .session(session);
   return ids.map(String);
 };
 

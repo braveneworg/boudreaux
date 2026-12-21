@@ -12,6 +12,7 @@ import {
 
 import { creditAwaitingConfirmationWhere, creditConfirmationSelect } from './artist-where';
 import { creditOrderBy } from './credit-order';
+import { byDisplayedName } from './credit-reads';
 
 import type { Prisma } from '@prisma/client';
 
@@ -31,10 +32,6 @@ export interface CreditPublication {
   /** When the release is published; the confirmed artists get the same time. */
   now: Date;
 }
-
-/** Orders described credits by displayed name, ignoring case and accents. */
-export const byDisplayedName = (a: { name: string }, b: { name: string }): number =>
-  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
 /**
  * The artists matching `where` that publishing would make public, each

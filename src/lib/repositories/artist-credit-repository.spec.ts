@@ -89,7 +89,7 @@ describe('ArtistCreditRepository', () => {
           { _id: 1, artistId: 1, isPrimary: 1, displayOrder: 1, alt: 1 },
         ],
       ]);
-      expect(images.chain).toEqual([['sort', { sortOrder: 1 }], ['lean']]);
+      expect(images.chain).toEqual([['sort', { sortOrder: 1 }], ['session', null], ['lean']]);
     });
 
     it('orders the credits by displayed name', async () => {
