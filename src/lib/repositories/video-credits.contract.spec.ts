@@ -62,23 +62,23 @@ describe('VideoArtistRepository (Docker Mongo contract)', () => {
     await seed('videoArtist', { videoId, artistId: ids.guest });
 
     await VideoArtistRepository.replaceForVideo(videoId, [
-      { artistId: ids.guest, role: 'FEATURED', sortOrder: 1 },
-      { artistId: ids.lead, role: 'PRIMARY', sortOrder: 0 },
+      { artistId: ids.lead, role: 'FEATURED', sortOrder: 1 },
+      { artistId: ids.guest, role: 'PRIMARY', sortOrder: 0 },
     ]);
 
     const none = { displayName: null, middleName: null, akaNames: null, bornOn: null };
     expect(await VideoArtistRepository.findByVideoId(videoId)).toEqual([
       {
-        artistId: ids.lead,
+        artistId: ids.guest,
         role: 'PRIMARY',
         sortOrder: 0,
-        artist: { ...none, firstName: 'Francisco', surname: 'Ramos', displayName: 'C' },
+        artist: { ...none, firstName: 'G', surname: 'Uest' },
       },
       {
-        artistId: ids.guest,
+        artistId: ids.lead,
         role: 'FEATURED',
         sortOrder: 1,
-        artist: { ...none, firstName: 'G', surname: 'Uest' },
+        artist: { ...none, firstName: 'Francisco', surname: 'Ramos', displayName: 'C' },
       },
     ]);
   });
@@ -145,8 +145,8 @@ describe('ProducerRepository (Docker Mongo contract)', () => {
     });
   });
 
-  it('creates one producer for a new name, trimmed, however many ask at once', async () => {
-    const name = `${prefix}new`;
+  it('creates one producer for a new name, part of a stored one or not, however many ask at once', async () => {
+    const name = `${prefix}b`;
 
     const made = await Promise.all(
       [1, 2, 3].map(() => ProducerRepository.findOrCreateByName(` ${name} `, admin))
