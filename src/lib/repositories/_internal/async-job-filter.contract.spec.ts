@@ -8,7 +8,7 @@ import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/cont
 import { STALE_JOB_MS } from '@/utils/async-job-lifecycle';
 
 import { ArtistRepository } from '../artist-repository';
-import { mayBeginRunFilter } from './async-job-where';
+import { mayBeginRunFilter } from './async-job-filter';
 
 // Contract: on a real MongoDB, `mayBeginRunFilter` matches exactly the jobs
 // the runner gate lets begin — all but a fresh `processing` — for every way

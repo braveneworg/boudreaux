@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { STALE_JOB_MS } from '@/utils/async-job-lifecycle';
 
-import { mayBeginRunFilter } from './async-job-where';
+import { mayBeginRunFilter } from './async-job-filter';
 
 describe('mayBeginRunFilter', () => {
   it('lets a run begin unless the job is processing with a fresh start', () => {

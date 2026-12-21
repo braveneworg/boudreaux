@@ -6,7 +6,7 @@ import type {
   ReencodedBoardAttachmentData,
 } from '@/lib/types/domain/board-attachment';
 
-import { mayBeginRunFilter } from './async-job-where';
+import { mayBeginRunFilter } from './async-job-filter';
 import { jobWrites } from './job-writes';
 
 /** The fields the job writes; the progress is any JSON its writer validated. */

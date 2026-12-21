@@ -9,7 +9,7 @@ import {
   type FakeQuery,
 } from '@/test-utils/fake-data-model';
 
-import { mayBeginRunFilter } from './_internal/async-job-where';
+import { mayBeginRunFilter } from './_internal/async-job-filter';
 import { BoardAttachmentRepository } from './board-attachment-repository';
 
 vi.mock('server-only', () => ({}));

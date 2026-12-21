@@ -15,7 +15,7 @@ import { isUnset } from './filter-kit';
  *
  * "Never ran" needs no clause of its own: `$ne` matches an absent or null
  * status, and a null start matches an absent one. Proved by
- * `async-job-where.contract.spec.ts`.
+ * `async-job-filter.contract.spec.ts`.
  */
 export const mayBeginRunFilter = <S extends string, T extends string>(
   statusField: S,

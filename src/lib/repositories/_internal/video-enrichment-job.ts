@@ -13,7 +13,7 @@ import type { Video } from '@/lib/types/domain/video';
 import type { VideoEnrichmentState } from '@/lib/types/domain/video-enrichment';
 import type { AsyncJobStatus } from '@/utils/async-job-lifecycle';
 
-import { mayBeginRunFilter } from './async-job-where';
+import { mayBeginRunFilter } from './async-job-filter';
 import { jobWrites } from './job-writes';
 import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow } from './stored-rows';

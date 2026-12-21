@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { NO_DOCUMENT, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
-import { mayBeginRunFilter } from './_internal/async-job-where';
+import { mayBeginRunFilter } from './_internal/async-job-filter';
 import { VideoRepository } from './video-repository';
 
 vi.mock('server-only', () => ({}));

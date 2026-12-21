@@ -9,7 +9,7 @@ import {
   useArtistJobFakes,
 } from '@/test-utils/artist-job-rows';
 
-import { mayBeginRunFilter } from './_internal/async-job-where';
+import { mayBeginRunFilter } from './_internal/async-job-filter';
 import { ArtistRepository } from './artist-repository';
 
 vi.mock('server-only', () => ({}));
