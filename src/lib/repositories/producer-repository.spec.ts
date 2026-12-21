@@ -1,123 +1,101 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
-import { prisma } from '@/lib/prisma';
-
+import { containsText, equalsText } from './_internal/filter-kit';
 import { ProducerRepository } from './producer-repository';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
-vi.mock('@/lib/prisma', () => {
-  const producer = {
-    findMany: vi.fn(),
-    findFirst: vi.fn(),
-    create: vi.fn(),
-  };
-  const videoProducer = { deleteMany: vi.fn(), createMany: vi.fn(), findMany: vi.fn() };
-  return {
-    prisma: {
-      producer,
-      videoProducer,
-      $transaction: vi.fn(
-        async (fn: (tx: { videoProducer: typeof videoProducer }) => Promise<unknown>) =>
-          fn({ videoProducer })
-      ),
-    },
-  };
-});
+const VIDEO_ID = 'f'.repeat(24);
+const ADMIN_ID = 'e'.repeat(24);
+const RICK = { _id: 'a'.repeat(24), name: 'Rick Rubin' };
+const QUINCY = { _id: 'b'.repeat(24), name: 'Quincy Jones' };
+const SUMMARY = { _id: 1, name: 1 };
+const summaryOf = ({ _id, name }: typeof RICK): object => ({ id: _id, name });
 
-const VIDEO_ID = 'v'.repeat(24);
-const PRODUCER_ID_1 = 'p'.repeat(24);
-const PRODUCER_ID_2 = 'q'.repeat(24);
+const producers = fakeModel();
+const credits = fakeModel();
+
+/** Have each lookup by name answer the next of these. */
+const lookupsAnswer = (...found: Array<typeof RICK | null>): void => {
+  for (const producer of found) producers.findOne.mockReturnValueOnce(fakeQuery(producer));
+};
+
+/** Have the next create answer this stored producer. */
+const createAnswers = (stored: typeof RICK): void => {
+  producers.create.mockResolvedValueOnce({ toObject: () => stored });
+};
 
 describe('ProducerRepository', () => {
+  beforeEach(() => {
+    useFakeModels({ producer: producers, videoProducer: credits });
+  });
+
   describe('search', () => {
     it('filters by case-insensitive name contains, ordered asc with a take limit', async () => {
-      vi.mocked(prisma.producer.findMany).mockResolvedValue([
-        { id: PRODUCER_ID_1, name: 'Rick Rubin' },
-      ] as never);
+      const reading = fakeQuery([RICK]);
+      producers.find.mockReturnValueOnce(reading);
 
-      const result = await ProducerRepository.search('rick', 10);
-
-      expect(prisma.producer.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { name: { contains: 'rick', mode: 'insensitive' } },
-          orderBy: { name: 'asc' },
-          take: 10,
-        })
-      );
-      expect(result).toEqual([{ id: PRODUCER_ID_1, name: 'Rick Rubin' }]);
+      expect(await ProducerRepository.search('rick', 10)).toEqual([summaryOf(RICK)]);
+      expect(producers.find.mock.calls).toEqual([[{ name: containsText('rick') }, SUMMARY]]);
+      expect(reading.chain).toEqual([['sort', { name: 1 }], ['limit', 10], ['lean']]);
     });
   });
 
   describe('findOrCreateByName', () => {
     it('returns an existing producer without creating when name matches', async () => {
-      vi.mocked(prisma.producer.findFirst).mockResolvedValue({
-        id: PRODUCER_ID_1,
-        name: 'Rick',
-      } as never);
+      lookupsAnswer(RICK);
 
-      const result = await ProducerRepository.findOrCreateByName('Rick');
-
-      expect(prisma.producer.create).not.toHaveBeenCalled();
-      expect(result).toEqual({ id: PRODUCER_ID_1, name: 'Rick' });
+      expect(await ProducerRepository.findOrCreateByName('Rick Rubin')).toEqual(summaryOf(RICK));
+      expect(producers.create).not.toHaveBeenCalled();
     });
 
     it('creates a producer when no match exists', async () => {
-      vi.mocked(prisma.producer.findFirst).mockResolvedValue(null);
-      vi.mocked(prisma.producer.create).mockResolvedValue({
-        id: PRODUCER_ID_2,
-        name: 'New Producer',
-      } as never);
+      lookupsAnswer(null);
+      createAnswers(QUINCY);
 
-      const result = await ProducerRepository.findOrCreateByName('New Producer', 'user1');
+      const result = await ProducerRepository.findOrCreateByName('Quincy Jones', ADMIN_ID);
 
-      expect(prisma.producer.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ name: 'New Producer', createdBy: 'user1' }),
-        })
-      );
-      expect(result.id).toBe(PRODUCER_ID_2);
+      expect(result).toEqual(summaryOf(QUINCY));
+      expect(producers.create.mock.calls).toEqual([
+        [{ name: 'Quincy Jones', createdBy: ADMIN_ID }],
+      ]);
+    });
+
+    it('stores no creator when none is given', async () => {
+      lookupsAnswer(null);
+      createAnswers(QUINCY);
+
+      await ProducerRepository.findOrCreateByName('Quincy Jones');
+
+      expect(producers.create.mock.calls).toEqual([[{ name: 'Quincy Jones', createdBy: null }]]);
     });
 
     it('trims whitespace before searching and creating', async () => {
-      vi.mocked(prisma.producer.findFirst).mockResolvedValue(null);
-      vi.mocked(prisma.producer.create).mockResolvedValue({
-        id: PRODUCER_ID_2,
-        name: 'Trimmed',
-      } as never);
+      const lookup = fakeQuery(null);
+      producers.findOne.mockReturnValueOnce(lookup);
+      createAnswers(QUINCY);
 
       await ProducerRepository.findOrCreateByName('  Trimmed  ');
 
-      expect(prisma.producer.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { name: { equals: 'Trimmed', mode: 'insensitive' } },
-        })
-      );
-      expect(prisma.producer.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ name: 'Trimmed' }),
-        })
-      );
+      expect(producers.findOne.mock.calls).toEqual([[{ name: equalsText('Trimmed') }, SUMMARY]]);
+      expect(lookup.chain).toEqual([['sort', { _id: 1 }], ['lean']]);
+      expect(producers.create.mock.calls).toEqual([[expect.objectContaining({ name: 'Trimmed' })]]);
     });
 
     it('recovers from a duplicate-name race by re-finding the winner', async () => {
-      vi.mocked(prisma.producer.findFirst)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: PRODUCER_ID_1, name: 'Race Producer' } as never);
-      vi.mocked(prisma.producer.create).mockRejectedValue(
-        Object.assign(new Error('unique'), { code: 'P2002' })
-      );
+      lookupsAnswer(null, RICK);
+      producers.create.mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 11000 }));
 
-      const result = await ProducerRepository.findOrCreateByName('Race Producer');
-
-      expect(result).toEqual({ id: PRODUCER_ID_1, name: 'Race Producer' });
+      expect(await ProducerRepository.findOrCreateByName('Rick Rubin')).toEqual(summaryOf(RICK));
     });
 
     it('throws when create fails and the recovery re-find yields nothing', async () => {
-      vi.mocked(prisma.producer.findFirst).mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-      vi.mocked(prisma.producer.create).mockRejectedValue(new Error('boom'));
+      lookupsAnswer(null, null);
+      producers.create.mockRejectedValueOnce(new Error('boom'));
 
       await expect(ProducerRepository.findOrCreateByName('Ghost')).rejects.toThrow(
         'Failed to create producer "Ghost"'
@@ -127,53 +105,58 @@ describe('ProducerRepository', () => {
 
   describe('replaceForVideo', () => {
     it('deletes prior joins then inserts dense-ordered rows inside a transaction', async () => {
-      vi.mocked(prisma.videoProducer.deleteMany).mockResolvedValue({ count: 2 });
-      vi.mocked(prisma.videoProducer.createMany).mockResolvedValue({ count: 2 });
+      const deleting = fakeQuery({ deletedCount: 2 });
+      credits.deleteMany.mockReturnValueOnce(deleting);
 
-      await ProducerRepository.replaceForVideo(VIDEO_ID, [PRODUCER_ID_1, PRODUCER_ID_2]);
+      await ProducerRepository.replaceForVideo(VIDEO_ID, [RICK._id, QUINCY._id]);
 
-      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(prisma.videoProducer.deleteMany).toHaveBeenCalledWith({
-        where: { videoId: VIDEO_ID },
-      });
-      expect(prisma.videoProducer.createMany).toHaveBeenCalledWith({
-        data: [
-          { videoId: VIDEO_ID, producerId: PRODUCER_ID_1, sortOrder: 0 },
-          { videoId: VIDEO_ID, producerId: PRODUCER_ID_2, sortOrder: 1 },
+      expect(credits.deleteMany.mock.calls).toEqual([[{ videoId: VIDEO_ID }]]);
+      expect(deleting.chain).toEqual([['session', FAKE_SESSION]]);
+      expect(credits.insertMany.mock.calls).toEqual([
+        [
+          [
+            { videoId: VIDEO_ID, producerId: RICK._id, sortOrder: 0 },
+            { videoId: VIDEO_ID, producerId: QUINCY._id, sortOrder: 1 },
+          ],
+          { session: FAKE_SESSION },
         ],
-      });
+      ]);
+      expect(credits.deleteMany).toHaveBeenCalledBefore(credits.insertMany);
     });
 
-    it('skips createMany for an empty producerIds array', async () => {
-      vi.mocked(prisma.videoProducer.deleteMany).mockResolvedValue({ count: 1 });
+    it('inserts nothing for an empty producerIds array', async () => {
+      credits.deleteMany.mockReturnValueOnce(fakeQuery({ deletedCount: 1 }));
 
       await ProducerRepository.replaceForVideo(VIDEO_ID, []);
 
-      expect(prisma.videoProducer.deleteMany).toHaveBeenCalledWith({
-        where: { videoId: VIDEO_ID },
-      });
-      expect(prisma.videoProducer.createMany).not.toHaveBeenCalled();
+      expect(credits.deleteMany.mock.calls).toEqual([[{ videoId: VIDEO_ID }]]);
+      expect(credits.insertMany).not.toHaveBeenCalled();
     });
   });
 
   describe('findByVideoId', () => {
+    const creditOf = ({ _id }: typeof RICK): object => ({ _id: 'credit', producerId: _id });
+
     it('returns producer summaries ordered by sortOrder', async () => {
-      vi.mocked(prisma.videoProducer.findMany).mockResolvedValue([
-        { producer: { id: PRODUCER_ID_1, name: 'Rick Rubin' } },
-        { producer: { id: PRODUCER_ID_2, name: 'Quincy Jones' } },
-      ] as never);
+      const reading = fakeQuery([creditOf(RICK), creditOf(QUINCY)]);
+      credits.find.mockReturnValueOnce(reading);
+      producers.find.mockReturnValueOnce(fakeQuery([QUINCY, RICK]));
 
       const result = await ProducerRepository.findByVideoId(VIDEO_ID);
 
-      expect(prisma.videoProducer.findMany).toHaveBeenCalledWith({
-        where: { videoId: VIDEO_ID },
-        orderBy: { sortOrder: 'asc' },
-        select: { producer: { select: { id: true, name: true } } },
-      });
-      expect(result).toEqual([
-        { id: PRODUCER_ID_1, name: 'Rick Rubin' },
-        { id: PRODUCER_ID_2, name: 'Quincy Jones' },
+      expect(result).toEqual([summaryOf(RICK), summaryOf(QUINCY)]);
+      expect(credits.find.mock.calls).toEqual([[{ videoId: VIDEO_ID }, { producerId: 1 }]]);
+      expect(reading.chain).toEqual([['sort', { sortOrder: 1 }], ['lean']]);
+      expect(producers.find.mock.calls).toEqual([
+        [{ _id: { $in: [RICK._id, QUINCY._id] } }, SUMMARY],
       ]);
+    });
+
+    it('leaves out a credit whose producer is not stored', async () => {
+      credits.find.mockReturnValueOnce(fakeQuery([creditOf(RICK), creditOf(QUINCY)]));
+      producers.find.mockReturnValueOnce(fakeQuery([QUINCY]));
+
+      expect(await ProducerRepository.findByVideoId(VIDEO_ID)).toEqual([summaryOf(QUINCY)]);
     });
   });
 });
