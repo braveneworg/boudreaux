@@ -11,6 +11,7 @@ import { CREATED, Double, Int64, ObjectId, defineModel, index, unique } from '..
  */
 export const artistBioImage = defineModel(
   'ArtistBioImage',
+  'artistBioImages',
   {
     artistId: required(ObjectId),
     url: required(String),
@@ -44,6 +45,7 @@ export const artistBioImage = defineModel(
  */
 export const artistBioLink = defineModel(
   'ArtistBioLink',
+  'artistBioLinks',
   {
     artistId: required(ObjectId),
     label: required(String),

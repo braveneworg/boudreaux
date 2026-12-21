@@ -31,6 +31,7 @@ import {
 
 export const boardMember = defineModel(
   'BoardMember',
+  'boardMembers',
   {
     userId: required(ObjectId),
     role: oneOfWithDefault(BOARD_MEMBER_ROLES, 'MEMBER'),
@@ -57,6 +58,7 @@ export const boardMember = defineModel(
 
 export const boardTopic = defineModel(
   'BoardTopic',
+  'boardTopics',
   {
     creatorId: required(ObjectId),
     title: required(String),
@@ -74,6 +76,7 @@ export const boardTopic = defineModel(
 
 export const boardMessage = defineModel(
   'BoardMessage',
+  'boardMessages',
   {
     topicId: required(ObjectId),
     authorId: required(ObjectId),
@@ -105,6 +108,7 @@ export const boardMessage = defineModel(
 /** A video or audio file attached to a message, and the re-encode job that copies it (ADR-0034). */
 export const boardAttachment = defineModel(
   'BoardAttachment',
+  'boardAttachments',
   {
     authorId: required(ObjectId),
     messageId: optional(ObjectId),
@@ -140,6 +144,7 @@ export const boardAttachment = defineModel(
 /** One user's thumbs up (1) or down (-1) on one message; `topicId` kept for Trending. */
 export const boardVote = defineModel(
   'BoardVote',
+  'boardVotes',
   {
     messageId: required(ObjectId),
     topicId: required(ObjectId),

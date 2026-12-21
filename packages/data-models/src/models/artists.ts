@@ -27,6 +27,7 @@ const artistLinks = embedded({
 
 export const artist = defineModel(
   'Artist',
+  'artists',
   {
     firstName: required(String),
     middleName: optional(String),
@@ -95,6 +96,7 @@ export const artist = defineModel(
 
 export const featuredArtist = defineModel(
   'FeaturedArtist',
+  'featuredArtists',
   {
     displayName: optional(String),
     featuredOn: stampedNow,
@@ -122,6 +124,7 @@ export const featuredArtist = defineModel(
 
 export const label = defineModel(
   'Label',
+  'labels',
   {
     name: required(String),
     signedOn: optional(Date),
@@ -133,6 +136,7 @@ export const label = defineModel(
 
 export const artistMember = defineModel(
   'ArtistMember',
+  'artistMembers',
   { artistId: required(ObjectId), memberId: required(ObjectId) },
   {
     indexes: [unique({ artistId: 1, memberId: 1 }), index({ artistId: 1 }), index({ memberId: 1 })],
@@ -141,6 +145,7 @@ export const artistMember = defineModel(
 
 export const artistLabel = defineModel(
   'ArtistLabel',
+  'artistLabels',
   { artistId: required(ObjectId), labelId: required(ObjectId) },
   {
     indexes: [unique({ artistId: 1, labelId: 1 }), index({ artistId: 1 }), index({ labelId: 1 })],
@@ -150,6 +155,7 @@ export const artistLabel = defineModel(
 /** A credit: dense `position` per release, 0 the album artist. */
 export const artistRelease = defineModel(
   'ArtistRelease',
+  'artistReleases',
   { artistId: required(ObjectId), releaseId: required(ObjectId), position: withDefault(Int64, 0) },
   {
     indexes: [
@@ -160,13 +166,14 @@ export const artistRelease = defineModel(
   }
 );
 
-export const artistFeaturedArtist = defineModel('ArtistFeaturedArtist', {
+export const artistFeaturedArtist = defineModel('ArtistFeaturedArtist', 'artistFeaturedArtists', {
   artistId: required(ObjectId),
   featuredArtistId: required(ObjectId),
 });
 
 export const artistUrl = defineModel(
   'ArtistUrl',
+  'artistUrls',
   { artistId: required(ObjectId), platform: oneOf(PLATFORMS), url: required(String) },
   {
     indexes: [unique({ artistId: 1, platform: 1 }), index({ artistId: 1 }), index({ platform: 1 })],

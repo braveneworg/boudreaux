@@ -122,7 +122,7 @@ describe('updating a whole number', () => {
     const stored = await (
       await database.connection()
     )
-      .collection('FeaturedArtist')
+      .collection('featuredArtists')
       .findOne({ _id: new Types.ObjectId(id) }, { promoteLongs: false });
     expect(stored?.position).toEqual(Long.fromNumber(3));
   });

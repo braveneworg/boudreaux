@@ -8,6 +8,7 @@ import { CREATED_AND_UPDATED, Int64, ObjectId, defineModel, index, unique } from
 
 export const user = defineModel(
   'User',
+  'users',
   {
     name: optional(String),
     email: required(String),
@@ -50,6 +51,7 @@ export const user = defineModel(
 
 export const account = defineModel(
   'Account',
+  'accounts',
   {
     userId: required(ObjectId),
     providerId: required(String),
@@ -76,6 +78,7 @@ export const account = defineModel(
 
 export const session = defineModel(
   'Session',
+  'sessions',
   {
     token: required(String),
     userId: required(ObjectId),
@@ -94,6 +97,7 @@ export const session = defineModel(
 
 export const verification = defineModel(
   'Verification',
+  'verifications',
   {
     identifier: required(String),
     value: required(String),
@@ -107,6 +111,7 @@ export const verification = defineModel(
 /** Its id is the credential's own, given by the application: `credentialID`, stored as `_id`. */
 export const authenticator = defineModel(
   'Authenticator',
+  'authenticators',
   {
     _id: required(String),
     userId: required(ObjectId),

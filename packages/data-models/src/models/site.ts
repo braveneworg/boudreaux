@@ -15,6 +15,7 @@ import {
 
 export const bannerNotification = defineModel(
   'BannerNotification',
+  'bannerNotifications',
   {
     slotNumber: required(Int64),
     content: optional(String),
@@ -40,6 +41,7 @@ export const bannerNotification = defineModel(
 
 export const siteSettings = defineModel(
   'SiteSettings',
+  'siteSettings',
   { key: required(String), value: required(String), updatedAt: stampedNow },
   { timestamps: UPDATED, indexes: [unique({ key: 1 })] }
 );
@@ -47,6 +49,7 @@ export const siteSettings = defineModel(
 /** A report about a user. The reporter is kept for rate limits and never shown. */
 export const abuseReport = defineModel(
   'AbuseReport',
+  'abuseReports',
   {
     reportedUserId: required(ObjectId),
     reporterId: required(ObjectId),
@@ -66,6 +69,7 @@ export const abuseReport = defineModel(
 /** A ban, read by the check at sign-in; `email` is stored lowercased. */
 export const bannedIdentity = defineModel(
   'BannedIdentity',
+  'bannedIdentities',
   {
     userId: optional(ObjectId),
     email: required(String),
@@ -81,6 +85,7 @@ export const bannedIdentity = defineModel(
 /** An SMS blast as sent. The sender is copied in, not related, so the record outlives them. */
 export const smsBlast = defineModel(
   'SmsBlast',
+  'smsBlasts',
   {
     message: required(String),
     sentById: required(ObjectId),
@@ -96,6 +101,7 @@ export const smsBlast = defineModel(
 /** A playlist; `itemCount` and `totalDuration` are kept in step by the item writes. */
 export const playlist = defineModel(
   'Playlist',
+  'playlists',
   {
     ownerId: required(ObjectId),
     title: required(String),
@@ -119,6 +125,7 @@ export const playlist = defineModel(
 /** A track or video in a playlist, its title and artist copied in when added. */
 export const playlistItem = defineModel(
   'PlaylistItem',
+  'playlistItems',
   {
     playlistId: required(ObjectId),
     itemType: required(String),

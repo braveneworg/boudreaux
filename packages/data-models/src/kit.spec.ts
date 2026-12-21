@@ -8,7 +8,7 @@ import { optional, required } from './fields';
 import { Int64, Mixed, defineModel } from './kit';
 
 // What a document holds before it is written, checked without a database.
-const { schema } = defineModel('KitProbe', {
+const { schema } = defineModel('KitProbe', 'kitProbes', {
   count: required(Int64),
   label: required(String),
   limit: optional(Int64),

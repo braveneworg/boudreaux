@@ -13,8 +13,8 @@ import {
   requireContractDatabaseUrl,
 } from '@/test-utils/contract-db/contract-database';
 
-// Contract: the connection the repositories will use (ADR-0036). Every model
-// is stored where Prisma stores it, a write or filter naming an unknown field
+// Contract: the connection the repositories use (ADR-0036). Every model
+// is stored in its own collection, a write or filter naming an unknown field
 // is refused, no `__v` is written, and connecting creates no collection or
 // index: the index script does that. Runs only under `pnpm run test:db`.
 
@@ -37,12 +37,12 @@ afterAll(async () => {
 });
 
 describe('the Mongoose connection (Docker Mongo contract)', () => {
-  it.each(MODEL_KEYS)('stores %s under its Prisma name', (key) => {
+  it.each(MODEL_KEYS)('stores %s in the collection its schema names', (key) => {
     const { modelName, collection } = dataModel(key);
 
     expect({ modelName, collection: collection.collectionName }).toEqual({
       modelName: modelNameOf(key),
-      collection: modelNameOf(key),
+      collection: Reflect.get(MODEL_DEFINITIONS, key).collection,
     });
   });
 

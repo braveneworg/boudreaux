@@ -55,6 +55,7 @@ const probed = {
 
 export const video = defineModel(
   'Video',
+  'videos',
   {
     title: required(String),
     artist: required(String),
@@ -90,6 +91,7 @@ export const video = defineModel(
 
 export const videoArtist = defineModel(
   'VideoArtist',
+  'videoArtists',
   {
     videoId: required(ObjectId),
     artistId: required(ObjectId),
@@ -103,6 +105,7 @@ export const videoArtist = defineModel(
 
 export const producer = defineModel(
   'Producer',
+  'producers',
   {
     name: required(String),
     createdBy: optional(ObjectId),
@@ -114,6 +117,7 @@ export const producer = defineModel(
 
 export const videoProducer = defineModel(
   'VideoProducer',
+  'videoProducers',
   { videoId: required(ObjectId), producerId: required(ObjectId), sortOrder: withDefault(Int64, 0) },
   {
     indexes: [
@@ -127,6 +131,7 @@ export const videoProducer = defineModel(
 /** One fact found on the web about a video, for an admin to apply or dismiss. */
 export const videoEnrichmentSuggestion = defineModel(
   'VideoEnrichmentSuggestion',
+  'videoEnrichmentSuggestions',
   {
     videoId: required(ObjectId),
     artistId: optional(ObjectId),

@@ -6,6 +6,7 @@ import { CREATED, CREATED_AND_UPDATED, Int64, ObjectId, defineModel, index } fro
 
 export const tour = defineModel(
   'Tour',
+  'tours',
   {
     title: required(String),
     subtitle: optional(String),
@@ -22,6 +23,7 @@ export const tour = defineModel(
 
 export const tourDate = defineModel(
   'TourDate',
+  'tourDates',
   {
     tourId: required(ObjectId),
     startDate: required(Date),
@@ -47,6 +49,7 @@ export const tourDate = defineModel(
 
 export const venue = defineModel(
   'Venue',
+  'venues',
   {
     name: required(String),
     address: optional(String),
@@ -70,6 +73,7 @@ export const venue = defineModel(
 
 export const tourDateHeadliner = defineModel(
   'TourDateHeadliner',
+  'tourDateHeadliners',
   {
     tourDateId: required(ObjectId),
     artistId: optional(ObjectId),
@@ -96,12 +100,14 @@ const imageFile = {
 
 export const tourImage = defineModel(
   'TourImage',
+  'tourImages',
   { tourId: required(ObjectId), ...imageFile },
   { timestamps: CREATED, indexes: [index({ tourId: 1 }), index({ displayOrder: 1 })] }
 );
 
 export const tourDateImage = defineModel(
   'TourDateImage',
+  'tourDateImages',
   { tourDateId: required(ObjectId), ...imageFile },
   { timestamps: CREATED, indexes: [index({ tourDateId: 1 }), index({ displayOrder: 1 })] }
 );

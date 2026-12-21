@@ -44,7 +44,7 @@ const SCHEMAS = new Map<string, SchemaFields>(
 );
 
 /** Defaults better-auth stores without declaring them: the admin plugin's create hook sets the role. */
-const SET_BY_A_HOOK = ['User.role'];
+const SET_BY_A_HOOK = ['users.role'];
 
 const TYPES = new Map<unknown, unknown>([
   ['string', String],
@@ -120,7 +120,7 @@ describe('better-auth’s tables', () => {
 
   /** The schemas, with one field added to the users. */
   const withUserField = (field: SchemaField): Map<string, SchemaFields> =>
-    new Map([...SCHEMAS, ['User', { ...SCHEMAS.get('User'), added: field }]]);
+    new Map([...SCHEMAS, ['users', { ...SCHEMAS.get('users'), added: field }]]);
 
   it('fit the schemas they are stored beside', () => {
     expect(problemsOf(tables)).toEqual([]);
@@ -132,19 +132,19 @@ describe('better-auth’s tables', () => {
 
   it('would not fit with a column the schema lacks', () => {
     expect(problemsOf(withUserColumn({ type: 'string' }))).toEqual([
-      'User.column is not in the schema',
+      'users.column is not in the schema',
     ]);
   });
 
   it('would not fit with a column of another type', () => {
     expect(problemsOf(withUserColumn({ type: 'date', fieldName: 'phone' }))).toEqual([
-      'User.phone has another type in the schema',
+      'users.phone has another type in the schema',
     ]);
   });
 
   it('would not fit a schema that requires what better-auth never writes', () => {
     expect(problemsOf(tables, withUserField({ type: String, required: true }))).toEqual([
-      'User.added is required by the schema, and better-auth never writes it',
+      'users.added is required by the schema, and better-auth never writes it',
     ]);
   });
 
@@ -153,12 +153,12 @@ describe('better-auth’s tables', () => {
 
     expect(
       problemsOf(withUserColumn({ type: 'string', fieldName: 'added', required: false }), schemas)
-    ).toEqual(['User.added is required by the schema, and better-auth may leave it out']);
+    ).toEqual(['users.added is required by the schema, and better-auth may leave it out']);
   });
 
   it('would not fit a schema with a default better-auth does not store', () => {
     expect(problemsOf(tables, withUserField({ type: Boolean, default: false }))).toEqual([
-      'User.added has a default better-auth does not store',
+      'users.added has a default better-auth does not store',
     ]);
   });
 

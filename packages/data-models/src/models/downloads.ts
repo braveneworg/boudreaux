@@ -20,6 +20,7 @@ import {
  */
 export const releaseDigitalFormat = defineModel(
   'ReleaseDigitalFormat',
+  'releaseDigitalFormats',
   {
     releaseId: required(ObjectId),
     formatType: required(String),
@@ -48,6 +49,7 @@ export const releaseDigitalFormat = defineModel(
 
 export const releaseDigitalFormatFile = defineModel(
   'ReleaseDigitalFormatFile',
+  'releaseDigitalFormatFiles',
   {
     formatId: required(ObjectId),
     trackNumber: required(Int64),
@@ -71,6 +73,7 @@ export const releaseDigitalFormatFile = defineModel(
 /** A pay-what-you-want purchase; the payment intent is the webhook's idempotency key. */
 export const releasePurchase = defineModel(
   'ReleasePurchase',
+  'releasePurchases',
   {
     userId: required(ObjectId),
     releaseId: required(ObjectId),
@@ -95,6 +98,7 @@ export const releasePurchase = defineModel(
 
 export const releaseDownload = defineModel(
   'ReleaseDownload',
+  'releaseDownloads',
   {
     userId: required(ObjectId),
     releaseId: required(ObjectId),
@@ -109,6 +113,7 @@ export const releaseDownload = defineModel(
 /** A free-download quota, for a signed-in user or for a visitor: exactly one of the two is set. */
 export const userDownloadQuota = defineModel(
   'UserDownloadQuota',
+  'userDownloadQuotas',
   {
     userId: optional(ObjectId),
     visitorId: optional(String),
@@ -122,6 +127,7 @@ export const userDownloadQuota = defineModel(
 /** A visitor's downloads of one release, counted within the reset window. */
 export const guestDownloadCount = defineModel(
   'GuestDownloadCount',
+  'guestDownloadCounts',
   {
     visitorId: required(String),
     releaseId: required(ObjectId),
@@ -144,6 +150,7 @@ export const guestDownloadCount = defineModel(
 /** One download attempt, with the rules it ran under (`mode`, absent on old rows). */
 export const downloadEvent = defineModel(
   'DownloadEvent',
+  'downloadEvents',
   {
     userId: optional(ObjectId),
     visitorId: optional(String),
@@ -173,6 +180,7 @@ export const downloadEvent = defineModel(
 /** A visitor's cookie mapped to a fingerprint, so the download cap survives clearing cookies. */
 export const visitorIdentity = defineModel(
   'VisitorIdentity',
+  'visitorIdentities',
   {
     visitorId: required(String),
     fingerprintHash: required(String),

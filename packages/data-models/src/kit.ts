@@ -86,19 +86,21 @@ interface ModelOptions {
 }
 
 /**
- * Define a model the way every one is defined (ADR-0036): stored in the
- * collection named after it, no `__v`, an unknown field in a filter or a
+ * Define a model the way every one is defined (ADR-0036): stored in
+ * `collection`, a readable plural, no `__v`, an unknown field in a filter or a
  * write refused (`id` too: a chosen id is written as `_id`), and no index or
- * collection made on connect, which is the index script's job. Each index is named as Prisma named it, after its
- * stored keys: `<Model>_<keys>_idx`, or `_key` when unique.
+ * collection made on connect, which is the index script's job. Each index is
+ * named after the model and its stored keys: `<Model>_<keys>_idx`, or `_key`
+ * when unique.
  */
 export const defineModel = <const D extends SchemaDefinition>(
   name: string,
+  collection: string,
   definition: D,
   { timestamps = { createdAt: false, updatedAt: false }, indexes = [] }: ModelOptions = {}
 ): ModelDefinition<D> => {
   const schema = new Schema(definition, {
-    collection: name,
+    collection,
     // Without this, Mongoose's `id` getter lets a write of `id` through and drops it.
     id: false,
     versionKey: false,
@@ -118,7 +120,7 @@ export const defineModel = <const D extends SchemaDefinition>(
   for (const { name: indexName, key, unique: isUnique } of specs) {
     schema.index(key, { name: indexName, ...(isUnique ? { unique: true } : {}) });
   }
-  return { name, collection: name, definition, schema, indexes: specs };
+  return { name, collection, definition, schema, indexes: specs };
 };
 
 /** Both timestamps stamped, as Prisma's `@default(now())` and `@updatedAt` do. */

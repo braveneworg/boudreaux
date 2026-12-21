@@ -117,7 +117,7 @@ const MODEL_NAMES = new Map<string, string>(
   Object.entries(MODEL_DEFINITIONS).map(([key, { name }]) => [key, name])
 );
 
-/** A model's name, and its collection's: the Prisma model name. */
+/** A model's name, which Prisma stored its collection under before ADR-0036. */
 export const modelNameOf = (key: ModelKey): string => {
   const name = MODEL_NAMES.get(key);
   if (name === undefined) throw new Error(`No model is defined as ${key}`);

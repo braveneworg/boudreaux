@@ -4,9 +4,9 @@
 import { PRISMA_INDEXES } from './prisma-indexes';
 import { MODEL_DEFINITIONS } from './registry';
 
-/** The collection, name, keys and uniqueness an entry of the list stands for. */
+/** The model, name, keys and uniqueness an entry of the list stands for. */
 const fromPrisma = PRISMA_INDEXES.map(([name, key]) => ({
-  collection: name.slice(0, name.indexOf('_')),
+  model: name.slice(0, name.indexOf('_')),
   name,
   key,
   unique: name.endsWith('_key'),
@@ -18,8 +18,8 @@ const byName = (left: { name?: string }, right: { name?: string }): number =>
 
 describe('the indexes the schemas declare', () => {
   it('are the ones Prisma made, under the same names, keys and uniqueness', () => {
-    const declared = Object.values(MODEL_DEFINITIONS).flatMap(({ collection, indexes }) =>
-      indexes.map(({ name, key, unique }) => ({ collection, name, key, unique }))
+    const declared = Object.values(MODEL_DEFINITIONS).flatMap(({ name: model, indexes }) =>
+      indexes.map(({ name, key, unique }) => ({ model, name, key, unique }))
     );
 
     expect(declared.sort(byName)).toEqual(fromPrisma.sort(byName));
