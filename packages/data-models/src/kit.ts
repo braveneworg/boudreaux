@@ -1,7 +1,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { Long } from 'mongodb';
 import { Schema, type Document, type SchemaDefinition } from 'mongoose';
 
 /**
@@ -15,9 +14,11 @@ export const SERVER_ONLY_MARKER = '@fakefour/data-models is server-only';
 /**
  * A whole number stored as a 64-bit integer, which is how Prisma stores an
  * `Int`; Mongoose's `Number` would store a small one as a 32-bit integer.
- * It casts to a `Long`, refuses a fraction, and reads back as a `number`
- * through `lean()`. A hydrated document holds the `Long`, so repositories
- * read with `lean()`.
+ * It casts to a `bigint`, which the driver stores as one, refuses a fraction,
+ * and reads back as a `number` through `lean()`. A hydrated document holds
+ * the `bigint`, so repositories read with `lean()`. The driver's own `Long`
+ * would not do: it is an object, and Mongoose's update validation takes it
+ * apart and finds the number missing.
  */
 class Int64Type extends Schema.Types.Number {
   cast(value: unknown, doc?: Document, init?: boolean): unknown {
@@ -26,11 +27,11 @@ class Int64Type extends Schema.Types.Number {
     if (!Number.isSafeInteger(cast)) {
       throw new TypeError(`Not a whole number: ${String(value)} (${SERVER_ONLY_MARKER})`);
     }
-    return Long.fromNumber(cast);
+    return BigInt(cast);
   }
 
   checkRequired(value: unknown): boolean {
-    return value instanceof Long || typeof value === 'number';
+    return typeof value === 'bigint';
   }
 }
 Reflect.set(Int64Type, 'schemaName', 'Int64');

@@ -36,6 +36,7 @@ const asText: Decode = (stored) =>
 
 const asNumber: Decode = (stored) => {
   if (stored instanceof Long) return stored.toNumber();
+  if (typeof stored === 'bigint') return Number(stored);
   return stored instanceof Double ? stored.valueOf() : stored;
 };
 

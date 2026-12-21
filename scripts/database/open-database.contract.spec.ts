@@ -3,6 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { Long } from 'mongodb';
+import { Types } from 'mongoose';
+
 import {
   countRows,
   findRows,
@@ -31,6 +34,7 @@ const releaseNamed = (name: string) => ({
 afterAll(async () => {
   await database.purge('artist', { slug: { $regex: `^${stamp}` } });
   await database.purge('release', { title: { $regex: `^${stamp}` } });
+  await database.purge('featuredArtist', { displayName: { $regex: `^${stamp}` } });
   await database.close();
 });
 
@@ -106,6 +110,31 @@ describe('changing rows', () => {
       displayName: 'Changed',
       bio: 'kept',
     });
+  });
+});
+
+describe('updating a whole number', () => {
+  it('sets it, stored as the application stores it', async () => {
+    const { id } = await database.create('featuredArtist', { displayName: `${stamp} placed` });
+
+    await database.update('featuredArtist', { _id: id }, { position: 3 });
+
+    const stored = await (
+      await database.connection()
+    )
+      .collection('FeaturedArtist')
+      .findOne({ _id: new Types.ObjectId(id) }, { promoteLongs: false });
+    expect(stored?.position).toEqual(Long.fromNumber(3));
+  });
+
+  it('refuses to empty one every row must have', async () => {
+    const { id } = await database.create('featuredArtist', { displayName: `${stamp} numbered` });
+
+    // Safe: a value the type forbids, which is what the refusal is for.
+    const emptied = { position: null } as unknown as { position: number };
+    await expect(database.update('featuredArtist', { _id: id }, emptied)).rejects.toThrow(
+      /position/
+    );
   });
 });
 

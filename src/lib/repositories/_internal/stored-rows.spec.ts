@@ -62,8 +62,12 @@ describe('toRow', () => {
     });
   });
 
-  it('reads a 64-bit integer as a number, whether or not the driver promoted it', () => {
-    const row = toRow('image', { _id: IMAGE_ID, src: 'x', sortOrder: Long.fromNumber(7) });
+  it.each([
+    ['a number, as the driver reads it', 7],
+    ['a Long, as the driver reads it unpromoted', Long.fromNumber(7)],
+    ['a bigint, as a record just created holds it', 7n],
+  ])('reads a 64-bit integer that is %s as a number', (_stored, sortOrder) => {
+    const row = toRow('image', { _id: IMAGE_ID, src: 'x', sortOrder });
 
     expect(row.sortOrder).toBe(7);
   });

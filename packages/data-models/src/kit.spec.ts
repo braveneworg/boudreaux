@@ -17,16 +17,16 @@ const { schema } = defineModel('KitProbe', {
 const KitProbe = new Mongoose().model('KitProbe', schema);
 
 describe('a 64-bit integer field', () => {
-  it('holds a whole number as a Long, which is how Prisma stores an Int', () => {
+  it('holds a whole number as a bigint, which the driver stores in 64 bits', () => {
     const document = new KitProbe({ count: 7, label: 'x' });
 
-    expect(document.toObject().count).toEqual(Long.fromNumber(7));
+    expect(document.toObject().count).toBe(BigInt(7));
   });
 
-  it('keeps a Long it is given', () => {
+  it('takes a Long, as the driver may read one', () => {
     const document = new KitProbe({ count: Long.fromNumber(9), label: 'x' });
 
-    expect(document.toObject().count).toEqual(Long.fromNumber(9));
+    expect(document.toObject().count).toBe(BigInt(9));
   });
 
   it('refuses a fraction', () => {
