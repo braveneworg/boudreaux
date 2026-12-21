@@ -9,7 +9,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16.1.6-black)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-Styling-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-[![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?logo=prisma&logoColor=white)](https://www.prisma.io)
+[![Mongoose](https://img.shields.io/badge/Mongoose-ODM-880000?logo=mongoose&logoColor=white)](https://mongoosejs.com)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com)
 [![Docker](https://img.shields.io/badge/Docker-Container-2496ED?logo=docker&logoColor=white)](https://www.docker.com)
 [![AWS](https://img.shields.io/badge/AWS-EC2%20%2B%20S3-FF9900?logo=amazonaws&logoColor=white)](https://aws.amazon.com)
@@ -371,7 +371,7 @@ The Lambda keeps its own source-IP allowlist, and nothing in GitHub feeds it:
    `deploy-stripe-webhook.yml` sets from the `ALERT_EMAIL` secret.
 
 `deploy-stripe-webhook.yml` deploys the stack on pushes to `main` that touch
-`stripe-webhook/`, `packages/data-models/` or `prisma/`; it does not pass any IP ranges.
+`stripe-webhook/` or `packages/data-models/`; it does not pass any IP ranges.
 
 ### Seeding and checking the parameter
 

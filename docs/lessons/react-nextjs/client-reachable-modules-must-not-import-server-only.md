@@ -25,7 +25,7 @@ Rules:
 - A module that a form, a Zod schema, a hook or a component imports is
   client-reachable, whatever directory it sits in. It may import only
   client-safe utilities; the server half of a feature (anything touching
-  `sanitize-html`, Prisma, the file system, secrets) goes in a sibling
+  `sanitize-html`, Mongoose, the file system, secrets) goes in a sibling
   module that itself imports `server-only`, and only services and actions
   import that one. `artist-links.ts` (client-safe) beside
   `sanitize-artist-links.ts` (server) is the shape.

@@ -20,7 +20,7 @@ status before rendering. `NextResponse.redirect(absoluteUrl, 308)` gives the
 header in a proxy response is an "Invalid URL" `500`).
 `NextResponse.rewrite(request.nextUrl, { status: 404 })` to a page that
 calls `notFound()` renders that segment's `not-found.tsx` with a real `404`.
-Prisma and `server-only` modules import fine into the proxy.
+Mongoose and `server-only` modules import fine into the proxy.
 
 Rules:
 

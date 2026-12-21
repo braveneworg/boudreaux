@@ -1,8 +1,8 @@
-# A library may choose an id that Prisma cannot store
+# A library may choose an id that is no ObjectId
 
 better-auth 1.7 stores some verifications under an id of its own, 43
-characters long. Our `Verification.id` is an ObjectId, and Prisma refuses any
-other string (`Malformed ObjectID`). From #729 (2026-09-12) to 2026-12-20,
+characters long. Our verifications were keyed by an ObjectId, and the data layer of
+the time refused any other string. From #729 (2026-09-12) to 2026-12-20,
 every magic link of a user whose email was not verified answered an error:
 each signup by email, and each guest buyer.
 

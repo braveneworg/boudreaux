@@ -5,7 +5,7 @@ CI runs the E2E suite against the production build (`CI=true`,
 seen only in CI needs the production build before it is called a flake.
 
 The `nextjs-build-e2e` artifact of a CI run cannot be reused on macOS: its
-standalone `node_modules` carries Linux binaries (the Prisma query engine,
+standalone `node_modules` carries Linux binaries (sharp,
 `sharp`). Build locally the way the `build-e2e` job does:
 
 ```bash

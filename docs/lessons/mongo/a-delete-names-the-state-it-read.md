@@ -7,7 +7,7 @@ removes whatever the row has become.
 ## What failed
 
 Removing a member's draft attachment (ADR-0034) read the row, checked that
-it was theirs and still a draft, then ran `delete({ where: { id } })` and
+it was theirs and still a draft, then deleted it by id and
 deleted its files. A message posted in between claims the draft in its own
 transaction. The delete then removed the attachment of a message that had
 just been posted, and its private files with it; its published files
@@ -21,9 +21,9 @@ made from, which its re-encode was about to read.
 
 ## Rules
 
-- A write that depends on a check carries the check in its `where`:
-  `deleteMany({ where: { id, AND: [isUnset('messageId')] } })`, and the
-  caller acts on the count. `BoardAttachmentRepository.removeDraft` answers
+- A write that depends on a check carries the check in its filter:
+  `deleteOne({ _id: id, ...isUnset('messageId') })`, and the caller acts on
+  the count. `BoardAttachmentRepository.removeDraft` answers
   whether it deleted, and files are deleted only when it did.
 - "Already exists" on a create may be this request's own earlier attempt.
   Before refusing, and before deleting anything, compare what exists with

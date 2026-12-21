@@ -1,8 +1,8 @@
 # ADR-0036: Mongoose replaces Prisma
 
-- **Status**: Accepted, not yet built. The owner settled every choice below
-  on 2026-12-19. Until the switch deploys, Prisma is what runs, and
-  ADR-0001, ADR-0012 and ADR-0021 stand as written.
+- **Status**: Accepted. The owner settled the choices below on 2026-12-19,
+  and update validation on 2026-12-21. It takes effect in production with
+  the switch (#985); until that deploys, Prisma is what runs there.
 - **Date**: 2026-12-19
 
 ## Context
@@ -47,6 +47,9 @@ in one branch, and Prisma is removed.**
   different hooks, and a write that bypasses Mongoose fires none.
 - **Filters with an unknown field throw.** By default Mongoose may drop or
   pass on such a field, and a dropped one widens a delete.
+- **Every update is validated,** as every create is. Mongoose checks only
+  creates by default. The option is set once, where the models are defined
+  (`runValidators` in `packages/data-models/src/kit.ts`).
 - **The hand-written domain types stay the source of truth.** Compile-time
   checks bind each schema to them, and reads return plain objects (`lean`).
 - **Related records are filtered with two queries.** `$lookup` is used only
@@ -54,7 +57,8 @@ in one branch, and Prisma is removed.**
   `check-query-plans` covers each one.
 - **A script replaces `prisma db push`.** It creates missing indexes and
   stops the deploy when one would be dropped. Schemas keep the index names
-  Prisma gave. Mongoose's own index creation is off.
+  Prisma gave, after the renames too, so no index is built again.
+  Mongoose's own index creation is off.
 - **Collections are renamed** to readable plurals set in every schema
   (`User` to `users`, `ArtistBioImage` to `artistBioImages`). Documents keep
   their field shapes, and no `__v` is written.
@@ -94,6 +98,7 @@ in one branch, and Prisma is removed.**
   script takes the place of `db push`.
 - The webhook Lambda deploys on its own when a change merges. Old and new
   code must never run side by side across the renames, or a purchase could
-  be written to a collection the other side does not read.
+  be written to a collection the other side does not read. Its workflow
+  refuses to deploy while the old names exist, as the app's does.
 - Repository unit specs are rewritten to mock Mongoose. A mock proves the
   filter that was sent, not what MongoDB matches, so the contract specs stay.

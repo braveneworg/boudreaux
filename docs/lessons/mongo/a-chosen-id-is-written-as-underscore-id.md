@@ -1,10 +1,9 @@
 # A chosen id is written as `_id`
 
 **Rule:** a create that may be given an id maps it: `{ ...fields, _id: id }`.
-Every create moved to Mongoose has a case that passes an id, if its input
-type has one.
+Every create whose input type has an id has a case that passes one.
 
-Prisma takes `data.id` and stores it as `_id`. Mongoose gives every schema an
+Mongoose gives every schema an
 `id` getter, so a document built with `id` passes `strict: 'throw'`, drops
 the value and is stored under a new `_id`. Nothing fails at the write.
 

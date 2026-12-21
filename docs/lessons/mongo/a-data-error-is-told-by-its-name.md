@@ -4,7 +4,7 @@
 
 ```ts
 try {
-  await prisma.submissionViewEvent.create({ data });
+  await createViewEvent(data);
   return true;
 } catch (error) {
   if (error instanceof DataError && error.code === 'DUPLICATE') return false;
@@ -21,12 +21,12 @@ The error the route caught was printed from the E2E run: `name: 'DataError'`,
 `constructor.name: 'DataError'`, `code: 'DUPLICATE'`. It was a data error in
 every field, and `instanceof DataError` was false.
 
-**Why, as far as it was established.** `src/lib/prisma.ts` keeps the client
-on `globalThis` outside production, so it is built once, by the first route
-the dev server compiles. Its extension raises `DataError` from that route's
+**Why, as far as it was established.** The database client of the time was
+kept on `globalThis` outside production, so it was built once, by the first
+route the dev server compiled, and it raised `DataError` from that route's
 copy of `errors.ts`. A repository compiled into another route holds another
-copy of the class. `map-prisma-error.ts` already works around the same thing
-one layer down, for Prisma's own error class under Turbopack.
+copy of the class. Today no shared client raises one, but a module the dev
+server compiles into two routes is still two modules.
 
 The production build does not do this. Built with the `instanceof` check
 put back, the same E2E case passed there: a repeat view answered `204`. So

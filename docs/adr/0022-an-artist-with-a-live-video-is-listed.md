@@ -23,7 +23,7 @@ archived).**
   its search. The credit `OR` sits in an `AND` member after the search
   tokens, because `publicArtistWhere` owns the only top-level `OR` and two
   filters on one relation share one join on MongoDB
-  (`docs/lessons/prisma-mongo/same-relation-filters-share-one-join.md`).
+  (a Prisma defect; ADR-0036 replaced it).
   - Amended 2026-10-19 (#905): the public artist fragment is now
     `publicArtist.where` (`src/lib/repositories/_internal/visibility.ts`)
     and holds no top-level `OR`; it goes in as one more `AND` member. The

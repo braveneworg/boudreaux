@@ -30,7 +30,7 @@ Rules:
 - A field named as `undefined` is not stored, even one with a default. That is
   how to seed a document from before the field existed. A field left out gets
   its default.
-- A list left out is absent, not `[]`: that is what Prisma's `create` stores.
+- A list left out is absent, not `[]`: that is what a create stores.
 - A new model needs an entry in each table and a row in `sample-rows.ts`. Name
   every id field in the row, or a missing one goes unseen. A new relation needs
   its rule in `delete-rules.ts`.

@@ -58,7 +58,7 @@ editor** rather than a plain textarea.
 
 | File                                        | Purpose                                                                                                                                              |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prisma/schema.prisma`                      | New `ArtistBioImage` & `ArtistBioLink` models; new `Artist.bioGeneratedAt`, `Artist.bioModel`; `bioImages`/`bioLinks` relations                      |
+| `packages/data-models/src/models/`          | New `ArtistBioImage` & `ArtistBioLink` models; new `Artist.bioGeneratedAt`, `Artist.bioModel`; `bioImages`/`bioLinks` relations                      |
 | `src/lib/types/media-models.ts`             | Add `bioImages`/`bioLinks` to `artistWithPublishedReleasesInclude`; new artists-index projection (now `artistListingSelect` + `ArtistListingRecord`) |
 | `src/lib/validation/media-models-schema.ts` | Zod scalar schemas for the two new models + new artist fields                                                                                        |
 | `src/lib/repositories/artist-repository.ts` | `listListed()` (public index) and `replaceBioContent()` (transactional bio replace)                                                                  |
@@ -134,7 +134,7 @@ editor** rather than a plain textarea.
 
 - **Node** pinned in `mise.toml` — use `mise install`, never a global install
 - **pnpm** pinned in `mise.toml`, installed by the same `mise install`
-- **MongoDB** with a replica set (Prisma transactions in `replaceBioContent` require it)
+- **MongoDB** with a replica set (the transaction in `replaceBioContent` requires it)
 - AWS account/credentials only for **real** generation (S3 re-hosting + Lambda invoke). Local
   dev and E2E run fully offline with `BIO_GENERATOR_FAKE=true`.
 
@@ -181,8 +181,7 @@ For local dev, add `BIO_GENERATOR_FAKE=true` to `.env.local` to avoid AWS entire
 # --- Web app (repo root) ---
 mise install                  # Node + pnpm from mise.toml
 pnpm install                  # pulls @aws-sdk/client-lambda, @tiptap/*, html-react-parser
-pnpm exec prisma generate     # regenerate client for the new models/fields
-pnpm exec prisma db push      # push ArtistBioImage / ArtistBioLink + Artist fields to MongoDB
+DATABASE_URL='mongodb://localhost:27018/boudreaux-dev?replicaSet=rs0' pnpm run db:indexes
 pnpm run seed                 # optional: seed dev data
 
 # Add to .env.local for offline generation (recommended for dev):
@@ -304,7 +303,7 @@ pnpm run e2e:docker:down
 pnpm run e2e:docker:down
 
 # Drop seeded/generated bio data (dev DB)
-pnpm exec prisma studio   # delete ArtistBioImage / ArtistBioLink rows; null out
+# in mongosh: delete the artistBioImages / artistBioLinks rows; null out
                           # Artist.bio/shortBio/bioGeneratedAt/bioModel as needed
 
 # Remove rendered diagram artifacts if regenerating
@@ -386,7 +385,7 @@ exclusively from the real sources — which is why generated bios don't 404.
 | Discovered images silently missing                                    | Re-host is best-effort; a fetch failure, non-image content-type, or >50MB source drops that image (logged as a warn)                                                                                             |
 | Next.js image error for `upload.wikimedia.org`                        | Only relevant before re-hosting/in fixture mode — ensure the Wikimedia `remotePatterns` (added to `next.config.ts`) are present                                                                                  |
 | `bio-html.spec.tsx` crashes with a `domhandler`/ESM error             | It must run under the `jsdom-forks` Vitest project (see `vitest.config.ts`); the default `vmThreads` pool ignores `server.deps.inline`                                                                           |
-| Prisma transaction error on `replaceBioContent`                       | MongoDB must be a **replica set** — transactions are unsupported on a standalone server                                                                                                                          |
+| Transaction error on `replaceBioContent`                              | MongoDB must be a **replica set** — transactions are unsupported on a standalone server                                                                                                                          |
 | E2E generation hits AWS / is non-deterministic                        | `BIO_GENERATOR_FAKE=true` must be set (it is, in `playwright.config.ts` and `ci.yml`)                                                                                                                            |
 | Empty `/artists` / "artist not found" in E2E                          | Wrong database — confirm `localhost:27018`; do **not** retry against another DB                                                                                                                                  |
 

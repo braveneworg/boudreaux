@@ -1,7 +1,8 @@
 # ADR-0012: Deploy pushes the Prisma schema when it changes
 
 - **Status**: Accepted; amended 2026-10-15 (a rollback never pushes; the
-  marker is the schema last applied, see ADR-0021)
+  marker is the schema last applied, see ADR-0021) and 2026-12-21 (the job
+  creates indexes from the schema package, see the end)
 - **Date**: 2026-09-26
 
 ## Context
@@ -83,3 +84,30 @@ differs from the last deployed commit.**
   schema tripwire stops on.
 - Until the first marked release, deploys skip the push. Any schema change
   merged before then needs the manual push once.
+
+## Amendment (2026-12-21): the job creates the schema package's indexes
+
+[ADR-0036](0036-mongoose-replaces-prisma.md) removed Prisma, and with it
+`prisma/schema.prisma` and `prisma db push`. When the job runs, the marker
+and its place before the roll stand. What it does changed:
+
+- **The gate watches `packages/data-models/src`**, specs left out. A
+  comment in that folder also reads as a change; the extra run creates
+  nothing.
+- **The job runs `pnpm run db:indexes`** (`scripts/ensure-indexes.ts`),
+  which creates each index the schemas declare and the database lacks.
+- **It never drops an index.** `db push` made the indexes match the schema,
+  so it could drop one that existed only in production. The script compares
+  first: when an index is there that the schemas do not declare, or declare
+  another way, it creates nothing, names each one, and fails the deploy.
+  Dropping it is a decision, taken by hand.
+- **The old collection names stop every deploy.** ADR-0036 also renamed the
+  collections. Until production's are renamed, the new code would find an
+  empty database, and creating an index under a new name would make a
+  collection there that blocks the rename. So
+  `scripts/check-collection-names.ts` runs first, on every deploy and
+  whatever the gate says, and fails while an old name exists. The webhook
+  deploys by itself, when its change is merged, and has the same check
+  before it ships.
+- The job, the gate script and this file keep their names; other documents
+  point at them.

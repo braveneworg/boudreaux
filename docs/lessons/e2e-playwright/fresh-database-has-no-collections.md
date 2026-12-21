@@ -13,8 +13,8 @@ write, and the status chip showed "Failed". A probe on a scratch database
 aborted 20 of 20 times with the collection absent and 0 of 20 with it
 present.
 
-Production never meets this, because its schema push creates every
-collection. The seed now calls `ensureModelCollections` (in
+Production does not meet this: its collections exist, and a transaction the
+server aborts for it is run again (`runTransaction`). The seed now calls `ensureModelCollections` (in
 `e2e/helpers/e2e-collections.ts`), and `seed-collections.spec.ts` fails if
 any model's collection is missing after the seed.
 
@@ -24,4 +24,3 @@ Rules:
   a first write to create a collection.
 - A failure whose error names an aborted transaction, or a missing record
   right after a create, on a collection the seed never writes, is this race.
-  See also `../prisma-mongo/concurrent-create-readback-race.md`.
