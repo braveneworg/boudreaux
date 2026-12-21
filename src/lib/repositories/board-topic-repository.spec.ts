@@ -1,31 +1,20 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { prisma } from '@/lib/prisma';
 import type { CreateBoardTopicData } from '@/lib/types/domain/board-records';
+import { fakeModel, fakeQuery, useFakeModels, type FakeQuery } from '@/test-utils/fake-data-model';
 
-import { boardTopicMatching, boardTopicWhere } from './_internal/board-where';
+import { boardTopicFilter, boardTopicMatching } from './_internal/board-topic-filter';
 import { BoardTopicRepository } from './board-topic-repository';
 
 vi.mock('server-only', () => ({}));
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    boardTopic: {
-      create: vi.fn(),
-      count: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-    },
-  },
-}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
 const TOPIC_ID = 'a'.repeat(24);
 const OTHER_ID = 'b'.repeat(24);
 const CREATOR_ID = 'c'.repeat(24);
 const SINCE = new Date('2026-12-16T00:00:00.000Z');
-
-const CREATOR_INCLUDE = { creator: { select: { id: true, username: true, email: true } } };
+const AUTHOR_FIELDS = { _id: 1, username: 1, email: 1 };
 
 const createData: CreateBoardTopicData = {
   creatorId: CREATOR_ID,
@@ -36,130 +25,164 @@ const createData: CreateBoardTopicData = {
   accent: 'pink',
 };
 
-const stored = { id: TOPIC_ID, ...createData };
+const STORED = { _id: TOPIC_ID, ...createData, replyCount: 0, createdAt: SINCE, updatedAt: SINCE };
+const STORED_CREATOR = { _id: CREATOR_ID, username: 'ann', email: 'ann@example.com' };
+const TOPIC = {
+  id: TOPIC_ID,
+  ...createData,
+  replyCount: 0,
+  creatorRemovedAt: null,
+  createdAt: SINCE,
+  updatedAt: SINCE,
+  creator: { id: CREATOR_ID, username: 'ann', email: 'ann@example.com' },
+};
+
+const topics = fakeModel();
+const users = fakeModel();
+
+/** Have the next read of topics answer these. */
+const topicsAre = (...stored: object[]): FakeQuery => {
+  const finding = fakeQuery(stored);
+  topics.find.mockReturnValueOnce(finding);
+  return finding;
+};
+
+const RUN = { newestFirst: true, skip: 0, take: 21 };
 
 describe('BoardTopicRepository', () => {
+  beforeEach(() => {
+    useFakeModels({ boardTopic: topics, user: users });
+    users.find.mockImplementation(() => fakeQuery([STORED_CREATOR]));
+  });
+
   describe('create', () => {
     it('stores the topic and answers it with its creator', async () => {
-      vi.mocked(prisma.boardTopic.create).mockResolvedValueOnce(stored as never);
+      topics.create.mockResolvedValueOnce({ toObject: () => STORED });
 
-      await expect(BoardTopicRepository.create(createData)).resolves.toBe(stored);
-      expect(vi.mocked(prisma.boardTopic.create).mock.calls).toEqual([
-        [{ data: createData, include: CREATOR_INCLUDE }],
-      ]);
+      await expect(BoardTopicRepository.create(createData)).resolves.toEqual(TOPIC);
+      expect(topics.create.mock.calls).toEqual([[createData]]);
+      expect(users.find.mock.calls).toEqual([[{ _id: CREATOR_ID }, AUTHOR_FIELDS]]);
+    });
+
+    it('stores nothing when the creator is not stored', async () => {
+      users.find.mockReturnValueOnce(fakeQuery([]));
+
+      await expect(BoardTopicRepository.create(createData)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'NOT_FOUND',
+      });
+      expect(topics.create).not.toHaveBeenCalled();
     });
   });
 
   describe('count', () => {
     it('counts every topic ever started', async () => {
-      vi.mocked(prisma.boardTopic.count).mockResolvedValueOnce(12);
+      topics.countDocuments.mockReturnValueOnce(fakeQuery(12));
 
       await expect(BoardTopicRepository.count()).resolves.toBe(12);
-      expect(vi.mocked(prisma.boardTopic.count).mock.calls).toEqual([[]]);
+      expect(topics.countDocuments.mock.calls).toEqual([[]]);
     });
   });
 
   describe('countByCreatorSince', () => {
     it('counts the topics a member started since a moment', async () => {
-      vi.mocked(prisma.boardTopic.count).mockResolvedValueOnce(2);
+      topics.countDocuments.mockReturnValueOnce(fakeQuery(2));
 
       await expect(BoardTopicRepository.countByCreatorSince(CREATOR_ID, SINCE)).resolves.toBe(2);
-      expect(vi.mocked(prisma.boardTopic.count).mock.calls).toEqual([
-        [{ where: { creatorId: CREATOR_ID, createdAt: { gte: SINCE } } }],
+      expect(topics.countDocuments.mock.calls).toEqual([
+        [{ creatorId: CREATOR_ID, createdAt: { $gte: SINCE } }],
       ]);
     });
   });
 
   describe('findListedById', () => {
     it('reads a topic only while the list shows it', async () => {
-      vi.mocked(prisma.boardTopic.findFirst).mockResolvedValueOnce(null);
+      topicsAre();
 
       await expect(BoardTopicRepository.findListedById(TOPIC_ID)).resolves.toBeNull();
-      expect(vi.mocked(prisma.boardTopic.findFirst).mock.calls).toEqual([
-        [{ where: { id: TOPIC_ID, AND: [boardTopicWhere.listed] }, include: CREATOR_INCLUDE }],
-      ]);
+      expect(topics.find.mock.calls).toEqual([[{ _id: TOPIC_ID, ...boardTopicFilter.listed }]]);
+    });
+
+    it('answers it with its creator', async () => {
+      topicsAre(STORED);
+
+      await expect(BoardTopicRepository.findListedById(TOPIC_ID)).resolves.toEqual(TOPIC);
     });
   });
 
   describe('findRun', () => {
     it('reads a run of listed topics, newest first', async () => {
-      vi.mocked(prisma.boardTopic.findMany).mockResolvedValueOnce([stored] as never);
+      const finding = topicsAre(STORED);
 
-      await expect(
-        BoardTopicRepository.findRun({ newestFirst: true, skip: 20, take: 21 })
-      ).resolves.toEqual([stored]);
-      expect(vi.mocked(prisma.boardTopic.findMany).mock.calls).toEqual([
+      await expect(BoardTopicRepository.findRun({ ...RUN, skip: 20 })).resolves.toEqual([TOPIC]);
+      expect(topics.find.mock.calls).toEqual([[{ $and: [boardTopicFilter.listed] }]]);
+      expect(finding.chain).toEqual([
+        ['sort', { createdAt: -1, _id: -1 }],
+        ['skip', 20],
+        ['limit', 21],
+        ['lean'],
+      ]);
+      expect(users.find.mock.calls).toEqual([[{ _id: { $in: [CREATOR_ID] } }, AUTHOR_FIELDS]]);
+    });
+
+    it('reads oldest first when asked', async () => {
+      const finding = topicsAre();
+
+      await BoardTopicRepository.findRun({ ...RUN, newestFirst: false });
+
+      expect(finding.chain[0]).toEqual(['sort', { createdAt: 1, _id: 1 }]);
+    });
+
+    it('narrows the run to a search and leaves out the topics already placed', async () => {
+      topicsAre();
+
+      await BoardTopicRepository.findRun({ ...RUN, search: 'flexi', excludeIds: [OTHER_ID] });
+
+      expect(topics.find.mock.calls).toEqual([
         [
           {
-            where: { AND: [boardTopicWhere.listed] },
-            include: CREATOR_INCLUDE,
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            skip: 20,
-            take: 21,
+            $and: [
+              boardTopicFilter.listed,
+              await boardTopicMatching('flexi'),
+              { _id: { $nin: [OTHER_ID] } },
+            ],
           },
         ],
       ]);
     });
 
-    it('reads oldest first when asked', async () => {
-      vi.mocked(prisma.boardTopic.findMany).mockResolvedValueOnce([]);
-
-      await BoardTopicRepository.findRun({ newestFirst: false, skip: 0, take: 21 });
-
-      expect(vi.mocked(prisma.boardTopic.findMany).mock.calls[0]?.[0]?.orderBy).toEqual([
-        { createdAt: 'asc' },
-        { id: 'asc' },
-      ]);
-    });
-
-    it('narrows the run to a search and leaves out the topics already placed', async () => {
-      vi.mocked(prisma.boardTopic.findMany).mockResolvedValueOnce([]);
-
-      await BoardTopicRepository.findRun({
-        newestFirst: true,
-        skip: 0,
-        take: 21,
-        search: 'flexi',
-        excludeIds: [OTHER_ID],
-      });
-
-      expect(vi.mocked(prisma.boardTopic.findMany).mock.calls[0]?.[0]?.where).toEqual({
-        AND: [boardTopicWhere.listed, boardTopicMatching('flexi'), { id: { notIn: [OTHER_ID] } }],
-      });
-    });
-
     it('adds no filter for a search with no text or an empty exclusion', async () => {
-      vi.mocked(prisma.boardTopic.findMany).mockResolvedValueOnce([]);
+      topicsAre();
 
-      await BoardTopicRepository.findRun({
-        newestFirst: true,
-        skip: 0,
-        take: 21,
-        search: '  ',
-        excludeIds: [],
-      });
+      await BoardTopicRepository.findRun({ ...RUN, search: '  ', excludeIds: [] });
 
-      expect(vi.mocked(prisma.boardTopic.findMany).mock.calls[0]?.[0]?.where).toEqual({
-        AND: [boardTopicWhere.listed],
-      });
+      expect(topics.find.mock.calls).toEqual([[{ $and: [boardTopicFilter.listed] }]]);
+    });
+
+    it('reads nothing for a run of none', async () => {
+      await expect(BoardTopicRepository.findRun({ ...RUN, take: 0 })).resolves.toEqual([]);
+      expect(topics.find).not.toHaveBeenCalled();
+    });
+
+    it('leaves out a topic whose creator is not stored', async () => {
+      topicsAre({ ...STORED, _id: OTHER_ID, creatorId: OTHER_ID }, STORED);
+
+      await expect(BoardTopicRepository.findRun(RUN)).resolves.toEqual([TOPIC]);
     });
   });
 
   describe('findListedByIds', () => {
     it('reads the named topics the list shows, narrowed to a search', async () => {
-      vi.mocked(prisma.boardTopic.findMany).mockResolvedValueOnce([stored] as never);
+      topicsAre(STORED);
 
       await expect(BoardTopicRepository.findListedByIds([TOPIC_ID], 'flexi')).resolves.toEqual([
-        stored,
+        TOPIC,
       ]);
-      expect(vi.mocked(prisma.boardTopic.findMany).mock.calls).toEqual([
+      expect(topics.find.mock.calls).toEqual([
         [
           {
-            where: {
-              id: { in: [TOPIC_ID] },
-              AND: [boardTopicWhere.listed, boardTopicMatching('flexi')],
-            },
-            include: CREATOR_INCLUDE,
+            _id: { $in: [TOPIC_ID] },
+            $and: [boardTopicFilter.listed, await boardTopicMatching('flexi')],
           },
         ],
       ]);
@@ -167,7 +190,7 @@ describe('BoardTopicRepository', () => {
 
     it('asks nothing for no ids', async () => {
       await expect(BoardTopicRepository.findListedByIds([])).resolves.toEqual([]);
-      expect(prisma.boardTopic.findMany).not.toHaveBeenCalled();
+      expect(topics.find).not.toHaveBeenCalled();
     });
   });
 });

@@ -3,15 +3,16 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import { dataModel } from '@/lib/mongoose';
+import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 import type { SeedRow } from '@/test-utils/contract-db/documents';
 
-import { boardTopicMatching, boardTopicWhere } from './board-where';
+import { boardTopicFilter, boardTopicMatching } from './board-topic-filter';
+import { allOf } from './filter-kit';
 
-// Contract: the board's topic fragments match exactly the rows the rule says
+// Contract: the board's topic filters match exactly the rows the rule says
 // on a real MongoDB: which topics are listed for every way `creatorRemovedAt`
-// can be stored, and what the topic search finds, relation filter included.
+// can be stored, and what the topic search finds, the creator's username included.
 // Runs only under `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
@@ -24,8 +25,11 @@ const META_TITLE = 'meta .*(x';
 const userIds = new Map<string, string>();
 const idOf = (name: string): string => userIds.get(name) ?? '';
 
-const findTopicNames = async (where: FragmentWhere<'boardTopic'>): Promise<string[]> => {
-  const rows = await rowsMatching.boardTopic({ title: { startsWith: prefix } }, where);
+const findTopicNames = async (filter: object): Promise<string[]> => {
+  const ids = await findRowIds('boardTopic', { title: { startsWith: prefix } });
+  const rows = await dataModel('boardTopic')
+    .find({ _id: { $in: ids }, ...filter }, { title: 1 })
+    .lean();
   return rows.map(({ title }) => title.slice(prefix.length)).sort();
 };
 
@@ -78,9 +82,9 @@ afterAll(async () => {
   await deleteRows('user', { email: { startsWith: prefix } });
 });
 
-describe('boardTopicWhere (Docker Mongo contract)', () => {
+describe('boardTopicFilter (Docker Mongo contract)', () => {
   it('listed leaves out only a removed creator’s topic nobody else posted in', async () => {
-    const listed = await findTopicNames(boardTopicWhere.listed);
+    const listed = await findTopicNames(boardTopicFilter.listed);
 
     expect(listed.filter((name) => name.startsWith('removed-'))).toEqual([
       'removed-absent-0',
@@ -92,30 +96,34 @@ describe('boardTopicWhere (Docker Mongo contract)', () => {
 
 describe('boardTopicMatching (Docker Mongo contract)', () => {
   it('finds a term in the title, as a whole tag, and in the creator’s username', async () => {
-    expect(await findTopicNames(boardTopicMatching(needle))).toEqual(
+    expect(await findTopicNames(await boardTopicMatching(needle))).toEqual(
       ['by-named', 'by-named-null', 'tagged', `title ${needle.toUpperCase()}`].sort()
     );
   });
 
   it('does not find a topic by the username of a creator removed from the board', async () => {
-    expect(await findTopicNames(boardTopicMatching(needle))).not.toContain('by-named-removed');
+    expect(await findTopicNames(await boardTopicMatching(needle))).not.toContain(
+      'by-named-removed'
+    );
   });
 
   it('still finds a removed creator’s topic by its title', async () => {
-    expect(await findTopicNames(boardTopicMatching('by-named-rem'))).toEqual(['by-named-removed']);
+    expect(await findTopicNames(await boardTopicMatching('by-named-rem'))).toEqual([
+      'by-named-removed',
+    ]);
   });
 
   it('finds a topic by part of its category’s label', async () => {
-    expect(await findTopicNames(boardTopicMatching('zin'))).toContain('zines');
+    expect(await findTopicNames(await boardTopicMatching('zin'))).toContain('zines');
   });
 
   it('reads a term that is regular-expression syntax as text', async () => {
-    expect(await findTopicNames(boardTopicMatching('.*(x'))).toEqual([META_TITLE]);
+    expect(await findTopicNames(await boardTopicMatching('.*(x'))).toEqual([META_TITLE]);
   });
 
-  it('combines with listed inside one where', async () => {
+  it('combines with listed inside one filter', async () => {
     expect(
-      await findTopicNames({ AND: [boardTopicWhere.listed, boardTopicMatching('removed-set')] })
+      await findTopicNames(allOf(boardTopicFilter.listed, await boardTopicMatching('removed-set')))
     ).toEqual(['removed-set-2']);
   });
 });

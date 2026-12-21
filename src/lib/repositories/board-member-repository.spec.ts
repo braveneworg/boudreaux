@@ -1,38 +1,46 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { prisma } from '@/lib/prisma';
+import { boardMemberRecord } from '@/test-utils/board-record-fixtures';
+import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
-import { inTexts, isPresent } from './_internal/where-kit';
+import { inTexts, isPresent } from './_internal/filter-kit';
 import { BoardMemberRepository } from './board-member-repository';
 
 vi.mock('server-only', () => ({}));
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    boardMember: {
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-      upsert: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    user: { findMany: vi.fn() },
-  },
-}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
 const USER_ID = 'a'.repeat(24);
 const MODERATOR_ID = 'b'.repeat(24);
 const AT = new Date('2026-12-17T09:00:00.000Z');
+const UPSERT = { upsert: true };
+const AUTHOR_FIELDS = { _id: 1, username: 1, email: 1 };
+
+const MEMBER = boardMemberRecord({ userId: USER_ID, role: 'MODERATOR', attachAllowedAt: AT });
+const STORED = { ...MEMBER, _id: MEMBER.id };
+const ORPHAN = { ...STORED, _id: 'f'.repeat(24), userId: 'e'.repeat(24) };
+
+const members = fakeModel();
+const users = fakeModel();
 
 describe('BoardMemberRepository', () => {
+  beforeEach(() => {
+    useFakeModels({ boardMember: members, user: users });
+    members.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
+  });
+
   describe('findByUserId', () => {
     it('reads the member row of a user, if they have one', async () => {
-      vi.mocked(prisma.boardMember.findUnique).mockResolvedValueOnce(null);
+      members.findOne.mockReturnValueOnce(fakeQuery(null));
 
       await expect(BoardMemberRepository.findByUserId(USER_ID)).resolves.toBeNull();
-      expect(vi.mocked(prisma.boardMember.findUnique).mock.calls).toEqual([
-        [{ where: { userId: USER_ID } }],
-      ]);
+      expect(members.findOne.mock.calls).toEqual([[{ userId: USER_ID }]]);
+    });
+
+    it('answers the row whole', async () => {
+      members.findOne.mockReturnValueOnce(fakeQuery(STORED));
+
+      await expect(BoardMemberRepository.findByUserId(USER_ID)).resolves.toEqual(MEMBER);
     });
   });
 
@@ -40,14 +48,8 @@ describe('BoardMemberRepository', () => {
     it('stamps when the member last opened the announcements, creating their row', async () => {
       await BoardMemberRepository.markAnnouncementsRead(USER_ID, AT);
 
-      expect(vi.mocked(prisma.boardMember.upsert).mock.calls).toEqual([
-        [
-          {
-            where: { userId: USER_ID },
-            create: { userId: USER_ID, announcementsReadAt: AT },
-            update: { announcementsReadAt: AT },
-          },
-        ],
+      expect(members.updateOne.mock.calls).toEqual([
+        [{ userId: USER_ID }, { $set: { announcementsReadAt: AT } }, UPSERT],
       ]);
     });
   });
@@ -56,53 +58,43 @@ describe('BoardMemberRepository', () => {
     it('stores the role, creating the member’s row', async () => {
       await BoardMemberRepository.setRole(USER_ID, 'MODERATOR');
 
-      expect(vi.mocked(prisma.boardMember.upsert).mock.calls).toEqual([
-        [
-          {
-            where: { userId: USER_ID },
-            create: { userId: USER_ID, role: 'MODERATOR' },
-            update: { role: 'MODERATOR' },
-          },
-        ],
+      expect(members.updateOne.mock.calls).toEqual([
+        [{ userId: USER_ID }, { $set: { role: 'MODERATOR' } }, UPSERT],
       ]);
     });
   });
 
   describe('findModeratorsAndRemoved', () => {
     it('lists the moderators and the removed members with their usernames', async () => {
-      const rows = [{ userId: USER_ID, role: 'MODERATOR', user: { username: 'ann' } }];
-      vi.mocked(prisma.boardMember.findMany).mockResolvedValueOnce(rows as never);
+      const finding = fakeQuery([STORED, ORPHAN]);
+      members.find.mockReturnValueOnce(finding);
+      users.find.mockReturnValueOnce(fakeQuery([{ _id: USER_ID, username: 'ann' }]));
 
-      await expect(BoardMemberRepository.findModeratorsAndRemoved()).resolves.toBe(rows);
-      expect(vi.mocked(prisma.boardMember.findMany).mock.calls).toEqual([
-        [
-          {
-            where: { OR: [{ role: 'MODERATOR' }, isPresent('removedAt')] },
-            include: { user: { select: { username: true } } },
-            orderBy: { updatedAt: 'desc' },
-          },
-        ],
+      await expect(BoardMemberRepository.findModeratorsAndRemoved()).resolves.toEqual([
+        { ...MEMBER, user: { username: 'ann' } },
+      ]);
+      expect(members.find.mock.calls).toEqual([
+        [{ $or: [{ role: 'MODERATOR' }, isPresent('removedAt')] }],
+      ]);
+      expect(finding.chain).toEqual([['sort', { updatedAt: -1 }], ['lean']]);
+      expect(users.find.mock.calls).toEqual([
+        [{ _id: { $in: [USER_ID, ORPHAN.userId] } }, { _id: 1, username: 1 }],
       ]);
     });
   });
 
   describe('findAllowedToAttach', () => {
     it('lists the members a moderator let attach, the most recently let first', async () => {
-      const rows = [
-        { userId: USER_ID, attachAllowedAt: AT, user: { username: 'ann', role: 'user' } },
-      ];
-      vi.mocked(prisma.boardMember.findMany).mockResolvedValueOnce(rows as never);
+      const finding = fakeQuery([STORED]);
+      members.find.mockReturnValueOnce(finding);
+      users.find.mockReturnValueOnce(fakeQuery([{ _id: USER_ID, username: 'ann', role: 'user' }]));
 
-      await expect(BoardMemberRepository.findAllowedToAttach()).resolves.toBe(rows);
-      expect(vi.mocked(prisma.boardMember.findMany).mock.calls).toEqual([
-        [
-          {
-            where: isPresent('attachAllowedAt'),
-            include: { user: { select: { username: true, role: true } } },
-            orderBy: { attachAllowedAt: 'desc' },
-          },
-        ],
+      await expect(BoardMemberRepository.findAllowedToAttach()).resolves.toEqual([
+        { ...MEMBER, user: { username: 'ann', role: 'user' } },
       ]);
+      expect(members.find.mock.calls).toEqual([[isPresent('attachAllowedAt')]]);
+      expect(finding.chain).toEqual([['sort', { attachAllowedAt: -1 }], ['lean']]);
+      expect(users.find.mock.calls[0]?.[1]).toEqual({ _id: 1, username: 1, role: 1 });
     });
   });
 
@@ -110,13 +102,11 @@ describe('BoardMemberRepository', () => {
     it('stamps who let the member attach and when, creating their row', async () => {
       await BoardMemberRepository.allowAttaching(USER_ID, MODERATOR_ID, AT);
 
-      expect(vi.mocked(prisma.boardMember.upsert).mock.calls).toEqual([
+      expect(members.updateOne.mock.calls).toEqual([
         [
-          {
-            where: { userId: USER_ID },
-            create: { userId: USER_ID, attachAllowedAt: AT, attachAllowedBy: MODERATOR_ID },
-            update: { attachAllowedAt: AT, attachAllowedBy: MODERATOR_ID },
-          },
+          { userId: USER_ID },
+          { $set: { attachAllowedAt: AT, attachAllowedBy: MODERATOR_ID } },
+          UPSERT,
         ],
       ]);
     });
@@ -124,13 +114,15 @@ describe('BoardMemberRepository', () => {
 
   describe('disallowAttaching', () => {
     it('clears the allowance and any exemption, and tolerates a user with no row', async () => {
-      await BoardMemberRepository.disallowAttaching(USER_ID);
+      members.updateOne.mockReturnValueOnce(fakeQuery({ matchedCount: 0 }));
 
-      expect(vi.mocked(prisma.boardMember.updateMany).mock.calls).toEqual([
+      await expect(BoardMemberRepository.disallowAttaching(USER_ID)).resolves.toBeUndefined();
+
+      expect(members.updateOne.mock.calls).toEqual([
         [
+          { userId: USER_ID },
           {
-            where: { userId: USER_ID },
-            data: {
+            $set: {
               attachAllowedAt: null,
               attachAllowedBy: null,
               attachExemptAt: null,
@@ -146,61 +138,51 @@ describe('BoardMemberRepository', () => {
     it('stamps who exempted the member’s attachments from approval and when', async () => {
       await BoardMemberRepository.setAttachExempt(USER_ID, { by: MODERATOR_ID, at: AT });
 
-      expect(vi.mocked(prisma.boardMember.updateMany).mock.calls).toEqual([
-        [
-          {
-            where: { userId: USER_ID },
-            data: { attachExemptAt: AT, attachExemptBy: MODERATOR_ID },
-          },
-        ],
+      expect(members.updateOne.mock.calls).toEqual([
+        [{ userId: USER_ID }, { $set: { attachExemptAt: AT, attachExemptBy: MODERATOR_ID } }],
       ]);
     });
 
     it('clears the exemption when there is to be none', async () => {
       await BoardMemberRepository.setAttachExempt(USER_ID, null);
 
-      expect(vi.mocked(prisma.boardMember.updateMany).mock.calls).toEqual([
-        [{ where: { userId: USER_ID }, data: { attachExemptAt: null, attachExemptBy: null } }],
+      expect(members.updateOne.mock.calls).toEqual([
+        [{ userId: USER_ID }, { $set: { attachExemptAt: null, attachExemptBy: null } }],
       ]);
     });
   });
 
   describe('findAuthorsByIds', () => {
     it('reads what a board row shows of each named user', async () => {
-      const authors = [{ id: USER_ID, username: 'ann', email: 'ann@example.com' }];
-      vi.mocked(prisma.user.findMany).mockResolvedValueOnce(authors as never);
+      const author = { username: 'ann', email: 'ann@example.com' };
+      users.find.mockReturnValueOnce(fakeQuery([{ _id: USER_ID, ...author }]));
 
-      await expect(BoardMemberRepository.findAuthorsByIds([USER_ID])).resolves.toBe(authors);
-      expect(vi.mocked(prisma.user.findMany).mock.calls).toEqual([
-        [{ where: { id: { in: [USER_ID] } }, select: { id: true, username: true, email: true } }],
+      await expect(BoardMemberRepository.findAuthorsByIds([USER_ID])).resolves.toEqual([
+        { id: USER_ID, ...author },
       ]);
+      expect(users.find.mock.calls).toEqual([[{ _id: { $in: [USER_ID] } }, AUTHOR_FIELDS]]);
     });
 
     it('asks nothing for no ids', async () => {
       await expect(BoardMemberRepository.findAuthorsByIds([])).resolves.toEqual([]);
-      expect(prisma.user.findMany).not.toHaveBeenCalled();
+      expect(users.find).not.toHaveBeenCalled();
     });
   });
 
   describe('findAuthorsByUsernames', () => {
     it('reads the users who hold the names, whatever the case', async () => {
-      vi.mocked(prisma.user.findMany).mockResolvedValueOnce([]);
+      users.find.mockReturnValueOnce(fakeQuery([]));
 
       await BoardMemberRepository.findAuthorsByUsernames(['Ann', 'bob']);
 
-      expect(vi.mocked(prisma.user.findMany).mock.calls).toEqual([
-        [
-          {
-            where: { username: inTexts(['Ann', 'bob']) },
-            select: { id: true, username: true, email: true },
-          },
-        ],
+      expect(users.find.mock.calls).toEqual([
+        [{ username: inTexts(['Ann', 'bob']) }, AUTHOR_FIELDS],
       ]);
     });
 
     it('asks nothing for no names', async () => {
       await expect(BoardMemberRepository.findAuthorsByUsernames([])).resolves.toEqual([]);
-      expect(prisma.user.findMany).not.toHaveBeenCalled();
+      expect(users.find).not.toHaveBeenCalled();
     });
   });
 });

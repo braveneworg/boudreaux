@@ -33,8 +33,6 @@ const within = <M extends ContractModel, W>(
  * as the library hands them back. Without a fragment, every row in scope.
  */
 export const rowsMatching = {
-  artist: (scope: RowMatch<'artist'>, fragment: Prisma.ArtistWhereInput = {}) =>
-    prisma.artist.findMany({ where: within('artist', scope, fragment) }),
   artistBioImage: (
     scope: RowMatch<'artistBioImage'>,
     fragment: Prisma.ArtistBioImageWhereInput = {}
@@ -43,10 +41,6 @@ export const rowsMatching = {
     scope: RowMatch<'artistBioLink'>,
     fragment: Prisma.ArtistBioLinkWhereInput = {}
   ) => prisma.artistBioLink.findMany({ where: within('artistBioLink', scope, fragment) }),
-  boardMessage: (scope: RowMatch<'boardMessage'>, fragment: Prisma.BoardMessageWhereInput = {}) =>
-    prisma.boardMessage.findMany({ where: within('boardMessage', scope, fragment) }),
-  boardTopic: (scope: RowMatch<'boardTopic'>, fragment: Prisma.BoardTopicWhereInput = {}) =>
-    prisma.boardTopic.findMany({ where: within('boardTopic', scope, fragment) }),
   producer: (scope: RowMatch<'producer'>, fragment: Prisma.ProducerWhereInput = {}) =>
     prisma.producer.findMany({ where: within('producer', scope, fragment) }),
 };

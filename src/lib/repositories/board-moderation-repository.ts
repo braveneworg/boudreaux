@@ -3,43 +3,22 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type {
   BoardMessageDecision,
   BoardMessageInTopicRecord,
   BoardMessageWithAuthorRecord,
 } from '@/lib/types/domain/board-records';
 
-import {
-  BOARD_WRITE_ATTEMPTS,
-  recountAround,
-  recountReplies,
-  recountTopic,
-} from './_internal/board-counts';
-import {
-  boardAuthorInclude,
-  boardInTopicInclude,
-  boardOldestFirst,
-} from './_internal/board-shapes';
-import { boardMessageWhere } from './_internal/board-where';
-import { runQuery } from './_internal/map-prisma-error';
-import { isPresent, isUnset } from './_internal/where-kit';
-import { retryOnWriteConflict } from './_internal/write-conflict';
+import { recountAround, recountReplies, recountTopic } from './_internal/board-counts';
+import { boardMessageFilter } from './_internal/board-message-filter';
+import { boardOldestFirst, findMessagesInTopics, requireAuthor } from './_internal/board-rows';
+import { isPresent, isUnset } from './_internal/filter-kit';
+import { runQuery } from './_internal/map-mongo-error';
+import { projectionOf, toPartialRow, toRow } from './_internal/stored-rows';
+import { runTransaction } from './_internal/transaction';
 
-import type { BoardCountClient } from './_internal/board-counts';
-
-/**
- * The models a moderator's write touches. Both the client and the client a
- * transaction hands its callback satisfy it.
- */
-type ModerationClient = BoardCountClient & Pick<typeof prisma, 'boardMember'>;
-
-/** Run a transaction, again in turn when it loses a write conflict. */
-const serialised = <T>(work: (tx: ModerationClient) => Promise<T>): Promise<T> =>
-  retryOnWriteConflict(
-    () => runQuery(() => prisma.$transaction((tx) => work(tx))),
-    BOARD_WRITE_ATTEMPTS
-  );
+const PLACE_FIELDS = ['topicId', 'parentId'] as const;
 
 /**
  * Rewrite every count a member's messages are part of: each topic and each
@@ -48,20 +27,20 @@ const serialised = <T>(work: (tx: ModerationClient) => Promise<T>): Promise<T> =
  * again after a failure only counts again.
  */
 const recountForAuthor = async (authorId: string): Promise<void> => {
-  const places = await prisma.boardMessage.findMany({
-    where: { authorId },
-    select: { topicId: true, parentId: true },
-  });
+  const stored = await runQuery(async () =>
+    dataModel('boardMessage').find({ authorId }, projectionOf(PLACE_FIELDS)).lean()
+  );
+  const places = stored.map((message) => toPartialRow('boardMessage', message, PLACE_FIELDS));
   const topicIds = new Set(places.map(({ topicId }) => topicId));
   const parentIds = new Set(
     places.flatMap(({ parentId }) => (parentId === null ? [] : [parentId]))
   );
 
   for (const topicId of topicIds) {
-    await serialised((tx) => recountTopic(tx, topicId));
+    await runTransaction((session) => recountTopic(topicId, session));
   }
   for (const parentId of parentIds) {
-    await serialised((tx) => recountReplies(tx, parentId));
+    await runTransaction((session) => recountReplies(parentId, session));
   }
 };
 
@@ -73,17 +52,12 @@ const recountForAuthor = async (authorId: string): Promise<void> => {
 export class BoardModerationRepository {
   /** The messages awaiting approval, the longest wait first, each with its topic's title. */
   static async findHeld(take: number): Promise<BoardMessageInTopicRecord[]> {
-    return prisma.boardMessage.findMany({
-      where: boardMessageWhere.held,
-      include: boardInTopicInclude,
-      orderBy: boardOldestFirst,
-      take,
-    });
+    return runQuery(() => findMessagesInTopics(boardMessageFilter.held, boardOldestFirst, take));
   }
 
   /** How many messages await approval. */
   static async countHeld(): Promise<number> {
-    return prisma.boardMessage.count({ where: boardMessageWhere.held });
+    return runQuery(async () => dataModel('boardMessage').countDocuments(boardMessageFilter.held));
   }
 
   /**
@@ -95,24 +69,24 @@ export class BoardModerationRepository {
     id: string,
     decision: BoardMessageDecision
   ): Promise<BoardMessageWithAuthorRecord | null> {
-    return serialised(async (tx) => {
-      const { count } = await tx.boardMessage.updateMany({
-        where: { id, status: 'HELD' },
-        data: decision,
-      });
-      if (count === 0) {
+    return runTransaction(async (session) => {
+      const { matchedCount } = await dataModel('boardMessage')
+        .updateMany({ _id: id, status: 'HELD' }, { $set: decision })
+        .session(session);
+      if (matchedCount === 0) {
         return null;
       }
 
-      const message = await tx.boardMessage.findUnique({
-        where: { id },
-        include: boardAuthorInclude,
-      });
-      if (message?.status === 'APPROVED') {
-        await recountAround(tx, message);
+      const message = toRow(
+        'boardMessage',
+        await dataModel('boardMessage').findOne({ _id: id }).session(session).orFail().lean()
+      );
+      const author = await requireAuthor(message.authorId, session);
+      if (message.status === 'APPROVED') {
+        await recountAround(message, session);
       }
 
-      return message;
+      return { ...message, author };
     });
   }
 
@@ -122,20 +96,16 @@ export class BoardModerationRepository {
    * started. The counts are rewritten after it. Safe to run twice.
    */
   static async removeMember(userId: string, removedBy: string, at: Date): Promise<void> {
-    await serialised(async (tx) => {
-      await tx.boardMember.upsert({
-        where: { userId },
-        create: { userId, removedAt: at, removedBy },
-        update: { removedAt: at, removedBy },
-      });
-      await tx.boardMessage.updateMany({
-        where: { authorId: userId, AND: [isUnset('hiddenAt')] },
-        data: { hiddenAt: at },
-      });
-      await tx.boardTopic.updateMany({
-        where: { creatorId: userId },
-        data: { creatorRemovedAt: at },
-      });
+    await runTransaction(async (session) => {
+      await dataModel('boardMember')
+        .updateOne({ userId }, { $set: { removedAt: at, removedBy } }, { upsert: true })
+        .session(session);
+      await dataModel('boardMessage')
+        .updateMany({ authorId: userId, ...isUnset('hiddenAt') }, { $set: { hiddenAt: at } })
+        .session(session);
+      await dataModel('boardTopic')
+        .updateMany({ creatorId: userId }, { $set: { creatorRemovedAt: at } })
+        .session(session);
     });
     await recountForAuthor(userId);
   }
@@ -146,19 +116,16 @@ export class BoardModerationRepository {
    * shows exactly what the removal hid.
    */
   static async restoreMember(userId: string): Promise<void> {
-    await serialised(async (tx) => {
-      await tx.boardMember.updateMany({
-        where: { userId },
-        data: { removedAt: null, removedBy: null },
-      });
-      await tx.boardMessage.updateMany({
-        where: { authorId: userId, ...isPresent('hiddenAt') },
-        data: { hiddenAt: null },
-      });
-      await tx.boardTopic.updateMany({
-        where: { creatorId: userId },
-        data: { creatorRemovedAt: null },
-      });
+    await runTransaction(async (session) => {
+      await dataModel('boardMember')
+        .updateOne({ userId }, { $set: { removedAt: null, removedBy: null } })
+        .session(session);
+      await dataModel('boardMessage')
+        .updateMany({ authorId: userId, ...isPresent('hiddenAt') }, { $set: { hiddenAt: null } })
+        .session(session);
+      await dataModel('boardTopic')
+        .updateMany({ creatorId: userId }, { $set: { creatorRemovedAt: null } })
+        .session(session);
     });
     await recountForAuthor(userId);
   }

@@ -1,49 +1,48 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { prisma } from '@/lib/prisma';
+import {
+  NO_DOCUMENT,
+  fakeModel,
+  fakeQuery,
+  useFakeModels,
+  type FakeQuery,
+} from '@/test-utils/fake-data-model';
 
-import { mayBeginRunWhere } from './_internal/async-job-where';
+import { mayBeginRunFilter } from './_internal/async-job-where';
 import { BoardAttachmentRepository } from './board-attachment-repository';
 
 vi.mock('server-only', () => ({}));
-
-vi.mock('@/lib/prisma', () => {
-  const boardAttachment = {
-    create: vi.fn(),
-    count: vi.fn(),
-    findUnique: vi.fn(),
-    findFirst: vi.fn(),
-    findMany: vi.fn(),
-    update: vi.fn(),
-    updateMany: vi.fn(),
-    delete: vi.fn(),
-  };
-  const boardMember = { upsert: vi.fn() };
-  const models = { boardAttachment, boardMember };
-  return {
-    prisma: {
-      ...models,
-      $transaction: vi.fn(async (fn: (tx: typeof models) => Promise<unknown>) => fn(models)),
-    },
-  };
-});
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
 const ID = 'a'.repeat(24);
 const AUTHOR_ID = 'b'.repeat(24);
 const NOW = new Date('2026-12-19T09:00:00.000Z');
 
-const attachment = vi.mocked(prisma.boardAttachment);
+const attachments = fakeModel();
+
+/** Have the next write match this many attachments. */
+const matched = (matchedCount: number): FakeQuery => {
+  const writing = fakeQuery({ matchedCount });
+  attachments.updateOne.mockReturnValueOnce(writing);
+  return writing;
+};
 
 describe('BoardAttachmentRepository, the re-encode job', () => {
+  beforeEach(() => {
+    useFakeModels({ boardAttachment: attachments });
+  });
+
   it('marks the job pending with its start, clearing the last run’s error and progress', async () => {
+    const writing = matched(1);
+
     await BoardAttachmentRepository.markReencodePending(ID, NOW);
 
-    expect(attachment.update.mock.calls).toEqual([
+    expect(attachments.updateOne.mock.calls).toEqual([
       [
+        { _id: ID },
         {
-          where: { id: ID },
-          data: {
+          $set: {
             reencodeStatus: 'pending',
             reencodeStartedAt: NOW,
             reencodeError: null,
@@ -52,54 +51,62 @@ describe('BoardAttachmentRepository, the re-encode job', () => {
         },
       ],
     ]);
+    expect(writing.chain).toEqual([['orFail']]);
+  });
+
+  it('rejects a write to an attachment that is not stored as not found', async () => {
+    attachments.updateOne.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
+
+    await expect(BoardAttachmentRepository.markReencodePending(ID, NOW)).rejects.toMatchObject({
+      name: 'DataError',
+      code: 'NOT_FOUND',
+    });
   });
 
   it('begins a run with one conditional write, and says it began', async () => {
-    attachment.updateMany.mockResolvedValueOnce({ count: 1 });
+    matched(1);
 
     await expect(BoardAttachmentRepository.beginReencodeRun(ID, NOW)).resolves.toBe(true);
-    expect(attachment.updateMany.mock.calls).toEqual([
+    expect(attachments.updateOne.mock.calls).toEqual([
       [
-        {
-          where: { id: ID, AND: [mayBeginRunWhere('reencodeStatus', 'reencodeStartedAt', NOW)] },
-          data: { reencodeStatus: 'processing', reencodeStartedAt: NOW, reencodeError: null },
-        },
+        { _id: ID, ...mayBeginRunFilter('reencodeStatus', 'reencodeStartedAt', NOW) },
+        { $set: { reencodeStatus: 'processing', reencodeStartedAt: NOW, reencodeError: null } },
       ],
     ]);
   });
 
   it('says a run did not begin when another runner holds the job', async () => {
-    attachment.updateMany.mockResolvedValueOnce({ count: 0 });
+    matched(0);
 
     await expect(BoardAttachmentRepository.beginReencodeRun(ID, NOW)).resolves.toBe(false);
   });
 
   it.each(['token-1', null])('stores the job token %s', async (token) => {
+    matched(1);
+
     await BoardAttachmentRepository.setReencodeJobToken(ID, token);
 
-    expect(attachment.update.mock.calls).toEqual([
-      [{ where: { id: ID }, data: { reencodeJobToken: token } }],
+    expect(attachments.updateOne.mock.calls).toEqual([
+      [{ _id: ID }, { $set: { reencodeJobToken: token } }],
     ]);
   });
 
   it('claims a processing job by its token, clearing the token so it is won once', async () => {
-    attachment.updateMany.mockResolvedValueOnce({ count: 1 });
+    matched(1);
 
     await expect(BoardAttachmentRepository.claimReencodeJobToken(ID, 'token-1')).resolves.toBe(
       true
     );
-    expect(attachment.updateMany.mock.calls).toEqual([
+    expect(attachments.updateOne.mock.calls).toEqual([
       [
-        {
-          where: { id: ID, reencodeJobToken: 'token-1', reencodeStatus: 'processing' },
-          data: { reencodeJobToken: null },
-        },
+        { _id: ID, reencodeJobToken: 'token-1', reencodeStatus: 'processing' },
+        { $set: { reencodeJobToken: null } },
       ],
     ]);
   });
 
   it('says the claim was lost when the token no longer matches', async () => {
-    attachment.updateMany.mockResolvedValueOnce({ count: 0 });
+    matched(0);
 
     await expect(BoardAttachmentRepository.claimReencodeJobToken(ID, 'token-1')).resolves.toBe(
       false
@@ -108,19 +115,22 @@ describe('BoardAttachmentRepository, the re-encode job', () => {
 
   it('stores the latest checkpoint', async () => {
     const progress = { stage: 'encoding', percent: 40, at: NOW.toISOString() };
+    matched(1);
 
     await BoardAttachmentRepository.setReencodeProgress(ID, progress);
 
-    expect(attachment.update.mock.calls).toEqual([
-      [{ where: { id: ID }, data: { reencodeProgress: progress } }],
+    expect(attachments.updateOne.mock.calls).toEqual([
+      [{ _id: ID }, { $set: { reencodeProgress: progress } }],
     ]);
   });
 
   it('marks the job failed with its reason', async () => {
+    matched(1);
+
     await BoardAttachmentRepository.recordReencodeFailed(ID, 'too-long');
 
-    expect(attachment.update.mock.calls).toEqual([
-      [{ where: { id: ID }, data: { reencodeStatus: 'failed', reencodeError: 'too-long' } }],
+    expect(attachments.updateOne.mock.calls).toEqual([
+      [{ _id: ID }, { $set: { reencodeStatus: 'failed', reencodeError: 'too-long' } }],
     ]);
   });
 
@@ -135,16 +145,12 @@ describe('BoardAttachmentRepository, the re-encode job', () => {
       height: 720,
       durationSeconds: 5,
     };
+    matched(1);
 
     await BoardAttachmentRepository.recordReencoded(ID, written);
 
-    expect(attachment.update.mock.calls).toEqual([
-      [
-        {
-          where: { id: ID },
-          data: { ...written, reencodeStatus: 'succeeded', reencodeError: null },
-        },
-      ],
+    expect(attachments.updateOne.mock.calls).toEqual([
+      [{ _id: ID }, { $set: { ...written, reencodeStatus: 'succeeded', reencodeError: null } }],
     ]);
   });
 });

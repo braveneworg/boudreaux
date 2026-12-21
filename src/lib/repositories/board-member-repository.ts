@@ -4,7 +4,7 @@
 import 'server-only';
 
 import type { BoardMemberRole } from '@/lib/constants/board';
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type {
   BoardAttachingMemberRecord,
   BoardAuthorRecord,
@@ -12,39 +12,51 @@ import type {
   BoardMemberWithUserRecord,
 } from '@/lib/types/domain/board-records';
 
-import { boardAuthorSelect } from './_internal/board-shapes';
-import { inTexts, isPresent } from './_internal/where-kit';
+import { findAuthors } from './_internal/board-rows';
+import { inTexts, isPresent } from './_internal/filter-kit';
+import { runQuery } from './_internal/map-mongo-error';
+import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 import type { AssertExact } from './_internal/drift';
-import type { Prisma } from '@prisma/client';
 
-/** A member with the name a list shows; never their email. */
-const userInclude = {
-  user: { select: { username: true } },
-} as const satisfies Prisma.BoardMemberInclude;
-
-const attachingUserInclude = {
-  user: { select: { username: true, role: true } },
-} as const satisfies Prisma.BoardMemberInclude;
-
-// Fail `pnpm run typecheck` if a hand-written record drifts from its payload.
-type _MemberDrift = AssertExact<
-  BoardMemberRecord,
-  Prisma.BoardMemberGetPayload<Record<string, never>>
->;
+// Fail `pnpm run typecheck` if a hand-written record drifts from the stored row.
+type _MemberDrift = AssertExact<BoardMemberRecord, Row<'boardMember'>>;
 const _memberDrift: _MemberDrift = true;
 
-type _WithUserDrift = AssertExact<
-  BoardMemberWithUserRecord,
-  Prisma.BoardMemberGetPayload<{ include: typeof userInclude }>
->;
-const _withUserDrift: _WithUserDrift = true;
+/** What a member list may show of a user; never their email. */
+type ShownUserField = 'username' | 'role';
 
-type _AttachingDrift = AssertExact<
-  BoardAttachingMemberRecord,
-  Prisma.BoardMemberGetPayload<{ include: typeof attachingUserInclude }>
->;
-const _attachingDrift: _AttachingDrift = true;
+/** Stored members, each with these fields of its user. One whose user is not stored is left out. */
+const withUsers = async <F extends ShownUserField>(
+  stored: object[],
+  fields: readonly F[]
+): Promise<Array<BoardMemberRecord & { user: Pick<Row<'user'>, F> }>> => {
+  const members = stored.map((member) => toRow('boardMember', member));
+  const users = await dataModel('user')
+    .find({ _id: { $in: members.map(({ userId }) => userId) } }, projectionOf(['id', ...fields]))
+    .lean();
+  const userById = new Map(
+    users.map((user) => [String(user._id), toPartialRow('user', user, fields)])
+  );
+  return members.flatMap((member) => {
+    const user = userById.get(member.userId);
+    return user ? [{ ...member, user }] : [];
+  });
+};
+
+/** Write to a user's member row, making it when they have none. */
+const upsertMember = async (userId: string, fields: Partial<BoardMemberRecord>): Promise<void> => {
+  await runQuery(async () => {
+    await dataModel('boardMember').updateOne({ userId }, { $set: fields }, { upsert: true });
+  });
+};
+
+/** Write to a user's member row, if they have one. */
+const updateMember = async (userId: string, fields: Partial<BoardMemberRecord>): Promise<void> => {
+  await runQuery(async () => {
+    await dataModel('boardMember').updateOne({ userId }, { $set: fields });
+  });
+};
 
 /**
  * Data-access layer for the `BoardMember` model (ADR-0032): what the board
@@ -56,34 +68,33 @@ const _attachingDrift: _AttachingDrift = true;
 export class BoardMemberRepository {
   /** The member row of a user. Returns `null` for one who never needed a row. */
   static async findByUserId(userId: string): Promise<BoardMemberRecord | null> {
-    return prisma.boardMember.findUnique({ where: { userId } });
+    return runQuery(async () => {
+      const stored = await dataModel('boardMember').findOne({ userId }).lean();
+      return stored && toRow('boardMember', stored);
+    });
   }
 
   /** Record that a member opened the announcements at `at`. */
   static async markAnnouncementsRead(userId: string, at: Date): Promise<void> {
-    await prisma.boardMember.upsert({
-      where: { userId },
-      create: { userId, announcementsReadAt: at },
-      update: { announcementsReadAt: at },
-    });
+    await upsertMember(userId, { announcementsReadAt: at });
   }
 
   /** Make a user a moderator, or a plain member again. */
   static async setRole(userId: string, role: BoardMemberRole): Promise<void> {
-    await prisma.boardMember.upsert({
-      where: { userId },
-      create: { userId, role },
-      update: { role },
-    });
+    await upsertMember(userId, { role });
   }
 
   /** Every moderator and every removed member, the most recently changed first. */
   static async findModeratorsAndRemoved(): Promise<BoardMemberWithUserRecord[]> {
-    return prisma.boardMember.findMany({
-      where: { OR: [{ role: 'MODERATOR' }, isPresent('removedAt')] },
-      include: userInclude,
-      orderBy: { updatedAt: 'desc' },
-    });
+    return runQuery(async () =>
+      withUsers(
+        await dataModel('boardMember')
+          .find({ $or: [{ role: 'MODERATOR' }, isPresent('removedAt')] })
+          .sort({ updatedAt: -1 })
+          .lean(),
+        ['username']
+      )
+    );
   }
 
   /**
@@ -92,34 +103,29 @@ export class BoardMemberRepository {
    * who is removed, or who has since become a moderator or an admin.
    */
   static async findAllowedToAttach(): Promise<BoardAttachingMemberRecord[]> {
-    return prisma.boardMember.findMany({
-      where: isPresent('attachAllowedAt'),
-      include: attachingUserInclude,
-      orderBy: { attachAllowedAt: 'desc' },
-    });
+    return runQuery(async () =>
+      withUsers(
+        await dataModel('boardMember')
+          .find(isPresent('attachAllowedAt'))
+          .sort({ attachAllowedAt: -1 })
+          .lean(),
+        ['username', 'role']
+      )
+    );
   }
 
   /** Let a user attach video and audio to their messages. */
   static async allowAttaching(userId: string, by: string, at: Date): Promise<void> {
-    const allowed = { attachAllowedAt: at, attachAllowedBy: by };
-
-    await prisma.boardMember.upsert({
-      where: { userId },
-      create: { userId, ...allowed },
-      update: allowed,
-    });
+    await upsertMember(userId, { attachAllowedAt: at, attachAllowedBy: by });
   }
 
   /** Take a user's leave to attach back, and with it any exemption from approval. */
   static async disallowAttaching(userId: string): Promise<void> {
-    await prisma.boardMember.updateMany({
-      where: { userId },
-      data: {
-        attachAllowedAt: null,
-        attachAllowedBy: null,
-        attachExemptAt: null,
-        attachExemptBy: null,
-      },
+    await updateMember(userId, {
+      attachAllowedAt: null,
+      attachAllowedBy: null,
+      attachExemptAt: null,
+      attachExemptBy: null,
     });
   }
 
@@ -128,9 +134,9 @@ export class BoardMemberRepository {
     userId: string,
     exempt: { by: string; at: Date } | null
   ): Promise<void> {
-    await prisma.boardMember.updateMany({
-      where: { userId },
-      data: { attachExemptAt: exempt?.at ?? null, attachExemptBy: exempt?.by ?? null },
+    await updateMember(userId, {
+      attachExemptAt: exempt?.at ?? null,
+      attachExemptBy: exempt?.by ?? null,
     });
   }
 
@@ -140,7 +146,7 @@ export class BoardMemberRepository {
       return [];
     }
 
-    return prisma.user.findMany({ where: { id: { in: ids } }, select: boardAuthorSelect });
+    return runQuery(() => findAuthors({ _id: { $in: ids } }));
   }
 
   /** The users who hold the named usernames, whatever the case they were typed in. */
@@ -149,9 +155,6 @@ export class BoardMemberRepository {
       return [];
     }
 
-    return prisma.user.findMany({
-      where: { username: inTexts(usernames) },
-      select: boardAuthorSelect,
-    });
+    return runQuery(() => findAuthors({ username: inTexts(usernames) }));
   }
 }

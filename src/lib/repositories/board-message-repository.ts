@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type { BoardMessageCursor } from '@/lib/types/domain/board';
 import type {
   BoardMessageInTopicRecord,
@@ -15,26 +15,31 @@ import type {
 } from '@/lib/types/domain/board-records';
 import { DataError } from '@/lib/types/domain/errors';
 
-import { BOARD_WRITE_ATTEMPTS, recountAround } from './_internal/board-counts';
+import { countByTopic } from './_internal/board-activity';
+import { recountAround } from './_internal/board-counts';
 import {
-  boardAuthorInclude,
-  boardInTopicInclude,
-  boardNewestFirst,
-  boardOldestFirst,
-} from './_internal/board-shapes';
-import {
-  boardMessageWhere,
+  boardMessageFilter,
   boardMessagesBefore,
   boardMessagesVisibleTo,
   boardThreadStartersFor,
-} from './_internal/board-where';
-import { runQuery } from './_internal/map-prisma-error';
-import { containsText, isUnset } from './_internal/where-kit';
-import { retryOnWriteConflict } from './_internal/write-conflict';
+} from './_internal/board-message-filter';
+import {
+  boardNewestFirst,
+  boardOldestFirst,
+  findMessages,
+  findMessagesInTopics,
+  requireAuthor,
+  withAuthors,
+} from './_internal/board-rows';
+import { allOf, containsText, isUnset } from './_internal/filter-kit';
+import { runQuery } from './_internal/map-mongo-error';
+import { storedIdOf } from './_internal/stored-ids';
+import { toRow } from './_internal/stored-rows';
+import { runTransaction } from './_internal/transaction';
 
-import type { Prisma } from '@prisma/client';
+import type { ClientSession } from 'mongoose';
 
-export { canSeeBoardMessage } from './_internal/board-where';
+export { canSeeBoardMessage } from './_internal/board-message-filter';
 
 const DRAFT_GONE_MESSAGE = 'That attachment is no longer waiting.';
 
@@ -44,15 +49,14 @@ const DRAFT_GONE_MESSAGE = 'That attachment is no longer waiting.';
  * need not have read it, and throwing here stores neither.
  */
 const postDraftWith = async (
-  tx: Pick<typeof prisma, 'boardAttachment'>,
   attachmentId: string,
-  { id: messageId, authorId }: { id: string; authorId: string }
+  { id: messageId, authorId }: { id: string; authorId: string },
+  session: ClientSession
 ): Promise<void> => {
-  const { count } = await tx.boardAttachment.updateMany({
-    where: { id: attachmentId, authorId, AND: [isUnset('messageId')] },
-    data: { messageId },
-  });
-  if (count !== 1) {
+  const { matchedCount } = await dataModel('boardAttachment')
+    .updateOne({ _id: attachmentId, authorId, ...isUnset('messageId') }, { $set: { messageId } })
+    .session(session);
+  if (matchedCount !== 1) {
     throw new DataError('NOT_FOUND', DRAFT_GONE_MESSAGE);
   }
 };
@@ -73,35 +77,35 @@ export class BoardMessageRepository {
    *   transaction makes the draft the message's, so neither is stored
    *   without the other, and a draft posted twice at once is posted once.
    * @throws DataError `NOT_FOUND` when the draft is no longer one: already
-   *   posted, removed, or not the author's.
+   *   posted, removed, or not the author's; and when the author, or for a
+   *   public message its topic or parent, is not stored.
    */
   static async create(
     data: CreateBoardMessageData,
     attachmentId: string | null = null
   ): Promise<BoardMessageWithAuthorRecord> {
-    return retryOnWriteConflict(
-      () =>
-        runQuery(() =>
-          prisma.$transaction(async (tx) => {
-            const message = await tx.boardMessage.create({ data, include: boardAuthorInclude });
-            if (attachmentId !== null) {
-              await postDraftWith(tx, attachmentId, message);
-            }
+    return runTransaction(async (session) => {
+      const author = await requireAuthor(data.authorId, session);
+      const [created] = await dataModel('boardMessage').create([data], { session });
+      const message = toRow('boardMessage', created.toObject());
+      if (attachmentId !== null) {
+        await postDraftWith(attachmentId, message, session);
+      }
 
-            if (message.status === 'APPROVED') {
-              await recountAround(tx, message);
-            }
+      if (message.status === 'APPROVED') {
+        await recountAround(message, session);
+      }
 
-            return message;
-          })
-        ),
-      BOARD_WRITE_ATTEMPTS
-    );
+      return { ...message, author };
+    });
   }
 
   /** Find a message in any state, with its author. Returns `null` when not found. */
   static async findById(id: string): Promise<BoardMessageWithAuthorRecord | null> {
-    return prisma.boardMessage.findUnique({ where: { id }, include: boardAuthorInclude });
+    return runQuery(async () => {
+      const [message] = await withAuthors(await dataModel('boardMessage').find({ _id: id }).lean());
+      return message ?? null;
+    });
   }
 
   /**
@@ -116,15 +120,12 @@ export class BoardMessageRepository {
     take: number,
     before?: BoardMessageCursor
   ): Promise<BoardMessageWithAuthorRecord[]> {
-    return prisma.boardMessage.findMany({
-      where: {
-        topicId,
-        AND: [boardThreadStartersFor(viewer), ...(before ? [boardMessagesBefore(before)] : [])],
-      },
-      include: boardAuthorInclude,
-      orderBy: boardNewestFirst,
-      take,
-    });
+    const clauses = [
+      boardThreadStartersFor(viewer),
+      ...(before ? [boardMessagesBefore(before)] : []),
+    ];
+
+    return runQuery(() => findMessages({ topicId, ...allOf(...clauses) }, boardNewestFirst, take));
   }
 
   /** The replies under one message, oldest first. */
@@ -133,17 +134,16 @@ export class BoardMessageRepository {
     viewer: BoardMessageReader | null,
     take: number
   ): Promise<BoardMessageWithAuthorRecord[]> {
-    return prisma.boardMessage.findMany({
-      where: { parentId, AND: [boardMessagesVisibleTo(viewer)] },
-      include: boardAuthorInclude,
-      orderBy: boardOldestFirst,
-      take,
-    });
+    return runQuery(() =>
+      findMessages({ parentId, ...boardMessagesVisibleTo(viewer) }, boardOldestFirst, take)
+    );
   }
 
   /** How many messages a member wrote since a moment, in any state: the posting limit. */
   static async countByAuthorSince(authorId: string, since: Date): Promise<number> {
-    return prisma.boardMessage.count({ where: { authorId, createdAt: { gte: since } } });
+    return runQuery(async () =>
+      dataModel('boardMessage').countDocuments({ authorId, createdAt: { $gte: since } })
+    );
   }
 
   /** The public messages that match, newest first, each with its topic's title. */
@@ -151,26 +151,19 @@ export class BoardMessageRepository {
     match: BoardMessageMatch,
     take: number
   ): Promise<BoardMessageInTopicRecord[]> {
-    const matching: Prisma.BoardMessageWhereInput =
+    const matching =
       'text' in match ? { bodyText: containsText(match.text) } : { authorId: match.authorId };
 
-    return prisma.boardMessage.findMany({
-      where: { ...matching, AND: [boardMessageWhere.public] },
-      include: boardInTopicInclude,
-      orderBy: boardNewestFirst,
-      take,
-    });
+    return runQuery(() =>
+      findMessagesInTopics({ ...matching, ...boardMessageFilter.public }, boardNewestFirst, take)
+    );
   }
 
   /** How many public messages were written in each topic since a moment. */
   static async countPublicByTopicSince(since: Date): Promise<BoardTopicActivity[]> {
-    const groups = await prisma.boardMessage.groupBy({
-      by: ['topicId'],
-      where: { createdAt: { gte: since }, AND: [boardMessageWhere.public] },
-      _count: { _all: true },
-    });
-
-    return groups.map(({ topicId, _count }) => ({ topicId, count: _count._all }));
+    return runQuery(() =>
+      countByTopic('boardMessage', { createdAt: { $gte: since }, ...boardMessageFilter.public })
+    );
   }
 
   /**
@@ -178,13 +171,13 @@ export class BoardMessageRepository {
    * first. The id breaks a tie, so the order never changes between reads.
    */
   static async findParticipantIds(topicId: string): Promise<string[]> {
-    const groups = await prisma.boardMessage.groupBy({
-      by: ['authorId'],
-      where: { topicId, AND: [boardMessageWhere.public] },
-      _min: { createdAt: true },
-      orderBy: [{ _min: { createdAt: 'asc' } }, { authorId: 'asc' }],
+    return runQuery(async () => {
+      const groups = await dataModel('boardMessage').aggregate<{ _id: unknown }>([
+        { $match: { topicId: storedIdOf('topicId', topicId), ...boardMessageFilter.public } },
+        { $group: { _id: '$authorId', firstAt: { $min: '$createdAt' } } },
+        { $sort: { firstAt: 1, _id: 1 } },
+      ]);
+      return groups.map(({ _id }) => String(_id));
     });
-
-    return groups.map(({ authorId }) => authorId);
   }
 }

@@ -6,7 +6,7 @@ import { dataModel } from '@/lib/mongoose';
 import { runQuery } from './map-mongo-error';
 
 /** The models that carry the fields of an async job. */
-type JobModel = 'artist' | 'video';
+type JobModel = 'artist' | 'boardAttachment' | 'video';
 
 /** The two writes an async job is made of. */
 interface JobWrites<F extends object> {

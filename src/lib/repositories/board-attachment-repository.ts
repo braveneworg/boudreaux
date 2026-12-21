@@ -3,42 +3,47 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type {
   BoardAttachmentRecord,
   BoardDraftCreate,
   CreateBoardAttachmentData,
-  ReencodedBoardAttachmentData,
 } from '@/lib/types/domain/board-attachment';
 
-import { mayBeginRunWhere } from './_internal/async-job-where';
-import { BOARD_WRITE_ATTEMPTS } from './_internal/board-counts';
-import { runQuery } from './_internal/map-prisma-error';
-import { isUnset } from './_internal/where-kit';
-import { retryOnWriteConflict } from './_internal/write-conflict';
+import { boardAttachmentJob } from './_internal/board-attachment-job';
+import { deleteRecord } from './_internal/delete-records';
+import { isUnset } from './_internal/filter-kit';
+import { runQuery } from './_internal/map-mongo-error';
+import { toRow, type Row } from './_internal/stored-rows';
+import { runTransaction } from './_internal/transaction';
 
 import type { AssertExact } from './_internal/drift';
-import type { Prisma } from '@prisma/client';
 
-// Fail `pnpm run typecheck` if the hand-written record drifts from its payload.
-type _RecordDrift = AssertExact<
-  BoardAttachmentRecord,
-  Prisma.BoardAttachmentGetPayload<Record<string, never>>
->;
+// Fail `pnpm run typecheck` if the hand-written record drifts from the stored row.
+type _RecordDrift = AssertExact<BoardAttachmentRecord, Row<'boardAttachment'>>;
 const _recordDrift: _RecordDrift = true;
 
+const toAttachment = (stored: unknown): BoardAttachmentRecord => toRow('boardAttachment', stored);
+
 /** An author's draft: what they uploaded and have not posted with a message. */
-const draftOf = (authorId: string) =>
-  ({ authorId, AND: [isUnset('messageId')] }) satisfies Prisma.BoardAttachmentWhereInput;
+const draftOf = (authorId: string): object => ({ authorId, ...isUnset('messageId') });
 
 /**
  * Data-access layer for the video and audio attached to board messages
- * (ADR-0034). The only layer that touches Prisma for them, but for the one
- * write that posts a draft with its message, which is the message
- * repository's. Each row is also one re-encode job, so the async job
- * lifecycle's writes live here too (see the job runner).
+ * (ADR-0034), but for the one write that posts a draft with its message,
+ * which is the message repository's. Each row is also one re-encode job, so
+ * the async job lifecycle's writes are offered here too.
  */
 export class BoardAttachmentRepository {
+  // The re-encode job; see `_internal/board-attachment-job.ts`.
+  static markReencodePending = boardAttachmentJob.markReencodePending;
+  static beginReencodeRun = boardAttachmentJob.beginReencodeRun;
+  static setReencodeJobToken = boardAttachmentJob.setReencodeJobToken;
+  static claimReencodeJobToken = boardAttachmentJob.claimReencodeJobToken;
+  static setReencodeProgress = boardAttachmentJob.setReencodeProgress;
+  static recordReencodeFailed = boardAttachmentJob.recordReencodeFailed;
+  static recordReencoded = boardAttachmentJob.recordReencoded;
+
   /**
    * Create an author's draft unless they already hold one. The count and the
    * insert are one transaction, and it writes the author's member row first:
@@ -51,36 +56,44 @@ export class BoardAttachmentRepository {
    */
   static async createDraft(data: CreateBoardAttachmentData, now: Date): Promise<BoardDraftCreate> {
     const { authorId } = data;
-    const created = await retryOnWriteConflict(
-      () =>
-        runQuery(() =>
-          prisma.$transaction(async (tx) => {
-            await tx.boardMember.upsert({
-              where: { userId: authorId },
-              create: { userId: authorId },
-              update: { updatedAt: now },
-            });
-            const held = await tx.boardAttachment.count({ where: draftOf(authorId) });
 
-            return held > 0 ? null : tx.boardAttachment.create({ data });
-          })
-        ),
-      BOARD_WRITE_ATTEMPTS
-    );
+    return runTransaction(async (session) => {
+      // Mongoose writes its own `updatedAt` over a given one unless told not to.
+      await dataModel('boardMember')
+        .updateOne(
+          { userId: authorId },
+          { $set: { updatedAt: now } },
+          { upsert: true, timestamps: { updatedAt: false } }
+        )
+        .session(session);
+      const held = await dataModel('boardAttachment')
+        .countDocuments(draftOf(authorId))
+        .session(session);
+      if (held > 0) {
+        return { status: 'taken' };
+      }
 
-    return created ? { status: 'created', attachment: created } : { status: 'taken' };
+      const [created] = await dataModel('boardAttachment').create([data], { session });
+      return { status: 'created', attachment: toAttachment(created.toObject()) };
+    });
   }
 
   /** Find an attachment by id. Returns `null` when not found. */
   static async findById(id: string): Promise<BoardAttachmentRecord | null> {
-    return prisma.boardAttachment.findUnique({ where: { id } });
+    return runQuery(async () => {
+      const stored = await dataModel('boardAttachment').findOne({ _id: id }).lean();
+      return stored && toAttachment(stored);
+    });
   }
 
   /** An author's draft, or `null`. The newest, should a write ever have left two. */
   static async findDraftOf(authorId: string): Promise<BoardAttachmentRecord | null> {
-    return prisma.boardAttachment.findFirst({
-      where: draftOf(authorId),
-      orderBy: { createdAt: 'desc' },
+    return runQuery(async () => {
+      const stored = await dataModel('boardAttachment')
+        .findOne(draftOf(authorId))
+        .sort({ createdAt: -1 })
+        .lean();
+      return stored && toAttachment(stored);
     });
   }
 
@@ -90,7 +103,12 @@ export class BoardAttachmentRepository {
       return [];
     }
 
-    return prisma.boardAttachment.findMany({ where: { messageId: { in: messageIds } } });
+    return runQuery(async () => {
+      const stored = await dataModel('boardAttachment')
+        .find({ messageId: { $in: messageIds } })
+        .lean();
+      return stored.map(toAttachment);
+    });
   }
 
   /**
@@ -99,14 +117,21 @@ export class BoardAttachmentRepository {
    * the board is not looked at.
    */
   static async findApprovedByAuthor(authorId: string): Promise<BoardAttachmentRecord[]> {
-    return prisma.boardAttachment.findMany({
-      where: { authorId, message: { is: { status: 'APPROVED' } } },
+    return runQuery(async () => {
+      const stored = await dataModel('boardAttachment').find({ authorId }).lean();
+      const attachments = stored.map(toAttachment);
+      const messageIds = attachments.flatMap(({ messageId }) => messageId ?? []);
+      const approved = await dataModel('boardMessage')
+        .find({ _id: { $in: messageIds }, status: 'APPROVED' }, { _id: 1 })
+        .lean();
+      const approvedIds = new Set(approved.map(({ _id }) => String(_id)));
+      return attachments.filter(({ messageId }) => messageId && approvedIds.has(messageId));
     });
   }
 
   /** Delete an attachment's row. Its files are the caller's to delete. */
   static async remove(id: string): Promise<void> {
-    await prisma.boardAttachment.delete({ where: { id } });
+    await deleteRecord('boardAttachment', id);
   }
 
   /**
@@ -114,78 +139,13 @@ export class BoardAttachmentRepository {
    * was deleted: one a message claimed in the meantime stays with it.
    */
   static async removeDraft(id: string): Promise<boolean> {
-    const { count } = await prisma.boardAttachment.deleteMany({
-      where: { id, AND: [isUnset('messageId')] },
-    });
+    return runQuery(async () => {
+      const { deletedCount } = await dataModel('boardAttachment').deleteOne({
+        _id: id,
+        ...isUnset('messageId'),
+      });
 
-    return count === 1;
-  }
-
-  /**
-   * Mark the re-encode `pending`, recording its start in the same write: the
-   * stale window reads an in-flight job with no start as abandoned.
-   */
-  static async markReencodePending(id: string, startedAt: Date): Promise<void> {
-    await prisma.boardAttachment.update({
-      where: { id },
-      data: {
-        reencodeStatus: 'pending',
-        reencodeStartedAt: startedAt,
-        reencodeError: null,
-        reencodeProgress: null,
-      },
-    });
-  }
-
-  /**
-   * Begin a re-encode run with one conditional write (`mayBeginRunWhere`, the
-   * runner gate as a `where`). Returns true iff this caller began it.
-   */
-  static async beginReencodeRun(id: string, now: Date): Promise<boolean> {
-    const { count } = await prisma.boardAttachment.updateMany({
-      where: { id, AND: [mayBeginRunWhere('reencodeStatus', 'reencodeStartedAt', now)] },
-      data: { reencodeStatus: 'processing', reencodeStartedAt: now, reencodeError: null },
-    });
-
-    return count === 1;
-  }
-
-  /** Set, or clear with `null`, the per-job callback token. */
-  static async setReencodeJobToken(id: string, token: string | null): Promise<void> {
-    await prisma.boardAttachment.update({ where: { id }, data: { reencodeJobToken: token } });
-  }
-
-  /**
-   * Claim the job iff the stored token matches and the job is still
-   * processing, clearing the single-use token so only one callback wins.
-   */
-  static async claimReencodeJobToken(id: string, token: string): Promise<boolean> {
-    const { count } = await prisma.boardAttachment.updateMany({
-      where: { id, reencodeJobToken: token, reencodeStatus: 'processing' },
-      data: { reencodeJobToken: null },
-    });
-
-    return count === 1;
-  }
-
-  /** Store the latest progress checkpoint, validated upstream. */
-  static async setReencodeProgress(id: string, progress: Prisma.InputJsonValue): Promise<void> {
-    await prisma.boardAttachment.update({ where: { id }, data: { reencodeProgress: progress } });
-  }
-
-  /** Mark the re-encode failed with the reason it gave. */
-  static async recordReencodeFailed(id: string, error: string): Promise<void> {
-    await prisma.boardAttachment.update({
-      where: { id },
-      data: { reencodeStatus: 'failed', reencodeError: error },
-    });
-  }
-
-  /** Store what a re-encode wrote and mark it succeeded, in one write. */
-  static async recordReencoded(id: string, data: ReencodedBoardAttachmentData): Promise<void> {
-    await prisma.boardAttachment.update({
-      where: { id },
-      data: { ...data, reencodeStatus: 'succeeded', reencodeError: null },
+      return deletedCount === 1;
     });
   }
 }

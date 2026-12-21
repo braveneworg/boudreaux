@@ -3,60 +3,78 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type {
+  BoardTopicRecord,
   BoardTopicRunQuery,
   BoardTopicWithCreatorRecord,
   CreateBoardTopicData,
 } from '@/lib/types/domain/board-records';
 
-import { boardAuthorSelect } from './_internal/board-shapes';
-import { boardTopicMatching, boardTopicWhere } from './_internal/board-where';
+import { authorsById, requireAuthor } from './_internal/board-rows';
+import { boardTopicFilter, boardTopicMatching } from './_internal/board-topic-filter';
+import { allOf } from './_internal/filter-kit';
+import { runQuery } from './_internal/map-mongo-error';
+import { toRow, type Row } from './_internal/stored-rows';
 
 import type { AssertExact } from './_internal/drift';
-import type { Prisma } from '@prisma/client';
 
-const creatorInclude = {
-  creator: { select: boardAuthorSelect },
-} as const satisfies Prisma.BoardTopicInclude;
+// Fail `pnpm run typecheck` if the hand-written record drifts from the stored row.
+type _TopicDrift = AssertExact<BoardTopicRecord, Row<'boardTopic'>>;
+const _topicDrift: _TopicDrift = true;
 
-// Fail `pnpm run typecheck` if the hand-written record drifts from its payload.
-type _WithCreatorDrift = AssertExact<
-  BoardTopicWithCreatorRecord,
-  Prisma.BoardTopicGetPayload<{ include: typeof creatorInclude }>
->;
-const _withCreatorDrift: _WithCreatorDrift = true;
+/** The clauses of a topic list: what it shows, and what a search of it finds. */
+const listedClauses = async (search = ''): Promise<object[]> => [
+  boardTopicFilter.listed,
+  ...(search.trim() === '' ? [] : [await boardTopicMatching(search)]),
+];
 
-/** The clauses a search adds to a topic read; none for a term with no text. */
-const matchingClauses = (search = ''): Prisma.BoardTopicWhereInput[] =>
-  search.trim() === '' ? [] : [boardTopicMatching(search)];
+/** Stored topics, each with its creator. One whose creator is not stored is left out. */
+const withCreators = async (stored: object[]): Promise<BoardTopicWithCreatorRecord[]> => {
+  const topics = stored.map((topic) => toRow('boardTopic', topic));
+  const creators = await authorsById(topics.map(({ creatorId }) => creatorId));
+  return topics.flatMap((topic) => {
+    const creator = creators.get(topic.creatorId);
+    return creator ? [{ ...topic, creator }] : [];
+  });
+};
 
 /**
  * Data-access layer for the `BoardTopic` model (ADR-0032). Every list read
- * applies `boardTopicWhere.listed`, so a topic whose creator was removed from
+ * applies `boardTopicFilter.listed`, so a topic whose creator was removed from
  * the board, and that nobody else posted in, is never shown.
  */
 export class BoardTopicRepository {
-  /** Store a topic, and answer it with its creator. */
+  /** Store a topic, and answer it with its creator, who must be stored. */
   static async create(data: CreateBoardTopicData): Promise<BoardTopicWithCreatorRecord> {
-    return prisma.boardTopic.create({ data, include: creatorInclude });
+    return runQuery(async () => {
+      const creator = await requireAuthor(data.creatorId);
+      const created = await dataModel('boardTopic').create(data);
+      return { ...toRow('boardTopic', created.toObject()), creator };
+    });
   }
 
   /** How many topics were ever started: where the next one's accent comes from. */
   static async count(): Promise<number> {
-    return prisma.boardTopic.count();
+    return runQuery(async () => dataModel('boardTopic').countDocuments());
   }
 
   /** How many topics a member started since a moment: the daily limit. */
   static async countByCreatorSince(creatorId: string, since: Date): Promise<number> {
-    return prisma.boardTopic.count({ where: { creatorId, createdAt: { gte: since } } });
+    return runQuery(async () =>
+      dataModel('boardTopic').countDocuments({ creatorId, createdAt: { $gte: since } })
+    );
   }
 
   /** Find a topic the list shows, with its creator. Returns `null` otherwise. */
   static async findListedById(id: string): Promise<BoardTopicWithCreatorRecord | null> {
-    return prisma.boardTopic.findFirst({
-      where: { id, AND: [boardTopicWhere.listed] },
-      include: creatorInclude,
+    return runQuery(async () => {
+      const [topic] = await withCreators(
+        await dataModel('boardTopic')
+          .find({ _id: id, ...boardTopicFilter.listed })
+          .lean()
+      );
+      return topic ?? null;
     });
   }
 
@@ -71,20 +89,23 @@ export class BoardTopicRepository {
     search,
     excludeIds = [],
   }: BoardTopicRunQuery): Promise<BoardTopicWithCreatorRecord[]> {
-    const direction = newestFirst ? 'desc' : 'asc';
+    // MongoDB reads a limit of 0 as no limit.
+    if (take === 0) return [];
+    const direction = newestFirst ? -1 : 1;
 
-    return prisma.boardTopic.findMany({
-      where: {
-        AND: [
-          boardTopicWhere.listed,
-          ...matchingClauses(search),
-          ...(excludeIds.length === 0 ? [] : [{ id: { notIn: excludeIds } }]),
-        ],
-      },
-      include: creatorInclude,
-      orderBy: [{ createdAt: direction }, { id: direction }],
-      skip,
-      take,
+    return runQuery(async () => {
+      const filter = allOf(
+        ...(await listedClauses(search)),
+        ...(excludeIds.length === 0 ? [] : [{ _id: { $nin: excludeIds } }])
+      );
+      return withCreators(
+        await dataModel('boardTopic')
+          .find(filter)
+          .sort({ createdAt: direction, _id: direction })
+          .skip(skip)
+          .limit(take)
+          .lean()
+      );
     });
   }
 
@@ -97,9 +118,9 @@ export class BoardTopicRepository {
       return [];
     }
 
-    return prisma.boardTopic.findMany({
-      where: { id: { in: ids }, AND: [boardTopicWhere.listed, ...matchingClauses(search)] },
-      include: creatorInclude,
+    return runQuery(async () => {
+      const filter = { _id: { $in: ids }, ...allOf(...(await listedClauses(search))) };
+      return withCreators(await dataModel('boardTopic').find(filter).lean());
     });
   }
 }

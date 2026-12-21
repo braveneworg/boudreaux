@@ -463,7 +463,7 @@ succeeded/failed`, an atomic token claim, progress checkpoints, and client
 polling. Its decisions live in one pure, client-safe module, and its two
 gates are deliberately different: **blocksNewTrigger** (a fresh `pending`
 blocks a new trigger — a queued job is a job) and the **runner gate**, the
-begin write (`mayBeginRunWhere`: only a fresh `processing` stops a run from
+begin write (`mayBeginRunFilter`: only a fresh `processing` stops a run from
 beginning — `pending` is the handoff it consumes; collapsing the two
 deadlocks). An in-flight job older than the **stale window** (`STALE_JOB_MS`,
 above the Lambda's ceiling) is **stale-coerced** to `failed` on read, without

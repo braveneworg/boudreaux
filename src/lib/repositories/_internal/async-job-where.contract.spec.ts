@@ -4,15 +4,13 @@
 import { randomUUID } from 'node:crypto';
 
 import { dataModel } from '@/lib/mongoose';
-import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching } from '@/test-utils/contract-db/data-library';
+import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 import { STALE_JOB_MS } from '@/utils/async-job-lifecycle';
 
 import { ArtistRepository } from '../artist-repository';
-import { mayBeginRunFilter, mayBeginRunWhere } from './async-job-where';
-import { containsText } from './filter-kit';
+import { mayBeginRunFilter } from './async-job-where';
 
-// Contract: on a real MongoDB, `mayBeginRunWhere` and `mayBeginRunFilter` match exactly the jobs
+// Contract: on a real MongoDB, `mayBeginRunFilter` matches exactly the jobs
 // the runner gate lets begin — all but a fresh `processing` — for every way
 // the status and start can be stored, and two runners racing to begin one
 // job see exactly one winner. Runs only under `pnpm run test:db`.
@@ -42,7 +40,14 @@ const startFor = (storage: StartStorage): Date | null | undefined =>
 const prefix = `__contract:${randomUUID()}:`;
 const slugOf = (status: StatusStorage, start: StartStorage): string =>
   `${prefix}status=${status}:start=${start}`;
-const scope = { slug: { startsWith: `${prefix}status=` } };
+
+const findSlugs = async (filter: object): Promise<string[]> => {
+  const ids = await findRowIds('artist', { slug: { startsWith: `${prefix}status=` } });
+  const rows = await dataModel('artist')
+    .find({ _id: { $in: ids }, ...filter }, { slug: 1 })
+    .lean();
+  return rows.map(({ slug }) => slug).sort();
+};
 
 /** What the pure gate says: only a fresh `processing` job is skipped. */
 const mayBegin = (status: StatusStorage, start: StartStorage): boolean =>
@@ -81,33 +86,15 @@ afterAll(async () => {
   await deleteRows('artist', { slug: { startsWith: prefix } });
 });
 
-describe('mayBeginRunWhere and mayBeginRunFilter (Docker Mongo contract)', () => {
+describe('mayBeginRunFilter (Docker Mongo contract)', () => {
   it('seeds one row per status × start storage', async () => {
-    const rows = await rowsMatching.artist(scope);
-    expect(rows.map(({ slug }) => slug).sort()).toEqual(expectSlugs(() => true));
+    expect(await findSlugs({})).toEqual(expectSlugs(() => true));
   });
 
   it('matches every job the runner gate would not skip, for every storage', async () => {
-    const rows = await rowsMatching.artist(
-      scope,
-      mayBeginRunWhere('bioStatus', 'bioStartedAt', NOW)
+    expect(await findSlugs(mayBeginRunFilter('bioStatus', 'bioStartedAt', NOW))).toEqual(
+      expectSlugs(mayBegin)
     );
-
-    expect(rows.map(({ slug }) => slug).sort()).toEqual(expectSlugs(mayBegin));
-  });
-
-  it('filter matches every job the runner gate would not skip, for every storage', async () => {
-    const rows = await dataModel('artist')
-      .find(
-        {
-          slug: containsText(`${prefix}status=`),
-          ...mayBeginRunFilter('bioStatus', 'bioStartedAt', NOW),
-        },
-        { slug: 1 }
-      )
-      .lean();
-
-    expect(rows.map(({ slug }) => slug).sort()).toEqual(expectSlugs(mayBegin));
   });
 
   it('lets exactly one of two racing runners begin the same job', async () => {

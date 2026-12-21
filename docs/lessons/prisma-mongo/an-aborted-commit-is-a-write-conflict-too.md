@@ -17,6 +17,11 @@ transaction up before the commit arrived. MongoDB labels both
 written, run the whole transaction again. Prisma reports the second under
 `P2028`, the code it also uses for a transaction that ran out of time.
 
+A repository on Mongoose needs no such retry of its own: `runTransaction`
+(ADR-0036) hands the work to the driver's `withTransaction`, which reads the
+label and runs it again for both. The rules below are for code that retries by
+hand.
+
 Rules:
 
 - A retry for MongoDB transactions answers both: `P2034`, and `P2028` whose

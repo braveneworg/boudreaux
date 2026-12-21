@@ -95,7 +95,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await deleteRows('boardMessage', { authorId: users.poster });
+  await deleteRows('boardMessage', { authorId: [users.poster, ABSENT] });
   await removeSeeded();
 });
 
@@ -183,6 +183,14 @@ describe('BoardMessageRepository (Docker Mongo contract)', () => {
       topic: { title: `${prefix}Topic` },
     });
     expect(await BoardMessageRepository.search({ authorId: users.ann }, 0)).toEqual([]);
+  });
+
+  it('names no participant whose only messages in a topic are held or removed', async () => {
+    // Nothing public is ever stored in the quiet topic.
+    expect([
+      await BoardMessageRepository.findParticipantIds(topicId),
+      await BoardMessageRepository.findParticipantIds(quietTopicId),
+    ]).toEqual([[users.ann, users.bob], []]);
   });
 
   it('answers no page of a page of none', async () => {

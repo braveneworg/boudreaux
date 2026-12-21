@@ -3,14 +3,19 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { dataModel } from '@/lib/mongoose';
 import type { BoardMessageReader } from '@/lib/types/domain/board-records';
-import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 import type { RowMatch, SeedRow } from '@/test-utils/contract-db/documents';
 
-import { boardMessageWhere, boardMessagesVisibleTo, canSeeBoardMessage } from './board-where';
+import {
+  boardMessageFilter,
+  boardMessagesVisibleTo,
+  canSeeBoardMessage,
+} from './board-message-filter';
+import { toRow, type Row } from './stored-rows';
 
-// Contract: the board fragments match exactly the rows the rule says on a
+// Contract: the board's message filters match exactly the rows the rule says on a
 // real MongoDB, for every state a message can be in and every way its
 // `hiddenAt` can be stored, and `canSeeBoardMessage` agrees with
 // `boardMessagesVisibleTo` for every kind of reader. Runs only under
@@ -47,10 +52,16 @@ const expectBodies = (
 
 const messageScope = (): RowMatch<'boardMessage'> => ({ bodyText: { startsWith: prefix } });
 
-const findBodies = async (where: FragmentWhere<'boardMessage'>): Promise<string[]> => {
-  const rows = await rowsMatching.boardMessage(messageScope(), where);
-  return rows.map(({ bodyText }) => bodyText).sort();
+const findMessages = async (filter: object): Promise<Row<'boardMessage'>[]> => {
+  const ids = await findRowIds('boardMessage', messageScope());
+  const stored = await dataModel('boardMessage')
+    .find({ _id: { $in: ids }, ...filter })
+    .lean();
+  return stored.map((message) => toRow('boardMessage', message));
 };
+
+const findBodies = async (filter: object): Promise<string[]> =>
+  (await findMessages(filter)).map(({ bodyText }) => bodyText).sort();
 
 const isPublic = (status: Status, hidden: Stored): boolean =>
   status === 'APPROVED' && hidden !== 'set';
@@ -102,17 +113,17 @@ afterAll(async () => {
   await deleteRows('user', { email: { startsWith: prefix } });
 });
 
-describe('boardMessageWhere (Docker Mongo contract)', () => {
+describe('boardMessageFilter (Docker Mongo contract)', () => {
   it('seeds one message per state, storage and author', async () => {
     expect(await findBodies({})).toEqual(expectBodies(() => true));
   });
 
   it('public matches an approved message whose hiddenAt is null or absent', async () => {
-    expect(await findBodies(boardMessageWhere.public)).toEqual(expectBodies(isPublic));
+    expect(await findBodies(boardMessageFilter.public)).toEqual(expectBodies(isPublic));
   });
 
   it('held matches a held message whose hiddenAt is null or absent', async () => {
-    expect(await findBodies(boardMessageWhere.held)).toEqual(
+    expect(await findBodies(boardMessageFilter.held)).toEqual(
       expectBodies((status, hidden) => status === 'HELD' && hidden !== 'set')
     );
   });
@@ -152,8 +163,8 @@ describe('boardMessagesVisibleTo (Docker Mongo contract)', () => {
     );
   });
 
-  it('canSeeBoardMessage agrees with the fragment for every reader and row', async () => {
-    const rows = await rowsMatching.boardMessage(messageScope());
+  it('canSeeBoardMessage agrees with the filter for every reader and row', async () => {
+    const rows = await findMessages({});
 
     const fromPredicate = readers().map(([, viewer]) =>
       rows
@@ -161,10 +172,10 @@ describe('boardMessagesVisibleTo (Docker Mongo contract)', () => {
         .map(({ bodyText }) => bodyText)
         .sort()
     );
-    const fromFragment = await Promise.all(
+    const fromFilter = await Promise.all(
       readers().map(([, viewer]) => findBodies(boardMessagesVisibleTo(viewer)))
     );
 
-    expect(fromPredicate).toEqual(fromFragment);
+    expect(fromPredicate).toEqual(fromFilter);
   });
 });
