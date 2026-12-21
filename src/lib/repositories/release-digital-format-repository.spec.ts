@@ -1,586 +1,194 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import {
+  FILE_ID,
+  FORMAT_ID,
+  RELEASE_ID,
+  STAMP,
+  rowOf,
+  storedFile,
+  storedFormat,
+} from '@/test-utils/digital-format-rows';
+import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
-import { prisma } from '@/lib/prisma';
-import { DataError } from '@/lib/types/domain/errors';
-
-import { digitalFormatWhere } from './_internal/digital-format-where';
 import { ReleaseDigitalFormatRepository } from './release-digital-format-repository';
 
-import type { ReleaseDigitalFormat, Prisma } from '@prisma/client';
-
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
-// Mock Prisma client
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    $transaction: vi.fn(),
-    releaseDigitalFormat: {
-      create: vi.fn(),
-      findUnique: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    },
-    releaseDigitalFormatFile: {
-      aggregate: vi.fn(),
-      findMany: vi.fn(),
-    },
-  },
-}));
+const formats = fakeModel();
+const files = fakeModel();
+const releases = fakeModel();
+const ACTIVE = { deletedAt: null };
+const SECOND_FILE = '507f1f77bcf86cd799439014';
 
-/** The transaction client `replaceTracks` writes through. */
-const tx = {
-  releaseDigitalFormat: { upsert: vi.fn(), update: vi.fn() },
-  releaseDigitalFormatFile: {
-    findMany: vi.fn(),
-    deleteMany: vi.fn(),
-    createMany: vi.fn(),
-    aggregate: vi.fn(),
-  },
+/** Have the next file read answer these stored files. */
+const filesStored = (stored: Array<Record<string, unknown>>): ReturnType<typeof fakeQuery> => {
+  const reading = fakeQuery(stored);
+  files.find.mockReturnValueOnce(reading);
+  return reading;
 };
 
-describe('ReleaseDigitalFormatRepository', () => {
-  let repository: ReleaseDigitalFormatRepository;
+describe('ReleaseDigitalFormatRepository reads and create', () => {
+  const repository = new ReleaseDigitalFormatRepository();
 
-  const mockReleaseId = '507f1f77bcf86cd799439011';
-  const mockS3Key = 'releases/123/digital-formats/MP3_320KBPS/album.mp3';
-
-  const createMockFormat = (overrides?: Partial<ReleaseDigitalFormat>): ReleaseDigitalFormat => ({
-    id: 'format123',
-    releaseId: mockReleaseId,
-    formatType: 'MP3_320KBPS',
-    s3Key: mockS3Key,
-    fileName: 'album.mp3',
-    fileSize: BigInt(50000000),
-    mimeType: 'audio/mpeg',
-    trackCount: 0,
-    totalFileSize: null,
-    checksum: null,
-    uploadedAt: new Date(),
-    deletedAt: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    ...overrides,
-  });
-
-  beforeEach(() => {
-    repository = new ReleaseDigitalFormatRepository();
-  });
-
-  afterEach(() => {
-    vi.resetAllMocks();
-  });
+  beforeEach(() =>
+    useFakeModels({
+      releaseDigitalFormat: formats,
+      releaseDigitalFormatFile: files,
+      release: releases,
+    })
+  );
 
   describe('create', () => {
-    it('should create a new digital format record', async () => {
-      const createData: Prisma.ReleaseDigitalFormatCreateInput = {
-        release: { connect: { id: mockReleaseId } },
-        formatType: 'MP3_320KBPS',
-        s3Key: mockS3Key,
-        fileName: 'album.mp3',
-        fileSize: BigInt(50000000),
-        mimeType: 'audio/mpeg',
-        uploadedAt: new Date(),
-      };
+    const data = {
+      release: { connect: { id: RELEASE_ID } },
+      formatType: 'FLAC',
+      s3Key: 'k',
+      fileSize: BigInt(1_048_576),
+      uploadedAt: STAMP,
+    };
 
-      const mockCreatedFormat = createMockFormat();
+    it('creates the format on its stored release, in one transaction', async () => {
+      const checking = fakeQuery(1);
+      releases.countDocuments.mockReturnValueOnce(checking);
+      formats.create.mockResolvedValueOnce([{ toObject: () => storedFormat() }]);
 
-      vi.mocked(prisma.releaseDigitalFormat.create).mockResolvedValue(mockCreatedFormat);
-
-      const result = await repository.create(createData);
-
-      expect(prisma.releaseDigitalFormat.create).toHaveBeenCalledWith({
-        data: createData,
-      });
-      expect(result).toEqual(mockCreatedFormat);
+      expect(await repository.create(data)).toEqual(rowOf(storedFormat()));
+      expect(releases.countDocuments.mock.calls).toEqual([[{ _id: RELEASE_ID }]]);
+      expect(checking.chain).toEqual([['session', FAKE_SESSION]]);
+      expect(formats.create.mock.calls).toEqual([
+        [
+          [
+            {
+              releaseId: RELEASE_ID,
+              formatType: 'FLAC',
+              s3Key: 'k',
+              fileSize: BigInt(1_048_576),
+              uploadedAt: STAMP,
+            },
+          ],
+          { session: FAKE_SESSION },
+        ],
+      ]);
     });
 
-    it('should enforce unique constraint on releaseId + formatType', async () => {
-      const createData: Prisma.ReleaseDigitalFormatCreateInput = {
-        release: { connect: { id: mockReleaseId } },
-        formatType: 'MP3_320KBPS',
-        s3Key: mockS3Key,
-        fileName: 'album.mp3',
-        fileSize: BigInt(50000000),
-        mimeType: 'audio/mpeg',
-        uploadedAt: new Date(),
-      };
+    it('refuses a second format of the type as a DUPLICATE DataError', async () => {
+      releases.countDocuments.mockReturnValueOnce(fakeQuery(1));
+      formats.create.mockRejectedValueOnce(Object.assign(new Error('dup'), { code: 11000 }));
 
-      const uniqueViolationError = Object.assign(new Error('Unique constraint failed'), {
-        code: 'P2002',
+      await expect(repository.create(data)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'DUPLICATE',
       });
+    });
 
-      vi.mocked(prisma.releaseDigitalFormat.create).mockRejectedValue(uniqueViolationError);
+    it('refuses a release that is not stored as NOT_FOUND, creating nothing', async () => {
+      releases.countDocuments.mockReturnValueOnce(fakeQuery(0));
 
-      await expect(repository.create(createData)).rejects.toThrow('Unique constraint failed');
+      await expect(repository.create(data)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'NOT_FOUND',
+      });
+      expect(formats.create).not.toHaveBeenCalled();
     });
   });
 
   describe('findByReleaseAndFormat', () => {
-    it('should find a digital format by releaseId and formatType', async () => {
-      const mockFormat = createMockFormat();
+    it('reads the active format of the type with its files in track order', async () => {
+      formats.findOne.mockReturnValueOnce(fakeQuery(storedFormat()));
+      const reading = filesStored([storedFile(), storedFile({ _id: SECOND_FILE, trackNumber: 2 })]);
 
-      vi.mocked(prisma.releaseDigitalFormat.findUnique).mockResolvedValue(mockFormat);
-
-      const result = await repository.findByReleaseAndFormat(mockReleaseId, 'MP3_320KBPS');
-
-      expect(prisma.releaseDigitalFormat.findUnique).toHaveBeenCalledWith({
-        where: {
-          releaseId_formatType: {
-            releaseId: mockReleaseId,
-            formatType: 'MP3_320KBPS',
-          },
-        },
-        include: { files: { orderBy: { trackNumber: 'asc' } } },
+      expect(await repository.findByReleaseAndFormat(RELEASE_ID, 'FLAC')).toEqual({
+        ...rowOf(storedFormat()),
+        files: [rowOf(storedFile()), rowOf(storedFile({ _id: SECOND_FILE, trackNumber: 2 }))],
       });
-      expect(result).toEqual(mockFormat);
+      expect(formats.findOne.mock.calls).toEqual([
+        [{ releaseId: RELEASE_ID, formatType: 'FLAC', ...ACTIVE }],
+      ]);
+      expect([files.find.mock.calls, reading.chain]).toEqual([
+        [[{ formatId: { $in: [FORMAT_ID] } }]],
+        [['sort', { trackNumber: 1 }], ['lean']],
+      ]);
     });
 
-    it('should return null if format not found', async () => {
-      vi.mocked(prisma.releaseDigitalFormat.findUnique).mockResolvedValue(null);
+    it('answers null, reading no files, when the release has no such format', async () => {
+      formats.findOne.mockReturnValueOnce(fakeQuery(null));
 
-      const result = await repository.findByReleaseAndFormat(mockReleaseId, 'FLAC');
-
-      expect(result).toBeNull();
+      expect(await repository.findByReleaseAndFormat(RELEASE_ID, 'WAV')).toBeNull();
+      expect(files.find).not.toHaveBeenCalled();
     });
 
-    it('should exclude soft-deleted formats by default', async () => {
-      const deletedFormat = createMockFormat({ deletedAt: new Date() });
+    it('leaves a withdrawn format out by its filter', async () => {
+      formats.findOne.mockReturnValueOnce(fakeQuery(null));
 
-      vi.mocked(prisma.releaseDigitalFormat.findUnique).mockResolvedValue(deletedFormat);
+      await repository.findByReleaseAndFormat(RELEASE_ID, 'FLAC');
 
-      const result = await repository.findByReleaseAndFormat(mockReleaseId, 'MP3_320KBPS');
-
-      expect(result).toBeNull();
-    });
-  });
-
-  describe('findAllByReleaseIncludingWithdrawn', () => {
-    it('reads every format of the release, soft-deleted ones included, with files', async () => {
-      const rows = [createMockFormat(), createMockFormat({ id: 'gone', deletedAt: new Date() })];
-      vi.mocked(prisma.releaseDigitalFormat.findMany).mockResolvedValue(rows as never);
-
-      const result = await repository.findAllByReleaseIncludingWithdrawn(mockReleaseId);
-
-      expect(result).toEqual(rows);
-      expect(prisma.releaseDigitalFormat.findMany).toHaveBeenCalledWith({
-        where: { releaseId: mockReleaseId },
-        include: { files: { orderBy: { trackNumber: 'asc' } } },
-      });
+      expect(formats.findOne.mock.calls[0]?.[0]).toMatchObject(ACTIVE);
     });
   });
 
   describe('findAllByRelease', () => {
-    it('should find all active digital formats for a release', async () => {
-      const mockFormats: ReleaseDigitalFormat[] = [
-        createMockFormat({ id: 'format1', s3Key: 'releases/123/MP3/album.mp3' }),
-        createMockFormat({
-          id: 'format2',
-          formatType: 'FLAC',
-          s3Key: 'releases/123/FLAC/album.flac',
-          fileName: 'album.flac',
-          fileSize: BigInt(200000000),
-          mimeType: 'audio/flac',
-        }),
-      ];
+    it('reads the release’s active formats in stored order, each with its files', async () => {
+      const reading = fakeQuery([
+        storedFormat(),
+        storedFormat({ _id: SECOND_FILE, formatType: 'WAV' }),
+      ]);
+      formats.find.mockReturnValueOnce(reading);
+      filesStored([storedFile()]);
 
-      vi.mocked(prisma.releaseDigitalFormat.findMany).mockResolvedValue(mockFormats);
+      const found = await repository.findAllByRelease(RELEASE_ID);
 
-      const result = await repository.findAllByRelease(mockReleaseId);
-
-      expect(prisma.releaseDigitalFormat.findMany).toHaveBeenCalledWith({
-        where: { releaseId: mockReleaseId, ...digitalFormatWhere.active },
-        include: { files: { orderBy: { trackNumber: 'asc' } } },
-      });
-      expect(result).toHaveLength(2);
-      expect(result).toEqual(mockFormats);
+      expect(
+        found.map(({ id, files: owned }) => [id, owned.map(({ id: fileId }) => fileId)])
+      ).toEqual([
+        [FORMAT_ID, [FILE_ID]],
+        [SECOND_FILE, []],
+      ]);
+      expect([formats.find.mock.calls, reading.chain]).toEqual([
+        [[{ releaseId: RELEASE_ID, ...ACTIVE }]],
+        [['sort', { _id: 1 }], ['lean']],
+      ]);
     });
 
-    it('should return empty array if no formats exist', async () => {
-      vi.mocked(prisma.releaseDigitalFormat.findMany).mockResolvedValue([]);
+    it('answers no formats, reading no files, when the release has none', async () => {
+      formats.find.mockReturnValueOnce(fakeQuery([]));
 
-      const result = await repository.findAllByRelease(mockReleaseId);
-
-      expect(result).toEqual([]);
+      expect(await repository.findAllByRelease(RELEASE_ID)).toEqual([]);
+      expect(files.find).not.toHaveBeenCalled();
     });
   });
 
-  describe('softDelete', () => {
-    it('should soft delete a format by setting deletedAt timestamp', async () => {
-      const now = new Date();
-      const updatedFormat = createMockFormat({ deletedAt: now });
+  describe('findAllByReleaseIncludingWithdrawn', () => {
+    it('reads every format of the release, withdrawn ones included, with files', async () => {
+      formats.find.mockReturnValueOnce(fakeQuery([storedFormat({ deletedAt: STAMP })]));
+      filesStored([storedFile()]);
 
-      vi.mocked(prisma.releaseDigitalFormat.update).mockResolvedValue(updatedFormat);
-
-      const result = await repository.softDelete(mockReleaseId, 'MP3_320KBPS');
-
-      expect(prisma.releaseDigitalFormat.update).toHaveBeenCalledWith({
-        where: {
-          releaseId_formatType: {
-            releaseId: mockReleaseId,
-            formatType: 'MP3_320KBPS',
-          },
-        },
-        data: {
-          deletedAt: expect.any(Date),
-        },
-      });
-      expect(result.deletedAt).not.toBeNull();
-    });
-
-    it('should preserve S3 key during soft delete for grace period restoration', async () => {
-      const updatedFormat = createMockFormat({ deletedAt: new Date() });
-
-      vi.mocked(prisma.releaseDigitalFormat.update).mockResolvedValue(updatedFormat);
-
-      const result = await repository.softDelete(mockReleaseId, 'MP3_320KBPS');
-
-      expect(result.s3Key).toBe(mockS3Key);
-    });
-  });
-
-  describe('updateS3Key', () => {
-    it('should update the s3Key for an existing format', async () => {
-      const newS3Key = 'releases/123/digital-formats/MP3_320KBPS/new-album.mp3';
-      const updatedFormat = createMockFormat({ s3Key: newS3Key, fileName: 'new-album.mp3' });
-
-      vi.mocked(prisma.releaseDigitalFormat.update).mockResolvedValue(updatedFormat);
-
-      const result = await repository.updateS3Key(mockReleaseId, 'MP3_320KBPS', newS3Key);
-
-      expect(prisma.releaseDigitalFormat.update).toHaveBeenCalledWith({
-        where: {
-          releaseId_formatType: {
-            releaseId: mockReleaseId,
-            formatType: 'MP3_320KBPS',
-          },
-        },
-        data: {
-          s3Key: newS3Key,
-        },
-      });
-      expect(result.s3Key).toBe(newS3Key);
-    });
-
-    it('should throw error if format does not exist', async () => {
-      const notFoundError = Object.assign(new Error('Record to update not found'), {
-        code: 'P2025',
-      });
-
-      vi.mocked(prisma.releaseDigitalFormat.update).mockRejectedValue(notFoundError);
-
-      await expect(repository.updateS3Key(mockReleaseId, 'FLAC', 'new-key')).rejects.toThrow(
-        'Record to update not found'
-      );
-    });
-  });
-
-  describe('restore', () => {
-    it('should restore a soft-deleted format by setting deletedAt to null', async () => {
-      const restoredFormat = createMockFormat({ deletedAt: null });
-      vi.mocked(prisma.releaseDigitalFormat.update).mockResolvedValue(restoredFormat);
-
-      const result = await repository.restore(mockReleaseId, 'MP3_320KBPS');
-
-      expect(prisma.releaseDigitalFormat.update).toHaveBeenCalledWith({
-        where: {
-          releaseId_formatType: {
-            releaseId: mockReleaseId,
-            formatType: 'MP3_320KBPS',
-          },
-        },
-        data: { deletedAt: null },
-      });
-      expect(result.deletedAt).toBeNull();
-    });
-  });
-
-  describe('hardDelete', () => {
-    it('should permanently delete a format record', async () => {
-      const deletedFormat = createMockFormat();
-      vi.mocked(prisma.releaseDigitalFormat.delete).mockResolvedValue(deletedFormat);
-
-      const result = await repository.hardDelete(mockReleaseId, 'MP3_320KBPS');
-
-      expect(prisma.releaseDigitalFormat.delete).toHaveBeenCalledWith({
-        where: {
-          releaseId_formatType: {
-            releaseId: mockReleaseId,
-            formatType: 'MP3_320KBPS',
-          },
-        },
-      });
-      expect(result).toEqual(deletedFormat);
-    });
-  });
-
-  describe('findExpiredDeleted', () => {
-    it('should find formats deleted before a given date', async () => {
-      const expiryDate = new Date('2025-01-01');
-      const expiredFormats = [
-        createMockFormat({ id: 'f1', deletedAt: new Date('2024-06-01') }),
-        createMockFormat({ id: 'f2', deletedAt: new Date('2024-09-01') }),
-      ];
-      vi.mocked(prisma.releaseDigitalFormat.findMany).mockResolvedValue(expiredFormats);
-
-      const result = await repository.findExpiredDeleted(expiryDate);
-
-      expect(prisma.releaseDigitalFormat.findMany).toHaveBeenCalledWith({
-        where: {
-          deletedAt: {
-            not: null,
-            lt: expiryDate,
-          },
-        },
-      });
-      expect(result).toHaveLength(2);
-    });
-  });
-
-  describe('updateTrackCounts', () => {
-    it('should recalculate trackCount and totalFileSize from child files', async () => {
-      vi.mocked(prisma.releaseDigitalFormatFile.aggregate).mockResolvedValue({
-        _count: 5,
-        _sum: { fileSize: BigInt(100000000) },
-        _avg: { fileSize: null },
-        _min: { fileSize: null },
-        _max: { fileSize: null },
-      } as never);
-      const updatedFormat = createMockFormat({ trackCount: 5, totalFileSize: BigInt(100000000) });
-      vi.mocked(prisma.releaseDigitalFormat.update).mockResolvedValue(updatedFormat);
-
-      const result = await repository.updateTrackCounts('format123');
-
-      expect(prisma.releaseDigitalFormatFile.aggregate).toHaveBeenCalledWith({
-        where: { formatId: 'format123' },
-        _count: true,
-        _sum: { fileSize: true },
-      });
-      expect(prisma.releaseDigitalFormat.update).toHaveBeenCalledWith({
-        where: { id: 'format123' },
-        data: {
-          trackCount: 5,
-          totalFileSize: BigInt(100000000),
-        },
-      });
-      expect(result.trackCount).toBe(5);
-    });
-
-    it('should default totalFileSize to 0 when no files exist', async () => {
-      vi.mocked(prisma.releaseDigitalFormatFile.aggregate).mockResolvedValue({
-        _count: 0,
-        _sum: { fileSize: null },
-        _avg: { fileSize: null },
-        _min: { fileSize: null },
-        _max: { fileSize: null },
-      } as never);
-      const updatedFormat = createMockFormat({ trackCount: 0, totalFileSize: BigInt(0) });
-      vi.mocked(prisma.releaseDigitalFormat.update).mockResolvedValue(updatedFormat);
-
-      await repository.updateTrackCounts('format-empty');
-
-      expect(prisma.releaseDigitalFormat.update).toHaveBeenCalledWith({
-        where: { id: 'format-empty' },
-        data: {
-          trackCount: 0,
-          totalFileSize: BigInt(0),
-        },
-      });
+      expect(await repository.findAllByReleaseIncludingWithdrawn(RELEASE_ID)).toEqual([
+        { ...rowOf(storedFormat({ deletedAt: STAMP })), files: [rowOf(storedFile())] },
+      ]);
+      expect(formats.find.mock.calls).toEqual([[{ releaseId: RELEASE_ID }]]);
     });
   });
 
   describe('findActiveByReleaseAndFormat', () => {
-    it('filters with the active fragment (null-safe) and returns the bare format', async () => {
-      const mockFormat = createMockFormat();
-      vi.mocked(prisma.releaseDigitalFormat.findFirst).mockResolvedValue(mockFormat);
+    it('filters with the active filter and returns the bare format', async () => {
+      formats.findOne.mockReturnValueOnce(fakeQuery(storedFormat()));
 
-      const result = await repository.findActiveByReleaseAndFormat(mockReleaseId, 'MP3_320KBPS');
-
-      expect(result).toEqual(mockFormat);
-      expect(prisma.releaseDigitalFormat.findFirst).toHaveBeenCalledWith({
-        where: {
-          releaseId: mockReleaseId,
-          formatType: 'MP3_320KBPS',
-          ...digitalFormatWhere.active,
-        },
-      });
+      expect(await repository.findActiveByReleaseAndFormat(RELEASE_ID, 'FLAC')).toEqual(
+        rowOf(storedFormat())
+      );
+      expect(formats.findOne.mock.calls).toEqual([
+        [{ releaseId: RELEASE_ID, formatType: 'FLAC', ...ACTIVE }],
+      ]);
+      expect(files.find).not.toHaveBeenCalled();
     });
 
     it('returns null when no active format matches', async () => {
-      vi.mocked(prisma.releaseDigitalFormat.findFirst).mockResolvedValue(null);
+      formats.findOne.mockReturnValueOnce(fakeQuery(null));
 
-      const result = await repository.findActiveByReleaseAndFormat(mockReleaseId, 'MP3_320KBPS');
-
-      expect(result).toBeNull();
-    });
-  });
-
-  describe('replaceTracks', () => {
-    const tracks = [
-      {
-        trackNumber: 1,
-        s3Key: 'releases/r1/digital-formats/FLAC/1-one.flac',
-        fileName: 'one.flac',
-        fileSize: BigInt(100),
-        mimeType: 'audio/flac',
-        title: 'One',
-        duration: 61,
-      },
-      {
-        trackNumber: 2,
-        s3Key: 'releases/r1/digital-formats/FLAC/2-two.flac',
-        fileName: 'two.flac',
-        fileSize: BigInt(200),
-        mimeType: 'audio/flac',
-      },
-    ];
-
-    beforeEach(() => {
-      vi.mocked(prisma.$transaction).mockImplementation((async (
-        run: (client: typeof tx) => Promise<unknown>
-      ) => run(tx)) as never);
-      tx.releaseDigitalFormat.upsert.mockResolvedValue(createMockFormat({ id: 'format-1' }));
-      tx.releaseDigitalFormatFile.findMany.mockResolvedValue([
-        { s3Key: 'releases/r1/digital-formats/FLAC/old-1.flac' },
-        { s3Key: 'releases/r1/digital-formats/FLAC/old-2.flac' },
-      ]);
-      tx.releaseDigitalFormatFile.deleteMany.mockResolvedValue({ count: 2 });
-      tx.releaseDigitalFormatFile.createMany.mockResolvedValue({ count: 2 });
-      tx.releaseDigitalFormatFile.aggregate.mockResolvedValue({
-        _count: 2,
-        _sum: { fileSize: BigInt(300) },
-      });
-      tx.releaseDigitalFormat.update.mockResolvedValue(createMockFormat({ id: 'format-1' }));
-    });
-
-    it('returns the format id, the new file count and the keys it replaced', async () => {
-      const result = await repository.replaceTracks(mockReleaseId, 'FLAC', tracks);
-
-      expect(result).toEqual({
-        formatId: 'format-1',
-        fileCount: 2,
-        replacedKeys: [
-          'releases/r1/digital-formats/FLAC/old-1.flac',
-          'releases/r1/digital-formats/FLAC/old-2.flac',
-        ],
-      });
-    });
-
-    it('upserts or restores the parent, then writes the tracks and the counts in one transaction', async () => {
-      await repository.replaceTracks(mockReleaseId, 'FLAC', tracks);
-
-      expect(tx.releaseDigitalFormat.upsert.mock.calls).toEqual([
-        [
-          {
-            where: { releaseId_formatType: { releaseId: mockReleaseId, formatType: 'FLAC' } },
-            create: {
-              release: { connect: { id: mockReleaseId } },
-              formatType: 'FLAC',
-              trackCount: 0,
-            },
-            update: { deletedAt: null },
-          },
-        ],
-      ]);
-      expect(tx.releaseDigitalFormatFile.deleteMany).toHaveBeenCalledWith({
-        where: { formatId: 'format-1' },
-      });
-      expect(tx.releaseDigitalFormatFile.createMany).toHaveBeenCalledWith({
-        data: [
-          {
-            formatId: 'format-1',
-            trackNumber: 1,
-            s3Key: 'releases/r1/digital-formats/FLAC/1-one.flac',
-            fileName: 'one.flac',
-            fileSize: BigInt(100),
-            mimeType: 'audio/flac',
-            title: 'One',
-            duration: 61,
-          },
-          {
-            formatId: 'format-1',
-            trackNumber: 2,
-            s3Key: 'releases/r1/digital-formats/FLAC/2-two.flac',
-            fileName: 'two.flac',
-            fileSize: BigInt(200),
-            mimeType: 'audio/flac',
-          },
-        ],
-      });
-      expect(tx.releaseDigitalFormat.update).toHaveBeenCalledWith({
-        where: { id: 'format-1' },
-        data: { trackCount: 2, totalFileSize: BigInt(300) },
-      });
-    });
-
-    it('records a total size of 0 when the aggregate sums nothing', async () => {
-      tx.releaseDigitalFormatFile.aggregate.mockResolvedValueOnce({
-        _count: 0,
-        _sum: { fileSize: null },
-      });
-
-      await repository.replaceTracks(mockReleaseId, 'FLAC', []);
-
-      expect(tx.releaseDigitalFormat.update).toHaveBeenCalledWith({
-        where: { id: 'format-1' },
-        data: { trackCount: 0, totalFileSize: BigInt(0) },
-      });
-    });
-
-    it('surfaces a failed transaction as a DataError', async () => {
-      vi.mocked(prisma.$transaction).mockRejectedValueOnce(new Error('Transaction aborted'));
-
-      await expect(repository.replaceTracks(mockReleaseId, 'FLAC', tracks)).rejects.toBeInstanceOf(
-        DataError
-      );
-    });
-  });
-
-  describe('findReferencedS3Keys', () => {
-    it('returns the keys that a format row or a track row references, once each', async () => {
-      vi.mocked(prisma.releaseDigitalFormat.findMany).mockResolvedValueOnce([
-        { s3Key: 'k-legacy' },
-        { s3Key: 'k-both' },
-      ] as never);
-      vi.mocked(prisma.releaseDigitalFormatFile.findMany).mockResolvedValueOnce([
-        { s3Key: 'k-track' },
-        { s3Key: 'k-both' },
-      ] as never);
-
-      const result = await repository.findReferencedS3Keys([
-        'k-legacy',
-        'k-track',
-        'k-both',
-        'k-free',
-      ]);
-
-      expect(result.sort()).toEqual(['k-both', 'k-legacy', 'k-track']);
-    });
-
-    it('reads both models for exactly the given keys, withdrawn formats included', async () => {
-      vi.mocked(prisma.releaseDigitalFormat.findMany).mockResolvedValueOnce([]);
-      vi.mocked(prisma.releaseDigitalFormatFile.findMany).mockResolvedValueOnce([]);
-
-      await repository.findReferencedS3Keys(['k1', 'k2']);
-
-      expect(prisma.releaseDigitalFormat.findMany).toHaveBeenCalledWith({
-        where: { s3Key: { in: ['k1', 'k2'] } },
-        select: { s3Key: true },
-      });
-      expect(prisma.releaseDigitalFormatFile.findMany).toHaveBeenCalledWith({
-        where: { s3Key: { in: ['k1', 'k2'] } },
-        select: { s3Key: true },
-      });
-    });
-
-    it('answers an empty list without a query', async () => {
-      const result = await repository.findReferencedS3Keys([]);
-
-      expect(result).toEqual([]);
-      expect(prisma.releaseDigitalFormat.findMany).not.toHaveBeenCalled();
+      expect(await repository.findActiveByReleaseAndFormat(RELEASE_ID, 'FLAC')).toBeNull();
     });
   });
 });

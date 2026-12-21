@@ -17,6 +17,11 @@ const NON_PUBLIC_FORMAT_LOADS: Readonly<Record<string, { count: number; reason: 
     count: 3,
     reason: 'admin detail, admin create/soft-delete/restore, and the S3 cleanup before a delete',
   },
+  '/release-digital-format-repository.ts': {
+    count: 2,
+    reason:
+      'the download dialog’s format names and the download gate’s formats, whose files go through the gate',
+  },
   '/_internal/track-file-graph.ts': {
     count: 1,
     reason:
