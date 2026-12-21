@@ -5,7 +5,7 @@
 import { SendEmailCommand } from '@aws-sdk/client-ses';
 
 import { sesClient } from './ses-client.js';
-import { getPrisma } from '../lib/prisma.js';
+import { claimConfirmationEmail, releaseConfirmationEmail } from '../data/purchases.js';
 import { buildPurchaseConfirmationEmailHtml } from './templates/purchase-confirmation-html.js';
 import { buildPurchaseConfirmationEmailText } from './templates/purchase-confirmation-text.js';
 
@@ -35,11 +35,7 @@ export const sendPurchaseConfirmationEmail = async (
   }
 
   // Acquire the idempotency lock — prevents concurrent sends for the same purchase.
-  const result = await getPrisma().releasePurchase.updateMany({
-    where: { id: input.purchaseId, confirmationEmailSentAt: null },
-    data: { confirmationEmailSentAt: new Date() },
-  });
-  if (result.count === 0) {
+  if (!(await claimConfirmationEmail(input.purchaseId))) {
     console.warn(
       `[sendPurchaseConfirmationEmail] Skipped: confirmationEmailSentAt already set for purchase ${input.purchaseId}`
     );
@@ -86,10 +82,7 @@ export const sendPurchaseConfirmationEmail = async (
     return true;
   } catch (error) {
     // SES send failed — reset the flag so a retry can attempt the email again.
-    await getPrisma().releasePurchase.updateMany({
-      where: { id: input.purchaseId },
-      data: { confirmationEmailSentAt: null },
-    });
+    await releaseConfirmationEmail(input.purchaseId);
     console.error(`Failed to send purchase confirmation email to ${input.customerEmail}:`, error);
     return false;
   }

@@ -171,6 +171,16 @@ describe('checkout.session.completed (Docker Mongo contract)', () => {
     expect(send).toHaveBeenCalledOnce();
   });
 
+  it('creates one user and one purchase from two deliveries at once', async () => {
+    const purchase = { payment: 'at-once', email: emailOf('at-once') };
+
+    await Promise.all([deliver(purchase), deliver(purchase)]);
+
+    expect(await countRows('user', { email: emailOf('at-once') })).toBe(1);
+    expect(await countRows('releasePurchase', paidBy('at-once'))).toBe(1);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it('points the purchase already held at a second checkout of the release', async () => {
     await deliver({ payment: 'first', email: emailOf('again') });
     await deliver({ payment: 'second', email: emailOf('again') });
@@ -179,6 +189,18 @@ describe('checkout.session.completed (Docker Mongo contract)', () => {
       { stripeSessionId: `cs_${prefix}_second` },
     ]);
     expect(await countRows('releasePurchase', paidBy('second'))).toBe(0);
+  });
+
+  it('keeps the newest checkout on a purchase when an older event is repeated', async () => {
+    const first = { payment: 'older', email: emailOf('newest') };
+    await deliver(first);
+    await deliver({ payment: 'newer', email: emailOf('newest') });
+
+    await deliver(first);
+
+    expect(await findRows('releasePurchase', paidBy('older'), ['stripeSessionId'])).toEqual([
+      { stripeSessionId: `cs_${prefix}_newer` },
+    ]);
   });
 
   it('leaves the email to be sent by the retry when SES refuses it', async () => {

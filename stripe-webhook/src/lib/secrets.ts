@@ -50,7 +50,7 @@ const fetchSsmParameter = async (path: string): Promise<string> => {
  * refreshes webhookIpRanges on each invocation to avoid stale allowlists.
  *
  * Must be called once at the start of each cold-start invocation before
- * any Stripe or Prisma client is used.
+ * the Stripe client or the database is used.
  */
 export const initSecrets = async (): Promise<ResolvedSecrets> => {
   const env = new Map(Object.entries(process.env));
@@ -76,9 +76,6 @@ export const initSecrets = async (): Promise<ResolvedSecrets> => {
   }
 
   const webhookIpRanges = await fetchSsmParameter(paths.webhookIpRanges);
-
-  // Set DATABASE_URL in process.env so PrismaClient picks it up automatically.
-  process.env.DATABASE_URL = cachedStaticSecrets.databaseUrl;
 
   cachedSecrets = { ...cachedStaticSecrets, webhookIpRanges };
   return cachedSecrets;

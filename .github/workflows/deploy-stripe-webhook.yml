@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "stripe-webhook/**"
+      # The Lambda bundles the schemas, so a change to them must redeploy it.
+      - "packages/data-models/**"
       - "prisma/**"
       - ".github/workflows/deploy-stripe-webhook.yml"
   workflow_dispatch:

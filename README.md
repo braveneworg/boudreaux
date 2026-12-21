@@ -371,7 +371,7 @@ The Lambda keeps its own source-IP allowlist, and nothing in GitHub feeds it:
    `deploy-stripe-webhook.yml` sets from the `ALERT_EMAIL` secret.
 
 `deploy-stripe-webhook.yml` deploys the stack on pushes to `main` that touch
-`stripe-webhook/` or `prisma/`; it does not pass any IP ranges.
+`stripe-webhook/`, `packages/data-models/` or `prisma/`; it does not pass any IP ranges.
 
 ### Seeding and checking the parameter
 

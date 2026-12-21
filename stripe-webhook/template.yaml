@@ -77,9 +77,10 @@ Resources:
       BuildProperties:
         Minify: true
         Target: es2024
-        Format: esm
-        OutExtension:
-          - .js=.mjs
+        # Mongoose and the MongoDB driver are CommonJS and `require` Node's own
+        # modules, which an ESM bundle refuses at load. `src/bundle.spec.ts`
+        # loads the bundle made with these options.
+        Format: cjs
         Sourcemap: true
         EntryPoints:
           - handler.ts
