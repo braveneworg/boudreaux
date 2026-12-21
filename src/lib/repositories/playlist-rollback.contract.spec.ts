@@ -17,7 +17,7 @@ import { PlaylistRepository } from './playlist-repository';
 // only under `pnpm run test:db`.
 //
 // The races were proved on 2026-12-20, five runs out of five: all three fail
-// without the retry in `PlaylistRepository`, and the two removals and the two
+// without the retry (now the driver's, through `runTransaction`), and the two removals and the two
 // adds fail without its transaction. The add beside a removal does not fail
 // without the transaction, so it stands for the retry only.
 

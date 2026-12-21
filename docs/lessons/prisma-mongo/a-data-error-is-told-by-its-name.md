@@ -48,12 +48,14 @@ reads the name and the code. It does not use `instanceof`.
 - Give the repository's unit spec a case that rejects with a look-alike:
   `Object.assign(new Error('…'), { name: 'DataError', code: 'DUPLICATE' })`.
   It fails on an `instanceof` check and passes on the guard.
+  A repository on Mongoose needs no such case for its own writes: `runQuery`
+  makes the error in the repository's own module graph, and no shared client
+  raises one. Its callers still need it.
 - A `500` whose logged error is the very one the code claims to handle is
   this, before it is anything else. Print the error's `name`, its
   `constructor.name` and its `code` from the failing request.
-- Twenty-four other places still test `instanceof DataError`, most of them
+- Twenty-three other places still test `instanceof DataError`, most of them
   to act on a code: the Stripe webhook's duplicate purchase, the signup and
-  username actions, `site-settings-repository.ts`, the artist and user
-  services. None was probed. On the dev server, where the check misses, the
+  username actions, the artist and user services. None was probed. On the dev server, where the check misses, the
   code takes its generic failure path instead of the one written for that
   code; the production build is not affected.

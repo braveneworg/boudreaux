@@ -7,8 +7,8 @@ import type { Format, Json, Platform } from './shared';
 import type { UrlRecord } from './url';
 
 /**
- * Hand-written mirrors of the Prisma release-graph models. Each is drift-checked
- * against its `Prisma.*GetPayload` counterpart in the release/artist repos.
+ * Hand-written mirrors of the release-graph models. Each is drift-checked
+ * against the stored rows it is read from in the release/artist repos.
  */
 
 /**

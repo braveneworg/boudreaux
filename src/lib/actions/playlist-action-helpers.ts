@@ -52,7 +52,7 @@ export const invalidInputFailure = (issues: ZodIssues): PlaylistActionResult<nev
  * friendly message plus a `title` field error; other user-facing `DataError`
  * codes pass their message through — but only when the error carries no
  * `cause`. Service-authored `DataError`s never set one, while the repository's
- * `toDataError` always attaches the underlying Prisma error and copies its raw
+ * `toDataError` always attaches the database's own error and copies its raw
  * message, so cause-carrying errors collapse to `fallback` like everything
  * else and internals never reach the client.
  */
@@ -60,7 +60,7 @@ export const failureFromError = (error: unknown, fallback: string): PlaylistActi
   if (error instanceof DataError) {
     // Assumes the unique title is the only unique constraint in play (no
     // unique index exists on PlaylistItem today) — if an item-level unique
-    // index ever lands, P2002 from adds would need disambiguation here.
+    // index ever lands, a `DUPLICATE` from adds would need disambiguation here.
     if (error.code === 'DUPLICATE') {
       return {
         success: false,

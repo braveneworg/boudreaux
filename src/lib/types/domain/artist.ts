@@ -6,8 +6,8 @@ import type { Json } from './shared';
 import type { UrlRecord } from './url';
 
 /**
- * Hand-written, Prisma-free mirrors of the Prisma `Artist` graph. Each output
- * type is drift-checked against its `Prisma.ArtistGetPayload` counterpart inside
+ * Hand-written mirrors of the `Artist` graph. Each output type is
+ * drift-checked against the stored rows it is read from inside
  * artist-repository, so a schema change that isn't reflected here fails
  * `pnpm run typecheck`.
  */

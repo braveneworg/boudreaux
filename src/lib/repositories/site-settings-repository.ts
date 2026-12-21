@@ -4,7 +4,7 @@
 import 'server-only';
 
 import { dataModel } from '@/lib/mongoose';
-import { DataError } from '@/lib/types/domain/errors';
+import { isDataErrorWithCode } from '@/lib/types/domain/errors';
 
 import { runQuery } from './_internal/map-mongo-error';
 import { toRow, type Row } from './_internal/stored-rows';
@@ -65,7 +65,7 @@ export class SiteSettingsRepository {
       await runQuery(() => dataModel('siteSettings').create({ key, value }));
       return true;
     } catch (error) {
-      if (error instanceof DataError && error.code === 'DUPLICATE') {
+      if (isDataErrorWithCode(error, 'DUPLICATE')) {
         return false;
       }
       throw error;

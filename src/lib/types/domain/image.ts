@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Hand-written mirror of the Prisma `Image` model's scalar fields (no relations
- * loaded). Drift-checked against `Prisma.ImageGetPayload` in image-repository.
+ * Hand-written mirror of the `Image` model's scalar fields (no relations
+ * loaded). Drift-checked against the stored row in image-repository.
  */
 export interface ImageRecord {
   id: string;

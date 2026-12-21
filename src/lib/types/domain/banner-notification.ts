@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Hand-written, Prisma-free mirror of the Prisma `BannerNotification` model. The
- * output record is drift-checked against `Prisma.BannerNotificationGetPayload`
- * inside banner-notification-repository, so a schema change that isn't reflected
+ * Hand-written mirror of the `BannerNotification` model. The output record is
+ * drift-checked against the stored row inside banner-notification-repository, so a schema change that isn't reflected
  * here fails `pnpm run typecheck`.
  */
 

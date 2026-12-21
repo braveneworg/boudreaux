@@ -4,9 +4,8 @@
 import type { ReleaseDigitalFormatRecord } from './release';
 
 /**
- * Hand-written, Prisma-free mirrors of the narrowly-projected Prisma
- * `FeaturedArtist` graph. The output type is drift-checked against its
- * `Prisma.FeaturedArtistGetPayload` counterpart inside
+ * Hand-written mirrors of the narrowly-projected `FeaturedArtist` graph. The
+ * output type is drift-checked against the stored rows it is read from inside
  * featured-artist-repository, so a schema change that isn't reflected here fails
  * `pnpm run typecheck`.
  */

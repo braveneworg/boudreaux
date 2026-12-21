@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Hand-written, Prisma-free mirrors of the Prisma `User` graph (plus its
+ * Hand-written mirrors of the `User` graph (plus its
  * `accounts` and `sessions` relations). The full-include `User` output type is
- * drift-checked against `Prisma.UserGetPayload` inside user-repository, so a
+ * drift-checked against the stored rows inside user-repository, so a
  * schema change that isn't reflected here fails `pnpm run typecheck`.
  */
 
@@ -84,8 +84,7 @@ export type SessionRecord = {
 };
 
 /**
- * Full user payload: scalars plus loaded `accounts` and `sessions`. Mirrors
- * `Prisma.UserGetPayload<{ include: { accounts: true; sessions: true } }>`.
+ * Full user payload: scalars plus loaded `accounts` and `sessions`.
  */
 export type User = UserScalars & {
   accounts: AccountRecord[];
