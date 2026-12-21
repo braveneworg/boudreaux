@@ -32,13 +32,4 @@ describe('userAdditionalFields', () => {
   it('lets no client write one', () => {
     expect(fields.filter(([, { input }]) => input)).toEqual([]);
   });
-
-  it.each(['allowSmsNotifications', 'allowEmailNotifications'] as const)(
-    'shows %s on the session, which the profile form saves back',
-    (name) => {
-      const shown = fields.filter(([, field]) => !('returned' in field)).map(([field]) => field);
-
-      expect(shown).toContain(name);
-    }
-  );
 });

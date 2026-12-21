@@ -1,41 +1,24 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { Prisma } from '@prisma/client';
+import { MODEL_DEFINITIONS } from '@fakefour/data-models';
+import { getAuthTables, type BetterAuthDBSchema, type DBFieldAttribute } from 'better-auth/db';
+import { Schema } from 'mongoose';
 
 import type { auth as AuthInstance } from './auth';
 
-// better-auth ≥1.7.3 validates the adapter's schema at startup — in EVERY
-// environment — and fails every auth request while the Prisma data model
-// cannot hold what this config writes (a missing field, or a required field
-// better-auth never writes). `auth.spec.ts` mocks better-auth, so this spec
-// runs the REAL instance against the REAL generated data model: a schema edit
-// that trips the check fails here instead of as a production auth outage.
-
-const { toRuntimeDataModel } = vi.hoisted(() => ({
-  /** Keys models by name — the shape the Prisma adapter reads from `client._runtimeDataModel`. */
-  toRuntimeDataModel: <TModel extends { name: string }>(
-    models: readonly TModel[]
-  ): { models: Record<string, TModel> } => ({
-    models: Object.fromEntries(models.map((model) => [model.name, model])),
-  }),
-}));
+// better-auth writes through its own MongoDB adapter, past the Mongoose schemas
+// that refuse an unknown field, a wrong type or a missing value everywhere else.
+// So its tables are held to them here, as the REAL instance declares them: an
+// upgrade or a config edit that adds a column, or a schema edit that requires
+// one, fails here instead of storing rows nothing else can read.
 
 // setupTests.ts mocks '@/lib/auth' globally (see the note there); this spec
 // exercises the real module, so lift that mock for this file.
 vi.unmock('./auth');
 vi.mock('server-only', () => ({}));
-// Expose only the generated data model — no client is instantiated or connected.
-vi.mock('@/lib/prisma', async () => {
-  const { Prisma: generated } = await import('@prisma/client');
-  return { prisma: { _runtimeDataModel: toRuntimeDataModel(generated.dmmf.datamodel.models) } };
-});
+vi.mock('@/lib/mongoose', () => ({ dataConnection: vi.fn() }));
 vi.mock('@/lib/auth/ban-evasion-hook', () => ({ assertNotBanEvading: vi.fn() }));
-vi.mock('@/lib/auth/social-providers-config', () => ({
-  buildSocialProvidersConfig: vi.fn(() => ({})),
-  accountLinkingConfig: { enabled: true, trustedProviders: ['google', 'apple', 'facebook'] },
-  resolveAppleClientSecret: vi.fn(() => null),
-}));
 vi.mock('@/lib/auth/apple-secret-expiry-monitor', () => ({
   startAppleSecretExpiryMonitor: vi.fn(),
 }));
@@ -45,70 +28,143 @@ vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findEmailById: vi.fn() },
 }));
 
-// A clearly-fake placeholder secret that is ≥32 chars (the validation
-// threshold), built from filler so it is never mistaken for a credential.
-const FAKE_TEST_SECRET = `test-secret-${'x'.repeat(32)}`;
+/** A stored field, as `packages/data-models` declares one. */
+interface SchemaField {
+  type: unknown;
+  required?: boolean;
+  default?: unknown;
+}
 
-// A required, default-less `issuer` — the column better-auth 1.7.0–1.7.2 added
-// and 1.7.3 no longer writes. Stands in for any drift the check must reject.
-const REQUIRED_ISSUER_FIELD: Prisma.DMMF.Field = {
-  name: 'issuer',
-  kind: 'scalar',
-  type: 'String',
-  isList: false,
-  isRequired: true,
-  isUnique: false,
-  isId: false,
-  isReadOnly: false,
-  hasDefaultValue: false,
-  isGenerated: false,
-  isUpdatedAt: false,
+/** The fields of a collection by name. */
+type SchemaFields = Record<string, SchemaField>;
+
+/** The fields each collection is stored with, by the collection's name. */
+const SCHEMAS = new Map<string, SchemaFields>(
+  Object.values(MODEL_DEFINITIONS).map(({ collection, definition }) => [collection, definition])
+);
+
+/** Defaults better-auth stores without declaring them: the admin plugin's create hook sets the role. */
+const SET_BY_A_HOOK = ['User.role'];
+
+const TYPES = new Map<unknown, unknown>([
+  ['string', String],
+  ['boolean', Boolean],
+  ['date', Date],
+]);
+
+/** The Mongoose type a column has to be stored as. */
+const storedType = ({ type, references }: DBFieldAttribute): unknown =>
+  references?.field === 'id' ? Schema.Types.ObjectId : TYPES.get(type);
+
+/** Why a column cannot be stored in this field, if it cannot. */
+const columnProblem = (column: DBFieldAttribute, field: SchemaField | undefined): string | null => {
+  if (!field) return 'is not in the schema';
+  if (field.type !== storedType(column)) return 'has another type in the schema';
+  if (field.required && !column.required && column.defaultValue === undefined) {
+    return 'is required by the schema, and better-auth may leave it out';
+  }
+  return null;
 };
 
-const withRequiredIssuer = (model: Prisma.DMMF.Model): Prisma.DMMF.Model =>
-  model.name === 'Account' ? { ...model, fields: [...model.fields, REQUIRED_ISSUER_FIELD] } : model;
+/** Why better-auth would store a row without this field's value, if it would. */
+const fieldProblem = (field: SchemaField, column: DBFieldAttribute | undefined): string | null => {
+  if (field.required && field.default === undefined && !column) {
+    return 'is required by the schema, and better-auth never writes it';
+  }
+  const isFixed = field.default !== undefined && typeof field.default !== 'function';
+  return isFixed && column?.defaultValue !== field.default
+    ? 'has a default better-auth does not store'
+    : null;
+};
 
-describe('src/lib/auth — better-auth startup schema validation', () => {
-  let auth: typeof AuthInstance;
+/** Every way better-auth's tables and the schemas disagree. */
+const problemsOf = (tables: BetterAuthDBSchema, schemas = SCHEMAS): string[] =>
+  Object.values(tables).flatMap(({ modelName, fields }) => {
+    const schema = schemas.get(modelName);
+    if (!schema) return [`${modelName} is no collection of ours`];
+    const columns = new Map(
+      Object.entries(fields).map(([name, column]) => [column.fieldName ?? name, column])
+    );
+    const problems = [
+      ...[...columns].map(([name, column]) => [
+        name,
+        columnProblem(column, new Map(Object.entries(schema)).get(name)),
+      ]),
+      ...Object.entries(schema).map(([name, field]) => [
+        name,
+        fieldProblem(field, columns.get(name)),
+      ]),
+    ];
+    return problems
+      .filter(([, problem]) => problem !== null)
+      .map(([name, problem]) => [`${modelName}.${name}`, problem])
+      .filter(([path]) => !SET_BY_A_HOOK.includes(String(path)))
+      .map(([path, problem]) => `${path} ${problem}`);
+  });
+
+describe('better-auth’s tables', () => {
+  let tables: BetterAuthDBSchema;
 
   beforeAll(async () => {
-    vi.stubEnv('AUTH_SECRET', FAKE_TEST_SECRET);
+    vi.stubEnv('AUTH_SECRET', `test-secret-${'x'.repeat(32)}`);
     vi.stubEnv('AUTH_URL', 'http://localhost:3000');
-    ({ auth } = await import('./auth'));
+    const { auth }: { auth: typeof AuthInstance } = await import('./auth');
+    tables = getAuthTables(auth.options);
   });
 
-  afterAll(() => {
-    vi.unstubAllEnvs();
+  /** The tables, with one column added to the users. */
+  const withUserColumn = (column: DBFieldAttribute): BetterAuthDBSchema => ({
+    ...tables,
+    user: { ...tables.user, fields: { ...tables.user.fields, column } },
   });
 
-  it('registers the startup schema check for the Prisma client', async () => {
-    const context = await auth.$context;
+  /** The schemas, with one field added to the users. */
+  const withUserField = (field: SchemaField): Map<string, SchemaFields> =>
+    new Map([...SCHEMAS, ['User', { ...SCHEMAS.get('User'), added: field }]]);
 
-    expect(context.checkSchema).toBeTypeOf('function');
+  it('fit the schemas they are stored beside', () => {
+    expect(problemsOf(tables)).toEqual([]);
   });
 
-  it('accepts the generated Prisma data model', async () => {
-    const context = await auth.$context;
-
-    await expect(Promise.resolve(context.checkSchema?.())).resolves.toBeUndefined();
+  it('are the four we have collections for', () => {
+    expect(Object.keys(tables).sort()).toEqual(['account', 'session', 'user', 'verification']);
   });
 
-  it('rejects a data model with a required Account field better-auth never writes', async () => {
-    const { betterAuth } = await import('better-auth');
-    const { prismaAdapter } = await import('better-auth/adapters/prisma');
-    const driftedModels = Prisma.dmmf.datamodel.models.map(withRequiredIssuer);
-    const drifted = betterAuth({
-      ...auth.options,
-      logger: { disabled: true },
-      database: prismaAdapter(
-        { _runtimeDataModel: toRuntimeDataModel(driftedModels) },
-        { provider: 'mongodb' }
-      ),
-    });
-    const context = await drifted.$context;
+  it('would not fit with a column the schema lacks', () => {
+    expect(problemsOf(withUserColumn({ type: 'string' }))).toEqual([
+      'User.column is not in the schema',
+    ]);
+  });
 
-    await expect(Promise.resolve(context.checkSchema?.())).rejects.toMatchObject({
-      code: 'SCHEMA_MISMATCH',
-    });
+  it('would not fit with a column of another type', () => {
+    expect(problemsOf(withUserColumn({ type: 'date', fieldName: 'phone' }))).toEqual([
+      'User.phone has another type in the schema',
+    ]);
+  });
+
+  it('would not fit a schema that requires what better-auth never writes', () => {
+    expect(problemsOf(tables, withUserField({ type: String, required: true }))).toEqual([
+      'User.added is required by the schema, and better-auth never writes it',
+    ]);
+  });
+
+  it('would not fit a schema that requires what better-auth may leave out', () => {
+    const schemas = withUserField({ type: String, required: true });
+
+    expect(
+      problemsOf(withUserColumn({ type: 'string', fieldName: 'added', required: false }), schemas)
+    ).toEqual(['User.added is required by the schema, and better-auth may leave it out']);
+  });
+
+  it('would not fit a schema with a default better-auth does not store', () => {
+    expect(problemsOf(tables, withUserField({ type: Boolean, default: false }))).toEqual([
+      'User.added has a default better-auth does not store',
+    ]);
+  });
+
+  it('would not fit a collection we do not have', () => {
+    const renamed = { ...tables, user: { ...tables.user, modelName: 'user' } };
+
+    expect(problemsOf(renamed)).toEqual(['user is no collection of ours']);
   });
 });

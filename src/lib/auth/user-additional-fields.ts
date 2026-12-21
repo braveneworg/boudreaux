@@ -7,6 +7,13 @@ import type { BetterAuthOptions } from 'better-auth';
 
 type AdditionalFields = NonNullable<NonNullable<BetterAuthOptions['user']>['additionalFields']>;
 
+const FLAG_OFF_BY_DEFAULT = {
+  type: 'boolean',
+  required: false,
+  input: false,
+  defaultValue: false,
+} as const;
+
 /**
  * The `User` fields better-auth reads or writes beside its own. It drops a
  * field it is not told about without a word, so whatever a database hook sets
@@ -20,10 +27,9 @@ export const userAdditionalFields = {
   // it is free.
   username: { type: 'string', required: false, input: false },
   termsAcceptedAt: { type: 'date', required: false, input: false },
-  // What was agreed to on the signup card (`userCreateBeforeHook`). The profile
-  // form fills its two opt-in toggles from the session and saves both back, so an
-  // opt-in kept off the session would be lost at the first save.
-  termsAndConditions: { type: 'boolean', required: false, input: false },
-  allowSmsNotifications: { type: 'boolean', required: false, input: false },
-  allowEmailNotifications: { type: 'boolean', required: false, input: false },
+  // What was agreed to on the signup card (`userCreateBeforeHook`), else `false`:
+  // better-auth stores past the Mongoose schema, which says the same.
+  termsAndConditions: FLAG_OFF_BY_DEFAULT,
+  allowSmsNotifications: FLAG_OFF_BY_DEFAULT,
+  allowEmailNotifications: FLAG_OFF_BY_DEFAULT,
 } as const satisfies AdditionalFields;
