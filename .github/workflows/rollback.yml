@@ -1,8 +1,8 @@
 name: Rollback
 
 # Manual, code-only rollback to an earlier version (ADR-0021). Nothing is
-# built, tested, linted, or type-checked, and the Prisma schema is never
-# pushed: the images a version was deployed from already exist in GHCR under
+# built, tested, linted, or type-checked, and the database's indexes are
+# never touched: the images a version was deployed from already exist in GHCR under
 # its `vX.Y.Z` tag, and the host roll is the same shared workflow the forward
 # deploy uses. Only versions deployed after that tagging began are targets.
 
@@ -18,9 +18,10 @@ on:
       force:
         description: >-
           Roll back even though the live version removed or retyped a field,
-          or dropped an index, that the target's schema has. The rollback
-          never pushes the schema, so older code may then run without
-          something it needs. Read the diff in the failed run first.
+          dropped an index, or renamed a collection, that the target's
+          schema has. The rollback changes nothing in the database, so older
+          code may then run without something it needs. Read the diff in the
+          failed run first.
         required: false
         type: boolean
         default: false
@@ -98,10 +99,11 @@ jobs:
             echo "live_sha=" >> "$GITHUB_OUTPUT"
           fi
 
-      # The rollback never pushes the schema. The one thing it cannot undo is
-      # a live version that removed or retyped a field, or dropped an index,
-      # the target still declares: older code may need it. Stop there unless
-      # the operator forces it, and show the diff either way.
+      # The rollback changes nothing in the database. The one thing it cannot
+      # undo is a live version that removed or retyped a field, dropped an
+      # index, or renamed a collection the target still declares: older code
+      # may need it. Stop there unless the operator forces it, and show the
+      # diff either way.
       - name: Check the schema between live and target
         env:
           LIVE_SHA: ${{ steps.commits.outputs.live_sha }}
@@ -121,7 +123,7 @@ jobs:
             {
               echo "## Schema check: blocked"
               echo
-              echo "The live version removed or changed schema the target has. A rollback never pushes the schema, so the older code may run without it."
+              echo "The live version removed or changed schema the target has. A rollback changes nothing in the database, so the older code may run without it."
               echo
               echo '```diff'
               cat schema.diff

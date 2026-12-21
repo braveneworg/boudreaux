@@ -7,40 +7,55 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 
 /**
- * A rollback is code only (ADR-0021): it never pushes the Prisma schema. The
- * one thing it cannot undo is a live version that removed or retyped a field
- * or dropped an index, because the older code may need those. The tripwire
- * diffs `prisma/schema.prisma` between the live and target deployed commits
- * and says `clear` or `blocked`. Additions by the live version are harmless
- * to the older code and pass; anything the target has that the live version
- * lacks is what the live version removed, and blocks.
+ * A rollback is code only (ADR-0021): it never touches the indexes. The one
+ * thing it cannot undo is a live version that removed or retyped a field or
+ * dropped an index, because the older code may need those. The tripwire
+ * diffs the schema package between the live and target deployed commits and
+ * says `clear` or `blocked`. Additions by the live version are harmless to
+ * the older code and pass; anything the target has that the live version
+ * lacks is what the live version removed, and blocks. So does a target from
+ * before the package: it reads the collections by their old names.
  */
 
 const SCRIPT = join(__dirname, 'schema-rollback-tripwire.sh');
-const SCHEMA_PATH = 'prisma/schema.prisma';
+const SCHEMA_PATH = 'packages/data-models/src/models/artists.ts';
 
-const BASE = [
-  'model Artist {',
-  '  id   String @id',
-  '  slug String',
-  '  name String',
-  '  @@index([slug])',
-  '}',
-  '',
-].join('\n');
+const BASE = `import { required } from '../fields';
+
+export const artist = defineModel(
+  'Artist',
+  'artists',
+  {
+    slug: required(String),
+    name: required(String),
+  },
+  {
+    indexes: [
+      index({ slug: 1 }),
+    ],
+  }
+);
+`;
 
 const WITH_ADDED_FIELD_AND_INDEX = BASE.replace(
-  '  name String\n',
-  '  name String\n  bio  String?\n  @@index([name])\n'
+  '    name: required(String),\n',
+  '    name: required(String),\n    bio: optional(String),\n'
+)
+  .replace("import { required } from '../fields';", "import { optional, required } from '../fields';")
+  .replace('      index({ slug: 1 }),\n', '      index({ slug: 1 }),\n      index({ name: 1 }),\n');
+
+const WITH_REMOVED_FIELD = BASE.replace('    name: required(String),\n', '');
+
+const WITH_RETYPED_FIELD = BASE.replace('name: required(String)', 'name: required(Int64)');
+
+const WITH_DROPPED_INDEX = BASE.replace('      index({ slug: 1 }),\n', '');
+
+const WITH_RENAMED_COLLECTION = BASE.replace("'artists'", "'performers'");
+
+const WITH_COMMENTS = BASE.replace(
+  'export const artist',
+  '/**\n * The artist roster,\n * as stored.\n */\n// One per act\nexport const artist'
 );
-
-const WITH_REMOVED_FIELD = BASE.replace('  name String\n', '');
-
-const WITH_RETYPED_FIELD = BASE.replace('  name String', '  name Int');
-
-const WITH_DROPPED_INDEX = BASE.replace('  @@index([slug])\n', '');
-
-const WITH_COMMENT_ONLY = BASE.replace('model Artist {', '// The artist roster\nmodel Artist {');
 
 interface TripwireResult {
   decision: string;
@@ -133,9 +148,9 @@ describe('schema-rollback-tripwire.sh', () => {
     expect(repo.run(live, target)).toMatchObject({ decision: 'clear', status: 0 });
   });
 
-  it('is clear when only comments changed', () => {
-    const target = repo.schema(BASE);
-    const live = repo.schema(WITH_COMMENT_ONLY);
+  it('is clear when only comments were removed', () => {
+    const target = repo.schema(WITH_COMMENTS);
+    const live = repo.schema(BASE);
 
     expect(repo.run(live, target)).toMatchObject({ decision: 'clear', status: 0 });
   });
@@ -147,7 +162,7 @@ describe('schema-rollback-tripwire.sh', () => {
     const result = repo.run(live, target);
 
     expect(result).toMatchObject({ decision: 'blocked', status: 0 });
-    expect(result.stderr).toMatch(/\+\s+name String/);
+    expect(result.stderr).toMatch(/\+\s+name: required\(String\)/);
   });
 
   it('blocks when the live version changed a field’s type', () => {
@@ -162,6 +177,31 @@ describe('schema-rollback-tripwire.sh', () => {
     const live = repo.schema(WITH_DROPPED_INDEX);
 
     expect(repo.run(live, target)).toMatchObject({ decision: 'blocked', status: 0 });
+  });
+
+  it('blocks when the live version stores a model in another collection', () => {
+    const target = repo.schema(BASE);
+    const live = repo.schema(WITH_RENAMED_COLLECTION);
+
+    expect(repo.run(live, target)).toMatchObject({ decision: 'blocked', status: 0 });
+  });
+
+  it('blocks when the target is from before the schema package', () => {
+    const target = repo.commit({ 'prisma/schema.prisma': 'model Artist {}\n' }, 'feat: prisma');
+    const live = repo.schema(BASE);
+
+    const result = repo.run(live, target);
+
+    expect(result).toMatchObject({ decision: 'blocked', status: 0 });
+    expect(result.stderr).toMatch(/old names/);
+  });
+
+  it('is clear when the live version only removed specs of the schema package', () => {
+    const spec = 'packages/data-models/src/kit.spec.ts';
+    const target = repo.commit({ [SCHEMA_PATH]: BASE, [spec]: 'it("x");\n' }, 'feat: schema');
+    const live = repo.commit({ [spec]: '' }, 'test: fewer specs');
+
+    expect(repo.run(live, target)).toMatchObject({ decision: 'clear', status: 0 });
   });
 
   it('is clear when rolling forward would be the destructive direction', () => {
@@ -193,6 +233,6 @@ describe('schema-rollback-tripwire.sh', () => {
     const target = repo.schema(BASE);
     const live = repo.schema(WITH_REMOVED_FIELD);
 
-    expect(repo.run(live, target).stderr).toMatch(/schema\.prisma/);
+    expect(repo.run(live, target).stderr).toMatch(/models\/artists\.ts/);
   });
 });

@@ -3,7 +3,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #
-# Decide whether a deploy must run `prisma db push` (ADR-0012).
+# Decide whether a deploy must run the index script, `pnpm run db:indexes`
+# (ADR-0012, ADR-0036).
 #
 # Usage: schema-push-gate.sh <head-sha> [main-ref]
 #
@@ -15,9 +16,9 @@
 # newest release commit (subject `chore(release): v…`, authored by
 # github-actions[bot]) on [main-ref] that carries one. deploy.yml's
 # version-bump job writes that trailer only after a deploy passed its health
-# check. The decision is a tree comparison of prisma/schema.prisma at that
-# commit and at <head-sha>, so it holds whatever order commits merged in and
-# for a rollback to an older commit.
+# check. The decision is a tree comparison of the schema package, its specs
+# left out, at that commit and at <head-sha>, so it holds whatever order
+# commits merged in and for a rollback to an older commit.
 #
 #   no release commit carries the marker  -> skip (the first release writes it)
 #   marker is not a commit in this clone  -> push (fail safe)
@@ -26,7 +27,8 @@
 
 set -eu
 
-SCHEMA_PATH='prisma/schema.prisma'
+SCHEMA_PATH='packages/data-models/src'
+SPECS=':(exclude)*.spec.ts'
 RELEASE_AUTHOR='github-actions\[bot\]'
 RELEASE_SUBJECT='^chore\(release\): v'
 
@@ -78,7 +80,7 @@ if ! printf '%s' "$deployed_sha" | grep -Eq '^[0-9a-f]{40}$' ||
   decide push "Deployed-Sha '${deployed_sha}' on release ${release_sha} is not a commit in this clone (unknown); pushing to be safe"
 fi
 
-if git diff --quiet "$deployed_sha" "$head_sha" -- "$SCHEMA_PATH"; then
+if git diff --quiet "$deployed_sha" "$head_sha" -- "$SCHEMA_PATH" "$SPECS"; then
   decide skip "${SCHEMA_PATH} unchanged between deployed ${deployed_sha} and ${head_sha}"
 fi
 

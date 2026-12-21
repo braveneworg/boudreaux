@@ -200,7 +200,7 @@ describe('roll-host.yml — one host roll for deploy and rollback', () => {
 
     expect(text).not.toMatch(/actions\/setup\b/);
     expect(text).not.toMatch(/pnpm/);
-    expect(text).not.toMatch(/prisma/);
+    expect(text).not.toMatch(/db:indexes/);
   });
 });
 
@@ -279,7 +279,7 @@ describe('rollback.yml — manual, two inputs, nothing rebuilt', () => {
 
     expect(text).not.toMatch(/actions\/setup\b/);
     expect(text).not.toMatch(/pnpm/);
-    expect(text).not.toMatch(/prisma db/);
+    expect(text).not.toMatch(/db:indexes/);
     expect(text).not.toMatch(/docker buildx build/);
     expect(text).not.toMatch(/vitest|oxlint|eslint|tsc\b/);
   });

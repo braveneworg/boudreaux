@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 /*
- * Creates the indexes the schemas in `packages/data-models` declare, in
- * place of `prisma db push` (ADR-0036). It only ever adds an index. An
+ * Creates the indexes the schemas in `packages/data-models` declare, which
+ * is how the deploy keeps the database's indexes (ADR-0012). It only ever adds an index. An
  * index the schemas no longer declare, or one stored differently from its
  * declaration, would have to be dropped: then the script creates nothing,
  * names each such index, and exits 1, so a deploy stops for a person to
@@ -15,7 +15,9 @@
 import { pathToFileURL } from 'node:url';
 
 import { MODEL_DEFINITIONS, type IndexSpec } from '@fakefour/data-models';
-import { MongoClient, MongoServerError, type Db } from 'mongodb';
+import { MongoServerError, type Db } from 'mongodb';
+
+import { withDatabase } from './database/with-database';
 
 /** An index as MongoDB lists it. */
 interface StoredIndex {
@@ -104,29 +106,20 @@ export const ensureIndexes = async (db: Db): Promise<IndexRun> => {
   return { created, conflicts };
 };
 
-const main = async (): Promise<void> => {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL is not set');
-  const client = new MongoClient(url);
-  try {
-    const { created, conflicts } = await ensureIndexes(client.db());
-    if (conflicts.length > 0) {
-      console.error(
-        `No index was created. These would have to be dropped:\n${conflicts.join('\n')}`
-      );
-      process.exitCode = 1;
-      return;
-    }
-    console.info(
-      `Created ${created.length} index(es).${created.map((name) => `\n${name}`).join('')}`
-    );
-  } finally {
-    await client.close();
+const main = async (db: Db): Promise<void> => {
+  const { created, conflicts } = await ensureIndexes(db);
+  if (conflicts.length > 0) {
+    console.error(`No index was created. These would have to be dropped:\n${conflicts.join('\n')}`);
+    process.exitCode = 1;
+    return;
   }
+  console.info(
+    `Created ${created.length} index(es).${created.map((name) => `\n${name}`).join('')}`
+  );
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main().catch((error: unknown) => {
+  withDatabase(main).catch((error: unknown) => {
     console.error(
       'The indexes could not be checked:',
       error instanceof Error ? error.message : error
