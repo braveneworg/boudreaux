@@ -3,8 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { PLAYABLE_FORMAT_TYPE } from '@/lib/utils/playable-format';
 
-import { digitalFormatWhere } from './digital-format-where';
-import * as filterKit from './filter-kit';
+import { digitalFormatFilter, digitalFormatWhere } from './digital-format-where';
 import { allOf } from './where-kit';
 
 import type { Prisma } from '@prisma/client';
@@ -22,7 +21,7 @@ export const playableFormatWhere = allOf(
  */
 export const playableFormatFilter = {
   formatType: PLAYABLE_FORMAT_TYPE,
-  ...filterKit.isUnset('deletedAt'),
+  ...digitalFormatFilter.active,
 };
 
 /**

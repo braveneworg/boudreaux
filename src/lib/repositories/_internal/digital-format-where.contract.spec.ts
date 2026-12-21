@@ -3,11 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
-import { digitalFormatWhere } from './digital-format-where';
+import { digitalFormatFilter, digitalFormatWhere } from './digital-format-where';
 
 // Contract: `digitalFormatWhere` matches exactly the rows the rule says on a
 // real MongoDB, for every way `deletedAt` can be stored. Runs only under
@@ -77,6 +78,16 @@ describe('digitalFormatWhere (Docker Mongo contract)', () => {
   it('withdrawn matches only a set deletedAt', async () => {
     expect(await findTypes(digitalFormatWhere.withdrawn)).toEqual(
       expectTypes((storage) => storage === 'set')
+    );
+  });
+
+  it('the active Mongo filter matches the same rows as the active where', async () => {
+    const byFilter = await dataModel('releaseDigitalFormat')
+      .find({ releaseId, ...digitalFormatFilter.active }, { formatType: 1 })
+      .lean();
+
+    expect(byFilter.map(({ formatType }) => formatType).sort()).toEqual(
+      await findTypes(digitalFormatWhere.active)
     );
   });
 

@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import * as filterKit from './filter-kit';
 import { isPresent, isUnset } from './where-kit';
 
 import type { Prisma } from '@prisma/client';
@@ -24,3 +25,12 @@ export const digitalFormatWhere = {
    */
   hasFiles: { OR: [{ files: { some: {} } }, isPresent('fileName')] },
 } as const satisfies Record<string, Prisma.ReleaseDigitalFormatWhereInput>;
+
+/**
+ * The format rules as Mongo filters (ADR-0036). On MongoDB a bare `null`
+ * also matches an absent field, so the null-safe pair needs no `OR`.
+ */
+export const digitalFormatFilter = {
+  /** Active: not soft-deleted — `deletedAt` null or absent. */
+  active: filterKit.isUnset('deletedAt'),
+} as const;
