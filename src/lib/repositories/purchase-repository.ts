@@ -1,14 +1,23 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 
-import { orderedCredits } from './_internal/credit-order';
-import { digitalFormatWhere } from './_internal/digital-format-where';
-import { purchaseWhere } from './_internal/purchase-where';
-import { allOf } from './_internal/where-kit';
+import { runQuery } from './_internal/map-mongo-error';
+import { collectionOf, type CollectionPurchase } from './_internal/purchase-collection';
+import { purchaseFilter } from './_internal/purchase-where';
+import { toRow, type Row } from './_internal/stored-rows';
+
+/** A release bought through Stripe checkout. */
+export type ReleasePurchase = Row<'releasePurchase'>;
+
+/** The purchase throttle's row for one buyer and release (ADR-0018). */
+export type ReleaseDownload = Row<'releaseDownload'>;
+
+export type { CollectionPurchase };
 
 interface CreatePurchaseData {
   userId: string;
@@ -19,9 +28,14 @@ interface CreatePurchaseData {
   stripeSessionId?: string;
 }
 
+/** A stored purchase as its row, or null when there is none. */
+const purchaseOrNull = (stored: unknown): ReleasePurchase | null =>
+  stored ? toRow('releasePurchase', stored) : null;
+
 /**
- * Data-access layer for ReleasePurchase and ReleaseDownload records.
- * All database logic for the PWYW purchase feature lives here.
+ * Data access for release purchases and the purchase throttle, as the
+ * Stripe webhook, the purchase status poll and the download gate use them.
+ * Failures surface as a `DataError`.
  */
 export class PurchaseRepository {
   /**
@@ -29,88 +43,120 @@ export class PurchaseRepository {
    * unique-constraint race surfaces as a vendor-neutral `DataError` (code
    * `DUPLICATE`) for the webhook's idempotency recovery.
    */
-  static async create(data: CreatePurchaseData) {
-    return prisma.releasePurchase.create({
-      data: {
+  static async create(data: CreatePurchaseData): Promise<ReleasePurchase> {
+    return runQuery(async () => {
+      const created = await dataModel('releasePurchase').create({
         ...data,
         confirmationEmailSentAt: null,
         refundedAt: null,
-      },
+      });
+      return toRow('releasePurchase', created.toObject());
     });
   }
 
   /** Find a purchase by its Stripe PaymentIntent ID (idempotency key). */
-  static async findByPaymentIntentId(paymentIntentId: string) {
-    return prisma.releasePurchase.findUnique({
-      where: { stripePaymentIntentId: paymentIntentId },
-    });
+  static async findByPaymentIntentId(paymentIntentId: string): Promise<ReleasePurchase | null> {
+    return runQuery(async () =>
+      purchaseOrNull(
+        await dataModel('releasePurchase')
+          .findOne({ stripePaymentIntentId: paymentIntentId })
+          .lean()
+      )
+    );
   }
 
   /** Find a purchase by its Stripe Checkout Session ID (polling key). */
-  static async findBySessionId(sessionId: string) {
-    return prisma.releasePurchase.findUnique({
-      where: { stripeSessionId: sessionId },
-    });
+  static async findBySessionId(sessionId: string): Promise<ReleasePurchase | null> {
+    return runQuery(async () =>
+      purchaseOrNull(
+        await dataModel('releasePurchase').findOne({ stripeSessionId: sessionId }).lean()
+      )
+    );
   }
 
   /** Find an active (non-refunded) purchase by userId + releaseId composite key. */
-  static async findByUserAndRelease(userId: string, releaseId: string) {
-    return prisma.releasePurchase.findFirst({
-      where: {
-        userId,
-        releaseId,
-        ...purchaseWhere.active,
-      },
-    });
+  static async findByUserAndRelease(
+    userId: string,
+    releaseId: string
+  ): Promise<ReleasePurchase | null> {
+    return runQuery(async () =>
+      purchaseOrNull(
+        await dataModel('releasePurchase')
+          .findOne({ userId, releaseId, ...purchaseFilter.active })
+          .lean()
+      )
+    );
   }
 
   /** Get the download tracking record for a user+release pair. */
-  static async getDownloadRecord(userId: string, releaseId: string) {
-    return prisma.releaseDownload.findUnique({
-      where: { userId_releaseId: { userId, releaseId } },
+  static async getDownloadRecord(
+    userId: string,
+    releaseId: string
+  ): Promise<ReleaseDownload | null> {
+    return runQuery(async () => {
+      const stored = await dataModel('releaseDownload').findOne({ userId, releaseId }).lean();
+      return stored ? toRow('releaseDownload', stored) : null;
     });
   }
 
   /**
    * Charge the purchase throttle for one download (ADR-0018). `restart` is
    * true when the gate saw that the idle window had elapsed: the count starts
-   * over at one instead of growing past the cap.
+   * over at one instead of growing past the cap. A first download starts
+   * the row at one.
    */
   static async recordPurchasedDownload(
     userId: string,
     releaseId: string,
     { restart, now }: { restart: boolean; now: Date }
   ): Promise<void> {
-    await prisma.releaseDownload.upsert({
-      where: { userId_releaseId: { userId, releaseId } },
-      update: restart
-        ? { downloadCount: 1, lastDownloadedAt: now }
-        : { downloadCount: { increment: 1 }, lastDownloadedAt: now },
-      create: { userId, releaseId, downloadCount: 1, lastDownloadedAt: now },
-    });
+    await runQuery(() =>
+      dataModel('releaseDownload')
+        .updateOne(
+          { userId, releaseId },
+          restart
+            ? { $set: { downloadCount: 1, lastDownloadedAt: now } }
+            : { $inc: { downloadCount: 1 }, $set: { lastDownloadedAt: now } },
+          { upsert: true }
+        )
+        .exec()
+    );
   }
 
   /**
-   * Atomically mark the purchase confirmation email as sent.
-   * Uses updateMany with a null-filter to prevent race conditions.
+   * Atomically mark the purchase confirmation email as sent: the filter
+   * names the unset flag, so two racing callers cannot both set it.
    *
    * @returns `true` if the flag was set (email should be sent now),
    *          `false` if already set (email already dispatched — skip).
    */
   static async markEmailSent(purchaseId: string): Promise<boolean> {
-    const result = await prisma.releasePurchase.updateMany({
-      where: { id: purchaseId, confirmationEmailSentAt: null },
-      data: { confirmationEmailSentAt: new Date() },
-    });
-    return result.count > 0;
+    const { modifiedCount } = await runQuery(() =>
+      dataModel('releasePurchase')
+        .updateOne(
+          { _id: purchaseId, confirmationEmailSentAt: null },
+          { $set: { confirmationEmailSentAt: new Date() } }
+        )
+        .exec()
+    );
+    return modifiedCount > 0;
   }
 
   /** Update the Stripe session ID on an existing purchase (e.g. re-purchase of same release). */
-  static async updateSessionId(purchaseId: string, sessionId: string) {
-    return prisma.releasePurchase.update({
-      where: { id: purchaseId },
-      data: { stripeSessionId: sessionId },
-    });
+  static async updateSessionId(purchaseId: string, sessionId: string): Promise<ReleasePurchase> {
+    return runQuery(async () =>
+      toRow(
+        'releasePurchase',
+        await dataModel('releasePurchase')
+          .findOneAndUpdate(
+            { _id: purchaseId },
+            { $set: { stripeSessionId: sessionId } },
+            { returnDocument: 'after' }
+          )
+          .orFail()
+          .lean()
+      )
+    );
   }
 
   /**
@@ -118,10 +164,11 @@ export class PurchaseRepository {
    * Called when SES dispatch fails after the flag was already set.
    */
   static async resetEmailSent(purchaseId: string): Promise<void> {
-    await prisma.releasePurchase.updateMany({
-      where: { id: purchaseId },
-      data: { confirmationEmailSentAt: null },
-    });
+    await runQuery(() =>
+      dataModel('releasePurchase')
+        .updateOne({ _id: purchaseId }, { $set: { confirmationEmailSentAt: null } })
+        .exec()
+    );
   }
 
   /**
@@ -129,91 +176,48 @@ export class PurchaseRepository {
    * (title, cover art, images, artists) and download info.
    * Ordered by most recent purchase first.
    */
-  static async findAllByUser(userId: string) {
-    return prisma.releasePurchase.findMany({
-      where: { userId },
-      orderBy: { purchasedAt: 'desc' },
-      include: {
-        release: {
-          select: {
-            id: true,
-            title: true,
-            coverArt: true,
-            images: true,
-            // The full credit order with each artist's gate fields; the
-            // collection read applies the byline rule (`withPublicByline`)
-            // so only public artists are named (ADR-0015).
-            artistReleases: orderedCredits({
-              select: {
-                artist: {
-                  select: {
-                    id: true,
-                    firstName: true,
-                    surname: true,
-                    displayName: true,
-                    // The album artist's slug names the release deep link.
-                    slug: true,
-                    publishedOn: true,
-                    deletedOn: true,
-                  },
-                },
-              },
-            }),
-            // Every active format the buyer owns. The first file's key lets
-            // the collection route resolve the MP3 track the listening modal
-            // plays; the route keeps the keys on the server.
-            digitalFormats: {
-              where: allOf(digitalFormatWhere.active, digitalFormatWhere.hasFiles),
-              select: {
-                formatType: true,
-                fileName: true,
-                files: {
-                  select: { fileName: true, s3Key: true },
-                  orderBy: { trackNumber: 'asc' },
-                  take: 1,
-                },
-              },
-            },
-            releaseDownloads: {
-              where: { userId },
-              select: { downloadCount: true, lastDownloadedAt: true },
-            },
-          },
-        },
-      },
-    });
+  static async findAllByUser(userId: string): Promise<CollectionPurchase[]> {
+    return runQuery(() => collectionOf(userId));
   }
 
   /**
-   * Delete a purchase record by its ID. Admin-only operation for testing.
+   * Delete a purchase record by its ID, returning it. Admin-only operation
+   * for testing. A purchase is no delete rule's parent, so nothing else goes.
    */
-  static async deleteById(purchaseId: string) {
-    return prisma.releasePurchase.delete({
-      where: { id: purchaseId },
-    });
+  static async deleteById(purchaseId: string): Promise<ReleasePurchase> {
+    return runQuery(async () =>
+      toRow(
+        'releasePurchase',
+        await dataModel('releasePurchase').findOneAndDelete({ _id: purchaseId }).orFail().lean()
+      )
+    );
   }
 
   /**
    * Look up a user by email address to retrieve their ID.
    * Used in the guest-returner flow where only email is available.
    */
-  static async findUserByEmail(email: string) {
-    return prisma.user.findUnique({
-      where: { email },
-      select: { id: true },
+  static async findUserByEmail(email: string): Promise<{ id: string } | null> {
+    return runQuery(async () => {
+      const user = await dataModel('user').findOne({ email }, { _id: 1 }).lean();
+      return user ? { id: String(user._id) } : null;
     });
   }
 
   /**
-   * Mark a purchase as refunded by its Stripe PaymentIntent ID.
-   * Uses updateMany filtered to active purchases for idempotency —
-   * duplicate webhook deliveries for the same charge are no-ops.
+   * Mark a purchase as refunded by its Stripe PaymentIntent ID. The filter
+   * names an active purchase, so duplicate webhook deliveries for the same
+   * charge are no-ops.
    */
   static async markRefunded(paymentIntentId: string): Promise<boolean> {
-    const result = await prisma.releasePurchase.updateMany({
-      where: { stripePaymentIntentId: paymentIntentId, ...purchaseWhere.active },
-      data: { refundedAt: new Date() },
-    });
-    return result.count > 0;
+    const { modifiedCount } = await runQuery(() =>
+      dataModel('releasePurchase')
+        .updateOne(
+          { stripePaymentIntentId: paymentIntentId, ...purchaseFilter.active },
+          { $set: { refundedAt: new Date() } }
+        )
+        .exec()
+    );
+    return modifiedCount > 0;
   }
 }
