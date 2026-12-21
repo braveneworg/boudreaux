@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { Schema, type Document, type SchemaDefinition } from 'mongoose';
+import mongoose, { Schema, type Document, type SchemaDefinition } from 'mongoose';
 
 /**
  * Text in any bundle that holds this package; CI fails when the browser
@@ -42,6 +42,15 @@ Reflect.set(Schema.Types, 'Int64', Int64Type);
  * required string here only has to be present.
  */
 Schema.Types.String.checkRequired((value: unknown) => typeof value === 'string');
+
+/**
+ * An update is held to the schema as a create is: a word outside a field's
+ * list, or nothing for a required field, is refused. Mongoose checks only new
+ * documents unless told otherwise, and takes this setting for all models at
+ * once, not on a schema. Whoever defines a model loads this file, so there is
+ * no connection it misses.
+ */
+mongoose.set('runValidators', true);
 
 // Safe: `Int64Type` extends `Schema.Types.Number`, and casting it to that
 // class is what makes Mongoose infer `number` for its paths.

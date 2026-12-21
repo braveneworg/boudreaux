@@ -126,7 +126,7 @@ export const openDatabase = (url: string): ToolDatabase => {
     },
     update: async (model, filter, changes) => {
       const named = requireNamed(model, filter);
-      await (await modelOf(model)).updateMany(named, { $set: changes }, { runValidators: true });
+      await (await modelOf(model)).updateMany(named, { $set: changes });
     },
     remove: async (model, filter) =>
       removeRows(await connection(), model, requireNamed(model, filter)),
