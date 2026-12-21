@@ -95,7 +95,7 @@ jobs:
             echo "live ${LIVE} was deployed from ${live_sha}"
             echo "live_sha=${live_sha}" >> "$GITHUB_OUTPUT"
           else
-            echo "live version unknown (latest carries no version tag); skipping the schema check"
+            echo "live version unknown (latest carries no version tag)"
             echo "live_sha=" >> "$GITHUB_OUTPUT"
           fi
 
@@ -111,11 +111,6 @@ jobs:
           FORCE: ${{ inputs.force }}
         run: |
           set -eo pipefail
-          if [ -z "$LIVE_SHA" ]; then
-            echo "No live version to compare against; continuing."
-            exit 0
-          fi
-
           decision=$(bash scripts/ci/schema-rollback-tripwire.sh "$LIVE_SHA" "$TARGET_SHA" 2> schema.diff)
           echo "Schema check: ${decision}"
 
@@ -123,7 +118,7 @@ jobs:
             {
               echo "## Schema check: blocked"
               echo
-              echo "The live version removed or changed schema the target has. A rollback changes nothing in the database, so the older code may run without it."
+              echo "The live version removed or changed schema the target has, or the target reads the collections by their old names. A rollback changes nothing in the database, so the older code may run without it."
               echo
               echo '```diff'
               cat schema.diff
@@ -134,7 +129,7 @@ jobs:
               echo "**Forced past by ${{ github.actor }}.**" >> "$GITHUB_STEP_SUMMARY"
             else
               cat schema.diff
-              echo "::error::The live version made a destructive schema change relative to the target. Re-run with force=true to roll back anyway, or fix forward."
+              echo "::error::The target may not run on the database as it is (see the summary). Re-run with force=true to roll back anyway, or fix forward."
               exit 1
             fi
           fi

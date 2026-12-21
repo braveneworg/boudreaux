@@ -272,6 +272,8 @@ describe('rollback.yml — manual, two inputs, nothing rebuilt', () => {
     expect(tripwire).toMatch(/FORCE: \$\{\{ inputs\.force \}\}/);
     expect(tripwire).toMatch(/blocked/);
     expect(tripwire).toMatch(/exit 1/);
+    // An unknown live version is the script's to judge, not a reason to skip it.
+    expect(tripwire).not.toMatch(/exit 0/);
   });
 
   it('never installs the toolchain, runs a gate, builds, or touches the schema', () => {

@@ -5,7 +5,7 @@
 #
 # Decide whether a rollback crosses a destructive schema change (ADR-0021).
 #
-# Usage: schema-rollback-tripwire.sh <live-sha> <target-sha>
+# Usage: schema-rollback-tripwire.sh <live-sha|''> <target-sha>
 #
 # A rollback never touches the indexes, and the live version's additions are
 # harmless to older code. What older code may need is a field, a type, an
@@ -17,6 +17,10 @@
 # A target from before the schema package is always blocked: it reads the
 # collections by the names they had under Prisma, so the renames have to be
 # reversed first (ADR-0036).
+#
+# An empty live sha means the live version is unknown, as after a deploy that
+# failed half-way. There is nothing to diff then, and only that last rule
+# applies.
 #
 # Prints exactly one word on stdout — `clear` or `blocked` — and the schema
 # diff (live → target) on stderr, so the run summary can show it. Exits
@@ -32,18 +36,30 @@ fail() {
   exit 1
 }
 
-if [ "$#" -ne 2 ] || [ -z "$1" ] || [ -z "$2" ]; then
-  echo "usage: schema-rollback-tripwire.sh <live-sha> <target-sha>" >&2
+if [ "$#" -ne 2 ] || [ -z "$2" ]; then
+  echo "usage: schema-rollback-tripwire.sh <live-sha|''> <target-sha>" >&2
   exit 2
 fi
 
-live_sha=$(git rev-parse --verify --quiet "$1^{commit}") || fail "live commit '$1' not found in this clone"
+live_sha=''
+if [ -n "$1" ]; then
+  live_sha=$(git rev-parse --verify --quiet "$1^{commit}") || fail "live commit '$1' not found in this clone"
+fi
 target_sha=$(git rev-parse --verify --quiet "$2^{commit}") || fail "target commit '$2' not found in this clone"
 
-if git cat-file -e "${live_sha}:${SCHEMA_PATH}" 2> /dev/null &&
-  ! git cat-file -e "${target_sha}:${SCHEMA_PATH}" 2> /dev/null; then
+has_schemas() {
+  git cat-file -e "$1:${SCHEMA_PATH}" 2> /dev/null
+}
+
+if ! has_schemas "$target_sha" && { [ -z "$live_sha" ] || has_schemas "$live_sha"; }; then
   echo "schema-rollback-tripwire: ${target_sha} has no ${SCHEMA_PATH}: it reads the collections by their old names, so reverse the renames first" >&2
   echo blocked
+  exit 0
+fi
+
+if [ -z "$live_sha" ]; then
+  echo "schema-rollback-tripwire: the live version is unknown; nothing to compare ${target_sha} with" >&2
+  echo clear
   exit 0
 fi
 

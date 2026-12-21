@@ -10,7 +10,7 @@ import { requireContractDatabaseUrl } from '@/test-utils/contract-db/contract-da
 
 import { ensureIndexes } from './ensure-indexes';
 
-// Contract: the script that replaces `prisma db push` (ADR-0036) creates
+// Contract: the index script (ADR-0012) creates
 // every index the schemas declare, under Prisma's names, and changes nothing
 // when one would have to be dropped. Each case has a database of its own,
 // dropped after it. Runs only under `pnpm run test:db`.

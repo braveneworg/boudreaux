@@ -22,7 +22,7 @@ const DRIVER_WRITE =
 const DRIVER_READ =
   "import { MongoClient } from 'mongodb';\nawait db.collection('releases').find().toArray();\n";
 const INDEX_WRITE =
-  "import { MongoClient } from 'mongodb';\nawait db.collection('tags').createIndex({ name: 1 });\n";
+  "import { withDatabase } from './database/with-database';\nawait db.collection('tags').createIndex({ name: 1 });\n";
 const MONGOOSE_WRITE =
   "import { dataModel } from '@/lib/mongoose';\nawait dataModel('tag').insertMany([]);\n";
 const TOOL_WRITE =

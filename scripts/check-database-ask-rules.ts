@@ -20,7 +20,7 @@ const SCRIPT_FILE = /\.(?:m?js|ts)$/;
 const SPEC_FILE = /\.spec\.(?:m?js|ts)$/;
 /** Source that loads a database client or the app's data layer. */
 const DATABASE_CLIENT =
-  /@\/lib\/mongoose|from 'mongoose'|@\/lib\/repositories\/|@\/lib\/services\/|database\/open-database|MongoClient|mongorestore|DATABASE_URL/;
+  /@\/lib\/mongoose|from 'mongoose'|@\/lib\/repositories\/|@\/lib\/services\/|database\/(?:open|with)-database|MongoClient|mongorestore|DATABASE_URL/;
 /**
  * Calls that change data or indexes through Mongoose, a repository or service,
  * the tools' own database (`scripts/database`), or the Mongo driver.
