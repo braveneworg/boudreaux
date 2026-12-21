@@ -146,7 +146,7 @@ pnpm run typecheck            # tsc on tracked types
 pnpm run lint                 # oxlint check + auto-fix (--max-warnings 0)
 pnpm run format               # Prettier write (format:check = no write)
 pnpm exec prisma db push      # Push schema to MongoDB
-pnpm run seed                 # Seed dev DB (tsx prisma/seed.ts)
+pnpm run seed                 # Seed dev DB (tsx scripts/seed/seed.ts)
 pnpm run stripe               # Forward Stripe webhooks to localhost:3000
 ```
 

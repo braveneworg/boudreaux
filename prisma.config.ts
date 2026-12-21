@@ -16,6 +16,6 @@ try {
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
-    seed: 'pnpm exec tsx prisma/seed.ts',
+    seed: 'pnpm exec tsx scripts/seed/seed.ts',
   },
 });

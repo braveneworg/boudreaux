@@ -10,7 +10,7 @@
     "lint": "oxlint --max-warnings 0 --fix",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
-    "seed": "tsx prisma/seed.ts",
+    "seed": "tsx scripts/seed/seed.ts",
     "stripe": "stripe listen --forward-to http://localhost:3000/api/stripe/webhook",
     "test": "vitest --reporter=dot --silent",
     "test:run": "vitest run",

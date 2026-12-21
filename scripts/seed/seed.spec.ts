@@ -4,15 +4,15 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
-import tsconfig from '../tsconfig.json' with { type: 'json' };
+import tsconfig from '../../tsconfig.json' with { type: 'json' };
 
-// `pnpm run seed` runs `tsx prisma/seed.ts` with no React Server condition,
+// `pnpm run seed` runs `tsx scripts/seed/seed.ts` with no React Server condition,
 // so any module in its import graph that imports `server-only` throws at load
 // time. Executing the seed here would run `main()` against a database, and the
 // global `vi.mock('server-only')` would hide the throw anyway, so this spec
 // walks the static import graph instead.
-const ROOT = join(__dirname, '..');
-const SEED = join(ROOT, 'prisma', 'seed.ts');
+const ROOT = join(__dirname, '..', '..');
+const SEED = join(__dirname, 'seed.ts');
 const SERVER_ONLY = 'server-only';
 const RESOLVE_SUFFIXES = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
 
@@ -89,7 +89,7 @@ const serverOnlyChains = (entry: string): string[] => {
   return chains;
 };
 
-describe('prisma/seed.ts', () => {
+describe('scripts/seed/seed.ts', () => {
   it('reads every import and export-from specifier form', () => {
     expect(
       importSpecifiers(

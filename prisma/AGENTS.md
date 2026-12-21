@@ -1,17 +1,18 @@
-# prisma/ — Schema & seed
+# prisma/ — Schema
 
 - MongoDB via Prisma 6. Push schema with `pnpm exec prisma db push`; browse
-  with `pnpm exec prisma studio`; dev seed via `pnpm run seed` (tsx
-  prisma/seed.ts).
+  with `pnpm exec prisma studio`; dev seed via `pnpm run seed`
+  (`scripts/seed/`).
 - Run seed, `db push`, migrations, and studio only with `DATABASE_URL` scoped
   to the command and pointing at the dockerized MongoDB (`localhost:27018`) —
   worktrees carry real `.env*` copies, and `prisma.config.ts` loads `.env` for
   anything the shell leaves unset. Read the isolation rules in
   [`e2e/AGENTS.md`](../e2e/AGENTS.md) first; they are a hard constraint.
-- `prisma/seed.ts` runs under plain `tsx`, so it must not import any module
-  that imports `server-only` (services, repositories, `@/lib/prisma`, the
-  logger) — it writes through its own `PrismaClient`.
-  `prisma/seed.spec.ts` walks its import graph and enforces this. The fix is
+- `scripts/seed/seed.ts` runs under plain `tsx`, so it must not import any
+  module that imports `server-only` (services, repositories, `@/lib/mongoose`,
+  the logger) — it writes through `scripts/database/open-database.ts`, as the
+  maintenance scripts and the E2E specs do.
+  `scripts/seed/seed.spec.ts` walks its import graph and enforces this. The fix is
   never to remove `server-only` or to run the seed under the React Server
   export condition.
 - Production gets schema changes from the deploy: `deploy.yml`'s

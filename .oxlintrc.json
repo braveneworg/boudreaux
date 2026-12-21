@@ -584,7 +584,6 @@
         "vitest.config.spec.ts",
         "src/test-utils/repository-sources.ts",
         "src/test-utils/app-sources.ts",
-        "prisma/seed.spec.ts",
         // Lint-config specs: one writes fixtures to its own temp dir, the
         // other checks that every path this file allowlists still exists.
         "lint/boudreaux-plugin.spec.ts",

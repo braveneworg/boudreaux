@@ -78,7 +78,7 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 | Script                   | Command                                         | Description                                |
 | ------------------------ | ----------------------------------------------- | ------------------------------------------ |
-| `pnpm run seed`          | `tsx prisma/seed.ts`                            | Seed the database with initial data        |
+| `pnpm run seed`          | `tsx scripts/seed/seed.ts`                      | Seed the database with initial data        |
 | `pnpm run mongo:dump`    | `pnpm exec tsx scripts/mongo-backup.ts dump`    | Create a MongoDB backup archive            |
 | `pnpm run mongo:restore` | `pnpm exec tsx scripts/mongo-backup.ts restore` | Restore the database from a backup archive |
 
