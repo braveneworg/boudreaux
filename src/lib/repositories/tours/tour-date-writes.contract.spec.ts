@@ -167,13 +167,18 @@ describe('TourDateRepository writes (Docker Mongo contract)', () => {
       ids.lead,
       null
     );
+    const again = await TourDateRepository.updateHeadlinerSetTimeByTourDateAndArtist(
+      dateId,
+      ids.lead,
+      null
+    );
     const none = await TourDateRepository.updateHeadlinerSetTimeByTourDateAndArtist(
       dateId,
       ids.hidden,
       day(6)
     );
 
-    expect([byRow, byPair, await timeOf(), none]).toEqual([day(5), true, null, false]);
+    expect([byRow, byPair, again, await timeOf(), none]).toEqual([day(5), true, true, null, false]);
     await expect(TourDateRepository.updateHeadlinerSetTime(missing, null)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
