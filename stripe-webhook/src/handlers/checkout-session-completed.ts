@@ -6,10 +6,12 @@ import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { generateUsername } from 'unique-username-generator';
 import { z } from 'zod';
 
+import { offerToHeldPurchase } from './held-purchase.js';
 import { sendPurchaseConfirmationEmail } from '../email/send-purchase-confirmation.js';
 import { getPrisma } from '../lib/prisma.js';
 import { getStripe } from '../lib/stripe.js';
 
+import type { ReleasePayment } from './held-purchase.js';
 import type Stripe from 'stripe';
 
 /** Zod schema for validating webhook metadata on release purchases. */
@@ -32,15 +34,6 @@ interface ResolveUserIdArgs {
   customerEmail: string | null;
   sessionId: string;
   releaseId: string;
-}
-
-interface ResolveOrCreatePurchaseArgs {
-  userId: string;
-  releaseId: string;
-  amountTotal: number;
-  currency: string;
-  paymentIntentId: string;
-  sessionId: string;
 }
 
 export const handleCheckoutSessionCompleted = async (
@@ -167,33 +160,6 @@ const resolveUserId = async ({
 };
 
 /**
- * Find an existing un-refunded purchase of this release by the user (e.g.
- * re-purchase or test retry) and, when found, update its session ID so the
- * polling endpoint can find it. Returns the existing purchase, or `null`.
- */
-const attachExistingPurchase = async (
-  userId: string,
-  releaseId: string,
-  sessionId: string
-): Promise<ReleasePurchaseRecord | null> => {
-  const existingForUser = await getPrisma().releasePurchase.findFirst({
-    where: {
-      userId,
-      releaseId,
-      OR: [{ refundedAt: null }, { refundedAt: { isSet: false } }],
-    },
-  });
-  if (!existingForUser) {
-    return null;
-  }
-  await getPrisma().releasePurchase.update({
-    where: { id: existingForUser.id },
-    data: { stripeSessionId: sessionId },
-  });
-  return existingForUser;
-};
-
-/**
  * Recover from a P2002 race where a concurrent webhook delivery created the
  * record between our pre-check and the insert. Returns the raced-in purchase
  * (with its session ID refreshed), or `null` when none is found.
@@ -204,7 +170,7 @@ const recoverRacedPurchase = async ({
   paymentIntentId,
   sessionId,
 }: Pick<
-  ResolveOrCreatePurchaseArgs,
+  ReleasePayment,
   'userId' | 'releaseId' | 'paymentIntentId' | 'sessionId'
 >): Promise<ReleasePurchaseRecord | null> => {
   const purchase =
@@ -229,9 +195,7 @@ const recoverRacedPurchase = async ({
  * Re-throws any other creation error, and re-throws P2002 when no record can be
  * found on recovery.
  */
-const createPurchase = async (
-  args: ResolveOrCreatePurchaseArgs
-): Promise<ReleasePurchaseRecord> => {
+const createPurchase = async (args: ReleasePayment): Promise<ReleasePurchaseRecord> => {
   const { userId, releaseId, amountTotal, currency, paymentIntentId, sessionId } = args;
   try {
     return await getPrisma().releasePurchase.create({
@@ -259,28 +223,33 @@ const createPurchase = async (
 };
 
 /**
- * Look up an existing purchase — first by paymentIntentId (duplicate webhook),
- * then by userId+releaseId (re-purchase of same release) — otherwise create one.
- * Pre-checking avoids P2002 unique constraint violations for the common case.
+ * The id of the purchase that answers for a payment: the one stored for it
+ * before (duplicate webhook), else the one the buyer has of the release, else
+ * a new one. `null` when the payment was refunded before it was stored, and
+ * buys nothing.
  */
-const resolveOrCreatePurchase = async (
-  args: ResolveOrCreatePurchaseArgs
-): Promise<ReleasePurchaseRecord> => {
-  const { userId, releaseId, paymentIntentId, sessionId } = args;
-
-  const byPaymentIntent = await getPrisma().releasePurchase.findUnique({
-    where: { stripePaymentIntentId: paymentIntentId },
+const resolvePurchaseId = async (payment: ReleasePayment): Promise<string | null> => {
+  const stored = await getPrisma().releasePurchase.findUnique({
+    where: { stripePaymentIntentId: payment.paymentIntentId },
+    select: { id: true },
   });
-  if (byPaymentIntent) {
-    return byPaymentIntent;
+  if (stored) {
+    return stored.id;
   }
 
-  const existing = await attachExistingPurchase(userId, releaseId, sessionId);
-  if (existing) {
-    return existing;
+  const outcome = await offerToHeldPurchase(payment);
+  switch (outcome.kind) {
+    case 'stored':
+      return outcome.purchaseId;
+    case 'payment-refunded':
+      return null;
+    case 'none-held':
+      return (await createPurchase(payment)).id;
+    default: {
+      const unhandled: never = outcome;
+      throw new Error(`Unhandled outcome: ${JSON.stringify(unhandled)}`);
+    }
   }
-
-  return createPurchase(args);
 };
 
 /**
@@ -376,7 +345,7 @@ const handleReleasePurchaseCompleted = async (session: Stripe.Checkout.Session):
 
   const amountTotal = retrievedSession.amount_total ?? 0;
 
-  const purchase = await resolveOrCreatePurchase({
+  const purchaseId = await resolvePurchaseId({
     userId,
     releaseId,
     amountTotal,
@@ -384,6 +353,13 @@ const handleReleasePurchaseCompleted = async (session: Stripe.Checkout.Session):
     paymentIntentId,
     sessionId: retrievedSession.id,
   });
+  if (!purchaseId) {
+    console.warn('release_purchase webhook: the payment was refunded, nothing stored', {
+      sessionId: retrievedSession.id,
+      paymentIntentId,
+    });
+    return;
+  }
 
   const releaseTitle = await fetchReleaseTitle(releaseId);
 
@@ -391,14 +367,14 @@ const handleReleasePurchaseCompleted = async (session: Stripe.Checkout.Session):
   if (!emailForConfirmation) {
     console.error('release_purchase webhook: no email available for confirmation', {
       sessionId: retrievedSession.id,
-      purchaseId: purchase.id,
+      purchaseId,
       userId,
     });
     return;
   }
 
   await dispatchConfirmationEmail({
-    purchaseId: purchase.id,
+    purchaseId,
     customerEmail: emailForConfirmation,
     releaseTitle,
     amountPaidCents: amountTotal,
