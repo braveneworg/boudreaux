@@ -4,14 +4,15 @@
 
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type { TourDateImageScalars } from '@/lib/types/tours';
 
-import { runQuery } from '../_internal/map-prisma-error';
-import { retryOnWriteConflict } from '../_internal/write-conflict';
+import { runQuery } from '../_internal/map-mongo-error';
+import { toRow, type Row } from '../_internal/stored-rows';
+import { runTransaction } from '../_internal/transaction';
 
 import type { AssertExact } from '../_internal/drift';
-import type { Prisma } from '@prisma/client';
+import type { ClientSession } from 'mongoose';
 
 export interface CreateTourDateImageInput {
   tourDateId: string;
@@ -30,133 +31,119 @@ export interface TourDateImageOrderUpdate {
   displayOrder: number;
 }
 
-/**
- * How many confirms may race on one owner before the last is refused with a
- * conflict rather than an answer. Two admins (or two tabs) is the case that
- * happens; the margin covers more.
- */
-const CONFIRM_ATTEMPTS = 5;
-
 // Compile-time drift guard: fail `pnpm run typecheck` if the hand-written
-// `TourDateImageScalars` diverges from the Prisma tour-date-image model scalars.
-type _TourDateImageDrift = AssertExact<
-  TourDateImageScalars,
-  Prisma.TourDateImageGetPayload<Record<never, never>>
->;
+// `TourDateImageScalars` diverges from the stored row.
+type _TourDateImageDrift = AssertExact<TourDateImageScalars, Row<'tourDateImage'>>;
 const _tourDateImageDrift: _TourDateImageDrift = true;
 
+/** Move one image, answering it; NOT_FOUND when no image has the id. */
+const setDisplayOrder = async (
+  { id, displayOrder }: TourDateImageOrderUpdate,
+  session: ClientSession | null = null
+): Promise<TourDateImageScalars> =>
+  toRow(
+    'tourDateImage',
+    await dataModel('tourDateImage')
+      .findOneAndUpdate({ _id: id }, { $set: { displayOrder } }, { returnDocument: 'after' })
+      .session(session)
+      .orFail()
+      .lean()
+  );
+
 /**
- * Repository for tour date image database operations. The only layer that
- * touches Prisma for tour-date images: it returns hand-written, Prisma-free
- * domain types.
+ * Data access for a tour date's images. An image is no delete rule's parent, so
+ * it is deleted directly. Failures surface as a `DataError`.
  */
 export class TourDateImageRepository {
-  /**
-   * Find all images for a tour date, sorted by display order.
-   */
+  /** The images of a tour date, in display order. */
   static async findByTourDateId(tourDateId: string): Promise<TourDateImageScalars[]> {
-    return prisma.tourDateImage.findMany({
-      where: { tourDateId },
-      orderBy: { displayOrder: 'asc' },
-    });
+    return runQuery(async () =>
+      (
+        await dataModel('tourDateImage')
+          .find({ tourDateId })
+          .sort({ displayOrder: 1, _id: 1 })
+          .lean()
+      ).map((image) => toRow('tourDateImage', image))
+    );
   }
 
-  /**
-   * Find a single image by ID.
-   */
+  /** Find a single image by id, or null. */
   static async findById(id: string): Promise<TourDateImageScalars | null> {
-    return prisma.tourDateImage.findUnique({
-      where: { id },
+    return runQuery(async () => {
+      const stored = await dataModel('tourDateImage').findById(id).lean();
+      return stored && toRow('tourDateImage', stored);
     });
   }
 
   /**
    * Record a new image as the tour date's last, unless it already holds
-   * `maxImages`: null then, and nothing is written. The count and the insert
-   * run in one transaction that first writes the tour date's own document,
-   * so two confirms for one tour date cannot both count under the cap: the
-   * second to write the document loses a write conflict, runs again, and
-   * counts the first one's image. A tour date that does not exist fails
-   * `NOT_FOUND` instead of gaining an orphaned image.
+   * `maxImages`: null then, and nothing of it is kept but the tour date's new
+   * `updatedAt`. The count and the insert run in one transaction that first
+   * writes the tour date's own document, so two confirms for one tour date cannot
+   * both count under the cap: the second to write the document loses a write
+   * conflict, and `runTransaction` runs it again to count the first one's
+   * image. A tour date that does not exist fails `NOT_FOUND` instead of gaining
+   * an orphaned image.
    */
   static async createWithinCap(
     data: CreateTourDateImageInput,
     maxImages: number
   ): Promise<TourDateImageScalars | null> {
-    return retryOnWriteConflict(
-      () =>
-        runQuery(() =>
-          prisma.$transaction(async (tx) => {
-            await tx.tourDate.update({
-              where: { id: data.tourDateId },
-              data: { updatedAt: new Date() },
-            });
-            const displayOrder = await tx.tourDateImage.count({
-              where: { tourDateId: data.tourDateId },
-            });
-            if (displayOrder >= maxImages) {
-              return null;
-            }
-            return tx.tourDateImage.create({ data: { ...data, displayOrder } });
-          })
-        ),
-      CONFIRM_ATTEMPTS
-    );
+    const { tourDateId } = data;
+    return runTransaction(async (session) => {
+      await dataModel('tourDate')
+        .updateOne({ _id: tourDateId }, { $set: { updatedAt: new Date() } })
+        .session(session)
+        .orFail();
+      const displayOrder = await dataModel('tourDateImage')
+        .countDocuments({ tourDateId })
+        .session(session);
+      if (displayOrder >= maxImages) return null;
+      const [created] = await dataModel('tourDateImage').create([{ ...data, displayOrder }], {
+        session,
+      });
+      return toRow('tourDateImage', created.toObject());
+    });
   }
 
-  /**
-   * Delete an image by ID.
-   */
+  /** Delete an image, answering it; NOT_FOUND when no image has the id. */
   static async delete(id: string): Promise<TourDateImageScalars> {
-    return prisma.tourDateImage.delete({
-      where: { id },
-    });
-  }
-
-  /**
-   * Delete all images for a tour date. Returns the count of deleted images.
-   */
-  static async deleteByTourDateId(tourDateId: string): Promise<number> {
-    const result = await prisma.tourDateImage.deleteMany({
-      where: { tourDateId },
-    });
-    return result.count;
-  }
-
-  /**
-   * Update the display order of a single image.
-   */
-  static async updateDisplayOrder(id: string, displayOrder: number): Promise<TourDateImageScalars> {
-    return prisma.tourDateImage.update({
-      where: { id },
-      data: { displayOrder },
-    });
-  }
-
-  /**
-   * Reorder multiple images at once (atomic transaction).
-   */
-  static async reorderImages(
-    imageOrders: TourDateImageOrderUpdate[]
-  ): Promise<TourDateImageScalars[]> {
-    return runQuery(() =>
-      prisma.$transaction(
-        imageOrders.map((order) =>
-          prisma.tourDateImage.update({
-            where: { id: order.id },
-            data: { displayOrder: order.displayOrder },
-          })
-        )
+    return runQuery(async () =>
+      toRow(
+        'tourDateImage',
+        await dataModel('tourDateImage').findOneAndDelete({ _id: id }).orFail().lean()
       )
     );
   }
 
-  /**
-   * Count images for a tour date.
-   */
-  static async count(tourDateId: string): Promise<number> {
-    return prisma.tourDateImage.count({
-      where: { tourDateId },
+  /** Delete every image of a tour date, answering how many went. */
+  static async deleteByTourDateId(tourDateId: string): Promise<number> {
+    const { deletedCount } = await runQuery(() =>
+      dataModel('tourDateImage').deleteMany({ tourDateId }).exec()
+    );
+    return deletedCount;
+  }
+
+  /** Move a single image. */
+  static async updateDisplayOrder(id: string, displayOrder: number): Promise<TourDateImageScalars> {
+    return runQuery(() => setDisplayOrder({ id, displayOrder }));
+  }
+
+  /** Move several images in one transaction, answering them in the order given. */
+  static async reorderImages(
+    imageOrders: TourDateImageOrderUpdate[]
+  ): Promise<TourDateImageScalars[]> {
+    return runTransaction(async (session) => {
+      const moved: TourDateImageScalars[] = [];
+      for (const order of imageOrders) {
+        moved.push(await setDisplayOrder(order, session));
+      }
+      return moved;
     });
+  }
+
+  /** Count the images of a tour date. */
+  static async count(tourDateId: string): Promise<number> {
+    return runQuery(async () => dataModel('tourDateImage').countDocuments({ tourDateId }));
   }
 }
