@@ -15,6 +15,7 @@ import {
   buildSocialProvidersConfig,
   resolveAppleClientSecret,
 } from '@/lib/auth/social-providers-config';
+import { withStorableVerificationIds } from '@/lib/auth/storable-verification-ids';
 import { turnstileGateBeforeHook } from '@/lib/auth/turnstile-gate-hook';
 import { userCreateBeforeHook } from '@/lib/auth/user-create-before-hook';
 import { getAuthUrl } from '@/lib/config/runtime-config';
@@ -129,7 +130,7 @@ const resolveEmailForUser = async (userId: string): Promise<string | null> => {
  * ObjectIds (better-auth's own string ids are not valid ObjectIds).
  */
 export const auth = betterAuth({
-  database: prismaAdapter(prisma, { provider: 'mongodb' }),
+  database: withStorableVerificationIds(prismaAdapter(prisma, { provider: 'mongodb' })),
   secret: process.env.AUTH_SECRET,
   // Per-request base URL (apex + subdomains) so auth stays same-origin behind
   // the NGINX proxy; see `buildAuthBaseURL`. The dynamic config also derives the
