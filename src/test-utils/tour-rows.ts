@@ -56,5 +56,62 @@ export const storedTourImage = (owner: Fields, fields: Fields = {}): Fields => (
   ...fields,
 });
 
+/** A tour document as `lean()` reads it. */
+export const storedTour = (fields: Fields = {}): Fields => ({
+  _id: TOUR_ID,
+  title: 'Summer Tour 2026',
+  subtitle: 'West Coast Edition',
+  subtitle2: null,
+  description: 'An incredible summer tour',
+  notes: null,
+  createdAt: STAMP,
+  updatedAt: STAMP,
+  createdBy: ADMIN_ID,
+  updatedBy: null,
+  ...fields,
+});
+
+/** A tour date document as `lean()` reads it. */
+export const storedTourDate = (fields: Fields = {}): Fields => ({
+  _id: DATE_ID,
+  tourId: TOUR_ID,
+  startDate: new Date('2026-06-01T00:00:00.000Z'),
+  endDate: null,
+  showStartTime: new Date('2026-06-01T20:00:00.000Z'),
+  showEndTime: null,
+  doorsOpenAt: null,
+  venueId: VENUE_ID,
+  timeZone: null,
+  utcOffset: null,
+  ticketsUrl: null,
+  ticketIconUrl: null,
+  ticketPrices: null,
+  notes: null,
+  createdAt: STAMP,
+  updatedAt: STAMP,
+  ...fields,
+});
+
+/** A headliner document as `lean()` reads it. */
+export const storedHeadliner = (fields: Fields = {}): Fields => ({
+  _id: HEADLINER_ID,
+  tourDateId: DATE_ID,
+  artistId: ARTIST_ID,
+  sortOrder: 0,
+  setTime: null,
+  createdAt: STAMP,
+  ...fields,
+});
+
+/** A published artist as the credit projection reads one. */
+export const storedArtist = (fields: Fields = {}): Fields => ({
+  _id: ARTIST_ID,
+  displayName: 'Ceschi',
+  slug: 'ceschi',
+  publishedOn: STAMP,
+  deletedOn: null,
+  ...fields,
+});
+
 /** The row a stored document reads as: its `_id` named `id`. */
 export const rowOf = ({ _id, ...fields }: Fields): Fields => ({ id: _id, ...fields });
