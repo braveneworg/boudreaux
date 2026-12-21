@@ -35,9 +35,8 @@ Utility scripts for managing data, infrastructure, and deployment for the Fake F
 
 ### Other
 
-| Script            | Description                                                                               |
-| ----------------- | ----------------------------------------------------------------------------------------- |
-| `fix-releases.js` | MongoDB shell commands to fix releases with wrong field names and accidental soft-deletes |
+| Script | Description |
+| ------ | ----------- |
 
 ---
 

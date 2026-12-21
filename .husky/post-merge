@@ -1,7 +1,6 @@
 #!/bin/sh
 # Post-merge: keep local environment in sync after `git pull` / `git merge`.
 # - Reinstall deps when the lockfile or package.json changed.
-# - Regenerate Prisma client when the schema changed.
 #
 # Skipped when the merge head can't be determined (e.g. unrelated histories).
 
@@ -27,10 +26,5 @@ for lambda_dir in bio-generator stripe-webhook; do
     pnpm install --dir "$lambda_dir"
   fi
 done
-
-if printf '%s\n' "$changed" | grep -q '^prisma/schema\.prisma$'; then
-  echo "🗄  Prisma schema changed — running pnpm exec prisma generate..."
-  pnpm exec prisma generate
-fi
 
 exit 0

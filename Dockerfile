@@ -14,9 +14,7 @@ RUN npm i -g "pnpm@$(sed -n 's/^pnpm = "\(.*\)"$/\1/p' mise.toml)" \
     && pnpm --version
 
 COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml ./
-# Prisma schema is needed because the `postinstall` script runs `prisma generate`
-COPY prisma ./prisma
-# The `@fakefour/job-contract` package is a local `file:` dependency, so its
+# `@fakefour/job-contract` is a local `file:` dependency, so its
 # source must be present before `--frozen-lockfile` resolves it — otherwise the
 # install fails with ENOENT on packages/job-contract.
 COPY packages ./packages
@@ -29,11 +27,6 @@ FROM ${NODE} AS builder
 WORKDIR /app
 COPY --from=dependencies /app/node_modules ./node_modules
 
-# Copy package files first for Prisma generation
-COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml ./
-COPY prisma ./prisma
-
-# Now copy source code (changes most frequently)
 COPY . .
 
 # Set NODE_ENV for build
@@ -80,8 +73,6 @@ RUN if [ -f next-build.tar.gz ]; then \
       echo "Using existing pre-built .next directory"; \
     else \
       echo "Building Next.js from scratch"; \
-      echo "Generating Prisma Client..."; \
-      pnpm exec prisma generate; \
       pnpm exec next build --webpack; \
     fi
 

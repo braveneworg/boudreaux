@@ -9,27 +9,27 @@
  * matching rule.
  *
  * Detection is a heuristic over the script's own source: it needs both a
- * database client (Prisma, Mongoose, the app's data layer, the Mongo driver) and a write
- * call. Writes buried in imported modules the script never names are missed.
+ * database client (Mongoose, the app's data layer, the Mongo driver) and a
+ * write call. Writes buried in imported modules the script never names are missed.
  */
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
-const SCRIPT_DIRECTORIES = ['prisma', 'scripts'];
+const SCRIPT_DIRECTORIES = ['scripts'];
 const SCRIPT_FILE = /\.(?:m?js|ts)$/;
 const SPEC_FILE = /\.spec\.(?:m?js|ts)$/;
 /** Source that loads a database client or the app's data layer. */
 const DATABASE_CLIENT =
-  /PrismaClient|@prisma\/client|@\/lib\/prisma|@\/lib\/mongoose|from 'mongoose'|@\/lib\/repositories\/|@\/lib\/services\/|database\/open-database|MongoClient|mongorestore|DATABASE_URL/;
+  /@\/lib\/mongoose|from 'mongoose'|@\/lib\/repositories\/|@\/lib\/services\/|database\/open-database|MongoClient|mongorestore|DATABASE_URL/;
 /**
- * Calls that change data or indexes through Prisma, Mongoose, a repository or
- * service, the tools' own database (`scripts/database`), or the Mongo driver.
+ * Calls that change data or indexes through Mongoose, a repository or service,
+ * the tools' own database (`scripts/database`), or the Mongo driver.
  */
 const DATABASE_WRITE =
-  /\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany|insertOne|insertMany|updateOne|replaceOne|deleteOne|remove|purge|bulkWrite|drop|createIndex|createIndexes|createCollection)\(|\$(?:executeRaw|runCommandRaw)|mongorestore/;
+  /\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany|insertOne|insertMany|updateOne|replaceOne|deleteOne|remove|purge|bulkWrite|drop|createIndex|createIndexes|createCollection)\(|mongorestore/;
 /** Package-script bodies that change data without naming a script file. */
-const DATA_COMMAND = /\bprisma\s+(?:db|migrate|studio)\b|\bnext\s+(?:dev|start)\b/;
-const SCRIPT_REFERENCE = /(?:prisma|scripts)\/[\w./-]+\.(?:m?js|ts)/g;
+const DATA_COMMAND = /\bnext\s+(?:dev|start)\b/;
+const SCRIPT_REFERENCE = /scripts\/[\w./-]+\.(?:m?js|ts)/g;
 const TSX_RUNNERS = ['tsx', 'pnpm exec tsx'];
 const BASH_RULE = /^Bash\((.*)\)$/;
 const BARE_COMMAND_SUFFIX = ' *';
@@ -70,7 +70,7 @@ const listScriptFiles = (root: string): string[] =>
   }).filter((path) => SCRIPT_FILE.test(path) && !SPEC_FILE.test(path) && path !== CHECKER_FILE);
 
 /**
- * Repo-relative script files under `prisma/` and `scripts/` that load a
+ * Repo-relative script files under `scripts/` that load a
  * database client and write through it, sorted.
  */
 export const findDatabaseWritingFiles = (root: string): string[] =>
@@ -102,7 +102,7 @@ const changesData = (body: string, writingFiles: ReadonlySet<string>): boolean =
 /**
  * Every command that must trigger an ask rule, sorted: direct `tsx` runs of
  * database-writing files, and the `pnpm` forms of package scripts that change
- * data (Prisma data commands, Next.js servers, or a database-writing file).
+ * data (Next.js servers, or a database-writing file).
  */
 export const requiredAskCommands = (root: string): string[] => {
   const writingFiles = findDatabaseWritingFiles(root);

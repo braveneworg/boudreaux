@@ -113,7 +113,7 @@ describe('vitest.config — db-contract specs', () => {
     ]);
   });
 
-  it('runs the real Prisma engine in the forks pool with the database guard, not the unit mocks', async () => {
+  it('runs the database specs in the forks pool with the database guard, not the unit mocks', async () => {
     vi.stubEnv('VITEST_DB_SPECS', '1');
 
     const projects = await resolveProjects();

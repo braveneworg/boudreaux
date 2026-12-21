@@ -115,10 +115,6 @@ jobs:
         working-directory: stripe-webhook
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma client (stripe-webhook)
-        working-directory: stripe-webhook
-        run: pnpm exec prisma generate --schema=../prisma/schema.prisma
-
       - name: Typecheck (stripe-webhook)
         working-directory: stripe-webhook
         run: pnpm run typecheck
@@ -203,7 +199,7 @@ jobs:
   # ── Database contract specs ───────────────────────────────────────────────
   # `*.contract.spec.ts` prove repository `where` fragments against a real
   # MongoDB (null vs absent fields filter differently on this stack — see
-  # docs/lessons/prisma-mongo/gate-where-shapes-need-a-live-probe.md). They are
+  # docs/lessons/mongo/gate-where-shapes-need-a-live-probe.md). They are
   # excluded from the unit shards, which have no database, and run here under
   # the `db-contract` vitest project against the same replica set the E2E
   # suite uses. `pnpm run test:db` scopes DATABASE_URL to localhost:27018 and
