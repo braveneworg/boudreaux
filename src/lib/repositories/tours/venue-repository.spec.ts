@@ -1,364 +1,236 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { Error as MongooseError } from 'mongoose';
 
-import { prisma } from '@/lib/prisma';
-import { DataError } from '@/lib/types/domain/errors';
+import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import { ADMIN_ID, VENUE_ID, rowOf, storedVenue } from '@/test-utils/tour-rows';
 
 import { VenueRepository } from './venue-repository';
+import { containsText, equalsText } from '../_internal/filter-kit';
 
-// Mock server-only to prevent client component error in tests
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
-vi.mock('../../prisma', () => ({
-  prisma: {
-    venue: {
-      create: vi.fn(),
-      findUnique: vi.fn(),
-      findMany: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      count: vi.fn(),
-    },
-  },
-}));
+const venues = fakeModel();
+const tourDates = fakeModel();
+const venue = storedVenue();
+const matching = (text: string): object => ({
+  $or: [
+    { name: containsText(text) },
+    { address: containsText(text) },
+    { city: containsText(text) },
+  ],
+});
+const notFound = (): Error => new MongooseError.DocumentNotFoundError('no venue');
+
+/** Have the next listing answer these venues. */
+const venuesStored = (stored: object[]): ReturnType<typeof fakeQuery> => {
+  const reading = fakeQuery(stored);
+  venues.find.mockReturnValueOnce(reading);
+  return reading;
+};
 
 describe('VenueRepository', () => {
-  const mockVenue = {
-    id: 'venue-123',
-    name: 'The Grand Theater',
-    address: '123 Main Street',
-    city: 'Los Angeles',
-    state: 'CA',
-    country: 'USA',
-    postalCode: '90001',
-    capacity: 5000,
-    notes: 'Historic venue',
-    timeZone: null,
-    createdAt: new Date('2026-03-01'),
-    updatedAt: new Date('2026-03-01'),
-    createdBy: 'user-123',
-    updatedBy: null,
-  };
+  beforeEach(() => {
+    useFakeModels({ venue: venues, tourDate: tourDates });
+  });
+
   describe('findAll', () => {
-    it('should return all venues sorted by name', async () => {
-      vi.mocked(prisma.venue.findMany).mockResolvedValue([mockVenue]);
+    it('lists every venue by name', async () => {
+      const reading = venuesStored([venue]);
 
-      const result = await VenueRepository.findAll();
-
-      expect(result).toEqual([mockVenue]);
-      expect(prisma.venue.findMany).toHaveBeenCalledWith({
-        orderBy: { name: 'asc' },
-      });
+      expect(await VenueRepository.findAll()).toEqual([rowOf(venue)]);
+      expect([venues.find.mock.calls, reading.chain]).toEqual([
+        [[{}]],
+        [['sort', { name: 1, _id: 1 }], ['lean']],
+      ]);
     });
 
-    it('should apply search filter when provided', async () => {
-      vi.mocked(prisma.venue.findMany).mockResolvedValue([mockVenue]);
+    it.each([
+      ['text in the name, address or city', { search: 'Grand' }, matching('Grand')],
+      ['a whole city', { city: 'Los Angeles' }, { city: equalsText('Los Angeles') }],
+      [
+        'both at once',
+        { search: 'Grand', city: 'Reno' },
+        { ...matching('Grand'), city: equalsText('Reno') },
+      ],
+    ])('narrows by %s', async (_case, params, filter) => {
+      venuesStored([venue]);
 
-      await VenueRepository.findAll({ search: 'Grand' });
+      await VenueRepository.findAll(params);
 
-      expect(prisma.venue.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            OR: expect.arrayContaining([{ name: { contains: 'Grand', mode: 'insensitive' } }]),
-          }),
-        })
-      );
+      expect(venues.find.mock.calls).toEqual([[filter]]);
     });
 
-    it('should filter by city when provided', async () => {
-      vi.mocked(prisma.venue.findMany).mockResolvedValue([mockVenue]);
-
-      await VenueRepository.findAll({ city: 'Los Angeles' });
-
-      expect(prisma.venue.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            city: { equals: 'Los Angeles', mode: 'insensitive' },
-          }),
-        })
-      );
-    });
-
-    it('should apply pagination when provided', async () => {
-      vi.mocked(prisma.venue.findMany).mockResolvedValue([mockVenue]);
+    it('reads one page when given a page and a limit', async () => {
+      const reading = venuesStored([venue]);
 
       await VenueRepository.findAll({ page: 2, limit: 50 });
 
-      expect(prisma.venue.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          skip: 50,
-          take: 50,
-        })
+      expect(reading.chain).toEqual(
+        expect.arrayContaining([
+          ['skip', 50],
+          ['limit', 50],
+        ])
       );
     });
 
-    it('should return empty array when no venues found', async () => {
-      vi.mocked(prisma.venue.findMany).mockResolvedValue([]);
+    it('answers an empty list when none is found', async () => {
+      venuesStored([]);
 
-      const result = await VenueRepository.findAll();
-
-      expect(result).toEqual([]);
+      expect(await VenueRepository.findAll()).toEqual([]);
     });
   });
 
   describe('findRecent', () => {
-    it('should return recent venues ordered by createdAt desc with default limit', async () => {
-      vi.mocked(prisma.venue.findMany).mockResolvedValue([mockVenue]);
+    it.each([
+      ['five by default', undefined, 5],
+      ['as many as asked', 10, 10],
+    ])('reads the newest venues, %s', async (_case, asked, limit) => {
+      const reading = venuesStored([venue]);
 
-      const result = await VenueRepository.findRecent();
-
-      expect(result).toEqual([mockVenue]);
-      expect(prisma.venue.findMany).toHaveBeenCalledWith({
-        orderBy: { createdAt: 'desc' },
-        take: 5,
-      });
-    });
-
-    it('should use custom limit when provided', async () => {
-      vi.mocked(prisma.venue.findMany).mockResolvedValue([mockVenue]);
-
-      await VenueRepository.findRecent(10);
-
-      expect(prisma.venue.findMany).toHaveBeenCalledWith({
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-      });
+      expect(await VenueRepository.findRecent(asked)).toEqual([rowOf(venue)]);
+      expect(reading.chain).toEqual([['sort', { createdAt: -1 }], ['limit', limit], ['lean']]);
     });
   });
 
   describe('findById', () => {
-    it('should return venue by id', async () => {
-      vi.mocked(prisma.venue.findUnique).mockResolvedValue(mockVenue);
+    it('finds a venue by its id', async () => {
+      venues.findById.mockReturnValueOnce(fakeQuery(venue));
 
-      const result = await VenueRepository.findById('venue-123');
-
-      expect(result).toEqual(mockVenue);
-      expect(prisma.venue.findUnique).toHaveBeenCalledWith({
-        where: { id: 'venue-123' },
-      });
+      expect(await VenueRepository.findById(VENUE_ID)).toEqual(rowOf(venue));
+      expect(venues.findById.mock.calls).toEqual([[VENUE_ID]]);
     });
 
-    it('should return null when venue not found', async () => {
-      vi.mocked(prisma.venue.findUnique).mockResolvedValue(null);
+    it('answers null for a venue that is not stored', async () => {
+      venues.findById.mockReturnValueOnce(fakeQuery(null));
 
-      const result = await VenueRepository.findById('nonexistent-id');
-
-      expect(result).toBeNull();
+      expect(await VenueRepository.findById(VENUE_ID)).toBeNull();
     });
   });
 
   describe('findByName', () => {
-    it('should return venue by exact name match', async () => {
-      vi.mocked(prisma.venue.findMany).mockResolvedValue([mockVenue]);
+    it('finds at most one venue of the whole name', async () => {
+      const reading = venuesStored([venue]);
 
-      const result = await VenueRepository.findByName('The Grand Theater');
-
-      expect(result).toEqual([mockVenue]);
-      expect(prisma.venue.findMany).toHaveBeenCalledWith({
-        where: {
-          name: { equals: 'The Grand Theater', mode: 'insensitive' },
-        },
-        take: 1,
-      });
+      expect(await VenueRepository.findByName('The Grand Theater')).toEqual([rowOf(venue)]);
+      expect([venues.find.mock.calls, reading.chain]).toEqual([
+        [[{ name: equalsText('The Grand Theater') }]],
+        [['limit', 1], ['lean']],
+      ]);
     });
 
-    it('should return empty array when no match found', async () => {
-      vi.mocked(prisma.venue.findMany).mockResolvedValue([]);
+    it('answers an empty list when no venue has the name', async () => {
+      venuesStored([]);
 
-      const result = await VenueRepository.findByName('Nonexistent Venue');
-
-      expect(result).toEqual([]);
+      expect(await VenueRepository.findByName('Nonexistent Venue')).toEqual([]);
     });
   });
 
   describe('create', () => {
-    it('should create venue with all fields', async () => {
-      const createData = {
-        name: 'New Venue',
-        address: '456 Another St',
-        city: 'San Francisco',
-        state: 'CA',
-        country: 'USA',
-        postalCode: '94102',
-        capacity: 3000,
-        notes: 'Brand new venue',
-        createdBy: 'user-123',
-      };
+    it.each([
+      ['every field', { address: '456 Another St', state: 'CA', capacity: 3000, notes: 'New' }],
+      ['the required fields alone', {}],
+    ])('creates a venue with %s', async (_case, optional) => {
+      const data = { name: 'New Venue', city: 'Portland', createdBy: ADMIN_ID, ...optional };
+      const stored = storedVenue(data);
+      venues.create.mockResolvedValueOnce({ toObject: () => stored });
 
-      vi.mocked(prisma.venue.create).mockResolvedValue({
-        ...mockVenue,
-        ...createData,
-        id: 'venue-456',
-      });
-
-      await VenueRepository.create(createData);
-
-      expect(prisma.venue.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          name: 'New Venue',
-          city: 'San Francisco',
-          createdBy: 'user-123',
-        }),
-      });
+      expect(await VenueRepository.create(data)).toEqual(rowOf(stored));
+      expect(venues.create.mock.calls).toEqual([[data]]);
     });
 
-    it('should create venue with only required fields', async () => {
-      const createData = {
-        name: 'Minimal Venue',
-        city: 'Portland',
-        createdBy: 'user-123',
-      };
+    it('refuses a second venue of the name and city as a DUPLICATE', async () => {
+      venues.create.mockRejectedValueOnce(Object.assign(new Error('dup'), { code: 11000 }));
 
-      vi.mocked(prisma.venue.create).mockResolvedValue({
-        ...mockVenue,
-        name: 'Minimal Venue',
-        city: 'Portland',
-        address: null,
-        state: null,
-        country: null,
-        postalCode: null,
-        capacity: null,
-        notes: null,
-      });
-
-      await VenueRepository.create(createData);
-
-      expect(prisma.venue.create).toHaveBeenCalledWith({
-        data: {
-          name: 'Minimal Venue',
-          city: 'Portland',
-          createdBy: 'user-123',
-        },
-      });
-    });
-
-    it('should throw error on duplicate venue name in same city', async () => {
-      const createData = {
-        name: 'The Grand Theater',
-        city: 'Los Angeles',
-        createdBy: 'user-123',
-      };
-
-      vi.mocked(prisma.venue.create).mockRejectedValue(new Error('Unique constraint failed'));
-
-      await expect(VenueRepository.create(createData)).rejects.toThrow('Unique constraint failed');
+      await expect(
+        VenueRepository.create({ name: 'The Grand Theater', city: 'Los Angeles' })
+      ).rejects.toMatchObject({ code: 'DUPLICATE' });
     });
   });
 
   describe('update', () => {
-    it('should update venue fields', async () => {
-      const updateData = {
-        name: 'Updated Theater Name',
-        capacity: 6000,
-      };
+    it.each([
+      ['several fields', { name: 'Renamed', capacity: 6000 }],
+      ['one field', { notes: 'Updated notes only' }],
+    ])('writes %s and the admin, and nothing left undefined', async (_case, data) => {
+      const stored = storedVenue({ ...data, updatedBy: ADMIN_ID });
+      const updating = fakeQuery(stored);
+      venues.findOneAndUpdate.mockReturnValueOnce(updating);
 
-      vi.mocked(prisma.venue.update).mockResolvedValue({
-        ...mockVenue,
-        ...updateData,
-      });
+      const updated = await VenueRepository.update(
+        VENUE_ID,
+        { address: undefined, ...data },
+        ADMIN_ID
+      );
 
-      await VenueRepository.update('venue-123', updateData, 'user-123');
-
-      expect(prisma.venue.update).toHaveBeenCalledWith({
-        where: { id: 'venue-123' },
-        data: expect.objectContaining({
-          name: 'Updated Theater Name',
-          capacity: 6000,
-          updatedBy: 'user-123',
-        }),
-      });
+      expect(updated).toEqual(rowOf(stored));
+      expect([venues.findOneAndUpdate.mock.calls, updating.chain]).toEqual([
+        [
+          [
+            { _id: VENUE_ID },
+            { $set: { ...data, updatedBy: ADMIN_ID } },
+            { returnDocument: 'after' },
+          ],
+        ],
+        [['orFail'], ['lean']],
+      ]);
     });
 
-    it('should allow partial updates', async () => {
-      const updateData = {
-        notes: 'Updated notes only',
-      };
-
-      vi.mocked(prisma.venue.update).mockResolvedValue({
-        ...mockVenue,
-        notes: 'Updated notes only',
-      });
-
-      await VenueRepository.update('venue-123', updateData, 'user-123');
-
-      expect(prisma.venue.update).toHaveBeenCalledWith({
-        where: { id: 'venue-123' },
-        data: expect.objectContaining({
-          notes: 'Updated notes only',
-          updatedBy: 'user-123',
-        }),
-      });
-    });
-
-    it('should throw error when venue not found', async () => {
-      vi.mocked(prisma.venue.update).mockRejectedValue(new Error('Record not found'));
+    it('is NOT_FOUND when no venue has the id', async () => {
+      venues.findOneAndUpdate.mockReturnValueOnce(fakeQuery(null, notFound()));
 
       await expect(
-        VenueRepository.update('nonexistent-id', { name: 'Test' }, 'user-123')
-      ).rejects.toThrow('Record not found');
+        VenueRepository.update(VENUE_ID, { name: 'Test' }, ADMIN_ID)
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
   });
 
   describe('delete', () => {
-    it('should delete venue', async () => {
-      vi.mocked(prisma.venue.delete).mockResolvedValue(mockVenue);
+    /** Have the venue be stored, and `using` answer whether a tour date names it. */
+    const venueStored = (using: object | null): void => {
+      venues.findOne.mockReturnValueOnce(fakeQuery(venue));
+      venues.find.mockReturnValueOnce(fakeQuery([{ _id: VENUE_ID }]));
+      tourDates.exists.mockReturnValueOnce(fakeQuery(using));
+    };
 
-      await VenueRepository.delete('venue-123');
+    it('deletes the venue in a transaction, answering it', async () => {
+      const deleting = fakeQuery({ deletedCount: 1 });
+      venueStored(null);
+      venues.deleteMany.mockReturnValueOnce(deleting);
 
-      expect(prisma.venue.delete).toHaveBeenCalledWith({
-        where: { id: 'venue-123' },
-      });
+      expect(await VenueRepository.delete(VENUE_ID)).toEqual(rowOf(venue));
+      expect([venues.deleteMany.mock.calls, deleting.chain]).toEqual([
+        [[{ _id: { $in: [VENUE_ID] } }]],
+        [['session', FAKE_SESSION]],
+      ]);
     });
 
-    it('should throw error when venue not found', async () => {
-      vi.mocked(prisma.venue.delete).mockRejectedValue(new Error('Record not found'));
+    it('is NOT_FOUND when no venue has the id', async () => {
+      venues.findOne.mockReturnValueOnce(fakeQuery(null, notFound()));
 
-      await expect(VenueRepository.delete('nonexistent-id')).rejects.toThrow('Record not found');
+      await expect(VenueRepository.delete(VENUE_ID)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
 
     it('refuses with a VALIDATION error while a tour date names the venue', async () => {
-      vi.mocked(prisma.venue.delete).mockRejectedValue(
-        new DataError('VALIDATION', 'Venue is in use')
-      );
+      venueStored({ _id: 'date' });
 
-      await expect(VenueRepository.delete('venue-123')).rejects.toMatchObject({
-        code: 'VALIDATION',
-      });
+      await expect(VenueRepository.delete(VENUE_ID)).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect(venues.deleteMany).not.toHaveBeenCalled();
     });
   });
 
   describe('count', () => {
-    it('should return total count of venues', async () => {
-      vi.mocked(prisma.venue.count).mockResolvedValue(25);
+    it.each([
+      ['every venue', undefined, {}],
+      ['the venues a search matches', { search: 'Theater' }, matching('Theater')],
+      ['the venues of a city', { city: 'Los Angeles' }, { city: equalsText('Los Angeles') }],
+    ])('counts %s', async (_case, params, filter) => {
+      venues.countDocuments.mockReturnValueOnce(fakeQuery(25));
 
-      const result = await VenueRepository.count();
-
-      expect(result).toBe(25);
-      expect(prisma.venue.count).toHaveBeenCalled();
-    });
-
-    it('should apply filter when counting', async () => {
-      vi.mocked(prisma.venue.count).mockResolvedValue(3);
-
-      await VenueRepository.count({ search: 'Theater' });
-
-      expect(prisma.venue.count).toHaveBeenCalledWith({
-        where: expect.objectContaining({
-          OR: expect.arrayContaining([{ name: { contains: 'Theater', mode: 'insensitive' } }]),
-        }),
-      });
-    });
-    it('should apply city filter when counting', async () => {
-      vi.mocked(prisma.venue.count).mockResolvedValue(5);
-
-      await VenueRepository.count({ city: 'Los Angeles' });
-
-      expect(prisma.venue.count).toHaveBeenCalledWith({
-        where: expect.objectContaining({
-          city: { equals: 'Los Angeles', mode: 'insensitive' },
-        }),
-      });
+      expect(await VenueRepository.count(params)).toBe(25);
+      expect(venues.countDocuments.mock.calls).toEqual([[filter]]);
     });
   });
 });
