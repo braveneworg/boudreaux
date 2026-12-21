@@ -20,7 +20,10 @@ const ABSENT_SLOT = SLOT + 99;
 const LONG_AGO = new Date('2020-01-01T00:00:00.000Z');
 const AT = new Date('2026-01-01T00:00:00.000Z');
 const LATER = new Date('2026-02-01T00:00:00.000Z');
-const made: number[] = [];
+/** The slots each write below has to itself. */
+const NEW_SLOT = SLOT + 10;
+const KEPT_SLOT = SLOT + 11;
+const DELETED_SLOT = SLOT + 12;
 
 const { deleteBySlot, findAllOrderedBySlot, searchByContent, upsertBySlot } =
   BannerNotificationRepository;
@@ -28,11 +31,8 @@ const { deleteBySlot, findAllOrderedBySlot, searchByContent, upsertBySlot } =
 let second = '';
 let first = '';
 let blank = '';
-
-const slotOfItsOwn = (offset: number): number => {
-  made.push(SLOT + offset);
-  return SLOT + offset;
-};
+let kept = '';
+let deleted = '';
 
 beforeAll(async () => {
   second = await seed('bannerNotification', {
@@ -47,10 +47,18 @@ beforeAll(async () => {
     createdAt: AT,
   });
   blank = await seed('bannerNotification', { slotNumber: SLOT + 3, content: undefined });
+  kept = await seed('bannerNotification', {
+    slotNumber: KEPT_SLOT,
+    textColor: '#111',
+    backgroundColor: '#222',
+    createdAt: LONG_AGO,
+    updatedAt: LONG_AGO,
+  });
+  deleted = await seed('bannerNotification', { slotNumber: DELETED_SLOT });
 });
 
 afterAll(async () => {
-  await deleteRows('bannerNotification', { slotNumber: made });
+  await deleteRows('bannerNotification', { slotNumber: NEW_SLOT });
   await removeSeeded();
 });
 
@@ -95,9 +103,7 @@ describe('BannerNotificationRepository (Docker Mongo contract)', () => {
   });
 
   it('stores a banner in an empty slot, a field not given left absent', async () => {
-    const slotNumber = slotOfItsOwn(10);
-
-    const created = await upsertBySlot(slotNumber, {
+    const created = await upsertBySlot(NEW_SLOT, {
       content: 'New',
       displayFrom: AT,
       repostedFromId: first,
@@ -107,7 +113,7 @@ describe('BannerNotificationRepository (Docker Mongo contract)', () => {
 
     expect(created).toEqual({
       id: expect.stringMatching(/^[0-9a-f]{24}$/),
-      slotNumber,
+      slotNumber: NEW_SLOT,
       content: 'New',
       textColor: null,
       backgroundColor: null,
@@ -126,23 +132,14 @@ describe('BannerNotificationRepository (Docker Mongo contract)', () => {
   });
 
   it('writes over the banner in a slot, leaving a field not given', async () => {
-    const slotNumber = slotOfItsOwn(11);
-    const id = await seed('bannerNotification', {
-      slotNumber,
-      textColor: '#111',
-      backgroundColor: '#222',
-      createdAt: LONG_AGO,
-      updatedAt: LONG_AGO,
-    });
-
-    const updated = await upsertBySlot(slotNumber, {
+    const updated = await upsertBySlot(KEPT_SLOT, {
       content: null,
       textColor: null,
       addedById: ADMIN_ID,
     });
 
     expect(updated).toMatchObject({
-      id,
+      id: kept,
       content: null,
       textColor: null,
       backgroundColor: '#222',
@@ -153,11 +150,11 @@ describe('BannerNotificationRepository (Docker Mongo contract)', () => {
   });
 
   it('deletes the banner in a slot and answers what was there', async () => {
-    const slotNumber = slotOfItsOwn(12);
-    const id = await seed('bannerNotification', { slotNumber });
-
-    expect(await deleteBySlot(slotNumber)).toMatchObject({ id, slotNumber });
-    await expect(readRow('bannerNotification', id, ['content'])).rejects.toThrow(id);
+    expect(await deleteBySlot(DELETED_SLOT)).toMatchObject({
+      id: deleted,
+      slotNumber: DELETED_SLOT,
+    });
+    await expect(readRow('bannerNotification', deleted, ['content'])).rejects.toThrow(deleted);
   });
 
   it('rejects the delete of an empty slot as not found', async () => {

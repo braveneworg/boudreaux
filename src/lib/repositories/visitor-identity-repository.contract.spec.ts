@@ -22,11 +22,19 @@ const SHARED = `${prefix}shared`;
 const named = (name: string): string => `${prefix}made:${name}`;
 
 let seenLast = '';
+let stored = '';
 
 beforeAll(async () => {
   await seed('visitorIdentity', { fingerprintHash: SHARED, lastSeenAt: EARLIER });
   seenLast = await seed('visitorIdentity', { fingerprintHash: SHARED, lastSeenAt: LATER });
   await seed('visitorIdentity', { fingerprintHash: SHARED, lastSeenAt: LONG_AGO });
+  stored = await seed('visitorIdentity', {
+    visitorId: named('again'),
+    firstSeenAt: LONG_AGO,
+    lastSeenAt: LONG_AGO,
+    createdAt: LONG_AGO,
+    updatedAt: LONG_AGO,
+  });
 });
 
 afterAll(async () => {
@@ -53,13 +61,6 @@ describe('VisitorIdentityRepository (Docker Mongo contract)', () => {
 
   it('moves a stored visitor’s fingerprint and last sighting, and nothing else', async () => {
     const visitorId = named('again');
-    const id = await seed('visitorIdentity', {
-      visitorId,
-      firstSeenAt: LONG_AGO,
-      lastSeenAt: LONG_AGO,
-      createdAt: LONG_AGO,
-      updatedAt: LONG_AGO,
-    });
 
     const { updatedAt, ...updated } = await repository.upsert(
       { visitorId, fingerprintHash: named('moved') },
@@ -67,7 +68,7 @@ describe('VisitorIdentityRepository (Docker Mongo contract)', () => {
     );
 
     expect(updated).toEqual({
-      id,
+      id: stored,
       visitorId,
       fingerprintHash: named('moved'),
       firstSeenAt: LONG_AGO,
@@ -75,7 +76,7 @@ describe('VisitorIdentityRepository (Docker Mongo contract)', () => {
       createdAt: LONG_AGO,
     });
     expect(updatedAt > LONG_AGO).toBe(true);
-    expect(await findRowIds('visitorIdentity', { visitorId })).toEqual([id]);
+    expect(await findRowIds('visitorIdentity', { visitorId })).toEqual([stored]);
   });
 
   it('answers the visitor seen last of those who share a fingerprint', async () => {

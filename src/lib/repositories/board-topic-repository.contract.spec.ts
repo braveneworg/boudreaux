@@ -11,7 +11,7 @@ import { BoardTopicRepository } from './board-topic-repository';
 
 // Contract: a stored topic and the lists of them on a real MongoDB. The order
 // of a run and what a search finds are in `board-reads.contract.spec.ts` and
-// `_internal/board-topic-where.contract.spec.ts`. Runs only under
+// `_internal/board-topic-filter.contract.spec.ts`. Runs only under
 // `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
@@ -25,6 +25,9 @@ let creatorId = '';
 let starterId = '';
 const ids = { first: '', second: '', third: '', unlisted: '' };
 
+/** The title of a topic the runs below read; one a case creates has another. */
+const titled = (name: string): string => `${prefix}run:${name}`;
+
 const topicBy = (creator: string, name: string): CreateBoardTopicData => ({
   creatorId: creator,
   title: `${prefix}${name}`,
@@ -34,18 +37,38 @@ const topicBy = (creator: string, name: string): CreateBoardTopicData => ({
   accent: 'yellow',
 });
 
-const run = (over: { skip?: number; take?: number; excludeIds?: string[] }) =>
-  BoardTopicRepository.findRun({ newestFirst: false, skip: 0, take: 9, search: prefix, ...over });
+const run = (over: { skip?: number; take?: number }) =>
+  BoardTopicRepository.findRun({
+    newestFirst: false,
+    skip: 0,
+    take: 9,
+    search: `${prefix}run:`,
+    ...over,
+  });
 
 const idsOf = (rows: Array<{ id: string }>): string[] => rows.map(({ id }) => id);
 
 beforeAll(async () => {
   creatorId = await seed('user', CREATOR);
   starterId = await seed('user');
-  ids.first = await seed('boardTopic', { creatorId, tags: undefined, createdAt: AT });
-  ids.second = await seed('boardTopic', { creatorId, createdAt: LATER });
-  ids.third = await seed('boardTopic', { creatorId, createdAt: new Date('2026-03-01') });
-  ids.unlisted = await seed('boardTopic', { creatorId, creatorRemovedAt: AT, createdAt: AT });
+  ids.first = await seed('boardTopic', {
+    creatorId,
+    title: titled('first'),
+    tags: undefined,
+    createdAt: AT,
+  });
+  ids.second = await seed('boardTopic', { creatorId, title: titled('second'), createdAt: LATER });
+  ids.third = await seed('boardTopic', {
+    creatorId,
+    title: titled('third'),
+    createdAt: new Date('2026-03-01'),
+  });
+  ids.unlisted = await seed('boardTopic', {
+    creatorId,
+    title: titled('unlisted'),
+    creatorRemovedAt: AT,
+    createdAt: AT,
+  });
 });
 
 afterAll(async () => {
@@ -96,15 +119,10 @@ describe('BoardTopicRepository (Docker Mongo contract)', () => {
   });
 
   it('reads a run a page at a time, leaving out what the list does not show', async () => {
-    // `starterId` may have a topic by now, which the other cases store.
-    const mine = {
-      excludeIds: idsOf(await run({})).filter((id) => !Object.values(ids).includes(id)),
-    };
-
     expect([
-      idsOf(await run(mine)),
-      idsOf(await run({ ...mine, skip: 1, take: 1 })),
-      await run({ ...mine, take: 0 }),
+      idsOf(await run({})),
+      idsOf(await run({ skip: 1, take: 1 })),
+      await run({ take: 0 }),
     ]).toEqual([[ids.first, ids.second, ids.third], [ids.second], []]);
   });
 
