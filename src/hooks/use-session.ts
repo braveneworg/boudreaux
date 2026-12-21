@@ -19,14 +19,6 @@ export interface SessionUser {
   firstName?: string | null;
   lastName?: string | null;
   phone?: string | null;
-  addressLine1?: string | null;
-  addressLine2?: string | null;
-  city?: string | null;
-  state?: string | null;
-  zipCode?: string | null;
-  country?: string | null;
-  allowSmsNotifications?: boolean | null;
-  allowEmailNotifications?: boolean | null;
   // Allow extra better-auth fields (e.g. emailVerified, banned) to ride along
   // without forcing every consumer to enumerate them.
   [key: string]: unknown;

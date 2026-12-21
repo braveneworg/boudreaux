@@ -8,6 +8,8 @@ import userEvent from '@testing-library/user-event';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 
+import type { ProfileFormData } from '@/lib/types/form-data';
+
 import { ProfileForm } from './profile-form';
 
 const useSessionMock = vi.hoisted(() => vi.fn());
@@ -29,7 +31,7 @@ type FormMock = {
   setValue: ReturnType<typeof vi.fn>;
   clearErrors: ReturnType<typeof vi.fn>;
   getValues: ReturnType<typeof vi.fn>;
-  formState: { isDirty: boolean; dirtyFields: Record<string, boolean> };
+  formState: { isDirty: boolean };
   _values: Record<string, unknown>;
 };
 
@@ -113,14 +115,13 @@ vi.mock('@/lib/auth-client', () => ({
   },
 }));
 
-const buildUser = (overrides: Record<string, unknown> = {}) => ({
+const buildUser = () => ({
   firstName: 'John',
   lastName: 'Doe',
   email: 'john@example.com',
   username: 'johndoe',
   phone: '',
   name: 'John Doe',
-  ...overrides,
 });
 
 const makeForm = (values: Record<string, unknown>): FormMock => {
@@ -137,7 +138,7 @@ const makeForm = (values: Record<string, unknown>): FormMock => {
     getValues: vi.fn((name?: string) =>
       name ? new Map(Object.entries(form._values)).get(name) : form._values
     ),
-    formState: { isDirty: true, dirtyFields: {} },
+    formState: { isDirty: true },
     _values: values,
   };
   return form;
@@ -167,6 +168,9 @@ const resetForms = () => {
   };
 };
 
+// Unread here: this file replaces the form library, which takes the defaults.
+const SAVED_PROFILE: ProfileFormData = { firstName: 'John', lastName: 'Doe' };
+
 const ALL_PROVIDERS = ['apple', 'google', 'facebook', 'twitter'] as const;
 
 describe('ProfileForm', () => {
@@ -186,7 +190,7 @@ describe('ProfileForm', () => {
   });
 
   it('offers to link only the enabled social providers', () => {
-    render(<ProfileForm socialProviders={['google']} />);
+    render(<ProfileForm socialProviders={['google']} savedProfile={SAVED_PROFILE} />);
 
     expect(screen.getAllByRole('button', { name: 'Link' })).toHaveLength(1);
   });
@@ -195,7 +199,9 @@ describe('ProfileForm', () => {
     it('renders skeletons while the session is loading', () => {
       useSessionMock.mockReturnValue({ data: null, update: vi.fn(), status: 'loading' });
 
-      const { container } = render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      const { container } = render(
+        <ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />
+      );
 
       expect(
         container.querySelectorAll('[data-slot="skeleton"], .animate-pulse').length
@@ -206,7 +212,7 @@ describe('ProfileForm', () => {
     it('renders skeletons when authenticated but the user is missing', () => {
       useSessionMock.mockReturnValue({ data: {}, update: vi.fn(), status: 'authenticated' });
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
 
       expect(screen.queryByText('Personal Information')).not.toBeInTheDocument();
     });
@@ -214,7 +220,7 @@ describe('ProfileForm', () => {
     it('renders skeletons when a form control is not yet initialized', () => {
       forms.current.profile.control = null;
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
 
       expect(screen.queryByText('Personal Information')).not.toBeInTheDocument();
     });
@@ -228,7 +234,9 @@ describe('ProfileForm', () => {
   // effects and uses server snapshots, so it stands in for that render.
   describe('hydration safety', () => {
     it('renders the skeleton on the server even when the session has resolved', () => {
-      const html = renderToString(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      const html = renderToString(
+        <ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />
+      );
 
       expect(html).not.toContain('Personal Information');
     });
@@ -236,7 +244,9 @@ describe('ProfileForm', () => {
     it('hydrates without a mismatch when the session resolves before hydration', async () => {
       useSessionMock.mockReturnValue({ data: null, update: vi.fn(), status: 'loading' });
       const container = document.createElement('div');
-      container.innerHTML = renderToString(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      container.innerHTML = renderToString(
+        <ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />
+      );
       useSessionMock.mockReturnValue({
         data: { user: buildUser() },
         update: vi.fn(),
@@ -245,9 +255,13 @@ describe('ProfileForm', () => {
 
       const recoverableErrors: string[] = [];
       const root = await act(async () =>
-        hydrateRoot(container, <ProfileForm socialProviders={ALL_PROVIDERS} />, {
-          onRecoverableError: (error) => recoverableErrors.push(String(error)),
-        })
+        hydrateRoot(
+          container,
+          <ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />,
+          {
+            onRecoverableError: (error) => recoverableErrors.push(String(error)),
+          }
+        )
       );
 
       expect(recoverableErrors).toEqual([]);
@@ -257,7 +271,9 @@ describe('ProfileForm', () => {
     it('shows the form once hydrated with a resolved session', async () => {
       useSessionMock.mockReturnValue({ data: null, update: vi.fn(), status: 'loading' });
       const container = document.createElement('div');
-      container.innerHTML = renderToString(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      container.innerHTML = renderToString(
+        <ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />
+      );
       useSessionMock.mockReturnValue({
         data: { user: buildUser() },
         update: vi.fn(),
@@ -265,9 +281,13 @@ describe('ProfileForm', () => {
       });
 
       const root = await act(async () =>
-        hydrateRoot(container, <ProfileForm socialProviders={ALL_PROVIDERS} />, {
-          onRecoverableError: () => {},
-        })
+        hydrateRoot(
+          container,
+          <ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />,
+          {
+            onRecoverableError: () => {},
+          }
+        )
       );
 
       expect(container.textContent).toContain('Personal Information');
@@ -277,7 +297,7 @@ describe('ProfileForm', () => {
 
   describe('rendering', () => {
     it('renders the profile heading image and section titles', () => {
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
 
       const headingImage = screen.getByRole('img', { name: /profile/i });
       expect(headingImage).toHaveAttribute('src', '/media/headings/PROFILE.webp');
@@ -287,7 +307,7 @@ describe('ProfileForm', () => {
     });
 
     it('shows the Edit Email and Edit Username buttons by default', () => {
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
 
       expect(screen.getByRole('button', { name: 'Edit Email' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Edit Username' })).toBeInTheDocument();
@@ -295,7 +315,9 @@ describe('ProfileForm', () => {
     });
 
     it('renders the four profile sections as kraft zine panels', () => {
-      const { container } = render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      const { container } = render(
+        <ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />
+      );
 
       const panels = container.querySelectorAll('[data-slot="zine-panel"]');
       expect(panels).toHaveLength(4);
@@ -303,13 +325,17 @@ describe('ProfileForm', () => {
     });
 
     it('spaces the three section forms with space-y-6', () => {
-      const { container } = render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      const { container } = render(
+        <ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />
+      );
 
       expect(container.querySelectorAll('form.space-y-6')).toHaveLength(3);
     });
 
     it('lays out the personal name grid two-up from sm with no md override', () => {
-      const { container } = render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      const { container } = render(
+        <ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />
+      );
 
       const nameGrid = screen.getByLabelText('First Name').closest('.grid');
       expect(nameGrid).toHaveClass('sm:grid-cols-2');
@@ -317,7 +343,9 @@ describe('ProfileForm', () => {
     });
 
     it('renders the SMS toggle row without a rounded frame', () => {
-      const { container } = render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      const { container } = render(
+        <ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />
+      );
 
       const smsRow = container.querySelector('#allowSmsNotifications')?.parentElement;
       expect(smsRow).toHaveClass('p-4');
@@ -326,36 +354,8 @@ describe('ProfileForm', () => {
   });
 
   describe('form population effect', () => {
-    it('resets the personal form from the session user when not dirty', () => {
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
-
-      expect(forms.current.profile.reset).toHaveBeenCalled();
-    });
-
-    it('falls back to the split full name when first/last names are missing', () => {
-      useSessionMock.mockReturnValue({
-        data: { user: buildUser({ firstName: '', lastName: '', name: 'Jane Smith' }) },
-        update: vi.fn(),
-        status: 'authenticated',
-      });
-
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
-
-      const resetArg = forms.current.profile.reset.mock.calls[0][0] as Record<string, string>;
-      expect(resetArg.firstName).toBe('Jane');
-      expect(resetArg.lastName).toBe('Smith');
-    });
-
-    it('does not reset the personal form when it already has dirty fields', () => {
-      forms.current.profile.formState.dirtyFields = { firstName: true };
-
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
-
-      expect(forms.current.profile.reset).not.toHaveBeenCalled();
-    });
-
     it('seeds the email and username forms from the session user', () => {
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
 
       expect(forms.current.email.setValue).toHaveBeenCalledWith('email', 'john@example.com');
       expect(forms.current.email.setValue).toHaveBeenCalledWith(
@@ -370,7 +370,7 @@ describe('ProfileForm', () => {
     it('clears the confirm-email error when email and confirmation match', () => {
       watched.values = { email: 'a@b.com', confirmEmail: 'a@b.com' };
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
 
       expect(forms.current.email.clearErrors).toHaveBeenCalledWith('confirmEmail');
     });
@@ -378,7 +378,7 @@ describe('ProfileForm', () => {
     it('does not clear the confirm-email error when the values differ', () => {
       watched.values = { email: 'a@b.com', confirmEmail: 'different@b.com' };
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
 
       expect(forms.current.email.clearErrors).not.toHaveBeenCalled();
     });
@@ -386,7 +386,7 @@ describe('ProfileForm', () => {
     it('clears the confirm-username error when username and confirmation match', () => {
       watched.values = { username: 'sameuser', confirmUsername: 'sameuser' };
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
 
       expect(forms.current.username.clearErrors).toHaveBeenCalledWith('confirmUsername');
     });
@@ -402,7 +402,7 @@ describe('ProfileForm', () => {
       });
       updateProfileActionMock.mockResolvedValue({ success: true, fields: {} });
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
       await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
       await waitFor(() => {
@@ -424,7 +424,7 @@ describe('ProfileForm', () => {
         fields: {},
       });
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
       await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
       await waitFor(() => {
@@ -440,7 +440,7 @@ describe('ProfileForm', () => {
         })
       );
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
       await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
       expect(await screen.findByRole('button', { name: 'Saving...' })).toBeDisabled();
@@ -450,7 +450,7 @@ describe('ProfileForm', () => {
 
   describe('email editing and submission', () => {
     it('toggles into edit mode then cancels, clearing errors', async () => {
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
 
       await userEvent.click(screen.getByRole('button', { name: 'Edit Email' }));
       expect(screen.getByRole('button', { name: 'Save Email' })).toBeInTheDocument();
@@ -471,7 +471,7 @@ describe('ProfileForm', () => {
       });
       changeEmailActionMock.mockResolvedValue({ success: true, fields: {} });
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
       await userEvent.click(screen.getByRole('button', { name: 'Edit Email' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save Email' }));
 
@@ -490,7 +490,7 @@ describe('ProfileForm', () => {
     it('submits the username change and shows a success toast', async () => {
       changeUsernameActionMock.mockResolvedValue({ success: true, fields: {} });
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
       await userEvent.click(screen.getByRole('button', { name: 'Edit Username' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save Username' }));
 
@@ -511,7 +511,7 @@ describe('ProfileForm', () => {
         fields: {},
       });
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
       await userEvent.click(screen.getByRole('button', { name: 'Edit Username' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save Username' }));
 
@@ -529,7 +529,7 @@ describe('ProfileForm', () => {
     });
 
     it('cancels username editing and clears the confirmation', async () => {
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
 
       await userEvent.click(screen.getByRole('button', { name: 'Edit Username' }));
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -545,7 +545,7 @@ describe('ProfileForm', () => {
         fields: {},
       });
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
       await userEvent.click(screen.getByRole('button', { name: 'Edit Username' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save Username' }));
 
@@ -563,7 +563,7 @@ describe('ProfileForm', () => {
         fields: {},
       });
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
       await userEvent.click(screen.getByRole('button', { name: 'Edit Username' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save Username' }));
 
@@ -591,7 +591,7 @@ describe('ProfileForm', () => {
       };
       updateProfileActionMock.mockResolvedValue({ success: false, fields: {} });
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
       await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
       await waitFor(() => {
@@ -611,7 +611,7 @@ describe('ProfileForm', () => {
       };
       changeEmailActionMock.mockResolvedValue({ success: false, fields: {} });
 
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
+      render(<ProfileForm socialProviders={ALL_PROVIDERS} savedProfile={SAVED_PROFILE} />);
       await userEvent.click(screen.getByRole('button', { name: 'Edit Email' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save Email' }));
 
@@ -620,23 +620,6 @@ describe('ProfileForm', () => {
       });
       const fd = changeEmailActionMock.mock.calls[0][1] as FormData;
       expect(fd.get('previousEmail')).toBe('');
-    });
-
-    it('falls back to empty names when the user has no name at all', () => {
-      useSessionMock.mockReturnValue({
-        data: {
-          user: buildUser({ firstName: '', lastName: '', name: undefined, phone: undefined }),
-        },
-        update: vi.fn(),
-        status: 'authenticated',
-      });
-
-      render(<ProfileForm socialProviders={ALL_PROVIDERS} />);
-
-      const resetArg = forms.current.profile.reset.mock.calls[0][0] as Record<string, string>;
-      expect(resetArg.firstName).toBe('');
-      expect(resetArg.lastName).toBe('');
-      expect(resetArg.phone).toBe('');
     });
   });
 });

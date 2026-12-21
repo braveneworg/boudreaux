@@ -29,7 +29,6 @@ import type {
   ChangeUsernameFormData,
 } from '@/lib/types/form-data';
 import type { FormState } from '@/lib/types/form-state';
-import { splitFullName } from '@/lib/utils/split-full-name';
 import { changeEmailSchema } from '@/lib/validation/change-email-schema';
 import { changeUsernameSchema as usernameSchema } from '@/lib/validation/change-username-schema';
 import { profileSchema } from '@/lib/validation/profile-schema';
@@ -42,47 +41,6 @@ const initialFormState: FormState = {
 };
 
 type SessionUser = NonNullable<ReturnType<typeof useSession>['data']>['user'];
-
-const EMPTY_PROFILE_DEFAULTS: ProfileFormData = {
-  firstName: '',
-  lastName: '',
-  phone: '',
-  addressLine1: '',
-  addressLine2: '',
-  city: '',
-  state: '',
-  zipCode: '',
-  country: '',
-  allowSmsNotifications: false,
-  allowEmailNotifications: false,
-};
-
-const buildAddressDefaults = (
-  user: SessionUser
-): Pick<
-  ProfileFormData,
-  'phone' | 'addressLine1' | 'addressLine2' | 'city' | 'state' | 'zipCode' | 'country'
-> => ({
-  phone: user.phone ?? '',
-  addressLine1: user.addressLine1 ?? '',
-  addressLine2: user.addressLine2 ?? '',
-  city: user.city ?? '',
-  state: user.state ?? '',
-  zipCode: user.zipCode ?? '',
-  country: user.country ?? '',
-});
-
-const buildProfileDefaults = (user: SessionUser | undefined): ProfileFormData => {
-  if (!user) return EMPTY_PROFILE_DEFAULTS;
-  return {
-    firstName: user.firstName ?? '',
-    lastName: user.lastName ?? '',
-    allowSmsNotifications: user.allowSmsNotifications ?? false,
-    // Default the email opt-in to whatever the user chose at signup.
-    allowEmailNotifications: user.allowEmailNotifications ?? false,
-    ...buildAddressDefaults(user),
-  };
-};
 
 const buildEmailDefaults = (user: SessionUser | undefined): ChangeEmailFormData => ({
   email: user?.email ?? '',
@@ -109,21 +67,6 @@ const buildProfileFormData = (data: ProfileFormData): FormData => {
   formData.append('allowSmsNotifications', String(data.allowSmsNotifications));
   formData.append('allowEmailNotifications', String(data.allowEmailNotifications));
   return formData;
-};
-
-const buildNameDefaults = (user: SessionUser): Pick<ProfileFormData, 'firstName' | 'lastName'> => {
-  const fallbackNames = splitFullName(user.name ?? '');
-  return {
-    firstName: user.firstName || fallbackNames.firstName || '',
-    lastName: user.lastName || fallbackNames.lastName || '',
-  };
-};
-
-const resetProfileFromSession = (user: SessionUser, form: UseFormReturn<ProfileFormData>): void => {
-  form.reset(
-    { ...buildProfileDefaults(user), ...buildNameDefaults(user) },
-    { keepDefaultValues: false }
-  );
 };
 
 const finalizeProfileSuccess = (form: UseFormReturn<ProfileFormData>, update: () => void): void => {
@@ -190,9 +133,14 @@ const ProfileFormSkeleton = () => (
 interface ProfileFormProps {
   /** The social providers the server registered, for the connected-accounts panel. */
   socialProviders: readonly SocialProviderId[];
+  /**
+   * The stored profile, from the server: the client session holds no phone and
+   * no address, and the form saves back whatever it opened with.
+   */
+  savedProfile: ProfileFormData;
 }
 
-export const ProfileForm = ({ socialProviders }: ProfileFormProps) => {
+export const ProfileForm = ({ socialProviders, savedProfile }: ProfileFormProps) => {
   const [formState, profileFormAction, isPending] = useActionState(
     updateProfileAction,
     initialFormState
@@ -209,13 +157,12 @@ export const ProfileForm = ({ socialProviders }: ProfileFormProps) => {
   const { data: session, update, status } = useSession();
   const isHydrated = useHydrated();
   const user = session?.user;
-  const [areFormValuesSet, setAreFormValuesSet] = useState(false);
   const [isEditingUserEmail, setIsEditingUserEmail] = useState(false);
   const [isEditingUsername, setIsEditingUsername] = useState(false);
 
   const personalProfileForm = useForm<ProfileFormData>({
     resolver: zodResolver(profileSchema),
-    defaultValues: buildProfileDefaults(user),
+    defaultValues: savedProfile,
   });
 
   const changeEmailForm = useForm<ChangeEmailFormData>({
@@ -283,17 +230,6 @@ export const ProfileForm = ({ socialProviders }: ProfileFormProps) => {
     },
     [usernameFormAction, startTransition]
   );
-
-  // Populate form with user data when it becomes available
-  useEffect(() => {
-    if (user && !areFormValuesSet) {
-      const hasChanges = Object.keys(personalProfileForm.formState.dirtyFields).length > 0;
-      if (!hasChanges) {
-        resetProfileFromSession(user, personalProfileForm);
-        setAreFormValuesSet(true);
-      }
-    }
-  }, [user, areFormValuesSet, personalProfileForm]);
 
   // Update email form when user session changes
   useEffect(() => {
