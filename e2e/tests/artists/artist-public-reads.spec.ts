@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../../fixtures/base.fixture';
+import { database } from '../../helpers/e2e-database';
 
 /**
  * The public artist reads, as an anonymous visitor makes them. These were
@@ -23,11 +22,6 @@ import { expect, test } from '../../fixtures/base.fixture';
  * Parallel safety: every test reads the rows one `beforeAll` seeded, so the
  * file runs in one worker (`mode: 'default'`). Rows are removed by id.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const PAST = new Date('2000-01-01T00:00:00.000Z');
@@ -70,37 +64,32 @@ const createArtist = async (
   label: string,
   data: { displayName?: string; publishedOn?: Date } & Record<string, unknown> = {}
 ): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: {
-      // "ZZ" files these rows after every seeded artist in the A–Z index, so
-      // they never displace a row another spec expects first.
-      firstName: 'ZZ',
-      surname: `E2E API ${label} ${STAMP}`,
-      displayName: nameOf(label),
-      slug: slugOf(label),
-      ...data,
-    },
-    select: { id: true },
+  const { id } = await database.create('artist', {
+    // "ZZ" files these rows after every seeded artist in the A–Z index, so
+    // they never displace a row another spec expects first.
+    firstName: 'ZZ',
+    surname: `E2E API ${label} ${STAMP}`,
+    displayName: nameOf(label),
+    slug: slugOf(label),
+    ...data,
   });
   artistIds.push(id);
   return id;
 };
 
 const createRelease = async (label: string, credited: string[]): Promise<void> => {
-  const { id } = await prisma.release.create({
-    data: {
-      title: `E2E API ${label} ${STAMP}`,
-      releasedOn: PAST,
-      coverArt: 'https://example.com/e2e-api.jpg',
-      formats: ['DIGITAL'],
-      publishedAt: PAST,
-    },
-    select: { id: true },
+  const { id } = await database.create('release', {
+    title: `E2E API ${label} ${STAMP}`,
+    releasedOn: PAST,
+    coverArt: 'https://example.com/e2e-api.jpg',
+    formats: ['DIGITAL'],
+    publishedAt: PAST,
   });
   releaseIds.push(id);
-  await prisma.artistRelease.createMany({
-    data: credited.map((artistId, position) => ({ artistId, releaseId: id, position })),
-  });
+  await database.createMany(
+    'artistRelease',
+    credited.map((artistId, position) => ({ artistId, releaseId: id, position }))
+  );
 };
 
 test.describe.configure({ mode: 'default' });
@@ -127,18 +116,16 @@ test.beforeAll(async () => {
     publishedOn: PAST,
     bornOn: new Date('1984-06-01T00:00:00.000Z'),
   });
-  await prisma.artistMember.create({ data: { artistId: band, memberId: leadId } });
-  await prisma.artistBioImage.create({
-    data: {
-      artistId: leadId,
-      url: DISPLAY_IMAGE_URL,
-      alt: `E2E lead on stage ${STAMP}`,
-      isPrimary: false,
-      origin: 'custom',
-      displayOrder: 0,
-      hasFace: true,
-      ...POOL_SENTINELS,
-    },
+  await database.create('artistMember', { artistId: band, memberId: leadId });
+  await database.create('artistBioImage', {
+    artistId: leadId,
+    url: DISPLAY_IMAGE_URL,
+    alt: `E2E lead on stage ${STAMP}`,
+    isPrimary: false,
+    origin: 'custom',
+    displayOrder: 0,
+    hasFace: true,
+    ...POOL_SENTINELS,
   });
 
   await createRelease('own', [leadId]);
@@ -149,15 +136,11 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (releaseIds.length > 0) {
-    await prisma.artistRelease.deleteMany({ where: { releaseId: { in: releaseIds } } });
-    await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
+    await database.purge('release', { _id: { $in: releaseIds } });
   }
   if (artistIds.length > 0) {
-    await prisma.artistBioImage.deleteMany({ where: { artistId: { in: artistIds } } });
-    await prisma.artistMember.deleteMany({ where: { memberId: { in: artistIds } } });
-    await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
+    await database.purge('artist', { _id: { $in: artistIds } });
   }
-  await prisma.$disconnect();
 });
 
 test.describe('Public artist reads', () => {

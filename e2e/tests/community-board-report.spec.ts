@@ -3,15 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
-import {
-  BOARD_E2E_DATABASE_URL,
-  deleteBoardUsers,
-  gotoBoard,
-  openBoardPageAs,
-} from '../helpers/board';
+import { deleteBoardUsers, gotoBoard, openBoardPageAs } from '../helpers/board';
 import { createStampedUser } from '../helpers/stamped-user';
 
 import type { StampedUser } from '../helpers/stamped-user';
@@ -25,8 +18,6 @@ import type { Locator, Page } from '@playwright/test';
  * Every report here names the reporter themself, which the server refuses:
  * one that went through would write to every admin.
  */
-
-const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const REFUSAL = 'You cannot report your own account.';
@@ -77,12 +68,11 @@ const countBoardActions = async (
 };
 
 test.beforeAll(async () => {
-  member = await createStampedUser(prisma, { handle: `e2ereport${STAMP}`, name: 'E2E Report' });
+  member = await createStampedUser({ handle: `e2ereport${STAMP}`, name: 'E2E Report' });
 });
 
 test.afterAll(async () => {
-  await deleteBoardUsers(prisma, [member]);
-  await prisma.$disconnect();
+  await deleteBoardUsers([member]);
 });
 
 test('Report abuse asks, then reaches the site’s abuse report, which refuses a report on yourself', async ({

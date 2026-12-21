@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 
 import { E2E_AUTH_SECRET } from './helpers/auth-constants';
 import { createStorageState } from './helpers/auth-helpers';
-import { seedTestDatabase, TEST_USERS } from './helpers/seed-test-db';
+import { database } from './helpers/e2e-database';
+import { TEST_USERS } from './helpers/seed/users';
+import { seedTestDatabase } from './helpers/seed-test-db';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const AUTH_DIR = path.join(__dirname, '.auth');
@@ -25,7 +27,11 @@ export default async function globalSetup() {
 
   // Seed the test database with deterministic data (also inserts the
   // better-auth `session` rows whose tokens we sign into cookies below).
-  await seedTestDatabase();
+  try {
+    await seedTestDatabase();
+  } finally {
+    await database.close();
+  }
 
   // Generate storageState files for pre-authenticated test contexts. Each
   // carries the signed better-auth `boudreaux.session_token` cookie for the

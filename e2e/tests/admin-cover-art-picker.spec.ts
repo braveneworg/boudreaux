@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 /**
  * The release form's "Or select from artist images" picker browses the
@@ -16,11 +15,6 @@ import { expect, test } from '../fixtures/auth.fixture';
  * The spec seeds a draft release credited to its own artist, stamped per
  * worker and removed by id.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const PAST = new Date('2000-01-01T00:00:00.000Z');
@@ -40,47 +34,36 @@ const image = (
 });
 
 test.beforeAll(async () => {
-  ({ id: artistId } = await prisma.artist.create({
-    data: {
-      firstName: 'ZZ',
-      surname: `E2E Picker ${STAMP}`,
-      slug: `e2e-picker-${STAMP}`,
-      publishedOn: PAST,
-    },
-    select: { id: true },
+  ({ id: artistId } = await database.create('artist', {
+    firstName: 'ZZ',
+    surname: `E2E Picker ${STAMP}`,
+    slug: `e2e-picker-${STAMP}`,
+    publishedOn: PAST,
   }));
   // Stored in an order that differs from the expected one: pool, suggestion,
   // second display image, first display image.
-  await prisma.artistBioImage.createMany({
-    data: [
-      image('Pool', { sortOrder: 0 }),
-      image('Suggestion', { sortOrder: 1, isPrimary: true }),
-      image('Display B', { sortOrder: 2, displayOrder: 1 }),
-      image('Display A', { sortOrder: 3, displayOrder: 0 }),
-    ],
-  });
-  ({ id: releaseId } = await prisma.release.create({
-    data: {
-      title: `E2E Picker Release ${STAMP}`,
-      releasedOn: PAST,
-      coverArt: 'https://example.com/e2e-picker-cover.jpg',
-      formats: ['DIGITAL'],
-    },
-    select: { id: true },
+  await database.createMany('artistBioImage', [
+    image('Pool', { sortOrder: 0 }),
+    image('Suggestion', { sortOrder: 1, isPrimary: true }),
+    image('Display B', { sortOrder: 2, displayOrder: 1 }),
+    image('Display A', { sortOrder: 3, displayOrder: 0 }),
+  ]);
+  ({ id: releaseId } = await database.create('release', {
+    title: `E2E Picker Release ${STAMP}`,
+    releasedOn: PAST,
+    coverArt: 'https://example.com/e2e-picker-cover.jpg',
+    formats: ['DIGITAL'],
   }));
-  await prisma.artistRelease.create({ data: { artistId, releaseId, position: 0 } });
+  await database.create('artistRelease', { artistId, releaseId, position: 0 });
 });
 
 test.afterAll(async () => {
   if (releaseId) {
-    await prisma.artistRelease.deleteMany({ where: { releaseId } });
-    await prisma.release.delete({ where: { id: releaseId } });
+    await database.purge('release', { _id: releaseId });
   }
   if (artistId) {
-    await prisma.artistBioImage.deleteMany({ where: { artistId } });
-    await prisma.artist.delete({ where: { id: artistId } });
+    await database.purge('artist', { _id: artistId });
   }
-  await prisma.$disconnect();
 });
 
 test('the cover-art picker lists the display images first, in order', async ({ adminPage }) => {

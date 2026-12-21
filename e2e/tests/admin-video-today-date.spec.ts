@@ -3,11 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { E2E_TODAY_RELEASE_MARKER } from '@/lib/services/fake-release-day';
 
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 import { deleteVideoCascade } from '../helpers/e2e-db';
 
 /**
@@ -17,11 +16,6 @@ import { deleteVideoCascade } from '../helpers/e2e-db';
  * today-dated suggestion pending instead of filling the empty date.
  */
 
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-
 const STAMP = randomUUID().slice(0, 8);
 const ARTIST_NAME = `ZZ E2E Today Artist ${STAMP}`;
 let videoId: string | undefined;
@@ -29,8 +23,7 @@ let artistId: string | undefined;
 
 test.afterAll(async () => {
   if (videoId) await deleteVideoCascade(videoId);
-  if (artistId) await prisma.artist.deleteMany({ where: { id: artistId } });
-  await prisma.$disconnect();
+  if (artistId) await database.purge('artist', { _id: artistId });
 });
 
 test('a today-dated release suggestion stays pending on a dateless draft', async ({
@@ -38,31 +31,25 @@ test('a today-dated release suggestion stays pending on a dateless draft', async
 }) => {
   // A fake lookup, a fake run of at least 4s, polling and a reload.
   test.slow();
-  ({ id: videoId } = await prisma.video.create({
-    data: {
-      title: `E2E Today ${STAMP} ${E2E_TODAY_RELEASE_MARKER}`,
-      artist: ARTIST_NAME,
-      category: 'MUSIC',
-      s3Key: `media/videos/e2e/e2e-today-${STAMP}.mp4`,
-      fileName: 'e2e-today.mp4',
-      mimeType: 'video/mp4',
-      fileSize: BigInt(1048576),
-      archivedAt: new Date('2000-01-01T00:00:00.000Z'),
-    },
-    select: { id: true },
+  ({ id: videoId } = await database.create('video', {
+    title: `E2E Today ${STAMP} ${E2E_TODAY_RELEASE_MARKER}`,
+    artist: ARTIST_NAME,
+    category: 'MUSIC',
+    s3Key: `media/videos/e2e/e2e-today-${STAMP}.mp4`,
+    fileName: 'e2e-today.mp4',
+    mimeType: 'video/mp4',
+    fileSize: BigInt(1048576),
+    archivedAt: new Date('2000-01-01T00:00:00.000Z'),
   }));
   // Enrichment reads the video's linked artists, as on a saved video: saving
   // the form links one artist per name in the artist field.
-  ({ id: artistId } = await prisma.artist.create({
-    data: {
-      firstName: 'ZZ',
-      surname: `E2E Today ${STAMP}`,
-      slug: `zz-e2e-today-artist-${STAMP}`,
-      displayName: ARTIST_NAME,
-    },
-    select: { id: true },
+  ({ id: artistId } = await database.create('artist', {
+    firstName: 'ZZ',
+    surname: `E2E Today ${STAMP}`,
+    slug: `zz-e2e-today-artist-${STAMP}`,
+    displayName: ARTIST_NAME,
   }));
-  await prisma.videoArtist.create({ data: { videoId, artistId, role: 'PRIMARY', sortOrder: 0 } });
+  await database.create('videoArtist', { videoId, artistId, role: 'PRIMARY', sortOrder: 0 });
 
   await adminPage.goto(`/admin/videos/${videoId}`);
   const dateInput = adminPage.getByPlaceholder('mm/dd/yyyy').first();
@@ -86,14 +73,11 @@ test('a today-dated release suggestion stays pending on a dateless draft', async
   await expect(card.getByText('Applied', { exact: true })).toHaveCount(0);
   await expect(dateInput).toHaveValue('');
 
-  const stored = await prisma.video.findUniqueOrThrow({
-    where: { id: videoId },
-    select: { releasedOn: true },
-  });
+  const stored = await database.get('video', { _id: videoId });
   expect(stored.releasedOn).toBeNull();
-  const suggestion = await prisma.videoEnrichmentSuggestion.findFirst({
-    where: { videoId, field: 'releasedOn' },
-    select: { status: true },
+  const suggestion = await database.findOne('videoEnrichmentSuggestion', {
+    videoId,
+    field: 'releasedOn',
   });
   expect(suggestion?.status).toBe('pending');
 });

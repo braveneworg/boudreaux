@@ -1,9 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { PrismaClient } from '@prisma/client';
 
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 import type { Page } from '@playwright/test';
 
@@ -14,22 +14,21 @@ import type { Page } from '@playwright/test';
  *  - Artist DataView list delete + restore → archiveArtistAction /
  *    restoreArtistAction (the raw-fetch-free DataView).
  *
- * Each test seeds and removes its own artist via Prisma against the isolated
- * E2E database, so it never mutates the shared seed data other specs assert on.
+ * Each test seeds and removes its own artist in the isolated E2E
+ * database, so it never mutates the shared seed data other specs assert on.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 /** Creates a published artist and returns its id + display name. */
 const seedArtist = async (label: string) => {
   const stamp = Date.now();
   const displayName = `E2E Delete ${label} ${stamp}`;
   const slug = `e2e-delete-${label.toLowerCase()}-${stamp}`;
-  const artist = await prisma.artist.create({
-    data: { firstName: 'E2E', surname: label, slug, displayName, publishedOn: new Date() },
+  const artist = await database.create('artist', {
+    firstName: 'E2E',
+    surname: label,
+    slug,
+    displayName,
+    publishedOn: new Date(),
   });
   return { id: artist.id, displayName, slug };
 };
@@ -39,9 +38,8 @@ test.describe('Admin entity delete flows', () => {
 
   test.afterAll(async () => {
     if (createdSlugs.length > 0) {
-      await prisma.artist.deleteMany({ where: { slug: { in: createdSlugs } } });
+      await database.purge('artist', { slug: { $in: createdSlugs } });
     }
-    await prisma.$disconnect();
   });
 
   test('artist edit form: Delete Artist archives and redirects to the list', async ({
@@ -63,7 +61,7 @@ test.describe('Admin entity delete flows', () => {
     await expect(adminPage.getByText(displayName)).toHaveCount(0, { timeout: 15_000 });
 
     // Confirm the soft delete landed in the DB rather than a hard delete.
-    const row = await prisma.artist.findUnique({ where: { id } });
+    const row = await database.findOne('artist', { _id: id });
     expect(row?.deletedOn).not.toBeNull();
   });
 
@@ -104,7 +102,7 @@ test.describe('Admin entity delete flows', () => {
       timeout: 15_000,
     });
 
-    const row = await prisma.artist.findUnique({ where: { id } });
+    const row = await database.findOne('artist', { _id: id });
     expect(row?.deletedOn).toBeNull();
   });
 
@@ -119,16 +117,13 @@ test.describe('Admin entity delete flows', () => {
 
     const artist = async (label: string, archived: boolean) => {
       const displayName = `E2E Forever ${label} ${stamp}`;
-      const { id } = await prisma.artist.create({
-        data: {
-          firstName: 'E2E',
-          surname: `Forever ${label}`,
-          slug: `e2e-forever-${label.toLowerCase()}-${stamp}`,
-          displayName,
-          publishedOn: PAST,
-          ...(archived ? { deletedOn: PAST } : {}),
-        },
-        select: { id: true },
+      const { id } = await database.create('artist', {
+        firstName: 'E2E',
+        surname: `Forever ${label}`,
+        slug: `e2e-forever-${label.toLowerCase()}-${stamp}`,
+        displayName,
+        publishedOn: PAST,
+        ...(archived ? { deletedOn: PAST } : {}),
       });
       made.artists.push(id);
       return { id, displayName };
@@ -136,20 +131,18 @@ test.describe('Admin entity delete flows', () => {
 
     const release = async (label: string, credited: string[]) => {
       const title = `E2E Forever ${label} ${stamp}`;
-      const { id } = await prisma.release.create({
-        data: {
-          title,
-          releasedOn: PAST,
-          coverArt: 'https://example.com/e2e-forever.jpg',
-          formats: ['DIGITAL'],
-          publishedAt: PAST,
-        },
-        select: { id: true },
+      const { id } = await database.create('release', {
+        title,
+        releasedOn: PAST,
+        coverArt: 'https://example.com/e2e-forever.jpg',
+        formats: ['DIGITAL'],
+        publishedAt: PAST,
       });
       made.releases.push(id);
-      await prisma.artistRelease.createMany({
-        data: credited.map((artistId, position) => ({ artistId, releaseId: id, position })),
-      });
+      await database.createMany(
+        'artistRelease',
+        credited.map((artistId, position) => ({ artistId, releaseId: id, position }))
+      );
       return { id, title };
     };
 
@@ -165,13 +158,9 @@ test.describe('Admin entity delete flows', () => {
     };
 
     test.afterAll(async () => {
-      await prisma.artistRelease.deleteMany({ where: { releaseId: { in: made.releases } } });
-      await prisma.release.deleteMany({ where: { id: { in: made.releases } } });
-      await prisma.videoArtist.deleteMany({ where: { videoId: { in: made.videos } } });
-      await prisma.video.deleteMany({ where: { id: { in: made.videos } } });
-      await prisma.artistBioImage.deleteMany({ where: { artistId: { in: made.artists } } });
-      await prisma.artistUrl.deleteMany({ where: { artistId: { in: made.artists } } });
-      await prisma.artist.deleteMany({ where: { id: { in: made.artists } } });
+      await database.purge('release', { _id: { $in: made.releases } });
+      await database.purge('video', { _id: { $in: made.videos } });
+      await database.purge('artist', { _id: { $in: made.artists } });
     });
 
     test('removes the artist and every credit, keeping the work', async ({ adminPage }) => {
@@ -179,24 +168,24 @@ test.describe('Admin entity delete flows', () => {
       const guest = await artist('Guest', true);
       const tail = await artist('Tail', false);
       const shared = await release('Shared', [lead.id, guest.id, tail.id]);
-      const { id: videoId } = await prisma.video.create({
-        data: {
-          title: `E2E Forever Video ${stamp}`,
-          artist: guest.displayName,
-          category: 'MUSIC',
-          s3Key: `media/videos/e2e-forever-${stamp}.mp4`,
-          fileName: 'e2e-forever.mp4',
-          mimeType: 'video/mp4',
-        },
-        select: { id: true },
+      const { id: videoId } = await database.create('video', {
+        title: `E2E Forever Video ${stamp}`,
+        artist: guest.displayName,
+        category: 'MUSIC',
+        s3Key: `media/videos/e2e-forever-${stamp}.mp4`,
+        fileName: 'e2e-forever.mp4',
+        mimeType: 'video/mp4',
       });
       made.videos.push(videoId);
-      await prisma.videoArtist.create({ data: { videoId, artistId: guest.id } });
-      await prisma.artistBioImage.create({
-        data: { artistId: guest.id, url: 'https://example.com/e2e-forever-bio.jpg' },
+      await database.create('videoArtist', { videoId, artistId: guest.id });
+      await database.create('artistBioImage', {
+        artistId: guest.id,
+        url: 'https://example.com/e2e-forever-bio.jpg',
       });
-      await prisma.artistUrl.create({
-        data: { artistId: guest.id, platform: 'BANDCAMP', url: 'https://example.com/e2e-forever' },
+      await database.create('artistUrl', {
+        artistId: guest.id,
+        platform: 'BANDCAMP',
+        url: 'https://example.com/e2e-forever',
       });
 
       await deleteForever(adminPage, guest.displayName);
@@ -205,21 +194,22 @@ test.describe('Admin entity delete flows', () => {
         adminPage.getByText(`Successfully permanently deleted artist - ${guest.displayName}`)
       ).toBeVisible({ timeout: 15_000 });
       const [row, joins, video, credits] = await Promise.all([
-        prisma.artist.findUnique({ where: { id: guest.id } }),
+        database.findOne('artist', { _id: guest.id }),
         Promise.all([
-          prisma.artistRelease.count({ where: { artistId: guest.id } }),
-          prisma.videoArtist.count({ where: { artistId: guest.id } }),
-          prisma.artistBioImage.count({ where: { artistId: guest.id } }),
-          prisma.artistUrl.count({ where: { artistId: guest.id } }),
+          database.count('artistRelease', { artistId: guest.id }),
+          database.count('videoArtist', { artistId: guest.id }),
+          database.count('artistBioImage', { artistId: guest.id }),
+          database.count('artistUrl', { artistId: guest.id }),
         ]),
-        prisma.video.findUnique({ where: { id: videoId }, select: { id: true } }),
-        prisma.artistRelease.findMany({
-          where: { releaseId: shared.id },
-          orderBy: [{ position: 'asc' }, { id: 'asc' }],
-          select: { artistId: true, position: true },
-        }),
+        database.findOne('video', { _id: videoId }),
+        database.find('artistRelease', { releaseId: shared.id }, { position: 1 }),
       ]);
-      expect({ row, joins, video: video?.id, credits }).toEqual({
+      expect({
+        row,
+        joins,
+        video: video?.id,
+        credits: credits.map(({ artistId, position }) => ({ artistId, position })),
+      }).toEqual({
         row: null,
         joins: [0, 0, 0, 0],
         video: videoId,
@@ -242,9 +232,7 @@ test.describe('Admin entity delete flows', () => {
           { exact: false }
         )
       ).toBeVisible({ timeout: 15_000 });
-      expect(
-        await prisma.artist.findUnique({ where: { id: lead.id }, select: { id: true } })
-      ).toEqual({ id: lead.id });
+      expect(await database.count('artist', { _id: lead.id })).toBe(1);
     });
   });
 });

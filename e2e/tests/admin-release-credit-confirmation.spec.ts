@@ -1,17 +1,17 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { PrismaClient } from '@prisma/client';
 
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 /**
  * E2E coverage for ADR-0015: a release publishes its credited artists only by
  * confirmation, and hiding an artist warns about the public work that loses
  * the name.
  *
- * Each test seeds its own release and artists via Prisma against the isolated
- * E2E database, so it never mutates the shared seed data other specs assert
+ * Each test seeds its own release and artists in the isolated E2E
+ * database, so it never mutates the shared seed data other specs assert
  * on.
  *
  * Parallel safety: the tests of this file can run in different workers, and
@@ -19,11 +19,6 @@ import { expect, test } from '../fixtures/auth.fixture';
  * removes only the rows this worker created, by id. Removing by a shared
  * prefix would delete rows another worker is still reading.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const PREFIX = 'e2e-credit-confirmation';
 
@@ -46,27 +41,22 @@ const seedArtist = async (
 ): Promise<SeededArtist> => {
   const stamp = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
   const displayName = `E2E Credit ${label} ${stamp}`;
-  const artist = await prisma.artist.create({
-    data: {
-      firstName: 'E2E',
-      surname: label,
-      slug: `${PREFIX}-${label.toLowerCase()}-${stamp}`,
-      displayName,
-      ...(publishedOn ? { publishedOn } : {}),
-      ...(withDisplayImage
-        ? {
-            bioImages: {
-              create: {
-                url: `https://picsum.photos/seed/${PREFIX}-${stamp}/400/400`,
-                alt: displayName,
-                origin: 'custom',
-                displayOrder: 0,
-              },
-            },
-          }
-        : {}),
-    },
+  const artist = await database.create('artist', {
+    firstName: 'E2E',
+    surname: label,
+    slug: `${PREFIX}-${label.toLowerCase()}-${stamp}`,
+    displayName,
+    ...(publishedOn ? { publishedOn } : {}),
   });
+  if (withDisplayImage) {
+    await database.create('artistBioImage', {
+      artistId: artist.id,
+      url: `https://picsum.photos/seed/${PREFIX}-${stamp}/400/400`,
+      alt: displayName,
+      origin: 'custom',
+      displayOrder: 0,
+    });
+  }
   created.artistIds.push(artist.id);
   return { id: artist.id, displayName };
 };
@@ -77,32 +67,26 @@ const seedRelease = async (
   publishedAt?: Date
 ): Promise<{ id: string; title: string }> => {
   const title = `E2E Credit ${label} ${Date.now()}${Math.floor(Math.random() * 1e6)}`;
-  const release = await prisma.release.create({
-    data: {
-      title,
-      releasedOn: new Date('2024-01-15T00:00:00.000Z'),
-      coverArt: 'https://example.com/e2e-credit-confirmation.jpg',
-      formats: ['DIGITAL'],
-      ...(publishedAt ? { publishedAt } : {}),
-    },
+  const release = await database.create('release', {
+    title,
+    releasedOn: new Date('2024-01-15T00:00:00.000Z'),
+    coverArt: 'https://example.com/e2e-credit-confirmation.jpg',
+    formats: ['DIGITAL'],
+    ...(publishedAt ? { publishedAt } : {}),
   });
   created.releaseIds.push(release.id);
-  await prisma.artistRelease.createMany({
-    data: artists.map(({ id }) => ({ artistId: id, releaseId: release.id })),
-  });
+  await database.createMany(
+    'artistRelease',
+    artists.map(({ id }) => ({ artistId: id, releaseId: release.id }))
+  );
   return { id: release.id, title };
 };
 
 test.describe('Credit confirmation (ADR-0015)', () => {
   test.afterAll(async () => {
     const { artistIds, releaseIds } = created;
-    await prisma.artistRelease.deleteMany({
-      where: { OR: [{ artistId: { in: artistIds } }, { releaseId: { in: releaseIds } }] },
-    });
-    await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
-    await prisma.artistBioImage.deleteMany({ where: { artistId: { in: artistIds } } });
-    await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
-    await prisma.$disconnect();
+    await database.purge('release', { _id: { $in: releaseIds } });
+    await database.purge('artist', { _id: { $in: artistIds } });
   });
 
   test('publishing a release publishes only the artists the admin chose', async ({ adminPage }) => {
@@ -139,9 +123,9 @@ test.describe('Credit confirmation (ADR-0015)', () => {
     ).toBeVisible({ timeout: 15_000 });
 
     const [releaseRow, chosenRow, keptRow] = await Promise.all([
-      prisma.release.findUnique({ where: { id: release.id } }),
-      prisma.artist.findUnique({ where: { id: chosen.id } }),
-      prisma.artist.findUnique({ where: { id: keptHidden.id } }),
+      database.findOne('release', { _id: release.id }),
+      database.findOne('artist', { _id: chosen.id }),
+      database.findOne('artist', { _id: keptHidden.id }),
     ]);
     expect(releaseRow?.publishedAt).not.toBeNull();
     expect(chosenRow?.publishedOn).not.toBeNull();
@@ -169,8 +153,8 @@ test.describe('Credit confirmation (ADR-0015)', () => {
     await expect(dialog).toBeHidden();
 
     const [releaseRow, artistRow] = await Promise.all([
-      prisma.release.findUnique({ where: { id: release.id } }),
-      prisma.artist.findUnique({ where: { id: artist.id } }),
+      database.findOne('release', { _id: release.id }),
+      database.findOne('artist', { _id: artist.id }),
     ]);
     expect(releaseRow?.publishedAt ?? null).toBeNull();
     expect(artistRow?.publishedOn ?? null).toBeNull();
@@ -218,8 +202,8 @@ test.describe('Credit confirmation (ADR-0015)', () => {
 
     await expect(adminPage).toHaveURL('/admin/artists', { timeout: 15_000 });
     const [artistRow, releaseRow] = await Promise.all([
-      prisma.artist.findUnique({ where: { id: artist.id } }),
-      prisma.release.findUnique({ where: { id: release.id } }),
+      database.findOne('artist', { _id: artist.id }),
+      database.findOne('release', { _id: release.id }),
     ]);
     expect(artistRow?.deletedOn).not.toBeNull();
     // Hiding the artist never hides the work that credits it.

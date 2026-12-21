@@ -9,11 +9,10 @@ import { expect, test } from '../../fixtures/auth.fixture';
  *
  * - `sms-optin-1` / `sms-optin-2`: opted in AND with a phone → recipients.
  * - `sms-optout`: opted OUT (phone present) → excluded by `allowSmsNotifications`.
- * - `sms-optin-nophone`: opted in but phone field ABSENT → excluded by the
- *   Mongo `isSet` clause in `UserRepository.countSmsOptedIn`.
+ * - `sms-optin-nophone`: opted in but phone field ABSENT → excluded by
+ *   `UserRepository.countSmsOptedIn`.
  *
- * This is the only real-database proof of that `isSet` recipient filter — the
- * unit tests only assert the Prisma where-shape. The recipient count therefore
+ * The recipient count
  * proves opt-out + phoneless exclusion in one shot: it stays at exactly 2 (the
  * two dedicated opt-in users), never 3 or 4. No shared user is ever persisted
  * opted-in with a phone (the profile specs toggle the switch without saving and

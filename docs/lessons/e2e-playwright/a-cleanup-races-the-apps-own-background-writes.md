@@ -7,7 +7,7 @@ saves and then cleans up is deleting rows while the app still writes them.
 
 `deleteVideoCascade` removed the suggestions, then the links, then the
 video. On 2026-12-20 a suggestion landed between the first step and the
-last in `admin-video-editorial.spec.ts`. Prisma refused the video delete
+last in `admin-video-editorial.spec.ts`. The Prisma client of the time refused the video delete
 ("would violate the required relation"), the `afterAll` stopped there, and
 two archived videos stayed behind. They were newer than the seeded archived
 video, so they pushed it off the first page of the admin list and
@@ -21,8 +21,11 @@ found the same gap.
 Rules:
 
 - Fix the shared helper, not the spec that failed. Delete the parent first,
-  with a raw command that skips Prisma's relation check, then its children.
-  No late child can block that order.
+  then its children: no late child can block that order. `purge` of
+  `e2e-database.ts` does so for every relation the schema package names.
+- `purge` finds the children through the parent, so a second one finds none
+  once the parent is gone. `deleteVideoCascade` therefore also removes them
+  by the video's id.
 - A child written after the cleanup stays behind. Where that matters (a spec
   that also deletes the artist), wait for the write before cleaning up.
 - Two failures in one run, one of them on a row the other spec should have

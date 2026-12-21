@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 import type { Page } from '@playwright/test';
 
@@ -17,11 +16,6 @@ import type { Page } from '@playwright/test';
  * Each test seeds and edits its own rows, stamped per worker and dated in
  * 2000, so no other spec reads them. Rows are removed by id.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const PAST = new Date('2000-01-01T00:00:00.000Z');
@@ -36,10 +30,7 @@ const createArtist = async (data: {
   suffix?: string;
   shortBio?: string;
 }): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: { ...data, publishedOn: PAST },
-    select: { id: true },
-  });
+  const { id } = await database.create('artist', { ...data, publishedOn: PAST });
   made.artists.push(id);
   return id;
 };
@@ -54,17 +45,14 @@ const createDraftRelease = async (data: {
     surname: `Round Trip Credit ${STAMP}-${made.releases.length}`,
     slug: `e2e-round-trip-credit-${STAMP}-${made.releases.length}`,
   });
-  const { id } = await prisma.release.create({
-    data: {
-      ...data,
-      releasedOn: PAST,
-      coverArt: 'https://example.com/e2e-round-trip.jpg',
-      formats: ['DIGITAL'],
-    },
-    select: { id: true },
+  const { id } = await database.create('release', {
+    ...data,
+    releasedOn: PAST,
+    coverArt: 'https://example.com/e2e-round-trip.jpg',
+    formats: ['DIGITAL'],
   });
   made.releases.push(id);
-  await prisma.artistRelease.create({ data: { artistId, releaseId: id, position: 0 } });
+  await database.create('artistRelease', { artistId, releaseId: id, position: 0 });
   return id;
 };
 
@@ -76,13 +64,11 @@ const save = async (page: Page): Promise<void> => {
 
 test.afterAll(async () => {
   if (made.releases.length > 0) {
-    await prisma.artistRelease.deleteMany({ where: { releaseId: { in: made.releases } } });
-    await prisma.release.deleteMany({ where: { id: { in: made.releases } } });
+    await database.purge('release', { _id: { $in: made.releases } });
   }
   if (made.artists.length > 0) {
-    await prisma.artist.deleteMany({ where: { id: { in: made.artists } } });
+    await database.purge('artist', { _id: { $in: made.artists } });
   }
-  await prisma.$disconnect();
 });
 
 test.describe('Admin form round trips', () => {
@@ -107,10 +93,7 @@ test.describe('Admin form round trips', () => {
     await adminPage.reload();
     await expect(adminPage.locator('[name="suffix"]')).toHaveValue('', { timeout: 15_000 });
     await expect(adminPage.locator('[name="displayName"]')).toHaveValue('');
-    const row = await prisma.artist.findUniqueOrThrow({
-      where: { id },
-      select: { suffix: true, displayName: true, slug: true },
-    });
+    const row = await database.get('artist', { _id: id });
     expect({ suffix: row.suffix ?? '', displayName: row.displayName ?? '' }).toEqual({
       suffix: '',
       displayName: '',
@@ -144,10 +127,7 @@ test.describe('Admin form round trips', () => {
     await expect(adminPage.locator('[name="catalogNumber"]')).toHaveValue('', {
       timeout: 15_000,
     });
-    const row = await prisma.release.findUniqueOrThrow({
-      where: { id },
-      select: { catalogNumber: true },
-    });
+    const row = await database.get('release', { _id: id });
     expect(row.catalogNumber ?? '').toBe('');
   });
 
@@ -169,10 +149,7 @@ test.describe('Admin form round trips', () => {
     await adminPage.locator('[name="catalogNumber"]').fill('001');
     await save(adminPage);
 
-    const row = await prisma.release.findUniqueOrThrow({
-      where: { id },
-      select: { title: true, catalogNumber: true, suggestedPrice: true },
-    });
-    expect(row).toEqual({ title: '1999', catalogNumber: '001', suggestedPrice: 799 });
+    const row = await database.get('release', { _id: id });
+    expect(row).toMatchObject({ title: '1999', catalogNumber: '001', suggestedPrice: 799 });
   });
 });

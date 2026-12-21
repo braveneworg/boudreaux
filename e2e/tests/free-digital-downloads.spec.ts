@@ -6,9 +6,9 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 
 import { devices } from '@playwright/test';
-import { PrismaClient } from '@prisma/client';
 
 import { expect, test } from '../fixtures/base.fixture';
+import { database } from '../helpers/e2e-database';
 import { openReleaseDeepLink } from '../helpers/release-deep-link';
 
 /**
@@ -41,25 +41,13 @@ test.use({
   userAgent: `${devices['Pixel 7'].userAgent} e2e-free-download/${randomUUID()}`,
 });
 
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-
 let e2eRelease1Id: string;
 let e2eRelease1Title: string;
 
 test.beforeAll(async () => {
-  const release = await prisma.release.findFirstOrThrow({
-    where: { title: 'E2E Album One' },
-    select: { id: true, title: true },
-  });
+  const release = await database.get('release', { title: 'E2E Album One' });
   e2eRelease1Id = release.id;
   e2eRelease1Title = release.title;
-});
-
-test.afterAll(async () => {
-  await prisma.$disconnect();
 });
 
 test.describe('Free digital downloads (007 US1) — Pixel 7 emulation', () => {

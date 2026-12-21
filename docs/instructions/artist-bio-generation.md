@@ -112,12 +112,12 @@ editor** rather than a plain textarea.
 
 ### Tests
 
-| File                                            | Purpose                                                                   |
-| ----------------------------------------------- | ------------------------------------------------------------------------- |
-| `e2e/tests/admin-artist-bio-generation.spec.ts` | **New.** Admin generate → regenerate → edit → save flow                   |
-| `e2e/tests/artists/artist-page.spec.ts`         | Public bio rendering coverage                                             |
-| `e2e/helpers/seed-test-db.ts`                   | Seed bio fields + a `bioImages`/`bioLinks` row; clean them before artists |
-| `*.spec.ts(x)` across services/components       | Unit coverage for every new module                                        |
+| File                                            | Purpose                                                 |
+| ----------------------------------------------- | ------------------------------------------------------- |
+| `e2e/tests/admin-artist-bio-generation.spec.ts` | **New.** Admin generate → regenerate → edit → save flow |
+| `e2e/tests/artists/artist-page.spec.ts`         | Public bio rendering coverage                           |
+| `e2e/helpers/seed/bio-artists.ts`               | Seed bio fields + a `bioImages`/`bioLinks` row          |
+| `*.spec.ts(x)` across services/components       | Unit coverage for every new module                      |
 
 ### Docs
 

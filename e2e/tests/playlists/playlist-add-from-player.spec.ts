@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { resolve } from 'node:path';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../../fixtures/base.fixture';
+import { database } from '../../helpers/e2e-database';
 import { openReleaseDeepLink } from '../../helpers/release-deep-link';
 import { PlaylistsPage } from '../../pages/playlists-page';
 
@@ -22,11 +21,6 @@ import type { Locator, Page } from '@playwright/test';
  * embed the retry index + a timestamp so titles are unique per owner forever
  * (`@@unique([ownerId, title])`) and parallel CI workers/retries never collide.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 /** Seeded published release whose player carries the kebab (has an MP3 track). */
 const RELEASE_TITLE = 'E2E Album One';
@@ -45,15 +39,8 @@ const VIDEO_TITLE = 'E2E Video Alpha';
 let releaseId: string;
 
 test.beforeAll(async () => {
-  const release = await prisma.release.findFirstOrThrow({
-    where: { title: RELEASE_TITLE },
-    select: { id: true },
-  });
+  const release = await database.get('release', { title: RELEASE_TITLE });
   releaseId = release.id;
-});
-
-test.afterAll(async () => {
-  await prisma.$disconnect();
 });
 
 /** The kebab trigger — an aria-labelled icon button rendered by DotNavMenu. */

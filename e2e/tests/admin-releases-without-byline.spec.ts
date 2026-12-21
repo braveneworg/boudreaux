@@ -1,9 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { PrismaClient } from '@prisma/client';
 
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 /**
  * E2E coverage for ADR-0015's "legitimate, but never silent": a published
@@ -20,11 +20,6 @@ import { expect, test } from '../fixtures/auth.fixture';
  * it never leads a newest-first public listing another spec reads.
  */
 
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-
 // Unique per worker process: a module is loaded once in each worker.
 const STAMP = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
 const RELEASE_TITLE = `E2E No Byline ${STAMP}`;
@@ -36,40 +31,32 @@ test.describe.configure({ mode: 'default' });
 
 test.beforeAll(async () => {
   const past = new Date('2000-01-01T00:00:00.000Z');
-  const archived = await prisma.artist.create({
-    data: {
-      firstName: 'E2E',
-      surname: `Archived Lead ${STAMP}`,
-      slug: `e2e-archived-lead-${STAMP}`,
-      publishedOn: past,
-      deletedOn: past,
-    },
-    select: { id: true },
+  const archived = await database.create('artist', {
+    firstName: 'E2E',
+    surname: `Archived Lead ${STAMP}`,
+    slug: `e2e-archived-lead-${STAMP}`,
+    publishedOn: past,
+    deletedOn: past,
   });
   artistId = archived.id;
-  const release = await prisma.release.create({
-    data: {
-      title: RELEASE_TITLE,
-      releasedOn: past,
-      coverArt: 'https://cdn.example.com/e2e-no-byline.webp',
-      formats: ['DIGITAL'],
-      publishedAt: past,
-    },
-    select: { id: true },
+  const release = await database.create('release', {
+    title: RELEASE_TITLE,
+    releasedOn: past,
+    coverArt: 'https://cdn.example.com/e2e-no-byline.webp',
+    formats: ['DIGITAL'],
+    publishedAt: past,
   });
   releaseId = release.id;
-  await prisma.artistRelease.create({ data: { artistId, releaseId, position: 0 } });
+  await database.create('artistRelease', { artistId, releaseId, position: 0 });
 });
 
 test.afterAll(async () => {
   if (releaseId) {
-    await prisma.artistRelease.deleteMany({ where: { releaseId } });
-    await prisma.release.delete({ where: { id: releaseId } });
+    await database.purge('release', { _id: releaseId });
   }
   if (artistId) {
-    await prisma.artist.delete({ where: { id: artistId } });
+    await database.purge('artist', { _id: artistId });
   }
-  await prisma.$disconnect();
 });
 
 test.describe('Releases without a byline', () => {

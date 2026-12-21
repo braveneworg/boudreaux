@@ -3,18 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
 
 import { expect, test } from '../fixtures/base.fixture';
-import {
-  BOARD_E2E_DATABASE_URL,
-  deleteBoardUsers,
-  expectBoardReady,
-  gotoBoard,
-  openBoardPageAs,
-} from '../helpers/board';
+import { deleteBoardUsers, expectBoardReady, gotoBoard, openBoardPageAs } from '../helpers/board';
 import { createStampedUser } from '../helpers/stamped-user';
 
 import type { StampedUser } from '../helpers/stamped-user';
@@ -31,8 +23,6 @@ import type { Page } from '@playwright/test';
  * ever had, and the refusal and what the browser does with it are the real
  * server's and the real router's.
  */
-
-const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const TITLE = `E2E stale page ${STAMP}`;
@@ -68,12 +58,11 @@ const startTopic = async (page: Page): Promise<void> => {
 };
 
 test.beforeAll(async () => {
-  member = await createStampedUser(prisma, { handle: `e2estale${STAMP}`, name: 'E2E Stale' });
+  member = await createStampedUser({ handle: `e2estale${STAMP}`, name: 'E2E Stale' });
 });
 
 test.afterAll(async () => {
-  await deleteBoardUsers(prisma, [member]);
-  await prisma.$disconnect();
+  await deleteBoardUsers([member]);
 });
 
 test('a member whose page is older than the deploy is told to reload, and it works after', async ({

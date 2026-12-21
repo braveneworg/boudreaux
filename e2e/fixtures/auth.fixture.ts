@@ -7,13 +7,18 @@ import { fileURLToPath } from 'node:url';
 import { test as base } from '@playwright/test';
 
 import { routeCdn } from '../helpers/cdn-mock';
-import { createDisposableSignoutState } from '../helpers/seed-test-db';
+import { database } from '../helpers/e2e-database';
+import { createDisposableSignoutState } from '../helpers/seed/users';
 
 import type { Page } from '@playwright/test';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const USER_STORAGE_STATE = path.join(__dirname, '../.auth/user.json');
 const ADMIN_STORAGE_STATE = path.join(__dirname, '../.auth/admin.json');
+
+interface WorkerFixtures {
+  closesDatabase: void;
+}
 
 interface AuthFixtures {
   userPage: Page;
@@ -32,7 +37,16 @@ interface AuthFixtures {
  * Every context, the built-in one included, answers the production CDN
  * locally (`routeCdn`), so no spec waits on the live CDN.
  */
-const test = base.extend<AuthFixtures>({
+const test = base.extend<AuthFixtures, WorkerFixtures>({
+  // The database a spec used, if it used one, is closed when its worker ends.
+  closesDatabase: [
+    async ({ browserName: _browserName }, provide) => {
+      await provide();
+      await database.close();
+    },
+    { scope: 'worker', auto: true },
+  ],
+
   context: async ({ context }, provide) => {
     await routeCdn(context);
     await provide(context);

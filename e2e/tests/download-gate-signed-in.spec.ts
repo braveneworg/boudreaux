@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
+import { database } from '../helpers/e2e-database';
 import { openReleaseDeepLink } from '../helpers/release-deep-link';
 import { createStampedUser, newStampedUserContext } from '../helpers/stamped-user';
 
@@ -22,11 +21,6 @@ import type { APIRequestContext, Browser, BrowserContext } from '@playwright/tes
  * where the server has S3 credentials, and the shared users' caps are read by
  * other specs.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 
@@ -46,7 +40,7 @@ const signInNewUser = async (
   browser: Browser,
   label: string
 ): Promise<{ userId: string; context: BrowserContext; request: APIRequestContext }> => {
-  const user = await createStampedUser(prisma, {
+  const user = await createStampedUser({
     handle: `e2egate${label}${STAMP}`,
     name: `E2E Gate ${label} ${STAMP}`,
   });
@@ -56,20 +50,20 @@ const signInNewUser = async (
 };
 
 const recordDraws = (userId: string, releaseId: string, mode: 'free' | 'purchased') =>
-  prisma.downloadEvent.createMany({
-    data: Array.from({ length: FREE_DOWNLOAD_CAP }, () => ({
+  database.createMany(
+    'downloadEvent',
+    Array.from({ length: FREE_DOWNLOAD_CAP }, () => ({
       userId,
       releaseId,
       formatType: FREE_FORMAT,
       success: true,
       mode,
-    })),
-  });
+    }))
+  );
 
 test.beforeAll(async () => {
-  const releases = await prisma.release.findMany({
-    where: { title: { in: ['E2E Album One', 'E2E Album Two'] } },
-    select: { id: true, title: true },
+  const releases = await database.find('release', {
+    title: { $in: ['E2E Album One', 'E2E Album Two'] },
   });
   albumOneId = releases.find(({ title }) => title === 'E2E Album One')?.id ?? '';
   albumTwoId = releases.find(({ title }) => title === 'E2E Album Two')?.id ?? '';
@@ -78,14 +72,9 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  const where = { userId: { in: userIds } };
-  await prisma.downloadEvent.deleteMany({ where });
-  await prisma.userDownloadQuota.deleteMany({ where });
-  await prisma.releaseDownload.deleteMany({ where });
-  await prisma.releasePurchase.deleteMany({ where });
-  await prisma.session.deleteMany({ where });
-  await prisma.user.deleteMany({ where: { id: { in: userIds } } });
-  await prisma.$disconnect();
+  // Deleting a user keeps their download events, without their id.
+  await database.purge('downloadEvent', { userId: { $in: userIds } });
+  await database.purge('user', { _id: { $in: userIds } });
 });
 
 test.describe('Download gate for signed-in users', () => {
@@ -126,13 +115,11 @@ test.describe('Download gate for signed-in users', () => {
       expect(refused.status()).toBe(403);
       expect(((await refused.json()) as { error?: string }).error).toBe('PURCHASE_REQUIRED');
 
-      await prisma.releasePurchase.create({
-        data: {
-          userId,
-          releaseId: albumOneId,
-          amountPaid: 500,
-          stripePaymentIntentId: `pi_e2e_gate_${STAMP}`,
-        },
+      await database.create('releasePurchase', {
+        userId,
+        releaseId: albumOneId,
+        amountPaid: 500,
+        stripePaymentIntentId: `pi_e2e_gate_${STAMP}`,
       });
       const granted = await request.get(preflightUrl(albumOneId, PREMIUM_FORMAT));
       expect(granted.status()).toBe(200);

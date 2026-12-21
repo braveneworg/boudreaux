@@ -1,9 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { PrismaClient } from '@prisma/client';
 
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 /**
  * Admin → public propagation for the new TanStack Query mutation hooks
@@ -15,23 +15,14 @@ import { expect, test } from '../fixtures/auth.fixture';
  * shared seed data other specs assert on.
  */
 
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-
 test.describe('Mutation hook integration (admin → public)', () => {
   // Worker-local list of tour titles created by these tests, cleaned up by
   // exact title so parallel specs are unaffected.
   const createdTourTitles: string[] = [];
 
-  test.afterAll(async () => {
-    await prisma.$disconnect();
-  });
-
   test.afterEach(async () => {
     if (createdTourTitles.length > 0) {
-      await prisma.tour.deleteMany({ where: { title: { in: createdTourTitles } } });
+      await database.purge('tour', { title: { $in: createdTourTitles } });
       createdTourTitles.length = 0;
     }
   });

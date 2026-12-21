@@ -1,19 +1,10 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { PrismaClient } from '@prisma/client';
 
 import { expect, test } from '../fixtures/auth.fixture';
-import { REVIEW_VIDEO_ID } from '../helpers/seed-test-db';
-
-/**
- * E2E database URL — always the local Docker MongoDB container (never
- * `.env*`/`DATABASE_URL`) per the E2E database isolation mandate.
- */
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
+import { database } from '../helpers/e2e-database';
+import { REVIEW_VIDEO_ID } from '../helpers/seed/seeded-rows';
 
 /**
  * E2E coverage for the video artist-review flow and the probe-metadata
@@ -57,10 +48,7 @@ test.describe('Admin video artist-review — edit-page flow', () => {
   let seededReviewArtist: string;
 
   test.beforeAll(async () => {
-    const video = await prisma.video.findUniqueOrThrow({
-      where: { id: REVIEW_VIDEO_ID },
-      select: { artist: true },
-    });
+    const video = await database.get('video', { _id: REVIEW_VIDEO_ID });
     seededReviewArtist = video.artist;
   });
 
@@ -70,23 +58,12 @@ test.describe('Admin video artist-review — edit-page flow', () => {
   // without this, later runs see an exact-match artist, the combobox suppresses
   // its `Add "…"` option, and the test false-flakes.
   test.afterEach(async () => {
-    const created = await prisma.artist.findMany({
-      where: { displayName: NEW_FEATURED_ARTIST_NAME },
-      select: { id: true },
-    });
+    const created = await database.find('artist', { displayName: NEW_FEATURED_ARTIST_NAME });
     const createdIds = created.map((artist) => artist.id);
     if (createdIds.length > 0) {
-      await prisma.videoArtist.deleteMany({ where: { artistId: { in: createdIds } } });
-      await prisma.artist.deleteMany({ where: { id: { in: createdIds } } });
+      await database.purge('artist', { _id: { $in: createdIds } });
     }
-    await prisma.video.update({
-      where: { id: REVIEW_VIDEO_ID },
-      data: { artist: seededReviewArtist },
-    });
-  });
-
-  test.afterAll(async () => {
-    await prisma.$disconnect();
+    await database.update('video', { _id: REVIEW_VIDEO_ID }, { artist: seededReviewArtist });
   });
 
   test('matched chip + new-artist block + persistence after save', async ({ adminPage }) => {

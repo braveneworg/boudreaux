@@ -1,8 +1,11 @@
 # Guard a cleanup's ids: an undefined filter matches every row
 
-Prisma drops a filter whose value is `undefined`. `{ where: { tourId } }`
-with `tourId` undefined is `{ where: {} }`, and `deleteMany` then removes
-every row of the model.
+Since 2026-12-21 the specs reach the database through
+`e2e/helpers/e2e-database.ts`, which throws for a filter that is empty or
+names a field without a value; every row is asked for with `EVERY_ROW`. The
+Prisma client the specs used before dropped such a field from the filter:
+`{ where: { tourId } }` with `tourId` undefined was `{ where: {} }`, and
+`deleteMany` then removed every row of the model.
 
 `admin-venue-edit.spec.ts` assigned `tourId` at the end of its `beforeEach`
 and ran this after each test:
@@ -26,7 +29,9 @@ which takes the tours of the file's other tests in other workers (see
 Rules:
 
 - Guard every id a cleanup filters by: `if (tourId) { … }`. Type the
-  variable `string | undefined` so the compiler asks for the guard.
+  variable `string | undefined` so the compiler asks for the guard. Without
+  it the cleanup now throws, which hides why the setup failed.
+- A new way to the database refuses an unnamed filter too.
 - Reset the ids at the top of `beforeEach`. In a worker that already ran a
   test, a failed setup otherwise leaves the previous test's ids in place.
 - Remove rows by id, never by a prefix the file's other tests share.

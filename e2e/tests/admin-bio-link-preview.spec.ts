@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { expect, test } from '../fixtures/auth.fixture';
 import { routeCdn } from '../helpers/cdn-mock';
-import { BIO_PALETTE_ARTIST_ID } from '../helpers/seed-test-db';
+import { BIO_PALETTE_ARTIST_ID } from '../helpers/seed/seeded-rows';
 
 import type { Page } from '@playwright/test';
 

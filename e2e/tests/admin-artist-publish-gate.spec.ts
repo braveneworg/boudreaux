@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 /**
  * E2E coverage for ADR-0019: publishing an artist needs a chosen display
@@ -17,11 +16,6 @@ import { expect, test } from '../fixtures/auth.fixture';
  * Each test seeds its own artist, stamped per worker, and the worker removes
  * the rows it made by id.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const PAST = new Date('2000-01-01T00:00:00.000Z');
 const made: string[] = [];
@@ -52,25 +46,23 @@ const seedArtist = async (
     sortOrder: index,
     ...(displayOrder === undefined ? {} : { displayOrder }),
   }));
-  const { id } = await prisma.artist.create({
-    data: {
-      firstName: 'ZZ',
-      surname: `E2E Gate ${label} ${stamp}`,
-      displayName: `ZZ E2E Gate ${label} ${stamp}`,
-      slug: `e2e-gate-${key}-${stamp}`,
-      ...(publishedOn ? { publishedOn } : {}),
-      bioImages: { create: rows },
-    },
-    select: { id: true },
+  const { id } = await database.create('artist', {
+    firstName: 'ZZ',
+    surname: `E2E Gate ${label} ${stamp}`,
+    displayName: `ZZ E2E Gate ${label} ${stamp}`,
+    slug: `e2e-gate-${key}-${stamp}`,
+    ...(publishedOn ? { publishedOn } : {}),
   });
+  await database.createMany(
+    'artistBioImage',
+    rows.map((row) => ({ ...row, artistId: id }))
+  );
   made.push(id);
   return { id, titles: rows.map(({ title }) => title) };
 };
 
 test.afterAll(async () => {
-  await prisma.artistBioImage.deleteMany({ where: { artistId: { in: made } } });
-  await prisma.artist.deleteMany({ where: { id: { in: made } } });
-  await prisma.$disconnect();
+  await database.purge('artist', { _id: { $in: made } });
 });
 
 test.describe('Artist publish gate (ADR-0019)', () => {
@@ -102,7 +94,7 @@ test.describe('Artist publish gate (ADR-0019)', () => {
 
     await expect(adminPage.getByText(/published successfully/i)).toBeVisible({ timeout: 15_000 });
     await expect(adminPage.getByRole('button', { name: 'Published', exact: true })).toBeDisabled();
-    const row = await prisma.artist.findUnique({ where: { id }, select: { publishedOn: true } });
+    const row = await database.findOne('artist', { _id: id });
     expect(row?.publishedOn).not.toBeNull();
   });
 

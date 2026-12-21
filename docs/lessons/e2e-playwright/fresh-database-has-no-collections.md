@@ -1,13 +1,12 @@
 # The E2E database has no collection until something writes to it
 
-Nothing pushes the Prisma schema to the E2E database. The seed only clears
-collections with `deleteMany`, which creates nothing. A collection the seed
-never writes therefore comes into being with its first insert, part way
+Nothing but the seed creates collections in the E2E database, and clearing a
+collection creates nothing. One the seed never writes would therefore come into being with its first insert, part way
 through the suite.
 
 Mongo aborts a transaction whose insert creates a collection while another
-write creates the same collection. Prisma reports it as
-`Transaction API error: Transaction with { txnNumber: N } has been aborted.`
+write creates the same collection:
+`Transaction with { txnNumber: N } has been aborted.`
 On 2026-10-05 the video enrichment spec failed this way in CI (#836): the
 run's `replacePending` transaction lost to another spec's first suggestion
 write, and the status chip showed "Failed". A probe on a scratch database

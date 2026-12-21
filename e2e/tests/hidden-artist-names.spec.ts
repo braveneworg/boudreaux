@@ -1,9 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { PrismaClient } from '@prisma/client';
 
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 /**
  * E2E coverage for ADR-0015: a hidden artist's name appears on no public
@@ -24,11 +24,6 @@ import { expect, test } from '../fixtures/auth.fixture';
  * worker's `STAMP`, and the cleanup removes rows with that stamp only, so a
  * retry or another spec never deletes rows this run is still reading.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 // Unique per worker process: a module is loaded once in each worker.
 const STAMP = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
@@ -68,99 +63,87 @@ let seeded: Seeded;
 const seed = async (): Promise<Seeded> => {
   const now = new Date();
   const artist = (slug: string, displayName: string, publishedOn?: Date) =>
-    prisma.artist.create({
-      data: {
-        firstName: displayName,
-        surname: 'E2E',
-        displayName,
-        slug: `${SLUG_PREFIX}-${slug}-${STAMP}`,
-        ...(publishedOn ? { publishedOn } : {}),
-      },
+    database.create('artist', {
+      firstName: displayName,
+      surname: 'E2E',
+      displayName,
+      slug: `${SLUG_PREFIX}-${slug}-${STAMP}`,
+      ...(publishedOn ? { publishedOn } : {}),
     });
   // The hidden artist has never been published: every other condition holds.
   const hidden = await artist('hidden', HIDDEN_NAME);
   const visible = await artist('public', PUBLIC_NAME, now);
   const band = await artist('band', BAND_NAME, now);
-  await prisma.artistMember.createMany({
-    data: [
-      { artistId: band.id, memberId: hidden.id },
-      { artistId: band.id, memberId: visible.id },
-    ],
-  });
+  await database.createMany('artistMember', [
+    { artistId: band.id, memberId: hidden.id },
+    { artistId: band.id, memberId: visible.id },
+  ]);
 
   const release = (title: string) =>
-    prisma.release.create({
-      data: {
-        title,
-        releasedOn: new Date('2024-01-15T00:00:00.000Z'),
-        coverArt: 'https://example.com/e2e-hidden-names.jpg',
-        formats: ['DIGITAL'],
-        publishedAt: now,
-      },
+    database.create('release', {
+      title,
+      releasedOn: new Date('2024-01-15T00:00:00.000Z'),
+      coverArt: 'https://example.com/e2e-hidden-names.jpg',
+      formats: ['DIGITAL'],
+      publishedAt: now,
     });
   // The hidden artist is the album artist (first credit) of the shared release.
   const shared = await release(RELEASE_TITLE);
-  await prisma.artistRelease.create({ data: { artistId: hidden.id, releaseId: shared.id } });
-  await prisma.artistRelease.create({ data: { artistId: visible.id, releaseId: shared.id } });
-  await prisma.artistRelease.create({ data: { artistId: band.id, releaseId: shared.id } });
+  await database.create('artistRelease', { artistId: hidden.id, releaseId: shared.id });
+  await database.create('artistRelease', { artistId: visible.id, releaseId: shared.id });
+  await database.create('artistRelease', { artistId: band.id, releaseId: shared.id });
   // Playable, so its release deep link opens the listening modal with the
   // release's detail dehydrated into the page.
-  const sharedMp3 = await prisma.releaseDigitalFormat.create({
-    data: {
-      releaseId: shared.id,
-      formatType: 'MP3_320KBPS',
-      trackCount: 1,
-      totalFileSize: BigInt(5_000_000),
-      deletedAt: null,
-    },
+  const sharedMp3 = await database.create('releaseDigitalFormat', {
+    releaseId: shared.id,
+    formatType: 'MP3_320KBPS',
+    trackCount: 1,
+    totalFileSize: BigInt(5_000_000),
+    deletedAt: null,
   });
-  await prisma.releaseDigitalFormatFile.create({
-    data: {
-      formatId: sharedMp3.id,
-      trackNumber: 1,
-      title: `${RELEASE_TITLE} track`,
-      duration: 210,
-      s3Key: `releases/${shared.id}/audio/mp3_320kbps/01-track.mp3`,
-      fileName: '01-track.mp3',
-      fileSize: BigInt(5_000_000),
-      mimeType: 'audio/mpeg',
-    },
+  await database.create('releaseDigitalFormatFile', {
+    formatId: sharedMp3.id,
+    trackNumber: 1,
+    title: `${RELEASE_TITLE} track`,
+    duration: 210,
+    s3Key: `releases/${shared.id}/audio/mp3_320kbps/01-track.mp3`,
+    fileName: '01-track.mp3',
+    fileSize: BigInt(5_000_000),
+    mimeType: 'audio/mpeg',
   });
   const solo = await release(SOLO_RELEASE_TITLE);
-  await prisma.artistRelease.create({ data: { artistId: hidden.id, releaseId: solo.id } });
+  await database.create('artistRelease', { artistId: hidden.id, releaseId: solo.id });
 
-  const venue = await prisma.venue.create({ data: { name: VENUE_NAME, city: 'Probe' } });
+  const venue = await database.create('venue', { name: VENUE_NAME, city: 'Probe' });
   const date = (tourId: string, day: number) =>
-    prisma.tourDate.create({
-      data: {
-        tourId,
-        venueId: venue.id,
-        startDate: new Date(Date.UTC(2030, 5, day)),
-        showStartTime: new Date(Date.UTC(2030, 5, day, 20)),
-      },
+    database.create('tourDate', {
+      tourId,
+      venueId: venue.id,
+      startDate: new Date(Date.UTC(2030, 5, day)),
+      showStartTime: new Date(Date.UTC(2030, 5, day, 20)),
     });
-  const tour = await prisma.tour.create({ data: { title: TOUR_TITLE } });
+  const tour = await database.create('tour', { title: TOUR_TITLE });
   const sharedDate = await date(tour.id, 1);
   const hiddenOnlyDate = await date(tour.id, 2);
-  const hiddenTour = await prisma.tour.create({ data: { title: HIDDEN_TOUR_TITLE } });
+  const hiddenTour = await database.create('tour', { title: HIDDEN_TOUR_TITLE });
   const hiddenTourDate = await date(hiddenTour.id, 3);
-  await prisma.tourDateHeadliner.createMany({
-    data: [
-      { tourDateId: sharedDate.id, artistId: hidden.id, sortOrder: 0 },
-      { tourDateId: sharedDate.id, artistId: visible.id, sortOrder: 1 },
-      { tourDateId: hiddenOnlyDate.id, artistId: hidden.id, sortOrder: 0 },
-      { tourDateId: hiddenTourDate.id, artistId: hidden.id, sortOrder: 0 },
-    ],
-  });
+  await database.createMany('tourDateHeadliner', [
+    { tourDateId: sharedDate.id, artistId: hidden.id, sortOrder: 0 },
+    { tourDateId: sharedDate.id, artistId: visible.id, sortOrder: 1 },
+    { tourDateId: hiddenOnlyDate.id, artistId: hidden.id, sortOrder: 0 },
+    { tourDateId: hiddenTourDate.id, artistId: hidden.id, sortOrder: 0 },
+  ]);
 
-  const featured = await prisma.featuredArtist.create({
-    data: {
-      displayName: FEATURED_NAME,
-      publishedOn: now,
-      featuredOn: FEATURED_ON,
-      artists: { connect: [{ id: hidden.id }, { id: visible.id }] },
-    },
+  const featured = await database.create('featuredArtist', {
+    displayName: FEATURED_NAME,
+    publishedOn: now,
+    featuredOn: FEATURED_ON,
   });
+  await database.update(
+    'artist',
+    { _id: { $in: [hidden.id, visible.id] } },
+    { featuredArtistId: featured.id }
+  );
 
   return {
     hiddenId: hidden.id,
@@ -178,38 +161,12 @@ const seed = async (): Promise<Seeded> => {
 
 /** Removes the rows of THIS run only: everything that carries its stamp. */
 const cleanup = async (): Promise<void> => {
-  const stamped = { endsWith: String(STAMP) };
-  const artists = await prisma.artist.findMany({
-    where: { slug: { startsWith: SLUG_PREFIX, ...stamped } },
-    select: { id: true },
-  });
-  const artistIds = artists.map(({ id }) => id);
-  const tours = await prisma.tour.findMany({
-    where: { title: stamped },
-    select: { id: true },
-  });
-  const tourIds = tours.map(({ id }) => id);
-
-  await prisma.tourDateHeadliner.deleteMany({ where: { tourDate: { tourId: { in: tourIds } } } });
-  await prisma.tourDate.deleteMany({ where: { tourId: { in: tourIds } } });
-  await prisma.tour.deleteMany({ where: { id: { in: tourIds } } });
-  await prisma.venue.deleteMany({ where: { name: stamped } });
-  await prisma.featuredArtist.deleteMany({ where: { displayName: stamped } });
-  await prisma.artistMember.deleteMany({
-    where: { OR: [{ artistId: { in: artistIds } }, { memberId: { in: artistIds } }] },
-  });
-  await prisma.artistRelease.deleteMany({ where: { artistId: { in: artistIds } } });
-  const releases = await prisma.release.findMany({
-    where: { title: stamped },
-    select: { id: true },
-  });
-  const releaseIds = releases.map(({ id }) => id);
-  await prisma.releaseDigitalFormatFile.deleteMany({
-    where: { format: { releaseId: { in: releaseIds } } },
-  });
-  await prisma.releaseDigitalFormat.deleteMany({ where: { releaseId: { in: releaseIds } } });
-  await prisma.release.deleteMany({ where: { id: { in: releaseIds } } });
-  await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
+  const stamped = { $regex: `${STAMP}$` };
+  await database.purge('tour', { title: stamped });
+  await database.purge('venue', { name: stamped });
+  await database.purge('featuredArtist', { displayName: stamped });
+  await database.purge('release', { title: stamped });
+  await database.purge('artist', { slug: { $regex: `^${SLUG_PREFIX}.*${STAMP}$` } });
 };
 
 test.describe('A hidden artist’s name is never public (ADR-0015)', () => {
@@ -222,7 +179,6 @@ test.describe('A hidden artist’s name is never public (ADR-0015)', () => {
 
   test.afterAll(async () => {
     await cleanup();
-    await prisma.$disconnect();
   });
 
   /** Public reads that must name the public artist and never the hidden one. */

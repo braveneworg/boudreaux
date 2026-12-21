@@ -4,14 +4,8 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { test, expect } from '../fixtures/base.fixture';
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
+import { database } from '../helpers/e2e-database';
 
 /**
  * A name suffix no other test can share. A timestamp is not enough: several
@@ -25,13 +19,11 @@ const uniqueSuffix = (): string => randomUUID().slice(0, 8);
  * Helper to create a venue directly in the DB for test use.
  */
 const createTestVenue = async () => {
-  return prisma.venue.create({
-    data: {
-      name: `E2E Venue ${uniqueSuffix()}`,
-      city: 'New Orleans',
-      state: 'LA',
-      country: 'US',
-    },
+  return database.create('venue', {
+    name: `E2E Venue ${uniqueSuffix()}`,
+    city: 'New Orleans',
+    state: 'LA',
+    country: 'US',
   });
 };
 
@@ -51,30 +43,25 @@ test.describe('Admin Tour Date Artist Pills', () => {
     venueId = venue.id;
 
     const [artistOne, artistTwo] = await Promise.all([
-      prisma.artist.findUniqueOrThrow({ where: { slug: 'test-artist-one' } }),
-      prisma.artist.findUniqueOrThrow({ where: { slug: 'test-artist-two' } }),
+      database.get('artist', { slug: 'test-artist-one' }),
+      database.get('artist', { slug: 'test-artist-two' }),
     ]);
 
     const now = new Date();
-    const tour = await prisma.tour.create({
-      data: {
-        title: `E2E Artist Pills Tour ${uniqueSuffix()}`,
-        tourDates: {
-          create: {
-            startDate: now,
-            showStartTime: now,
-            venueId: venue.id,
-            headliners: {
-              create: [
-                { artistId: artistOne.id, sortOrder: 0 },
-                { artistId: artistTwo.id, sortOrder: 1 },
-              ],
-            },
-          },
-        },
-      },
+    const tour = await database.create('tour', {
+      title: `E2E Artist Pills Tour ${uniqueSuffix()}`,
     });
     tourId = tour.id;
+    const tourDate = await database.create('tourDate', {
+      tourId: tour.id,
+      venueId: venue.id,
+      startDate: now,
+      showStartTime: now,
+    });
+    await database.createMany('tourDateHeadliner', [
+      { tourDateId: tourDate.id, artistId: artistOne.id, sortOrder: 0 },
+      { tourDateId: tourDate.id, artistId: artistTwo.id, sortOrder: 1 },
+    ]);
 
     // Navigate to the tour edit page and wait for the headliner pills to render.
     await adminPage.goto(`/admin/tours/${tourId}`);
@@ -90,14 +77,12 @@ test.describe('Admin Tour Date Artist Pills', () => {
     // (fullyParallel + workers=50%), yanking their seeded tour date out from
     // under them mid-run and causing flaky "record not found" / empty-list
     // failures. Deleting the tour cascades to its tour dates and headliners.
-    // Guarded: Prisma drops a filter whose value is undefined, so after a
-    // failed setup an unguarded `{ tourId }` deletes every tour date.
+    // After a failed setup there is no id, and nothing to remove.
     if (tourId) {
-      await prisma.tourDate.deleteMany({ where: { tourId } });
-      await prisma.tour.deleteMany({ where: { id: tourId } });
+      await database.purge('tour', { _id: tourId });
     }
     if (venueId) {
-      await prisma.venue.deleteMany({ where: { id: venueId } });
+      await database.purge('venue', { _id: venueId });
     }
   });
 

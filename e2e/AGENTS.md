@@ -17,8 +17,9 @@ these rules are what keep E2E runs on the container.
   hardcoded value.
 - Never set/export/pass `DATABASE_URL` from the host shell. Pass
   `E2E_DATABASE_URL` (or rely on the hardcoded default in
-  `playwright.config.ts` / `seed-test-db.ts`) and let the harness scope it to
-  the child process.
+  `scripts/database/e2e-url.ts`) and let the harness scope it to the child
+  process. That module throws for any other host, so `playwright.config.ts`,
+  the seed and the specs all refuse to start on one.
 - Launch any E2E Node process (web server, seed) with a clean, allowlisted env
   via either the Docker stack (`pnpm run e2e:docker:up`) or `env -i` with only
   `PATH`, `HOME`, `NODE_ENV=test`, `E2E_DATABASE_URL`,
@@ -44,5 +45,9 @@ these rules are what keep E2E runs on the container.
   image, so no spec waits on the live CDN. Any context a spec creates with
   `browser.newContext` must call `routeCdn(context)` (`e2e/helpers/cdn-mock.ts`)
   before it is used.
+- A spec stores and checks its own rows through `database`
+  (`e2e/helpers/e2e-database.ts`), never through a client of its own.
+  `purge` removes rows with everything that points at them. The base fixture
+  closes the connection.
 - Keep the suite passing during refactors; add specs for new flows and edge
   cases uncovered along the way.
