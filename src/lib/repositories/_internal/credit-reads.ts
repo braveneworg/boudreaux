@@ -27,7 +27,7 @@ import type { ClientSession } from 'mongoose';
 type Session = ClientSession | null;
 
 /** Orders described credits by displayed name, ignoring case and accents. */
-export const byDisplayedName = (a: { name: string }, b: { name: string }): number =>
+const byDisplayedName = (a: { name: string }, b: { name: string }): number =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
 /** The name parts every credit description composes its displayed name from. */

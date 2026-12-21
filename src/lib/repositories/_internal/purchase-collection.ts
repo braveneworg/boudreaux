@@ -5,7 +5,7 @@ import { dataModel } from '@/lib/mongoose';
 
 import { digitalFormatFilter } from './digital-format-where';
 import { groupBy } from './group-by';
-import { creditsByRelease, firstFilesByFormat } from './release-graph';
+import { creditedArtists, creditsByRelease, firstFilesByFormat } from './release-graph';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 
 /**
@@ -28,15 +28,12 @@ const FORMAT_FIELDS = ['id', 'releaseId', 'formatType', 'fileName'] as const;
 const DOWNLOAD_FIELDS = ['releaseId', 'downloadCount', 'lastDownloadedAt'] as const;
 
 /** A format the buyer owns, with its first file's key for the listening modal's stream. */
-export interface CollectionFormat extends Pick<
-  Row<'releaseDigitalFormat'>,
-  'formatType' | 'fileName'
-> {
+interface CollectionFormat extends Pick<Row<'releaseDigitalFormat'>, 'formatType' | 'fileName'> {
   files: Array<Pick<Row<'releaseDigitalFormatFile'>, 'fileName' | 's3Key'>>;
 }
 
 /** A purchased release as the collection shows it. */
-export interface CollectionRelease extends Pick<Row<'release'>, (typeof RELEASE_FIELDS)[number]> {
+interface CollectionRelease extends Pick<Row<'release'>, (typeof RELEASE_FIELDS)[number]> {
   images: Array<Row<'image'>>;
   artistReleases: Array<{ artist: Pick<Row<'artist'>, (typeof BYLINE_FIELDS)[number]> }>;
   digitalFormats: CollectionFormat[];
@@ -149,7 +146,7 @@ export const collectionOf = async (userId: string): Promise<CollectionPurchase[]
         release: {
           ...release,
           images: images.get(id) ?? [],
-          artistReleases: (credits.get(id) ?? []).map(({ artist }) => ({ artist })),
+          artistReleases: creditedArtists(credits, id),
           digitalFormats: formats.get(id) ?? [],
           releaseDownloads: downloads.get(id) ?? [],
         },

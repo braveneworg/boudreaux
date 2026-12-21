@@ -46,7 +46,7 @@ export interface CreateDigitalFormatData {
 const updateFormat = (
   releaseId: string,
   formatType: DigitalFormatType,
-  fields: Record<string, unknown>
+  fields: Partial<Pick<ReleaseDigitalFormat, 'deletedAt' | 's3Key'>>
 ): Promise<ReleaseDigitalFormat> =>
   runQuery(async () =>
     toRow(
@@ -177,12 +177,15 @@ export class ReleaseDigitalFormatRepository {
     });
   }
 
-  /** The formats withdrawn before `expiryDate`, for the cleanup job, in stored order. */
+  /**
+   * The formats withdrawn before `expiryDate`, for the cleanup job, in stored
+   * order. `$lt` compares dates only, so an active format never matches.
+   */
   async findExpiredDeleted(expiryDate: Date): Promise<ReleaseDigitalFormat[]> {
     return runQuery(async () =>
       (
         await dataModel('releaseDigitalFormat')
-          .find({ deletedAt: { $ne: null, $lt: expiryDate } })
+          .find({ deletedAt: { $lt: expiryDate } })
           .sort({ _id: 1 })
           .lean()
       ).map((format) => toRow('releaseDigitalFormat', format))

@@ -143,8 +143,8 @@ A public read now loads only the **playable format** — the active
 `MP3_320KBPS` — through one filter, `playableFormatFilter`
 (`src/lib/repositories/_internal/playable-formats.ts`). A spec scans the
 repositories for any other format load and fails unless it is listed with
-its reason (admin detail, admin create/restore, deletion cleanup, the
-buyer's own collection). `public-formats.contract.spec.ts` runs the real
+its reason (the admin's whole release, deletion cleanup, the buyer's own
+collection, the download dialog and gate, the playlist download route). `public-formats.contract.spec.ts` runs the real
 public reads on Docker Mongo against a release holding MP3, FLAC and a
 withdrawn format. The public featured read drops a linked format that is
 not the active MP3. `attachStreamUrls` and the `streamUrl` field on audio

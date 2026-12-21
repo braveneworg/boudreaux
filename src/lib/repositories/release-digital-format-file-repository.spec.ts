@@ -1,7 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import { FILE_ID, FORMAT_ID, rowOf, storedFile } from '@/test-utils/digital-format-rows';
+import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { ReleaseDigitalFormatFileRepository } from './release-digital-format-file-repository';
 
@@ -9,42 +10,18 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
 const files = fakeModel();
-const FILE_ID = '507f1f77bcf86cd799439011';
-const FORMAT_ID = '507f1f77bcf86cd799439012';
-const STAMP = new Date('2026-04-01T00:00:00.000Z');
-
-/** A track file document as `lean()` reads it. */
-const storedFile = (fields: Record<string, unknown> = {}): Record<string, unknown> => ({
-  _id: FILE_ID,
-  formatId: FORMAT_ID,
-  trackNumber: 1,
-  title: 'Track 1',
-  duration: 180,
-  s3Key: 'releases/r/digital-formats/MP3_320KBPS/tracks/01.mp3',
-  fileName: '01.mp3',
-  fileSize: BigInt(5_000_000),
-  mimeType: 'audio/mpeg',
-  checksum: null,
-  uploadedAt: STAMP,
-  createdAt: STAMP,
-  updatedAt: STAMP,
-  ...fields,
-});
-
-/** The row `storedFile` reads as. */
-const fileRow = (fields: Record<string, unknown> = {}): Record<string, unknown> => {
-  const { _id, ...rest } = storedFile(fields);
-  return { id: _id, ...rest };
-};
-
+const formats = fakeModel();
 describe('ReleaseDigitalFormatFileRepository', () => {
   const repository = new ReleaseDigitalFormatFileRepository();
 
-  beforeEach(() => useFakeModels({ releaseDigitalFormatFile: files }));
+  beforeEach(() =>
+    useFakeModels({ releaseDigitalFormat: formats, releaseDigitalFormatFile: files })
+  );
 
   describe('create', () => {
     it('stores a single track file and returns it', async () => {
-      files.create.mockResolvedValueOnce({ toObject: () => storedFile() });
+      formats.exists.mockReturnValueOnce(fakeQuery({ _id: FORMAT_ID }));
+      files.create.mockResolvedValueOnce([{ toObject: () => storedFile() }]);
       const data = {
         formatId: FORMAT_ID,
         trackNumber: 1,
@@ -54,8 +31,11 @@ describe('ReleaseDigitalFormatFileRepository', () => {
         mimeType: 'audio/mpeg',
       };
 
-      expect(await repository.create(data)).toEqual(fileRow());
-      expect(files.create.mock.calls).toEqual([[data]]);
+      expect(await repository.create(data)).toEqual(rowOf(storedFile()));
+      expect([formats.exists.mock.calls, files.create.mock.calls]).toEqual([
+        [[{ _id: FORMAT_ID }]],
+        [[[data], { session: FAKE_SESSION }]],
+      ]);
     });
   });
 
@@ -78,7 +58,7 @@ describe('ReleaseDigitalFormatFileRepository', () => {
     it('reads one track of a format', async () => {
       files.findOne.mockReturnValueOnce(fakeQuery(storedFile()));
 
-      expect(await repository.findByFormatAndTrack(FORMAT_ID, 1)).toEqual(fileRow());
+      expect(await repository.findByFormatAndTrack(FORMAT_ID, 1)).toEqual(rowOf(storedFile()));
       expect(files.findOne.mock.calls).toEqual([[{ formatId: FORMAT_ID, trackNumber: 1 }]]);
     });
 
@@ -103,7 +83,7 @@ describe('ReleaseDigitalFormatFileRepository', () => {
       const deleting = fakeQuery(storedFile());
       files.findOneAndDelete.mockReturnValueOnce(deleting);
 
-      expect(await repository.deleteById(FILE_ID)).toEqual(fileRow());
+      expect(await repository.deleteById(FILE_ID)).toEqual(rowOf(storedFile()));
       expect([files.findOneAndDelete.mock.calls, deleting.chain]).toEqual([
         [[{ _id: FILE_ID }]],
         [['orFail'], ['lean']],

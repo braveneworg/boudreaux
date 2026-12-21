@@ -147,7 +147,7 @@ describe('ReleaseDigitalFormatRepository writes', () => {
         rowOf(storedFormat({ deletedAt: STAMP })),
       ]);
       expect([formats.find.mock.calls, reading.chain]).toEqual([
-        [[{ deletedAt: { $ne: null, $lt: NOW } }]],
+        [[{ deletedAt: { $lt: NOW } }]],
         [['sort', { _id: 1 }], ['lean']],
       ]);
     });

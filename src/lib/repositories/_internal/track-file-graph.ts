@@ -7,7 +7,7 @@ import { dataModel } from '@/lib/mongoose';
 import { digitalFormatFilter } from './digital-format-where';
 import { containsText } from './filter-kit';
 import { playableFormatFilter } from './playable-formats';
-import { creditsByRelease } from './release-graph';
+import { creditedArtists, creditsByRelease } from './release-graph';
 import { projectionOf, toPartialRow, type Row } from './stored-rows';
 import { listedRelease } from './visibility';
 
@@ -82,7 +82,7 @@ const withRelease = async (stored: readonly unknown[]): Promise<TrackFileWithRel
   const releaseById = new Map(
     releaseRows.map((release) => {
       const row = toPartialRow('release', release, RELEASE_FIELDS);
-      const artistReleases = (credits.get(row.id) ?? []).map(({ artist }) => ({ artist }));
+      const artistReleases = creditedArtists(credits, row.id);
       return [row.id, { ...row, artistReleases }];
     })
   );

@@ -16,6 +16,7 @@ import {
   type PlaylistDownloadFile,
   type TrackFileWithRelease,
 } from './_internal/track-file-graph';
+import { runTransaction } from './_internal/transaction';
 
 export type { PlaylistDownloadFile, TrackFileWithRelease };
 
@@ -28,9 +29,7 @@ export type ReleaseDigitalFormatFile = Row<'releaseDigitalFormatFile'>;
  * parent, so it is deleted directly. Failures surface as a `DataError`.
  */
 export class ReleaseDigitalFormatFileRepository {
-  /**
-   * Create a single track file record
-   */
+  /** Create a single track file; NOT_FOUND when its format is not stored. */
   async create(data: {
     formatId: string;
     trackNumber: number;
@@ -39,8 +38,12 @@ export class ReleaseDigitalFormatFileRepository {
     fileSize: bigint;
     mimeType: string;
   }): Promise<ReleaseDigitalFormatFile> {
-    return runQuery(async () => {
-      const created = await dataModel('releaseDigitalFormatFile').create(data);
+    return runTransaction(async (session) => {
+      await dataModel('releaseDigitalFormat')
+        .exists({ _id: data.formatId })
+        .session(session)
+        .orFail();
+      const [created] = await dataModel('releaseDigitalFormatFile').create([data], { session });
       return toRow('releaseDigitalFormatFile', created.toObject());
     });
   }

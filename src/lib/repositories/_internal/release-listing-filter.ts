@@ -54,7 +54,7 @@ const limitedIds = async ({
   const crediting = await releaseIdsCrediting(artistIds);
   if (!ids) return crediting;
   const credited = new Set(crediting);
-  return ids.filter((id) => credited.has(id));
+  return ids.filter((id) => credited.has(id.toLowerCase()));
 };
 
 /** The admin listing's filter. */

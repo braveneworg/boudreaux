@@ -59,6 +59,7 @@ beforeAll(async () => {
     formatType: 'MP3_320KBPS',
     deletedAt: AT,
   });
+  ids.empty = await seed('releaseDigitalFormat', { releaseId: ids.draft, formatType: 'WAV' });
   ids.second = await track(ids.mp3, 2, `beta ${word.toUpperCase()}`);
   ids.first = await track(ids.mp3, 1, `Alpha ${word}`);
   ids.dotted = await track(ids.mp3, 3, `a.b ${word}`);
@@ -74,10 +75,7 @@ afterAll(async () => {
 
 describe('ReleaseDigitalFormatFileRepository writes (Docker Mongo contract)', () => {
   it('creates, reads in track order, counts, and deletes a format’s files', async () => {
-    const formatId = await seed('releaseDigitalFormat', {
-      releaseId: ids.draft,
-      formatType: 'WAV',
-    });
+    const formatId = ids.empty;
     const file = (trackNumber: number) => ({
       formatId,
       trackNumber,
@@ -126,6 +124,24 @@ describe('ReleaseDigitalFormatFileRepository writes (Docker Mongo contract)', ()
         'uploadedAt',
       ],
     ]);
+  });
+});
+
+describe('ReleaseDigitalFormatFileRepository.create (Docker Mongo contract)', () => {
+  it('refuses a file on a format that is not stored', async () => {
+    const formatId = new ObjectId().toHexString();
+
+    await expect(
+      repository.create({
+        formatId,
+        trackNumber: 1,
+        s3Key: `${prefix}orphan.wav`,
+        fileName: 'orphan.wav',
+        fileSize: BigInt(1),
+        mimeType: 'audio/wav',
+      })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(await repository.getFileCount(formatId)).toBe(0);
   });
 });
 

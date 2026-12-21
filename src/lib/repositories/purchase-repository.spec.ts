@@ -128,7 +128,9 @@ describe('PurchaseRepository', () => {
   });
 
   describe('recordPurchasedDownload', () => {
-    beforeEach(() => downloads.updateOne.mockReturnValueOnce(fakeQuery({ matchedCount: 1 })));
+    beforeEach(() => {
+      downloads.updateOne.mockReturnValueOnce(fakeQuery({ matchedCount: 1 }));
+    });
 
     it('counts one more download and stamps it, starting a row at one', async () => {
       await PurchaseRepository.recordPurchasedDownload(USER_ID, RELEASE_ID, {

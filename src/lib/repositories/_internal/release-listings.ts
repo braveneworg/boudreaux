@@ -16,6 +16,7 @@ import { publicCredits } from '@/lib/utils/artist-release-credits';
 
 import { wholeCreditsByRelease } from './release-detail';
 import {
+  creditedArtists,
   creditsByRelease,
   imagesByRelease,
   linksByRelease,
@@ -43,7 +44,7 @@ const LISTING_FIELDS = [
 ] as const;
 
 /** A listed artist's name and public gate; the slug feeds the home grid's fallback title links. */
-const LISTING_ARTIST_FIELDS = [
+const CREDITED_NAME_FIELDS = [
   'id',
   'firstName',
   'surname',
@@ -102,7 +103,7 @@ export const publicListing = async (
   const ids = releases.map(({ id }) => id);
   const [images, credits, formats, links] = await Promise.all([
     imagesByRelease(ids),
-    creditsByRelease(ids, LISTING_ARTIST_FIELDS),
+    creditsByRelease(ids, CREDITED_NAME_FIELDS),
     playableFormatsByRelease(ids),
     linksByRelease(ids),
   ]);
@@ -111,7 +112,7 @@ export const publicListing = async (
     images: (images.get(release.id) ?? [])
       .slice(0, 1)
       .map(({ src, altText }) => ({ src, altText })),
-    artistReleases: (credits.get(release.id) ?? []).map(({ artist }) => ({ artist })),
+    artistReleases: creditedArtists(credits, release.id),
     releaseUrls: (links.get(release.id) ?? []).map(({ url: { platform, url } }) => ({
       url: { platform, url },
     })),

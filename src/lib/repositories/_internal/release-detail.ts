@@ -19,7 +19,13 @@ import type {
 
 import { withFiles } from './format-tracks';
 import { playableFormatFilter } from './playable-formats';
-import { creditsByRelease, imagesByRelease, joinCredits, linksByRelease } from './release-graph';
+import {
+  creditedArtists,
+  creditsByRelease,
+  imagesByRelease,
+  joinCredits,
+  linksByRelease,
+} from './release-graph';
 import { releaseIdsCreditedTo } from './release-listing-filter';
 import { toRow } from './stored-rows';
 import { listedRelease } from './visibility';
@@ -104,25 +110,26 @@ export const listedReleaseWithTracks = async (
   id: string,
   artist?: string
 ): Promise<PublishedReleaseDetailRow | null> => {
-  if (artist && !(await releaseIdsCreditedTo(artist)).includes(id)) return null;
   const stored = await dataModel('release')
     .findOne({ _id: id, ...listedRelease.filter })
     .lean();
   if (!stored) return null;
+  const release = toRow('release', stored);
+  if (artist && !(await releaseIdsCreditedTo(artist)).includes(release.id)) return null;
   const [images, credits, formats, links] = await Promise.all([
-    imagesByRelease([id]),
-    creditsByRelease([id], DETAIL_ARTIST_FIELDS),
+    imagesByRelease([release.id]),
+    creditsByRelease([release.id], DETAIL_ARTIST_FIELDS),
     dataModel('releaseDigitalFormat')
-      .find({ releaseId: id, ...playableFormatFilter })
+      .find({ releaseId: release.id, ...playableFormatFilter })
       .lean(),
-    linksByRelease([id]),
+    linksByRelease([release.id]),
   ]);
   return {
-    ...toRow('release', stored),
-    images: images.get(id) ?? [],
-    artistReleases: (credits.get(id) ?? []).map(({ artist: credited }) => ({ artist: credited })),
+    ...release,
+    images: images.get(release.id) ?? [],
+    artistReleases: creditedArtists(credits, release.id),
     digitalFormats: await withFiles(formats),
-    releaseUrls: links.get(id) ?? [],
+    releaseUrls: links.get(release.id) ?? [],
   };
 };
 
@@ -130,6 +137,8 @@ export const listedReleaseWithTracks = async (
 export const listedReleaseCredits = async (id: string): Promise<PublishedReleaseCredits | null> => {
   const listed = await dataModel('release').exists({ _id: id, ...listedRelease.filter });
   if (!listed) return null;
-  const credits = await creditsByRelease([id], ['slug', 'publishedOn', 'deletedOn']);
-  return { artistReleases: (credits.get(id) ?? []).map(({ artist }) => ({ artist })) };
+  // The stored id, not the caller's, which may be in capitals.
+  const releaseId = String(listed._id);
+  const credits = await creditsByRelease([releaseId], ['slug', 'publishedOn', 'deletedOn']);
+  return { artistReleases: creditedArtists(credits, releaseId) };
 };

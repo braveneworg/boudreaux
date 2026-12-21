@@ -116,6 +116,14 @@ describe('ReleaseRepository listings', () => {
       expect(filterAsked()).toEqual({ ...NOT_DELETED, _id: { $in: ['a', 'b'] } });
     });
 
+    it('keeps a credited id given in capitals', async () => {
+      answers(credits.distinct, ['ab12']);
+
+      await ReleaseRepository.findMany({ artistIds: ['artist-1'], ids: ['AB12'] });
+
+      expect(filterAsked()).toEqual({ ...NOT_DELETED, _id: { $in: ['AB12'] } });
+    });
+
     it('keeps only the given ids that also credit the given artists', async () => {
       answers(credits.distinct, ['a', 'b']);
 

@@ -77,6 +77,13 @@ export const creditsByRelease = <F extends ArtistField>(
     );
   });
 
+/** The artists a release credits, in credit order, each in the shape the public payloads nest them. */
+export const creditedArtists = <A>(
+  creditsByReleaseId: ReadonlyMap<string, ReadonlyArray<{ artist: A }>>,
+  releaseId: string
+): Array<{ artist: A }> =>
+  (creditsByReleaseId.get(releaseId) ?? []).map(({ artist }) => ({ artist }));
+
 /**
  * The first track of each of these formats, by format id: lowest track
  * number, then oldest. A format with no track has no entry.

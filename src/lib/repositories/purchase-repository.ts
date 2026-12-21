@@ -6,6 +6,7 @@ import 'server-only';
 
 import { dataModel } from '@/lib/mongoose';
 
+import { isUnset } from './_internal/filter-kit';
 import { runQuery } from './_internal/map-mongo-error';
 import { collectionOf, type CollectionPurchase } from './_internal/purchase-collection';
 import { purchaseFilter } from './_internal/purchase-where';
@@ -134,7 +135,7 @@ export class PurchaseRepository {
     const { modifiedCount } = await runQuery(() =>
       dataModel('releasePurchase')
         .updateOne(
-          { _id: purchaseId, confirmationEmailSentAt: null },
+          { _id: purchaseId, ...isUnset('confirmationEmailSentAt') },
           { $set: { confirmationEmailSentAt: new Date() } }
         )
         .exec()

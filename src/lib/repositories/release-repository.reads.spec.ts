@@ -126,6 +126,16 @@ describe('ReleaseRepository reads', () => {
       expect(releases.exists.mock.calls).toEqual([[LISTED]]);
     });
 
+    it('finds the credits when asked by the id in capitals', async () => {
+      const stored = '507f1f77bcf86cd799439021';
+      answers(releases.exists, { _id: stored });
+      creditsStored({ _id: 'a', slug: 'ada' });
+
+      const found = await ReleaseRepository.findPublishedCredits(stored.toUpperCase());
+
+      expect(found?.artistReleases).toHaveLength(1);
+    });
+
     it('returns null when the release is not listed', async () => {
       expect(await ReleaseRepository.findPublishedCredits(RELEASE_ID)).toBeNull();
     });

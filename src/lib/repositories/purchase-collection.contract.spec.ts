@@ -83,6 +83,11 @@ beforeAll(async () => {
     formatType: 'AAC',
     fileName: undefined,
   });
+  await seed('releaseDigitalFormat', {
+    releaseId: ids.newer,
+    formatType: 'ALAC',
+    fileName: null,
+  });
   await seed('releaseDownload', {
     userId: buyer,
     releaseId: ids.newer,

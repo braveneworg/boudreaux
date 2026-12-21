@@ -156,6 +156,19 @@ describe('ReleaseRepository reads by id (Docker Mongo contract)', () => {
     });
   });
 
+  it('reads the same release by its id in capitals, relations and all', async () => {
+    const capitals = ids.listed.toUpperCase();
+
+    expect([
+      await ReleaseRepository.findPublishedWithTracks(capitals, `${prefix}lead`),
+      await ReleaseRepository.findPublishedCredits(capitals),
+    ]).toEqual([
+      await ReleaseRepository.findPublishedWithTracks(ids.listed),
+      await ReleaseRepository.findPublishedCredits(ids.listed),
+    ]);
+    expect(await ReleaseRepository.findPublishedCredits(capitals)).not.toBeNull();
+  });
+
   it('reads an artist’s listed releases newest first, each with its first cover', async () => {
     const covers = await ReleaseRepository.findPublishedByArtistWithCovers(ids.lead);
 
@@ -220,7 +233,12 @@ describe('ReleaseRepository writes answer what they stored (Docker Mongo contrac
       updated.featuredDescription,
       updated.updatedAt > updated.createdAt,
     ]).toEqual([fieldsOf(RELEASE_FIELDS), 'new', true]);
-    await expect(ReleaseRepository.updateData(missing, { notes: [] })).rejects.toThrow();
-    await expect(ReleaseRepository.updateWithCredits(missing, { notes: [] }, {})).rejects.toThrow();
+    const refused = { code: 'NOT_FOUND' };
+    await expect(ReleaseRepository.updateData(missing, { notes: [] })).rejects.toMatchObject(
+      refused
+    );
+    await expect(
+      ReleaseRepository.updateWithCredits(missing, { notes: [] }, {})
+    ).rejects.toMatchObject(refused);
   });
 });

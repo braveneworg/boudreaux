@@ -4,6 +4,7 @@
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { dataModel } from '@/lib/mongoose';
 
+import { isPresent } from './filter-kit';
 import { runQuery } from './map-mongo-error';
 import { storedIdOf } from './stored-ids';
 
@@ -64,8 +65,7 @@ export const releaseUserCountOf = (releaseId: string, range?: DownloadDateRange)
     const users: unknown[] = await dataModel('downloadEvent').distinct('userId', {
       releaseId,
       success: true,
-      // Leaves out a download with no user, stored as null or not at all.
-      userId: { $ne: null },
+      ...isPresent('userId'),
       ...within(range),
     });
     return users.length;

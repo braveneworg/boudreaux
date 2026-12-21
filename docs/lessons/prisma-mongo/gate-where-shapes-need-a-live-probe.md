@@ -62,8 +62,8 @@ Rules (updated 2026-10-01 — the probe is now a committed spec, not a script):
 
 - Spell every null-safe clause with the kit in
   `src/lib/repositories/_internal/where-kit.ts` (`isUnset`, `isPresent`,
-  `allOf`) inside a fragment module (`release-where`, `artist-where`,
-  `digital-format-where`, …). A repository method composes fragments; it
+  `allOf`), or on Mongoose with `filter-kit.ts`, inside a fragment module
+  (`release-where`, `artist-filter`, `digital-format-where`, …). A repository method composes fragments; it
   never writes `isSet` or a bare `{ field: null }` by hand.
 - Every fragment module has a `*.contract.spec.ts` beside it that seeds one
   row per absent/null/set combination of each field it reads and asserts the

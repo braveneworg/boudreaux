@@ -100,13 +100,13 @@ describe('ReleaseDigitalFormatRepository (Docker Mongo contract)', () => {
 
     await expect(
       repository.create({ release: { connect: { id: releaseId } }, formatType: 'FLAC' })
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: 'DUPLICATE' });
     await expect(
       repository.create({
         release: { connect: { id: new ObjectId().toHexString() } },
         formatType: 'FLAC',
       })
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(await countRows('releaseDigitalFormat', { releaseId })).toBe(2);
   });
 
@@ -167,7 +167,9 @@ describe('ReleaseDigitalFormatRepository (Docker Mongo contract)', () => {
       restored.deletedAt,
       moved.s3Key,
     ]).toEqual([true, `${prefix}${releaseId}/flac.zip`, null, `${prefix}moved`]);
-    await expect(repository.updateS3Key(releaseId, 'WAV', 'x')).rejects.toThrow();
+    await expect(repository.updateS3Key(releaseId, 'WAV', 'x')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 
   it('hard-deletes a format with its tracks, clearing a spotlight’s link to it', async () => {
