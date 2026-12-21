@@ -242,7 +242,7 @@ importers:
         specifier: ^0.544.0
         version: 0.544.0(react@19.3.0)
       mongodb:
-        specifier: ^7.9.1
+        specifier: ~7.9.1
         version: 7.9.1(socks@2.8.10)
       mongoose:
         specifier: ^9.13.6
