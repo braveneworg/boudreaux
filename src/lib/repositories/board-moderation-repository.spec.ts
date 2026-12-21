@@ -61,12 +61,8 @@ const countsAre = (...counts: number[]): void => {
 
 describe('BoardModerationRepository', () => {
   beforeEach(() => {
-    useFakeModels({
-      boardMessage: messages,
-      boardTopic: topics,
-      boardMember: members,
-      user: users,
-    });
+    const boardModels = { boardMessage: messages, boardTopic: topics, boardMember: members };
+    useFakeModels({ ...boardModels, user: users });
     users.find.mockImplementation(() => fakeQuery([STORED_AUTHOR]));
     for (const { updateOne, updateMany } of [messages, topics, members]) {
       updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
@@ -84,7 +80,12 @@ describe('BoardModerationRepository', () => {
         { ...MESSAGE, topic: { title: 'Flexis' } },
       ]);
       expect(messages.find.mock.calls).toEqual([[boardMessageFilter.held]]);
-      expect(finding.chain).toEqual([['sort', { createdAt: 1, _id: 1 }], ['limit', 50], ['lean']]);
+      expect(finding.chain).toEqual([
+        ['sort', { createdAt: 1, _id: 1 }],
+        ['skip', 0],
+        ['limit', 50],
+        ['lean'],
+      ]);
     });
   });
 

@@ -77,8 +77,8 @@ export class BoardMessageRepository {
    *   transaction makes the draft the message's, so neither is stored
    *   without the other, and a draft posted twice at once is posted once.
    * @throws DataError `NOT_FOUND` when the draft is no longer one: already
-   *   posted, removed, or not the author's; and when the author, or for a
-   *   public message its topic or parent, is not stored.
+   *   posted, removed, or not the author's; and when a public message's topic
+   *   or parent is not stored. `UNKNOWN` when the author is not stored.
    */
   static async create(
     data: CreateBoardMessageData,

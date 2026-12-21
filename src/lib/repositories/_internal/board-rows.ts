@@ -11,6 +11,7 @@ import type {
 import { DataError } from '@/lib/types/domain/errors';
 
 import { joinRows } from './join-rows';
+import { readFullPage } from './read-full-page';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 
 import type { AssertExact } from './drift';
@@ -54,8 +55,9 @@ export const authorsById = async (ids: string[]): Promise<Map<string, BoardAutho
 
 /**
  * The author of a row about to be written or just read, inside the write's
- * transaction when it has one. Fails with NOT_FOUND when they are not
- * stored, so no row names an author nobody can read.
+ * transaction when it has one, so no row names an author nobody can read.
+ * Fails with UNKNOWN when they are not stored: a member is shown the message
+ * of a NOT_FOUND, and this one is not written for them.
  */
 export const requireAuthor = async (
   id: string,
@@ -63,7 +65,7 @@ export const requireAuthor = async (
 ): Promise<BoardAuthorRecord> => {
   const [author] = await findAuthors({ _id: id }, session);
   if (!author) {
-    throw new DataError('NOT_FOUND', 'The author is not stored');
+    throw new DataError('UNKNOWN', 'The author is not stored');
   }
   return author;
 };
@@ -88,24 +90,9 @@ export const withAuthors = async (stored: object[]): Promise<BoardMessageWithAut
   );
 };
 
-/** The first `take` messages a filter finds in an order, each with its author. */
-export const findMessages = async (
-  filter: object,
-  order: BoardMessageOrder,
-  take: number
-): Promise<BoardMessageWithAuthorRecord[]> => {
-  // MongoDB reads a limit of 0 as no limit.
-  if (take === 0) return [];
-  return withAuthors(await dataModel('boardMessage').find(filter).sort(order).limit(take).lean());
-};
-
-/** {@link findMessages}, each with its topic's title too: a search or queue row. */
-export const findMessagesInTopics = async (
-  filter: object,
-  order: BoardMessageOrder,
-  take: number
-): Promise<BoardMessageInTopicRecord[]> => {
-  const messages = await findMessages(filter, order, take);
+/** Stored messages, each with its author and its topic's title, without those that lack either. */
+const withTopics = async (stored: object[]): Promise<BoardMessageInTopicRecord[]> => {
+  const messages = await withAuthors(stored);
   const topics = await dataModel('boardTopic')
     .find({ _id: { $in: messages.map(({ topicId }) => topicId) } }, projectionOf(['id', 'title']))
     .lean();
@@ -117,3 +104,31 @@ export const findMessagesInTopics = async (
     (message, title) => ({ ...message, topic: { title } })
   );
 };
+
+/** The first `take` messages a filter finds in an order, as `show` answers them. */
+const findShown = async <T>(
+  filter: object,
+  order: BoardMessageOrder,
+  take: number,
+  show: (stored: object[]) => Promise<T[]>
+): Promise<T[]> =>
+  readFullPage(
+    { skip: 0, take },
+    async (skip, limit) =>
+      dataModel('boardMessage').find(filter).sort(order).skip(skip).limit(limit).lean(),
+    show
+  );
+
+/** The first `take` messages a filter finds in an order, each with its author. */
+export const findMessages = async (
+  filter: object,
+  order: BoardMessageOrder,
+  take: number
+): Promise<BoardMessageWithAuthorRecord[]> => findShown(filter, order, take, withAuthors);
+
+/** {@link findMessages}, each with its topic's title too: a search or queue row. */
+export const findMessagesInTopics = async (
+  filter: object,
+  order: BoardMessageOrder,
+  take: number
+): Promise<BoardMessageInTopicRecord[]> => findShown(filter, order, take, withTopics);

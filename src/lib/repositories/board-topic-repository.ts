@@ -16,6 +16,7 @@ import { boardTopicFilter, boardTopicMatching } from './_internal/board-topic-fi
 import { allOf } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
 import { runQuery } from './_internal/map-mongo-error';
+import { readFullPage } from './_internal/read-full-page';
 import { toRow, type Row } from './_internal/stored-rows';
 
 import type { AssertExact } from './_internal/drift';
@@ -83,7 +84,7 @@ export class BoardTopicRepository {
 
   /**
    * A run of listed topics in the order they were started. The id breaks a
-   * tie, so paging never repeats or drops one.
+   * tie, so the order never changes between pages.
    */
   static async findRun({
     newestFirst,
@@ -92,8 +93,6 @@ export class BoardTopicRepository {
     search,
     excludeIds = [],
   }: BoardTopicRunQuery): Promise<BoardTopicWithCreatorRecord[]> {
-    // MongoDB reads a limit of 0 as no limit.
-    if (take === 0) return [];
     const direction = newestFirst ? -1 : 1;
 
     return runQuery(async () => {
@@ -101,13 +100,16 @@ export class BoardTopicRepository {
         ...(await listedClauses(search)),
         ...(excludeIds.length === 0 ? [] : [{ _id: { $nin: excludeIds } }])
       );
-      return withCreators(
-        await dataModel('boardTopic')
-          .find(filter)
-          .sort({ createdAt: direction, _id: direction })
-          .skip(skip)
-          .limit(take)
-          .lean()
+      return readFullPage(
+        { skip, take },
+        async (from, limit) =>
+          dataModel('boardTopic')
+            .find(filter)
+            .sort({ createdAt: direction, _id: direction })
+            .skip(from)
+            .limit(limit)
+            .lean(),
+        withCreators
       );
     });
   }

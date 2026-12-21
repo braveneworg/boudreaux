@@ -30,8 +30,14 @@ const PARENT_ID = 'd'.repeat(24);
 const SINCE = new Date('2026-12-10T00:00:00.000Z');
 
 const AUTHOR_FIELDS = { _id: 1, username: 1, email: 1 };
-const newest = (take: number) => [['sort', { createdAt: -1, _id: -1 }], ['limit', take], ['lean']];
-const oldest = (take: number) => [['sort', { createdAt: 1, _id: 1 }], ['limit', take], ['lean']];
+const inOrder = (direction: 1 | -1, take: number) => [
+  ['sort', { createdAt: direction, _id: direction }],
+  ['skip', 0],
+  ['limit', take],
+  ['lean'],
+];
+const newest = (take: number) => inOrder(-1, take);
+const oldest = (take: number) => inOrder(1, take);
 
 const reader = { id: AUTHOR_ID, isModerator: false };
 
@@ -100,7 +106,7 @@ describe('BoardMessageRepository.create', () => {
 
     await expect(BoardMessageRepository.create(createData)).rejects.toMatchObject({
       name: 'DataError',
-      code: 'NOT_FOUND',
+      code: 'UNKNOWN',
     });
     expect(messages.create).not.toHaveBeenCalled();
   });

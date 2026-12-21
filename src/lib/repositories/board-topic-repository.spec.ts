@@ -69,7 +69,7 @@ describe('BoardTopicRepository', () => {
 
       await expect(BoardTopicRepository.create(createData)).rejects.toMatchObject({
         name: 'DataError',
-        code: 'NOT_FOUND',
+        code: 'UNKNOWN',
       });
       expect(topics.create).not.toHaveBeenCalled();
     });
