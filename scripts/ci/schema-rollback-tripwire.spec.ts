@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { spawnSync } from 'child_process';
 import { join } from 'path';
 
 import { TempGitRepo } from './temp-git-repo';
@@ -59,6 +60,25 @@ const WITH_COMMENTS = BASE.replace(
   '/**\n * The artist roster,\n * as stored.\n */\n// One per act\nexport const artist'
 );
 
+/** What the script answered: its word on stdout, its reasons on stderr. */
+interface ScriptResult {
+  decision: string;
+  status: number;
+  stderr: string;
+}
+
+const runTripwire = (repo: TempGitRepo, liveSha: string, targetSha: string): ScriptResult => {
+  const result = spawnSync('bash', [SCRIPT, liveSha, targetSha], {
+    cwd: repo.root,
+    encoding: 'utf8',
+  });
+  return {
+    decision: (result.stdout ?? '').trim(),
+    status: result.status ?? -1,
+    stderr: result.stderr ?? '',
+  };
+};
+
 describe('schema-rollback-tripwire.sh', () => {
   let repo: TempGitRepo;
 
@@ -68,8 +88,8 @@ describe('schema-rollback-tripwire.sh', () => {
   const commitSchema = (contents: string): string =>
     commit({ [SCHEMA_PATH]: contents }, 'feat: schema');
 
-  const run = (liveSha: string, targetSha: string): ReturnType<TempGitRepo['run']> =>
-    repo.run(SCRIPT, [liveSha, targetSha]);
+  const run = (liveSha: string, targetSha: string): ScriptResult =>
+    runTripwire(repo, liveSha, targetSha);
 
   beforeEach(() => {
     repo = new TempGitRepo();

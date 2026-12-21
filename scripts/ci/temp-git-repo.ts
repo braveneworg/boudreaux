@@ -22,13 +22,6 @@ interface CommitOptions {
   message: string[];
 }
 
-/** What a decision script answered: its word on stdout, its reasons on stderr. */
-interface ScriptResult {
-  decision: string;
-  status: number;
-  stderr: string;
-}
-
 /** A throwaway git repository with a `main` branch, for the specs of the schema scripts. */
 export class TempGitRepo {
   readonly root: string;
@@ -66,14 +59,14 @@ export class TempGitRepo {
     return this.git(['rev-parse', 'HEAD']);
   }
 
-  /** Runs a script inside the repository. */
-  run(script: string, args: string[]): ScriptResult {
-    const result = spawnSync('bash', [script, ...args], { cwd: this.root, encoding: 'utf8' });
-    return {
-      decision: (result.stdout ?? '').trim(),
-      status: result.status ?? -1,
-      stderr: result.stderr ?? '',
-    };
+  /** A release commit exactly as deploy.yml's version-bump job writes it. */
+  release(version: string, deployedSha?: string): string {
+    const subject = `chore(release): v${version} [skip ci]`;
+    return this.commit({
+      author: 'bot',
+      files: { 'CHANGELOG.md': `## [${version}]\n` },
+      message: deployedSha ? [subject, `Deployed-Sha: ${deployedSha}`] : [subject],
+    });
   }
 
   dispose(): void {
