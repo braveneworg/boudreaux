@@ -206,8 +206,8 @@ describe('ArtistRepository replaceBioContent', () => {
     expect(inserted(bioLinks)).toEqual([{ ...official, artistId: ARTIST_ID, origin: 'generated' }]);
   });
 
-  // A Mongoose transaction takes no client-side timeout, as Prisma's did:
-  // the server's transaction lifetime limit bounds it.
+  // A Mongoose transaction takes no client-side timeout: the server's
+  // transaction lifetime limit bounds it.
   it('runs every read and write in the one transaction, the bios NOT_FOUND for no artist', async () => {
     const reads = [fakeQuery([]), fakeQuery([])];
     bioImages.find.mockReturnValueOnce(reads[0]);

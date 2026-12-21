@@ -21,7 +21,7 @@ import { jsonValueSchema } from '@/lib/validation/json-schema';
  * featured-artist, digital-format) composes these without pulling in the others.
  *
  * Two wire-format facts are handled here so runtime values match the
- * Prisma-derived TypeScript types:
+ * domain types:
  * - `DateTime` fields arrive as ISO strings → `z.coerce.date()` rebuilds `Date`.
  * - `BigInt` fields are serialized to `number` → `z.coerce.bigint()` restores `bigint`.
  *
@@ -39,7 +39,7 @@ export const nullableDate = z.coerce.date().nullable();
 /** Nullable string leaf, reused across every media wire shape. */
 export const nullableString = z.string().nullable();
 
-/** Platform enum — matches the Prisma `Platform` enum. */
+/** Platform enum — matches the schema's `Platform` list. */
 export const platformSchema = z.enum([
   'SPOTIFY',
   'APPLE_MUSIC',
@@ -57,7 +57,7 @@ export const platformSchema = z.enum([
   'DISCOGS',
 ]) satisfies z.ZodType<Platform>;
 
-/** Format enum — matches the Prisma `Format` enum. */
+/** Format enum — matches the schema's `Format` list. */
 export const formatSchema = z.enum(FORMATS) satisfies z.ZodType<Format>;
 
 /** Full `Image` scalar fields (the shape produced by `images: true`). */

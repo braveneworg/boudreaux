@@ -12,8 +12,9 @@ import mongoose, { Schema, type Document, type SchemaDefinition } from 'mongoose
 export const SERVER_ONLY_MARKER = '@fakefour/data-models is server-only';
 
 /**
- * A whole number stored as a 64-bit integer, which is how Prisma stores an
- * `Int`; Mongoose's `Number` would store a small one as a 32-bit integer.
+ * A whole number stored as a 64-bit integer, which is how production's
+ * documents hold one (Prisma wrote them); Mongoose's `Number` would store a
+ * small one as a 32-bit integer.
  * It casts to a `bigint`, which the driver stores as one, refuses a fraction,
  * and reads back as a `number` through `lean()`. A hydrated document holds
  * the `bigint`, so repositories read with `lean()`. The driver's own `Long`
@@ -38,8 +39,8 @@ Reflect.set(Int64Type, 'schemaName', 'Int64');
 Reflect.set(Schema.Types, 'Int64', Int64Type);
 
 /**
- * Mongoose's own `required` refuses an empty string, which Prisma stores. A
- * required string here only has to be present.
+ * Mongoose's own `required` refuses an empty string, which production's
+ * documents hold. A required string here only has to be present.
  */
 Schema.Types.String.checkRequired((value: unknown) => typeof value === 'string');
 
@@ -113,7 +114,7 @@ export const defineModel = <const D extends SchemaDefinition>(
     // Without this, Mongoose's `id` getter lets a write of `id` through and drops it.
     id: false,
     versionKey: false,
-    // Mongoose drops an empty object from a JSON field otherwise; Prisma stored it.
+    // Mongoose drops an empty object from a JSON field otherwise.
     minimize: false,
     autoIndex: false,
     autoCreate: false,
@@ -132,7 +133,7 @@ export const defineModel = <const D extends SchemaDefinition>(
   return { name, collection, definition, schema, indexes: specs };
 };
 
-/** Both timestamps stamped, as Prisma's `@default(now())` and `@updatedAt` do. */
+/** Both timestamps stamped. */
 export const CREATED_AND_UPDATED: Timestamps = { createdAt: true, updatedAt: true };
 /** Only `createdAt` stamped. */
 export const CREATED: Timestamps = { createdAt: true, updatedAt: false };

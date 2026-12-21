@@ -62,8 +62,7 @@ export class VideoArtistRepository {
 
   /**
    * List a video's artist credits (sortOrder asc) with each artist's
-   * identity. A credit whose artist is not stored is left out, where Prisma
-   * failed the whole read.
+   * identity. A credit whose artist is not stored is left out.
    */
   static async findByVideoId(videoId: string): Promise<VideoArtistWithArtist[]> {
     return runQuery(async () => {

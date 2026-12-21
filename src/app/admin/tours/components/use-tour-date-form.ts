@@ -27,8 +27,7 @@ import { useTourImagesQuery } from '../_hooks/use-tour-images-query';
 import type { StoredTourImage } from './tour-image-upload';
 
 /**
- * Local interfaces matching Prisma model shapes.
- * Client components do not import the generated Prisma client types directly.
+ * Local interfaces matching the stored shapes this component reads.
  */
 export interface ArtistFields {
   id: string;

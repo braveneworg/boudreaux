@@ -89,7 +89,7 @@ beforeAll(async () => {
   // The schema declares both unique indexes; a scratch database only has
   // them once something creates them. The rollback case depends on the
   // track-number index, so create both here rather than rely on a prior
-  // `prisma db push`.
+  // `pnpm run db:indexes`.
 
   freshReleaseId = await createRelease('fresh');
   withdrawnReleaseId = await createRelease('withdrawn');

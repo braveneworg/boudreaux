@@ -11,12 +11,12 @@ import { Double, Long } from 'mongodb';
 import { Schema, SchemaType, Types } from 'mongoose';
 
 /**
- * The row a model's documents are read as (ADR-0036): what Prisma read and
- * the hand-written domain types are held to. `lean()` hands back what is
+ * The row a model's documents are read as (ADR-0036), and what the
+ * hand-written domain types are held to. `lean()` hands back what is
  * stored; these turn it into that row. An id reads as text, a 64-bit
  * integer or a decimal as a number, a big integer as a `bigint`, an absent
  * optional field as `null` and an absent list as `[]`. A stored field the
- * schema no longer names is left out, as Prisma left it out.
+ * schema no longer names is left out.
  */
 export type Row<K extends ModelKey> = StoredRow<(typeof MODEL_DEFINITIONS)[K]>;
 
@@ -75,8 +75,8 @@ const listOf =
     Array.isArray(stored) ? stored.map(decode) : [];
 
 /**
- * A field read as its schema's fixed default when the document has none, as
- * Prisma reads a required field: one written before the field existed. An
+ * A field read as its schema's fixed default when a required field has none
+ * in the document: one written before the field existed. An
  * absent optional field stays null, whatever its default. A default made at
  * the write, such as the time, is not a reading.
  */

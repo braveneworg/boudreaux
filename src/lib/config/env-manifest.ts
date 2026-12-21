@@ -215,7 +215,7 @@ export const ENV_MANIFEST: readonly EnvVarSpec[] = [
   ),
   runtime('CONTACT_EMAIL', 'optional', 'Contact-form recipient; falls back to EMAIL_FROM.'),
   runtime('LOG_DEBUG_MODULES', 'optional', 'Comma list of logger modules forced to debug.'),
-  runtime('SLOW_QUERY_MS', 'optional', 'Prisma slow-query warning threshold; default 200 ms.'),
+  runtime('SLOW_QUERY_MS', 'optional', 'Slow-query warning threshold; default 200 ms.'),
 
   // ── Build time: inlined into the bundles by `next build` ────────────────
   build('NEXT_PUBLIC_CLOUDFLARE_SITE_KEY', 'Turnstile widget site key.'),

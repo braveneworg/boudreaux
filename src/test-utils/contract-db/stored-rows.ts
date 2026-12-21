@@ -193,5 +193,5 @@ export interface StoredRows {
   visitorIdentity: VisitorIdentityRecord;
 }
 
-/** A model the contract specs seed or read, by its Prisma client name. */
+/** A model the contract specs seed or read, by the name the application calls it. */
 export type ContractModel = keyof StoredRows;

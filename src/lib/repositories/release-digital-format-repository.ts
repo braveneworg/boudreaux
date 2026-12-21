@@ -27,7 +27,7 @@ export type { ReleaseDigitalFormatWithFiles, TrackFileInput, TrackReplacement };
 /** One digital format of a release. */
 export type ReleaseDigitalFormat = Row<'releaseDigitalFormat'>;
 
-/** The fields a new format is stored with; its release is named as Prisma's `connect` named it. */
+/** The fields a new format is stored with; its release is named in `connect`. */
 export interface CreateDigitalFormatData {
   release: { connect: { id: string } };
   formatType: string;

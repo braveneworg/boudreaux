@@ -7,7 +7,7 @@
  *
  * Used to tie two independently-declared types together so that a change to
  * one fails `pnpm run typecheck` until the other follows. The repository
- * layer's Prisma drift guards (`repositories/_internal/drift.ts`, which
+ * layer's drift guards (`repositories/_internal/drift.ts`, which
  * re-exports these) and the validation layer's wire-schema coverage ties are
  * the two consumers.
  *

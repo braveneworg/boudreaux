@@ -29,7 +29,7 @@ export interface AdminStats {
 
 /**
  * Read-only aggregation layer for the admin dashboard. Each figure is sourced
- * from the repository layer (never Prisma directly) and all counts are gathered
+ * from the repository layer (never the database directly) and all counts are gathered
  * concurrently so the dashboard renders from a single round of queries.
  */
 export class AdminStatsService {

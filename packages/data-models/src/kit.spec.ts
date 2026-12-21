@@ -35,7 +35,7 @@ describe('a 64-bit integer field', () => {
     expect(Object.keys(error?.errors ?? {})).toEqual(['count']);
   });
 
-  it('keeps null for an optional field, as Prisma stores it', () => {
+  it('keeps null for an optional field', () => {
     const document = new KitProbe({ count: 1, label: 'x', limit: null });
 
     expect(document.toObject().limit).toBeNull();
@@ -53,7 +53,7 @@ describe('a 64-bit integer field', () => {
 });
 
 describe('a required string field', () => {
-  it('may be empty, as Prisma allows', () => {
+  it('may be empty', () => {
     expect(new KitProbe({ count: 1, label: '' }).validateSync()).toBeUndefined();
   });
 });
@@ -61,7 +61,7 @@ describe('a required string field', () => {
 describe('a JSON field', () => {
   // Mongoose's own `minimize` would drop each empty object, and a field that holds only one.
   it.each([[{}], [[{ url: 'x', extra: {} }]], [{ tags: {}, streams: [] }]])(
-    'keeps the empty objects of %j, as Prisma stores them',
+    'keeps the empty objects of %j',
     (facts) => {
       const document = new KitProbe({ count: 1, label: 'x', facts });
 

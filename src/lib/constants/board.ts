@@ -9,7 +9,7 @@
  * (server), so this module carries no `'server-only'` marker.
  */
 
-/** Every category a topic can have, mirroring the Prisma enum. */
+/** Every category a topic can have, mirroring the schema's list. */
 export const BOARD_CATEGORIES = [
   'GENERAL',
   'RECORDS',
@@ -54,12 +54,12 @@ export const boardCategoriesMatching = (term: string): BoardCategory[] => {
       );
 };
 
-/** Every state a message can be in, mirroring the Prisma enum. */
+/** Every state a message can be in, mirroring the schema's list. */
 export const BOARD_MESSAGE_STATUSES = ['HELD', 'APPROVED', 'REMOVED'] as const;
 
 export type BoardMessageStatus = (typeof BOARD_MESSAGE_STATUSES)[number];
 
-/** A member's role on the board, mirroring the Prisma enum. An admin is a moderator by their site role. */
+/** A member's role on the board, mirroring the schema's list. An admin is a moderator by their site role. */
 export const BOARD_MEMBER_ROLES = ['MEMBER', 'MODERATOR'] as const;
 
 export type BoardMemberRole = (typeof BOARD_MEMBER_ROLES)[number];

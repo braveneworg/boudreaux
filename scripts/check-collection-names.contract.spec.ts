@@ -26,7 +26,10 @@ const runScript = (databaseUrl: string): { status: number | null; stderr: string
   const { status, stderr } = spawnSync(
     'node_modules/.bin/tsx',
     ['scripts/check-collection-names.ts'],
-    { env: { NODE_ENV: 'test', PATH: process.env.PATH, DATABASE_URL: databaseUrl }, encoding: 'utf8' }
+    {
+      env: { NODE_ENV: 'test', PATH: process.env.PATH, DATABASE_URL: databaseUrl },
+      encoding: 'utf8',
+    }
   );
   return { status, stderr };
 };

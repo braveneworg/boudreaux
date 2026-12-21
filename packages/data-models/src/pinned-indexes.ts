@@ -3,13 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Every index `prisma db push` made for the schema of v4.511.0, read from a
- * Docker Mongo on 2026-12-20, `_id_` left out: its name and its keys in
- * order. The name starts with its collection and ends in `_key` when the
+ * Every index the database has, `_id_` left out: its name and its keys in
+ * order. The list began as what `prisma db push` made for v4.511.0, read from
+ * a Docker Mongo on 2026-12-20; an index a schema gains is added here. The
+ * name starts with its model and ends in `_key` when the
  * index is unique. The schemas keep these names (ADR-0036), and
  * `indexes.spec.ts` holds them to this list.
  */
-export const PRISMA_INDEXES: ReadonlyArray<readonly [string, Readonly<Record<string, 1 | -1>>]> = [
+export const PINNED_INDEXES: ReadonlyArray<readonly [string, Readonly<Record<string, 1 | -1>>]> = [
   [
     'AbuseReport_reporterId_reportedUserId_createdAt_idx',
     { reporterId: 1, reportedUserId: 1, createdAt: 1 },

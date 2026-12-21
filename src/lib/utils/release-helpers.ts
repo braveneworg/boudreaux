@@ -6,7 +6,7 @@
  * Utility functions for the public releases pages.
  * These helpers operate on the lightweight artist/release shapes from
  * PublishedReleaseListing and related types, distinct from the admin-level
- * utilities that use the full Artist/Release Prisma types.
+ * utilities that use the full Artist/Release types.
  */
 import { resolveStreamUrl } from '@/lib/utils/cdn-url';
 

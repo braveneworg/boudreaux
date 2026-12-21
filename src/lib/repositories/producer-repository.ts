@@ -100,7 +100,7 @@ export class ProducerRepository {
   /**
    * Producers credited on a video, ordered by `sortOrder` asc.
    * Returns lightweight `ProducerSummary` objects for display. A credit whose
-   * producer is not stored is left out, where Prisma failed the whole read.
+   * producer is not stored is left out.
    */
   static async findByVideoId(videoId: string): Promise<ProducerSummary[]> {
     return runQuery(async () => {

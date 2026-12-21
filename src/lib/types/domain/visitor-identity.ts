@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Hand-written, Prisma-free mirror of the Prisma `VisitorIdentity` model's
- * scalar fields. Mirrors `model VisitorIdentity` in prisma/schema.prisma.
+ * Hand-written type of the `VisitorIdentity` model's
+ * scalar fields.
  */
 export interface VisitorIdentityRecord {
   id: string;

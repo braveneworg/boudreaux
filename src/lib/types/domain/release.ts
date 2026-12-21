@@ -12,7 +12,7 @@ import type { UrlRecord } from './url';
  */
 
 /**
- * Scalar fields of the Prisma `Release` model (no relations loaded). Declared as
+ * Scalar fields of the `Release` model (no relations loaded). Declared as
  * a `type` (not `interface`) so release payloads built on it remain assignable
  * to `Record<string, unknown>` — the constraint the generic admin `DataView`
  * uses.
@@ -51,7 +51,7 @@ export type ReleaseScalars = {
   suggestedPrice: number | null;
 };
 
-/** Scalar fields of the Prisma `ReleaseDigitalFormatFile` model. */
+/** Scalar fields of the `ReleaseDigitalFormatFile` model. */
 export interface ReleaseDigitalFormatFileRecord {
   id: string;
   formatId: string;
@@ -68,7 +68,7 @@ export interface ReleaseDigitalFormatFileRecord {
   updatedAt: Date;
 }
 
-/** Scalar fields of the Prisma `ReleaseDigitalFormat` model. */
+/** Scalar fields of the `ReleaseDigitalFormat` model. */
 export interface ReleaseDigitalFormatScalars {
   id: string;
   releaseId: string;
@@ -91,7 +91,7 @@ export interface ReleaseDigitalFormatRecord extends ReleaseDigitalFormatScalars 
   files: ReleaseDigitalFormatFileRecord[];
 }
 
-/** Scalar fields of the Prisma `ArtistRelease` join model. */
+/** Scalar fields of the `ArtistRelease` join model. */
 export interface ArtistReleaseScalars {
   id: string;
   artistId: string;
@@ -118,7 +118,7 @@ export interface ReleaseUrlRecord {
 /**
  * Full media `Release` graph: scalars plus images, artist join rows (with the
  * artist scalars), digital formats (with files), and release URLs (with url).
- * Matches the Prisma `Release` payload used across the media surfaces.
+ * Matches the `Release` graph used across the media surfaces.
  */
 export type Release = ReleaseScalars & {
   images: ImageRecord[];
@@ -130,7 +130,7 @@ export type Release = ReleaseScalars & {
 // =============================================================================
 // Listing / projection output types
 //
-// Each mirrors a Prisma include/select shape that lives in release-repository
+// Each mirrors a graph the release repository reads
 // (drift-checked there). Declared as `type` aliases — not interfaces — so any
 // release type used as `DataView<T>` stays assignable to `Record<string,
 // unknown>`.
@@ -343,7 +343,7 @@ export interface PublishedReleaseFilters {
   artist?: string;
 }
 
-/** Count filters for the admin dashboard (Prisma-free at the boundary). */
+/** Count filters for the admin dashboard (as the services name them). */
 export interface ReleaseCountFilters {
   published?: boolean;
 }

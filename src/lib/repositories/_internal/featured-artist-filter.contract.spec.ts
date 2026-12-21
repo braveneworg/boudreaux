@@ -91,9 +91,8 @@ describe('featuredArtistWhere (Docker Mongo contract)', () => {
     );
   });
 
-  // Under Prisma a bare null missed the absent row, the defect the
-  // fragments were written for. MongoDB reads an absent field as null, so a
-  // bare null now matches both, as the kit's isUnset does.
+  // MongoDB reads an absent field as null, so a bare null matches both, as
+  // the kit's isUnset does.
   it('a bare null filter matches the absent row as well as the null one', async () => {
     expect(await findNames({ featuredUntil: null })).toEqual(
       expectNames((_, until) => until === 'null' || until === 'absent')

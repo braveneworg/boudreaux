@@ -25,8 +25,7 @@ import { cn } from '@/lib/utils';
 import { getDisplayName } from '@/lib/utils/get-display-name';
 
 /**
- * Local interfaces matching Prisma model shapes.
- * Client components do not import the generated Prisma client types directly.
+ * Local interfaces matching the stored shapes this component reads.
  */
 interface TourDateHeadlinerFields {
   id: string;
@@ -154,7 +153,7 @@ const ArtistPill = ({
       return;
     }
     // Build a full ISO date string; the date portion doesn't matter for display,
-    // but we need a valid DateTime for Prisma storage.
+    // but we need a valid date to store.
     const isoString = `1970-01-01T${time}:00.000Z`;
     await onSetTimeUpdate(headliner.id, headliner.artistId, isoString);
   };

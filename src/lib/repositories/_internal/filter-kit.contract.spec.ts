@@ -17,7 +17,7 @@ import {
 } from './filter-kit';
 
 // Contract: on a real MongoDB, through Mongoose, the filter kit's null
-// helpers treat an absent field as null, as the where kit's do for Prisma,
+// helpers treat an absent field as null,
 // and its text helpers read their value as the characters themselves,
 // whatever the case. Runs only under `pnpm run test:db`.
 //

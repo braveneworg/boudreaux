@@ -13,7 +13,7 @@
 // =============================================================================
 
 /**
- * Scalar fields of the Prisma `BannerNotification` model (no relations loaded).
+ * Scalar fields of the `BannerNotification` model (no relations loaded).
  * Backs the homepage banner carousel and the admin management view.
  */
 export interface BannerNotificationRecord {

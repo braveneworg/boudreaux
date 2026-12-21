@@ -143,7 +143,7 @@ const upsertPurchase = async ({
   } catch (createError) {
     // Race condition: a concurrent webhook delivery may have created the record
     // between our pre-check and the insert. The repository translates a
-    // unique-constraint violation (Prisma P2002) into a DataError with code
+    // duplicate key (E11000) into a DataError with code
     // 'DUPLICATE'. Re-fetch by the most specific unique key.
     if (!(createError instanceof DataError && createError.code === 'DUPLICATE')) {
       throw createError;
@@ -318,9 +318,8 @@ async function handleReleasePurchaseCompleted(session: Stripe.Checkout.Session) 
   const amountTotal = retrievedSession.amount_total ?? 0;
 
   // Look up existing purchase — first by paymentIntentId (duplicate webhook),
-  // then by userId+releaseId (re-purchase of same release). Pre-checking avoids
-  // P2002 unique constraint violations which are unreliable under Turbopack
-  // (instanceof PrismaClientKnownRequestError can fail across module contexts).
+  // then by userId+releaseId (re-purchase of same release). Pre-checking keeps
+  // a repeat delivery from meeting the unique index as an error.
   const purchase = await upsertPurchase({
     paymentIntentId,
     userId,

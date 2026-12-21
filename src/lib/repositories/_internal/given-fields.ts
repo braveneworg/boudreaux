@@ -4,7 +4,7 @@
 
 /**
  * The fields a write gives a value, `null` included. A field left undefined
- * is not written, as Prisma took it; Mongoose's `$set` would store it as null.
+ * is not written; Mongoose's `$set` would store it as null.
  */
 export const givenFields = (data: object): Record<string, unknown> =>
   Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));

@@ -172,7 +172,7 @@ const writeRelease = ({
     creditArtistIds: data.artistIds,
   });
 
-/** A release's only unique field besides its id is its title (prisma/schema.prisma). */
+/** A release's only unique field besides its id is its title (`packages/data-models`). */
 const UPDATE_RELEASE_FAILURES: FailureFieldTable = {
   fields: new Map([
     ['DUPLICATE', DUPLICATE_TITLE],

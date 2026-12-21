@@ -6,7 +6,7 @@ import { DataError } from '@/lib/types/domain/errors';
 
 import type { ClientSession } from 'mongoose';
 
-/** The models a write names a record of, which Prisma's `connect` refused when it was not stored. */
+/** The models a write names a record of; one that is not stored refuses the write. */
 type ConnectedModel = 'artist' | 'release' | 'releaseDigitalFormat' | 'tour' | 'venue';
 
 /**

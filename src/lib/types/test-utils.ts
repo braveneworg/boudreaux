@@ -59,10 +59,3 @@ export const createMockedForm = <TFieldValues extends FieldValues = FieldValues>
 export type MockGlobal<T> = {
   [K in keyof T]?: T[K] extends object ? Partial<T[K]> : T[K];
 };
-
-/**
- * Prisma mock helper type for database operations
- */
-export type MockPrismaClient<T extends Record<string, unknown>> = {
-  [K in keyof T]: Mock;
-};

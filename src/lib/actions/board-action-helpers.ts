@@ -50,7 +50,7 @@ const REPOSITORY_CODES: readonly DataErrorCode[] = [
  * The code of a failure that is collapsed. Read by the error's name, never
  * by `instanceof`: a repository compiled into another route raises a data
  * error that fails that test on the dev server
- * (`docs/lessons/prisma-mongo/a-data-error-is-told-by-its-name.md`).
+ * (`docs/lessons/mongo/a-data-error-is-told-by-its-name.md`).
  */
 const collapsedCodeOf = (error: unknown): DataErrorCode =>
   REPOSITORY_CODES.find((code) => isDataErrorWithCode(error, code)) ?? 'UNKNOWN';

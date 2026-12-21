@@ -52,7 +52,7 @@ import {
   videoProducer,
 } from './models/videos';
 
-/** Every model, by the name the application calls it: the Prisma client's name for it. */
+/** Every model, by the name the application calls it. */
 export const MODEL_DEFINITIONS = {
   user,
   account,

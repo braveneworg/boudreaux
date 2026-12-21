@@ -38,8 +38,7 @@ const bandsById = async (ids: string[]): Promise<Map<string, ArtistCreditScalars
 
 /**
  * The release joins of these artists, each with its release's public graph;
- * a join whose release is not stored is left out, where Prisma failed the
- * whole read.
+ * a join whose release is not stored is left out.
  */
 const releaseJoinsOf = async (
   artistIds: string[]

@@ -115,7 +115,7 @@ describe('updateFeaturedArtistCoverArtAction', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/');
   });
 
-  it('returns the underlying error message when prisma throws Error', async () => {
+  it('returns the underlying error message when the service throws Error', async () => {
     mockUpdateCoverArt.mockRejectedValue(new Error('connection lost'));
 
     const result = await updateFeaturedArtistCoverArtAction(
@@ -127,7 +127,7 @@ describe('updateFeaturedArtistCoverArtAction', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it('returns a generic message when prisma throws a non-Error value', async () => {
+  it('returns a generic message when the service throws a non-Error value', async () => {
     mockUpdateCoverArt.mockRejectedValue('string error');
 
     const result = await updateFeaturedArtistCoverArtAction(

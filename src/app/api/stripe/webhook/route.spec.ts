@@ -64,10 +64,6 @@ vi.mock('@/lib/email/send-purchase-confirmation', () => ({
 const mockReleaseFindTitleById = vi.fn();
 const mockUserCreateGuestPurchaser = vi.fn();
 const mockUserFindEmailById = vi.fn();
-// Legacy aliases preserved so existing assertions still read clearly.
-const mockPrismaReleaseFindFirst = mockReleaseFindTitleById;
-const mockPrismaUserCreate = mockUserCreateGuestPurchaser;
-const mockPrismaUserFindUnique = mockUserFindEmailById;
 
 vi.mock('@/lib/services/release-service', () => ({
   ReleaseService: {
@@ -482,7 +478,7 @@ describe('POST /api/stripe/webhook', () => {
         id: 'purchase-new',
         stripePaymentIntentId: 'pi_test_001',
       });
-      mockPrismaReleaseFindFirst.mockResolvedValue({ title: 'Test Release' });
+      mockReleaseFindTitleById.mockResolvedValue({ title: 'Test Release' });
       mockSendPurchaseConfirmationEmail.mockResolvedValue(true);
     });
 
@@ -637,7 +633,7 @@ describe('POST /api/stripe/webhook', () => {
     });
 
     it('uses "Unknown Release" when release is not found in DB', async () => {
-      mockPrismaReleaseFindFirst.mockResolvedValue(null);
+      mockReleaseFindTitleById.mockResolvedValue(null);
 
       const response = await POST(createRequest('{}'));
 
@@ -657,12 +653,12 @@ describe('POST /api/stripe/webhook', () => {
         data: { object: session },
       });
       mockCheckoutSessionsRetrieve.mockResolvedValue(session);
-      mockPrismaUserFindUnique.mockResolvedValue('user-from-db@example.com');
+      mockUserFindEmailById.mockResolvedValue('user-from-db@example.com');
 
       const response = await POST(createRequest('{}'));
 
       expect(response.status).toBe(200);
-      expect(mockPrismaUserFindUnique).toHaveBeenCalledWith(validUserId);
+      expect(mockUserFindEmailById).toHaveBeenCalledWith(validUserId);
       expect(mockSendPurchaseConfirmationEmail).toHaveBeenCalledWith(
         expect.objectContaining({ customerEmail: 'user-from-db@example.com' })
       );
@@ -679,7 +675,7 @@ describe('POST /api/stripe/webhook', () => {
         data: { object: session },
       });
       mockCheckoutSessionsRetrieve.mockResolvedValue(session);
-      mockPrismaUserFindUnique.mockResolvedValue(null);
+      mockUserFindEmailById.mockResolvedValue(null);
 
       const response = await POST(createRequest('{}'));
 
@@ -745,12 +741,12 @@ describe('POST /api/stripe/webhook', () => {
       });
       mockCheckoutSessionsRetrieve.mockResolvedValue(session);
       mockFindUserByEmail.mockResolvedValue(null);
-      mockPrismaUserCreate.mockResolvedValue({ id: 'u-new', created: true });
+      mockUserCreateGuestPurchaser.mockResolvedValue({ id: 'u-new', created: true });
 
       const response = await POST(createRequest('{}'));
 
       expect(response.status).toBe(200);
-      expect(mockPrismaUserCreate).toHaveBeenCalledWith('newguest@example.com');
+      expect(mockUserCreateGuestPurchaser).toHaveBeenCalledWith('newguest@example.com');
       expect(mockPurchaseCreate).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-new' }));
     });
 
@@ -765,7 +761,7 @@ describe('POST /api/stripe/webhook', () => {
       });
       mockCheckoutSessionsRetrieve.mockResolvedValue(session);
       mockFindUserByEmail.mockResolvedValue(null);
-      mockPrismaUserCreate.mockRejectedValue(new Error('Unexpected DB error'));
+      mockUserCreateGuestPurchaser.mockRejectedValue(new Error('Unexpected DB error'));
       vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const response = await POST(createRequest('{}'));

@@ -93,7 +93,7 @@ describe('ImageRepository', () => {
       expect(query.chain).toEqual([['orFail']]);
     });
 
-    it('throws NOT_FOUND when no image has the id, as Prisma did', async () => {
+    it('throws NOT_FOUND when no image has the id', async () => {
       images.deleteOne.mockReturnValueOnce(fakeQuery(undefined, notFound()));
 
       await expect(ImageRepository.delete(IMAGE_ID)).rejects.toMatchObject({

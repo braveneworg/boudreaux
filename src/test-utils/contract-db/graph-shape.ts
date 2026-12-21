@@ -19,7 +19,7 @@ export const fieldsOf = (...fields: string[][]): string[] => fields.flat().sort(
 
 /**
  * The paths in `value` that hold `undefined`. A read answers `null` for a
- * field that was never stored, and `[]` for a list, as Prisma did.
+ * field that was never stored, and `[]` for a list.
  */
 export const undefinedPaths = (value: unknown, path = '$'): string[] => {
   if (value === undefined) return [path];

@@ -5,15 +5,15 @@
 /**
  * Compile-time drift guards.
  *
- * Hand-written domain types (in `@/lib/types/domain`) mirror Prisma's generated
- * payload/input types. These helpers let a repository file — the only layer
- * permitted to import Prisma — assert at `tsc` time that a hand-written type and
- * its Prisma counterpart still agree. If the schema changes and the hand-written
+ * Hand-written domain types (in `@/lib/types/domain`) mirror the rows and
+ * graphs the repositories read. These helpers let a repository file — the only
+ * layer that knows the schemas — assert at `tsc` time that a hand-written type
+ * and its stored counterpart still agree. If the schema changes and the hand-written
  * type drifts, `pnpm run typecheck` fails.
  *
  * Usage (inside a repository file):
  *
- *   type _ArtistDrift = AssertExact<Artist, Prisma.ArtistGetPayload<{ include: typeof artistInclude }>>;
+ *   type _ArtistDrift = AssertExact<ArtistScalars, Row<'artist'>>;
  *   const _assertArtist: _ArtistDrift = true; // tsc error here if the types diverge
  *
  * The trailing `const _assert: _Drift = true` is what actually breaks the build:
@@ -25,14 +25,14 @@
  *
  * ## Which repositories need a guard
  *
- * Only those that declare a hand-written record type mirroring a Prisma
- * projection. Roughly ten of the twenty-five repositories do; the rest return
- * primitives, counts, or Prisma rows directly, and have nothing that could
+ * Only those that declare a hand-written record type mirroring what they
+ * read. Roughly ten of the twenty-five repositories do; the rest return
+ * primitives, counts, or stored rows directly, and have nothing that could
  * drift. A repository without a guard is therefore not evidence of a gap —
  * count the record types, not the files.
  *
  * `AssertExtends` is the right choice, not a weaker fallback, wherever a
- * domain type deliberately narrows a Prisma column (see `PlaylistItemRecord`,
+ * domain type deliberately narrows a stored field (see `PlaylistItemRecord`,
  * whose `itemType` narrows a bare `string` to `'track' | 'video'`). Swapping it
  * for `AssertExact` there would fail the build for a difference that is the
  * whole point of the type.

@@ -37,7 +37,7 @@ const byArtist = <R extends { artistId: string | null }>(rows: R[]): Map<string,
 /**
  * Reads the admin relations of the given artists, one query per relation,
  * and answers the function that relates one of them. A credit whose release
- * is not stored is left out, where Prisma failed the whole read.
+ * is not stored is left out.
  */
 const adminRelationsOf = async (
   artistIds: string[]

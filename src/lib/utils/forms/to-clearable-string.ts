@@ -6,10 +6,10 @@
  * Maps an optional text field from an update form onto the value to persist,
  * so that a field the admin emptied is actually cleared:
  *
- * - `undefined` (the field was not submitted) stays `undefined`, and Prisma
- *   leaves the column untouched.
- * - a submitted blank (`''` or whitespace-only) becomes `null`, which Prisma
- *   writes, clearing the column.
+ * - `undefined` (the field was not submitted) stays `undefined`, and the
+ *   repository leaves the field untouched.
+ * - a submitted blank (`''` or whitespace-only) becomes `null`, which is
+ *   written, clearing the field.
  * - anything else is returned unchanged.
  *
  * The older `value || undefined` shape turned a submitted `''` into

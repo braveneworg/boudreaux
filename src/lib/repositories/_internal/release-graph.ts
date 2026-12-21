@@ -39,7 +39,7 @@ const distinct = (ids: readonly string[]): string[] => [...new Set(ids)];
  * The credits of these releases in credit order, each with its artist as
  * `readArtists` answers it, by id. Hidden artists are kept: a public read
  * derives each release's credit from the full order (ADR-0015). A credit
- * whose artist is not stored is left out, where Prisma failed the whole read.
+ * whose artist is not stored is left out.
  */
 export const joinCredits = async <A extends object>(
   releaseIds: readonly string[],

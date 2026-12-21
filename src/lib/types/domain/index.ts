@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Barrel for the hand-written, Prisma-free domain types. Layers above the
- * repository import from here (or the per-entity files) instead of from Prisma.
- * Per-entity modules are added as each chain is migrated off Prisma.
+ * Barrel for the hand-written domain types. Layers above the
+ * repository import from here (or the per-entity files), never a stored shape.
  */
 export * from './shared';
 export * from './errors';

@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Hand-written, Prisma-free mirror of the Prisma `ReleasePurchase` model's
- * scalar fields (no relations loaded). Mirrors `model ReleasePurchase` in
- * prisma/schema.prisma.
+ * Hand-written type of the `ReleasePurchase` model's
+ * scalar fields (no relations loaded). Held to
+ * the schema in purchase-repository.
  */
 export interface PurchaseRecord {
   id: string;

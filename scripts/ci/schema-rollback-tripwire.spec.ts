@@ -41,7 +41,10 @@ const WITH_ADDED_FIELD_AND_INDEX = BASE.replace(
   '    name: required(String),\n',
   '    name: required(String),\n    bio: optional(String),\n'
 )
-  .replace("import { required } from '../fields';", "import { optional, required } from '../fields';")
+  .replace(
+    "import { required } from '../fields';",
+    "import { optional, required } from '../fields';"
+  )
   .replace('      index({ slug: 1 }),\n', '      index({ slug: 1 }),\n      index({ name: 1 }),\n');
 
 const WITH_REMOVED_FIELD = BASE.replace('    name: required(String),\n', '');

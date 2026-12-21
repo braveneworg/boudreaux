@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Hand-written, Prisma-free domain types for the Playlists feature (011-playlists).
+ * Hand-written domain types for the Playlists feature (011-playlists).
  *
  * These are the single source of truth consumed by all backend tasks (repository,
  * service, actions, routes). Zod-inferred API payload types live alongside these

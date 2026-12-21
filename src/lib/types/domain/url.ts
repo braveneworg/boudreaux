@@ -4,7 +4,7 @@
 import type { Platform } from './shared';
 
 /**
- * Hand-written mirror of the Prisma `Url` model's scalar fields (no relations
+ * Hand-written type of the `Url` model's scalar fields (no relations
  * loaded). Drift-checked in artist-repository where `urls: true` is used.
  */
 export interface UrlRecord {

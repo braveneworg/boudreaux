@@ -84,7 +84,7 @@ describe('the application connection', () => {
     ]);
   });
 
-  it('registers every model on it, under its Prisma name', async () => {
+  it('registers every model on it, under its model name', async () => {
     const { dataConnection } = await loadModule();
 
     dataConnection();
@@ -166,7 +166,7 @@ describe('the application connection', () => {
 });
 
 describe('a model', () => {
-  it('is the one registered under its Prisma name', async () => {
+  it('is the one registered under its model name', async () => {
     const { dataModel } = await loadModule();
 
     expect(dataModel('playlistItem')).toEqual({ modelName: 'PlaylistItem' });

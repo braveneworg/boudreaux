@@ -10,8 +10,8 @@ import { paginatedResponseSchema } from '@/lib/validation/pagination-schema';
  * Strict Zod schemas mirroring the serialized JSON shape of the `Video` model
  * returned by the `/api/videos` route handlers.
  *
- * Two wire-format facts are handled so runtime values match the Prisma-derived
- * TypeScript types (see `media/shared-schema`):
+ * Two wire-format facts are handled so runtime values match the
+ * domain types (see `media/shared-schema`):
  * - `DateTime` fields arrive as ISO strings → `z.coerce.date()` rebuilds `Date`.
  * - the `BigInt` `fileSize` is serialized to `number` → `z.coerce.bigint()`
  *   restores `bigint`.
@@ -22,7 +22,7 @@ const nullableDate = z.coerce.date().nullable();
 const nullableString = z.string().nullable();
 const nullableNumber = z.coerce.number().nullable();
 
-/** Video category enum — matches the Prisma `VideoCategory` enum. */
+/** Video category enum — matches the schema's `VideoCategory` list. */
 export const videoCategorySchema = z.enum([
   'MUSIC',
   'INFORMATIONAL',
@@ -32,7 +32,7 @@ export const videoCategorySchema = z.enum([
  * Wire shape of a `Video` row after `serializeForResponse`, parsed client-side
  * by `fetchAndParse`. `streamUrl` is a runtime-only field the route attaches
  * (a signed CloudFront URL, or `null` when signing is unconfigured); it is not
- * part of the Prisma scalar type, so it is optional/nullable here.
+ * part of the stored row, so it is optional/nullable here.
  */
 export const videoRowSchema = z.object({
   id: z.string(),

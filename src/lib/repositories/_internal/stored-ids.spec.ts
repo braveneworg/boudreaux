@@ -16,7 +16,7 @@ describe('storedIdOf', () => {
   });
 
   it.each(['', 'release-abc1', '64b00000000000000000000', '64b00000000000000000000g'])(
-    'refuses %j as a malformed value at the field, as Prisma’s P2023 did',
+    'refuses %j as a malformed value at the field',
     (text) => {
       expect(() => storedIdOf('releaseId', text)).toThrow(
         expect.objectContaining({

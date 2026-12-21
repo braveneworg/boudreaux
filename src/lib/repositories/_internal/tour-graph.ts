@@ -67,7 +67,7 @@ const headlinersByDate = async (
 
 /**
  * These dates, each with its venue and its headliners in order. A date whose
- * venue is not stored is left out, where Prisma failed the whole read.
+ * venue is not stored is left out.
  */
 export const withVenueAndHeadliners = async (
   dates: readonly TourDateScalars[]

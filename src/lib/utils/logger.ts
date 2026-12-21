@@ -154,7 +154,7 @@ interface RuntimeLogState {
   timer: NodeJS.Timeout | null;
 }
 
-// Stored on globalThis (same pattern as src/lib/prisma.ts) so the override
+// Stored on globalThis (same pattern as src/lib/mongoose.ts) so the override
 // applies process-wide even if the bundler duplicates this module across
 // server-action and route-handler chunks.
 const globalForLogger = globalThis as unknown as { boudreauxLogState?: RuntimeLogState };

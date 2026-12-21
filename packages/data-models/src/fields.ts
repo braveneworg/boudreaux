@@ -8,13 +8,13 @@ import { Schema, type SchemaDefinition } from 'mongoose';
  * type off these shapes, so a field declared any other way has no type.
  */
 
-/** A field every write must give: Prisma's non-optional scalar. */
+/** A field every write must give. */
 export const required = <T>(type: T): { readonly type: T; readonly required: true } => ({
   type,
   required: true,
 });
 
-/** A field that may be absent or `null`: Prisma's `?`. */
+/** A field that may be absent or `null`. */
 export const optional = <T>(type: T): { readonly type: T } => ({ type });
 
 /** A field stored with `value` when a write leaves it out, and never `null`. */
@@ -44,7 +44,7 @@ export const stampedNow = {
   default: Date.now,
 } as const;
 
-/** A list, left absent when a write leaves it out, as Prisma leaves it. */
+/** A list, left absent when a write leaves it out: production's documents are stored so. */
 export const list = <T>(type: T): { readonly type: readonly [T]; readonly default: undefined } => ({
   type: [type],
   default: undefined,

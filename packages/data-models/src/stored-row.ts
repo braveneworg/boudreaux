@@ -55,8 +55,7 @@ type RowOf<D> = { -readonly [K in keyof D]-?: Field<D[K]> };
 /**
  * The row a model's documents are read as: the id as text, ids as text, an
  * absent optional field as `null` and an absent list as `[]`. It is what the
- * hand-written domain types and, while Prisma is present, Prisma's own rows
- * are held to.
+ * hand-written domain types are held to.
  */
 export type StoredRow<M extends ModelDefinition> = { id: string } & RowOf<
   Omit<M['definition'], '_id'>

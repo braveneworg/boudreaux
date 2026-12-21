@@ -8,7 +8,7 @@ import { createReleaseAction } from './create-release-action';
 
 // `create-release-action.spec.ts` mocks `readActionInput`; this spec runs the
 // real input reader and schema against the values `useCreateReleaseMutation` passes,
-// mocking only the service, Prisma, and framework boundaries (#790).
+// mocking only the service and framework boundaries (#790).
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache');

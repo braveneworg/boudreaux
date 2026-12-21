@@ -17,7 +17,7 @@ import {
 import { ReleaseRepository } from '@/lib/repositories/release-repository';
 import { isUserSubject, type DownloadSubject } from '@/types/download-subject';
 
-import { prismaCounters, type AuditContext, type DownloadCounters } from './counters';
+import { storedCounters, type AuditContext, type DownloadCounters } from './counters';
 import { decide, freeThrottleResetsAt, purchaseThrottleResetInHours } from './decide';
 import { inProcessDownloadLock, type DownloadLock } from './lock';
 
@@ -337,9 +337,9 @@ const lifetimeOverrun = (grants: GrantedRelease[]): GrantedRelease | null => {
 
 const formatRepository = new ReleaseDigitalFormatRepository();
 
-/** The production gate: Prisma-backed counters, the in-process lock, listed releases. */
+/** The production gate: stored counters, the in-process lock, listed releases. */
 export const downloadGate = new DownloadGate({
-  counters: prismaCounters,
+  counters: storedCounters,
   lock: inProcessDownloadLock,
   releaseIsListed: async (releaseId) =>
     (await ReleaseRepository.findPublishedTitleById(releaseId)) !== null,

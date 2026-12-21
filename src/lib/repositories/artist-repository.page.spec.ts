@@ -170,7 +170,7 @@ describe('ArtistRepository.findPublishedBySlugWithReleases', () => {
     });
   });
 
-  // Prisma failed the whole read on a dangling relation; a public page shows what is stored.
+  // A dangling relation does not fail the read; a public page shows what is stored.
   it('leaves out a band, a release, a credit or a link whose record is not stored', async () => {
     artists.findOne.mockReturnValueOnce(fakeQuery({ _id: ARTIST, slug: 'ceschi' }));
     answers(members, [{ _id: oid(3), artistId: BAND, memberId: ARTIST }]);

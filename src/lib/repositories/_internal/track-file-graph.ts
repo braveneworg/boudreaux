@@ -87,7 +87,7 @@ const withRelease = async (stored: readonly unknown[]): Promise<TrackFileWithRel
     })
   );
   const formatById = new Map(formatRows.map((format) => [format.id, format]));
-  // A file whose format or release is not stored is left out, where Prisma failed the read.
+  // A file whose format or release is not stored is left out.
   return tracks.flatMap(({ formatId, ...track }) => {
     const format = formatById.get(formatId);
     const release = format && releaseById.get(format.releaseId);

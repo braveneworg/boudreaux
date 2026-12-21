@@ -85,8 +85,7 @@ beforeAll(async () => {
     });
     userIds.set(name, id);
   }
-  // The schema's unique index, which `prisma db push` makes everywhere but
-  // here: a first write to a member row that two transactions both make
+  // The schema's unique index, which the deploy makes everywhere but here: a first write to a member row that two transactions both make
   // collides on it. Creating it again is a no-op.
   await insertRow('boardMember', { userId: idOf('bob') });
   ({ id: topicId } = await BoardTopicRepository.create({

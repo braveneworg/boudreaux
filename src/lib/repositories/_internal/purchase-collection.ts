@@ -76,7 +76,7 @@ const ownedFormatsByRelease = async (
   );
 };
 
-/** The images of these releases, grouped by release, in stored order as Prisma read them. */
+/** The images of these releases, grouped by release and in stored order. */
 const imagesInStoredOrder = async (
   releaseIds: readonly string[]
 ): Promise<Map<string, Array<Row<'image'>>>> =>
@@ -112,8 +112,7 @@ const downloadsByRelease = async (
  * A buyer's purchases, newest first, each with its release: its images, its
  * credits in credit order with each artist's byline fields, every active
  * format holding a file with its first track, and the buyer's own download
- * row. A purchase whose release is not stored is left out, where Prisma
- * failed the whole read.
+ * row. A purchase whose release is not stored is left out.
  */
 export const collectionOf = async (userId: string): Promise<CollectionPurchase[]> => {
   const purchases = (

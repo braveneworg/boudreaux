@@ -63,7 +63,7 @@ const lazyDatabase = { collection: lazyCollection } as unknown as Db;
 
 /**
  * better-auth's MongoDB adapter, on the application's Mongoose connection.
- * It is given no client, so it opens no transaction, as with Prisma before it.
+ * It is given no client, so it opens no transaction.
  *
  * It keeps an id it is given, even one that is no ObjectId: better-auth stores
  * some verifications under a 43-character id of its own, as text.

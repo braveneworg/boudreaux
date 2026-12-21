@@ -9,7 +9,7 @@ import { updateReleaseAction } from './update-release-action';
 
 // `update-release-action.spec.ts` mocks `readActionInput`, so it never runs the
 // real input reader and schema. This spec does, on the values
-// `useUpdateReleaseMutation` passes, and only the service, Prisma, and
+// `useUpdateReleaseMutation` passes, and only the service and
 // framework boundaries are mocked (#790).
 
 vi.mock('server-only', () => ({}));

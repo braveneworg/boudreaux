@@ -6,7 +6,7 @@ import { DUPLICATE_SLUG, type FailureFieldTable } from './form-state-helpers';
 /**
  * How the artist create and update actions put a service failure on the form.
  * An artist's only unique field besides its id is its slug
- * (prisma/schema.prisma), so a DUPLICATE marks the slug field; anything else
+ * (`packages/data-models`), so a DUPLICATE marks the slug field; anything else
  * shows the service's own copy as a general error.
  */
 export const ARTIST_WRITE_FAILURES: FailureFieldTable = {

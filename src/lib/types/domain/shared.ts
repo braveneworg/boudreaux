@@ -4,12 +4,12 @@
 
 /**
  * Vendor-neutral primitives shared across the hand-written domain types. These
- * mirror the corresponding Prisma schema enums/scalars but import nothing from
- * Prisma, so every layer above the repository can depend on them. Each is drift-
- * checked against its Prisma counterpart inside the repository layer.
+ * mirror the lists and values the schemas store but import nothing from them,
+ * so every layer above the repository can depend on them. The repositories'
+ * drift guards hold each to its schema.
  */
 
-/** Social/streaming platforms — mirrors the Prisma `Platform` enum. */
+/** Social/streaming platforms — mirrors the schema's `Platform` list. */
 export type Platform =
   | 'SPOTIFY'
   | 'APPLE_MUSIC'
@@ -26,7 +26,7 @@ export type Platform =
   | 'PATREON'
   | 'DISCOGS';
 
-/** Release/format identifiers — mirrors the Prisma `Format` enum values. */
+/** Release/format identifiers — mirrors the schema's `Format` list. */
 export const FORMATS = {
   // Use AI to expand this list as needed
   DIGITAL: 'DIGITAL',
@@ -67,7 +67,7 @@ export type Format = (typeof FORMATS)[keyof typeof FORMATS];
 
 /**
  * JSON value type for extended-data fields. Structurally mirrors
- * `Prisma.JsonValue` (objects carry optional/`undefined` values, arrays are a
+ * the schemas' `JsonValue` (objects carry optional/`undefined` values, arrays are a
  * `Json[]`) so it is mutually assignable in the repository drift checks.
  */
 export type Json = string | number | boolean | JsonObject | JsonArray | null;

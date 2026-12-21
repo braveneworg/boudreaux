@@ -82,7 +82,7 @@ export const confirmVideoUpload = async (
 /**
  * Build the repository create payload from parsed form data. The
  * pre-generated ObjectId becomes the document id (threaded structurally into
- * the Prisma create, mirroring the release create), and `createdBy` is stamped.
+ * the stored row, mirroring the release create), and `createdBy` is stamped.
  * `candidates` — resolved by the caller via {@link resolvePersistableCandidates}
  * — is included only when defined.
  */

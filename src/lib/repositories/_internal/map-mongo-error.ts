@@ -5,7 +5,7 @@ import { DataError, type DataErrorCode } from '@/lib/types/domain/errors';
 
 /**
  * MongoDB's codes for a failure the application tells apart. A write
- * conflict (112) is left out: like Prisma's, it comes through as `UNKNOWN`
+ * conflict (112) is left out: it comes through as `UNKNOWN`
  * once the transaction helper has run out of attempts.
  */
 const SERVER_CODE = new Map<number, DataErrorCode>([
@@ -16,11 +16,11 @@ const SERVER_CODE = new Map<number, DataErrorCode>([
 /**
  * Mongoose's and the driver's errors, by name: a name is what survives when
  * two copies of a library are bundled, where `instanceof` does not
- * (`docs/lessons/prisma-mongo/a-data-error-is-told-by-its-name.md`).
+ * (`docs/lessons/mongo/a-data-error-is-told-by-its-name.md`).
  */
 const ERROR_NAME = new Map<string, DataErrorCode>([
   ['DocumentNotFoundError', 'NOT_FOUND'],
-  // A malformed id or value, as Prisma's P2023 is.
+  // A malformed id or value.
   ['CastError', 'VALIDATION'],
   ['MongoServerSelectionError', 'UNAVAILABLE'],
   ['MongoNetworkError', 'UNAVAILABLE'],
@@ -93,8 +93,8 @@ const messageOf = (error: Error, code: DataErrorCode): string => {
 
 /**
  * Translate anything a Mongoose or MongoDB driver call throws into a
- * {@link DataError} with the code Prisma's failure of the same kind gets
- * today, so the layers above the repositories see no change.
+ * {@link DataError} with the code the layers above the repositories act
+ * on.
  */
 export const toDataError = (error: unknown): DataError => {
   // Already translated: a repository's own failure raised inside a query.

@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-/** The words a field of each kind may hold, as the Prisma schema's enums list them. */
+/** The words a field of each kind may hold. */
 
 export const PLATFORMS = [
   'SPOTIFY',

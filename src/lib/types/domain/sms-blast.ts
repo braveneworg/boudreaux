@@ -14,7 +14,7 @@
 // =============================================================================
 
 /**
- * Scalar fields of the Prisma `SmsBlast` model. Backs the admin announcements
+ * Scalar fields of the `SmsBlast` model. Backs the admin announcements
  * history view. Sender identity is denormalized so rows survive sender deletion.
  */
 export interface SmsBlastRecord {

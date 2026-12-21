@@ -9,8 +9,7 @@ import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-databas
 import { runQuery } from './map-mongo-error';
 
 // Contract: the errors MongoDB and Mongoose really throw get the codes
-// Prisma's failures of the same kind get today. Runs only under
-// `pnpm run test:db`.
+// the layers above act on. Runs only under `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
 const takenName = `${prefix}taken`;

@@ -33,7 +33,7 @@ const pointingAt = ({ field }: DeleteRule, ids: RecordId[]): RecordFilter => ({
   [field]: { $in: ids },
 });
 
-/** Refuse the delete, as Prisma does, while any child of a restrict rule points at it. */
+/** Refuse the delete while any child of a restrict rule points at it. */
 const refuseIfRestricted = async (
   rules: DeleteRule[],
   ids: RecordId[],

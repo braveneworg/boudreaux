@@ -53,7 +53,7 @@ const ARTIST_FIELDS: readonly ArtistEnrichedField[] = [
   'bornOn',
 ];
 
-/** The applyable fields whose value is written as a Prisma `DateTime`. */
+/** The applyable fields whose value is stored as a date. */
 const DATE_FIELDS: readonly ArtistEnrichedField[] = ['bornOn'];
 
 /** Narrow a stored suggestion field to the applyable whitelist, or null. */
@@ -181,7 +181,7 @@ const loadApplicableSuggestion = async (suggestionId: string): Promise<LoadedSug
       result: { success: false, error: 'Unsupported suggestion field.', code: 'VALIDATION' },
     };
   }
-  // Date-valued fields are written as Prisma `DateTime`; validate strict
+  // Date-valued fields are stored as dates; validate strict
   // real-calendar validity BEFORE any write so `2020-13-45` / `2021-02-30`
   // never reach the database (the wire schema is field-agnostic string).
   if (DATE_FIELDS.includes(field) && !isRealCalendarDate(suggestion.value)) {

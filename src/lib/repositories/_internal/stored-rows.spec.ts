@@ -40,7 +40,7 @@ describe('toRow', () => {
     expect([position, emailVerified, role]).toEqual([0, false, null]);
   });
 
-  it('reads an absent list as empty, as Prisma does', () => {
+  it('reads an absent list as empty', () => {
     const row = toRow('artist', { _id: IMAGE_ID, firstName: 'A', surname: 'B', slug: 'a-b' });
 
     expect({ notes: row.notes, links: row.links }).toEqual({ notes: [], links: null });
@@ -130,7 +130,7 @@ describe('toRow', () => {
     expect(row.bioProgress).toEqual(progress);
   });
 
-  it('leaves out a stored field the schema no longer names, as Prisma does', () => {
+  it('leaves out a stored field the schema no longer names', () => {
     const row = toRow('image', { _id: IMAGE_ID, src: 'x', sortOrder: 0, legacyField: 'old' });
 
     expect(Object.keys(row)).not.toContain('legacyField');
