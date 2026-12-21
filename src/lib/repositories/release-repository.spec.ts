@@ -81,6 +81,14 @@ describe('ReleaseRepository writes', () => {
       ]);
     });
 
+    it('stores the release under the id its caller chose', async () => {
+      await ReleaseRepository.createWithCredits({ ...createData, id: RELEASE_ID }, []);
+
+      expect(releases.create.mock.calls).toEqual([
+        [[{ ...createData, _id: RELEASE_ID }], { session: FAKE_SESSION }],
+      ]);
+    });
+
     it('returns the release as the transaction left it, with every relation', async () => {
       const created = await ReleaseRepository.createWithCredits(createData, ['artist-1']);
 

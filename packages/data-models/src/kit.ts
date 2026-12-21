@@ -87,8 +87,8 @@ interface ModelOptions {
 /**
  * Define a model the way every one is defined (ADR-0036): stored in the
  * collection named after it, no `__v`, an unknown field in a filter or a
- * write refused, and no index or collection made on connect, which is the
- * index script's job. Each index is named as Prisma named it, after its
+ * write refused (`id` too: a chosen id is written as `_id`), and no index or
+ * collection made on connect, which is the index script's job. Each index is named as Prisma named it, after its
  * stored keys: `<Model>_<keys>_idx`, or `_key` when unique.
  */
 export const defineModel = <const D extends SchemaDefinition>(
@@ -98,6 +98,8 @@ export const defineModel = <const D extends SchemaDefinition>(
 ): ModelDefinition<D> => {
   const schema = new Schema(definition, {
     collection: name,
+    // Without this, Mongoose's `id` getter lets a write of `id` through and drops it.
+    id: false,
     versionKey: false,
     autoIndex: false,
     autoCreate: false,

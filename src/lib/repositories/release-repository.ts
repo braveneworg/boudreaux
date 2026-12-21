@@ -85,27 +85,29 @@ const namedBy = (filter: object): Promise<{ id: string; title: string } | null> 
   });
 
 /**
- * Data-access layer for the Release model and its directly-owned relations
- * (ReleaseUrl, ArtistRelease), and for the release delete. Returns
- * hand-written domain types; failures surface as `DataError`s.
+ * Data access for releases, their links and credits, and the release delete.
+ * Returns hand-written domain types; failures surface as `DataError`s.
  */
 export class ReleaseRepository {
   /**
-   * Create a release and credit the given artists on it, in order, in one
-   * transaction: a failure leaves no release behind, so a retry does not
-   * meet its own title. Returns the release with every relation, as the
-   * transaction left it.
+   * Create a release, under the id given if any, and credit the artists on
+   * it, in order, in one transaction: a failure leaves no release to block a
+   * retry by its title. Answers it with every relation.
    */
-  static async createWithCredits(data: CreateReleaseData, artistIds: string[]): Promise<Release> {
+  static async createWithCredits(
+    { id, ...fields }: CreateReleaseData,
+    artistIds: string[]
+  ): Promise<Release> {
+    const document = id === undefined ? fields : { ...fields, _id: id };
     return runTransaction(async (session) => {
-      const [created] = await dataModel('release').create([data], { session });
+      const [created] = await dataModel('release').create([document], { session });
       const stored = created.toObject();
       await addCredits(String(stored._id), artistIds, session);
       return wholeRelease(stored, session);
     });
   }
 
-  /** Find a release by id with every relation, each in its order; null when not found. */
+  /** Find a release by id with every relation, each in its order, or null. */
   static async findById(id: string): Promise<Release | null> {
     return runQuery(async () => {
       const stored = await dataModel('release').findOne({ _id: id }).lean();
@@ -186,10 +188,9 @@ export class ReleaseRepository {
   }
 
   /**
-   * Fetch a single listed release with its playable tracks in order. With an
-   * `artist` slug, only a release the public artist holds a release credit
-   * on matches, as the listing's artist filter rules. Returns `null` when
-   * missing, unpublished or not credited to that artist.
+   * Fetch a listed release with its playable tracks in order. With an
+   * `artist` slug, only a release crediting that public artist matches, as
+   * the listing's filter rules. Returns `null` when none does.
    */
   static async findPublishedWithTracks(
     id: string,
@@ -201,7 +202,7 @@ export class ReleaseRepository {
   /**
    * Fetch a listed release's full credit order, each artist with its slug and
    * public gate fields: enough to name the album artist's page (ADR-0015).
-   * Returns `null` when the release is missing, unpublished or soft-deleted.
+   * Returns `null` when the release is not listed.
    */
   static async findPublishedCredits(id: string): Promise<PublishedReleaseCredits | null> {
     return runQuery(() => listedReleaseCredits(id));

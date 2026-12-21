@@ -56,3 +56,14 @@ describe('a required string field', () => {
     expect(new KitProbe({ count: 1, label: '' }).validateSync()).toBeUndefined();
   });
 });
+
+describe('a chosen id', () => {
+  // Mongoose's own `id` getter would let a write that names it through, with a new `_id`.
+  it('is refused by the name `id`, not dropped', () => {
+    const chosen = '0123456789abcdef01234567';
+
+    expect(() => new KitProbe({ count: 1, label: 'x', id: chosen })).toThrow(
+      /"id".*not in schema|`id`/
+    );
+  });
+});
