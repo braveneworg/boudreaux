@@ -1,9 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { Error as MongooseError } from 'mongoose';
-
-import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import {
+  FAKE_SESSION,
+  NO_DOCUMENT,
+  fakeModel,
+  fakeQuery,
+  useFakeModels,
+} from '@/test-utils/fake-data-model';
 import {
   DATE_ID,
   IMAGE_ID,
@@ -21,7 +25,6 @@ vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }
 
 const SECOND_ID = '507f1f77bcf86cd799439036';
 const AFTER = { returnDocument: 'after' };
-const notFound = (): Error => new MongooseError.DocumentNotFoundError('no image');
 
 /** Both repositories follow the same rules, each with an owner of its own. */
 const REPOSITORIES = [
@@ -157,7 +160,7 @@ describe.each(REPOSITORIES)('$name', (subject) => {
     });
 
     it('is NOT_FOUND for an owner that is not stored, counting nothing', async () => {
-      owners.updateOne.mockReturnValueOnce(fakeQuery(null, notFound()));
+      owners.updateOne.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
 
       await expect(createWithinCap(10)).rejects.toMatchObject({ code: 'NOT_FOUND' });
       expect(images.countDocuments).not.toHaveBeenCalled();
@@ -229,7 +232,7 @@ describe.each(REPOSITORIES)('$name', (subject) => {
     });
 
     it('stops at the first image that is not stored', async () => {
-      images.findOneAndUpdate.mockReturnValueOnce(fakeQuery(null, notFound()));
+      images.findOneAndUpdate.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
 
       await expect(
         repository.reorderImages([

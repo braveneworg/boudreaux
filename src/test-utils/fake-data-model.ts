@@ -50,6 +50,9 @@ export const fakeQuery = (result: unknown, failure?: Error): FakeQuery => {
   return query;
 };
 
+/** What a query with `orFail()` rejects with when it matches nothing: `fakeQuery(null, NO_DOCUMENT)`. */
+export const NO_DOCUMENT = Object.assign(new Error('none'), { name: 'DocumentNotFoundError' });
+
 const MODEL_METHODS = [
   'aggregate',
   'bulkWrite',

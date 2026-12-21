@@ -2,7 +2,16 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
-import { DATE_ID, TOUR_ID, rowOf, storedHeadliner, storedTour } from '@/test-utils/tour-rows';
+import {
+  ARTIST_ID,
+  DATE_ID,
+  TOUR_ID,
+  rowOf,
+  storedHeadliner,
+  storedTour,
+  storedTourDate,
+  storedVenue,
+} from '@/test-utils/tour-rows';
 
 import { TourRepository } from './tour-repository';
 import { containsText } from '../_internal/filter-kit';
@@ -26,13 +35,6 @@ const toursStored = (stored: object[]): ReturnType<typeof fakeQuery> => {
   const reading = fakeQuery(stored);
   tours.find.mockReturnValueOnce(reading);
   return reading;
-};
-
-/** Have the only date of the stored tour bill one artist, who is hidden. */
-const everyDateHidden = (): void => {
-  headliners.find.mockReturnValueOnce(fakeQuery([storedHeadliner()]));
-  artists.find.mockReturnValueOnce(fakeQuery([]));
-  tourDates.find.mockReturnValueOnce(fakeQuery([{ tourId: TOUR_ID }]));
 };
 
 describe('TourRepository', () => {
@@ -109,9 +111,16 @@ describe('TourRepository', () => {
   });
 
   describe('public reads (ADR-0015)', () => {
+    /** Have the tour's only date bill one artist, who is hidden, for the filter or the graph. */
+    const everyDateHidden = (): void => {
+      headliners.find.mockReturnValueOnce(fakeQuery([storedHeadliner()]));
+      tourDates.find.mockReturnValueOnce(fakeQuery([storedTourDate()]));
+      venues.find.mockReturnValueOnce(fakeQuery([storedVenue()]));
+    };
+
     it('leaves out in the database the tours whose dates are all hidden, so no page is short', async () => {
       everyDateHidden();
-      const reading = toursStored([storedTour()]);
+      const reading = toursStored([]);
 
       await TourRepository.findAllPublic({ skip: 24, take: 12 });
 
@@ -119,68 +128,60 @@ describe('TourRepository', () => {
       expect(reading.chain).toEqual([NEWEST_FIRST, ['skip', 24], ['limit', 12], ['lean']]);
     });
 
-    it('returns only the dates the public may see', async () => {
-      everyDateHidden();
+    it('lists the tours it may see whole', async () => {
       toursStored([storedTour()]);
 
       expect(await TourRepository.findAllPublic()).toEqual([whole]);
-      expect(tourDates.find).toHaveBeenLastCalledWith({
-        tourId: { $in: [TOUR_ID] },
-        _id: { $nin: [DATE_ID] },
-      });
     });
 
     it('reads one tour alike', async () => {
-      tours.findById.mockReturnValueOnce(fakeQuery(storedTour()));
+      toursStored([storedTour()]);
 
       expect(await TourRepository.findPublicById(TOUR_ID)).toEqual(whole);
-      expect(tourDates.find).toHaveBeenLastCalledWith({
-        tourId: { $in: [TOUR_ID] },
-        _id: { $nin: [] },
-      });
+      expect(tours.find.mock.calls).toEqual([[{ _id: TOUR_ID }]]);
     });
 
-    it.each([TOUR_ID, TOUR_ID.toUpperCase()])(
-      'answers null for a tour whose dates are all hidden, asked for as %s',
-      async (id) => {
-        everyDateHidden();
+    it('answers null for a tour whose dates are all hidden', async () => {
+      toursStored([storedTour()]);
+      everyDateHidden();
 
-        expect(await TourRepository.findPublicById(id)).toBeNull();
-        expect(tours.findById).not.toHaveBeenCalled();
-      }
-    );
+      expect(await TourRepository.findPublicById(TOUR_ID)).toBeNull();
+    });
 
     it('answers null for a tour that is not stored', async () => {
-      tours.findById.mockReturnValueOnce(fakeQuery(null));
+      toursStored([]);
 
       expect(await TourRepository.findPublicById(TOUR_ID)).toBeNull();
     });
 
     it('does not read for a malformed id', async () => {
       expect(await TourRepository.findPublicById('nope')).toBeNull();
-      expect(headliners.find).not.toHaveBeenCalled();
+      expect([tours, ...related].flatMap(({ find }) => find.mock.calls)).toEqual([]);
     });
   });
 
   describe('findById', () => {
-    it('finds a tour whole, unfiltered', async () => {
-      tours.findById.mockReturnValueOnce(fakeQuery(storedTour()));
+    it('finds a tour whole, whatever its headliners', async () => {
+      toursStored([storedTour()]);
+      headliners.find.mockReturnValueOnce(fakeQuery([storedHeadliner()]));
+      tourDates.find.mockReturnValueOnce(fakeQuery([storedTourDate()]));
+      venues.find.mockReturnValueOnce(fakeQuery([storedVenue()]));
 
-      expect(await TourRepository.findById(TOUR_ID)).toEqual(whole);
-      expect([tours.findById.mock.calls, tourDates.find.mock.calls]).toEqual([
-        [[TOUR_ID]],
-        [[{ tourId: { $in: [TOUR_ID] } }]],
-      ]);
+      expect(await TourRepository.findById(TOUR_ID)).toMatchObject({
+        id: TOUR_ID,
+        tourDates: [{ id: DATE_ID, headliners: [{ artistId: ARTIST_ID, artist: null }] }],
+      });
     });
 
-    it('answers null when none is stored, and reads nothing for a malformed id', async () => {
-      tours.findById.mockReturnValueOnce(fakeQuery(null));
+    it('answers null for a tour that is not stored', async () => {
+      toursStored([]);
 
-      expect([
-        await TourRepository.findById(TOUR_ID),
-        await TourRepository.findById('missing-id'),
-      ]).toEqual([null, null]);
-      expect(tours.findById).toHaveBeenCalledTimes(1);
+      expect(await TourRepository.findById(TOUR_ID)).toBeNull();
+    });
+
+    it('does not read for a malformed id', async () => {
+      expect(await TourRepository.findById('missing-id')).toBeNull();
+      expect(tours.find).not.toHaveBeenCalled();
     });
   });
 

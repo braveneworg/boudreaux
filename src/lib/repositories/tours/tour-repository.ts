@@ -11,8 +11,8 @@ import { deleteRecord } from '../_internal/delete-records';
 import { givenFields } from '../_internal/given-fields';
 import { runQuery } from '../_internal/map-mongo-error';
 import { toRow } from '../_internal/stored-rows';
-import { readHiddenTours, tourListFilter, type HiddenTours } from '../_internal/tour-filter';
-import { withTourRelations } from '../_internal/tour-graph';
+import { publicTourFilter, tourFilter } from '../_internal/tour-filter';
+import { withPublicTourRelations, withTourRelations } from '../_internal/tour-graph';
 
 export interface TourQueryParams {
   search?: string;
@@ -53,28 +53,19 @@ const pagingOf = ({ skip, take, page, limit }: TourQueryParams): Paging => {
   return { skip: (page - 1) * limit, take: limit };
 };
 
-/** The tours of `filter`, newest first, one page of them when asked. */
-const listTours = async (
-  filter: object,
-  { skip, take }: Paging,
-  hidden?: HiddenTours
-): Promise<TourWithRelations[]> => {
+/** The stored tours of `filter`, newest first, one page of them when asked. */
+const listTours = async (filter: object, { skip, take }: Paging): Promise<unknown[]> => {
+  // MongoDB reads a limit of 0 as no limit.
   if (take === 0) return [];
   const tours = dataModel('tour').find(filter).sort({ createdAt: -1, _id: -1 });
   if (skip !== undefined) tours.skip(skip);
   if (take !== undefined) tours.limit(take);
-  return withTourRelations(await tours.lean(), hidden);
+  return tours.lean();
 };
 
-/** One stored tour with its relations, or null for none. */
-const withRelationsOf = async (
-  stored: unknown,
-  hidden?: HiddenTours
-): Promise<TourWithRelations | null> => {
-  if (!stored) return null;
-  const [tour] = await withTourRelations([stored], hidden);
-  return tour;
-};
+/** The stored tour with this id, as a list of one; none for an id that is not one. */
+const storedTour = async (id: string): Promise<unknown[]> =>
+  OBJECT_ID_REGEX.test(id) ? dataModel('tour').find({ _id: id }).lean() : [];
 
 /**
  * Data access for tours. Returns hand-written domain types; failures surface
@@ -90,7 +81,9 @@ export class TourRepository {
    * scroll) or legacy `page`/`limit`.
    */
   static async findAll(params: TourQueryParams = {}): Promise<TourWithRelations[]> {
-    return runQuery(async () => listTours(await tourListFilter(params.search), pagingOf(params)));
+    return runQuery(async () =>
+      withTourRelations(await listTours(await tourFilter(params.search), pagingOf(params)))
+    );
   }
 
   /**
@@ -101,10 +94,9 @@ export class TourRepository {
   static async findAllPublic(
     params: Pick<TourQueryParams, 'search' | 'skip' | 'take'> = {}
   ): Promise<TourWithRelations[]> {
-    return runQuery(async () => {
-      const hidden = await readHiddenTours();
-      return listTours(await tourListFilter(params.search, hidden), params, hidden);
-    });
+    return runQuery(async () =>
+      withPublicTourRelations(await listTours(await publicTourFilter(params.search), params))
+    );
   }
 
   /**
@@ -112,18 +104,18 @@ export class TourRepository {
    * of the tour is hidden.
    */
   static async findPublicById(id: string): Promise<TourWithRelations | null> {
-    if (!OBJECT_ID_REGEX.test(id)) return null;
     return runQuery(async () => {
-      const hidden = await readHiddenTours();
-      if (hidden.tourIds.includes(id.toLowerCase())) return null;
-      return withRelationsOf(await dataModel('tour').findById(id).lean(), hidden);
+      const [tour] = await withPublicTourRelations(await storedTour(id));
+      return tour ?? null;
     });
   }
 
   /** Find a single tour by id with all relations. Unfiltered: for admin reads. */
   static async findById(id: string): Promise<TourWithRelations | null> {
-    if (!OBJECT_ID_REGEX.test(id)) return null;
-    return runQuery(async () => withRelationsOf(await dataModel('tour').findById(id).lean()));
+    return runQuery(async () => {
+      const [tour] = await withTourRelations(await storedTour(id));
+      return tour ?? null;
+    });
   }
 
   /** Create a tour without dates; `TourDateRepository` adds those. */
@@ -164,8 +156,6 @@ export class TourRepository {
 
   /** Count the tours {@link findAll} finds, whatever the page. */
   static async count(params: Pick<TourQueryParams, 'search'> = {}): Promise<number> {
-    return runQuery(async () =>
-      dataModel('tour').countDocuments(await tourListFilter(params.search))
-    );
+    return runQuery(async () => dataModel('tour').countDocuments(await tourFilter(params.search)));
   }
 }

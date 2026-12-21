@@ -17,7 +17,7 @@ import {
   storedVenue,
 } from '@/test-utils/tour-rows';
 
-import { withTourRelations } from './tour-graph';
+import { withPublicTourRelations, withTourRelations } from './tour-graph';
 
 vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
@@ -27,7 +27,6 @@ const venues = fakeModel();
 const headliners = fakeModel();
 const artists = fakeModel();
 const HIDDEN_ARTIST = '507f1f77bcf86cd799439035';
-const HIDDEN = { dateIds: ['hidden-date'], tourIds: [] };
 
 /** Have one tour's relations be stored: a date billing a public artist, a hidden one and nobody. */
 const relationsStored = (): Array<ReturnType<typeof fakeQuery>> => {
@@ -55,17 +54,17 @@ const billOf = (tours: Awaited<ReturnType<typeof withTourRelations>>): unknown[]
     tourDates.flatMap((date) => date.headliners.map(({ id, artist }) => [id, artist?.id ?? null]))
   );
 
-describe('withTourRelations', () => {
-  beforeEach(() => {
-    useFakeModels({
-      tourImage: images,
-      tourDate: dates,
-      venue: venues,
-      tourDateHeadliner: headliners,
-      artist: artists,
-    });
+beforeEach(() => {
+  useFakeModels({
+    tourImage: images,
+    tourDate: dates,
+    venue: venues,
+    tourDateHeadliner: headliners,
+    artist: artists,
   });
+});
 
+describe('withTourRelations', () => {
   it('reads the images, dates and headliners, each in its order', async () => {
     const reading = relationsStored();
 
@@ -104,15 +103,6 @@ describe('withTourRelations', () => {
     ]);
   });
 
-  it('gives the public only the dates it may see, naming only public artists', async () => {
-    relationsStored();
-
-    expect(billOf(await withTourRelations([storedTour()], HIDDEN))).toEqual([['h1', ARTIST_ID]]);
-    expect(dates.find.mock.calls).toEqual([
-      [{ tourId: { $in: [TOUR_ID] }, _id: { $nin: ['hidden-date'] } }],
-    ]);
-  });
-
   it('leaves out a date whose venue is not stored', async () => {
     images.find.mockReturnValueOnce(fakeQuery([]));
     dates.find.mockReturnValueOnce(fakeQuery([storedTourDate()]));
@@ -126,7 +116,7 @@ describe('withTourRelations', () => {
   });
 
   // The tour payload is public (`/api/tours`, the tours pages' dehydrated
-  // state, `/api/tours/[tourId]/dates`), so a headliner's artist carries only
+  // state), so a headliner's artist carries only
   // its public scalars (#765), and no bio: a draft's would ride along.
   it.each([...ARTIST_PRIVATE_FIELDS, ...ARTIST_OWN_PAGE_FIELDS])(
     'never reads the artist field %s',
@@ -140,4 +130,64 @@ describe('withTourRelations', () => {
       expect(projection).not.toHaveProperty(field);
     }
   );
+});
+
+describe('withPublicTourRelations (ADR-0015)', () => {
+  /** Have the tour hold two dates: `b` billing the public artist, and `a` billing these. */
+  const datesStored = (billedOnA: Array<string | null>, named: string[] = ['a', 'b']): void => {
+    images.find.mockReturnValueOnce(fakeQuery([]));
+    dates.find.mockReturnValueOnce(fakeQuery(named.map((_id) => storedTourDate({ _id }))));
+    venues.find.mockReturnValueOnce(fakeQuery([storedVenue()]));
+    headliners.find.mockReturnValueOnce(
+      fakeQuery([
+        ...billedOnA.map((artistId) => storedHeadliner({ tourDateId: 'a', artistId })),
+        storedHeadliner({ tourDateId: 'b' }),
+      ])
+    );
+    artists.find.mockReturnValueOnce(
+      fakeQuery([storedArtist(), storedArtist({ _id: HIDDEN_ARTIST, publishedOn: null })])
+    );
+  };
+  const publicDates = async (): Promise<unknown[]> =>
+    (await withPublicTourRelations([storedTour()])).map(({ tourDates }) =>
+      tourDates.map(({ id, headliners: bill }) => [id, bill.map(({ artistId }) => artistId)])
+    );
+
+  it.each([
+    [
+      'names only the public artists of a date',
+      [HIDDEN_ARTIST, ARTIST_ID, null],
+      ['a', [ARTIST_ID]],
+    ],
+    ['keeps a date billing nobody', [], ['a', []]],
+    ['keeps a date still to be announced', [null], ['a', []]],
+  ])('%s', async (_case, billedOnA, shown) => {
+    datesStored(billedOnA);
+
+    expect(await publicDates()).toEqual([[shown, ['b', [ARTIST_ID]]]]);
+  });
+
+  it.each([
+    ['hidden', [HIDDEN_ARTIST, null]],
+    ['not stored', ['507f1f77bcf86cd799439099']],
+  ])(
+    'drops a date whose only artist is %s, whatever the query let through',
+    async (_case, bill) => {
+      datesStored(bill);
+
+      expect(await publicDates()).toEqual([[['b', [ARTIST_ID]]]]);
+    }
+  );
+
+  it('drops a tour whose dates are all hidden', async () => {
+    datesStored([HIDDEN_ARTIST], ['a']);
+
+    expect(await publicDates()).toEqual([]);
+  });
+
+  it('keeps a tour with no dates yet', async () => {
+    datesStored([], []);
+
+    expect(await publicDates()).toEqual([[]]);
+  });
 });

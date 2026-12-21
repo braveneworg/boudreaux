@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { CreditDecisionError } from '@/lib/types/domain/errors';
 import type { CreateReleaseData } from '@/lib/types/domain/release';
-import { FAKE_SESSION, fakeQuery } from '@/test-utils/fake-data-model';
+import { FAKE_SESSION, NO_DOCUMENT, fakeQuery } from '@/test-utils/fake-data-model';
 import {
   AT,
   RELEASE_ID,
@@ -166,8 +166,7 @@ describe('ReleaseRepository writes', () => {
     });
 
     it('surfaces a release that is not stored as NOT_FOUND', async () => {
-      const none = Object.assign(new Error('none'), { name: 'DocumentNotFoundError' });
-      releases.findOneAndUpdate.mockImplementation(() => fakeQuery(null, none));
+      releases.findOneAndUpdate.mockImplementation(() => fakeQuery(null, NO_DOCUMENT));
 
       await expect(ReleaseRepository.updateWithCredits(RELEASE_ID, {}, {})).rejects.toMatchObject(
         NOT_FOUND

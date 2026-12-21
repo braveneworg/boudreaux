@@ -4,8 +4,8 @@
 import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 import { ARTIST_ID, DATE_ID, TOUR_ID, VENUE_ID } from '@/test-utils/tour-rows';
 
-import { containsText } from './filter-kit';
-import { readHiddenTours, tourListFilter } from './tour-filter';
+import { containsText, isPresent } from './filter-kit';
+import { publicTourFilter, tourFilter } from './tour-filter';
 import { publicArtist } from './visibility';
 
 vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
@@ -17,7 +17,6 @@ const dates = fakeModel();
 const HIDDEN_ARTIST = '507f1f77bcf86cd799439035';
 const text = containsText('ceschi');
 const OWN_TEXT = [{ title: text }, { subtitle: text }, { subtitle2: text }, { description: text }];
-const HIDDEN = { dateIds: ['hidden-date'], tourIds: ['hidden-tour'] };
 
 const billed = (tourDateId: string, artistId: string): object => ({ tourDateId, artistId });
 
@@ -30,77 +29,35 @@ beforeEach(() => {
   });
 });
 
-describe('readHiddenTours', () => {
-  /** Have these headliners be stored, `ARTIST_ID` public, and these dates be read in turn. */
-  const stored = (rows: object[], hiddenDates: object[], shownDates: object[]): void => {
-    headliners.find.mockReturnValueOnce(fakeQuery(rows));
-    artists.find.mockReturnValueOnce(fakeQuery([{ _id: ARTIST_ID }]));
-    dates.find.mockReturnValueOnce(fakeQuery(hiddenDates));
-    dates.find.mockReturnValueOnce(fakeQuery(shownDates));
-  };
+/** Have these headliners be stored, `ARTIST_ID` public, and these dates be read in turn. */
+const billsStored = (rows: object[], hiddenDates: object[], shownDates: object[]): void => {
+  headliners.find.mockReturnValueOnce(fakeQuery(rows));
+  artists.find.mockReturnValueOnce(fakeQuery([{ _id: ARTIST_ID }]));
+  dates.find.mockReturnValueOnce(fakeQuery(hiddenDates));
+  dates.find.mockReturnValueOnce(fakeQuery(shownDates));
+};
 
-  it('hides a date none of whose artists is public, and its tour when no other date shows', async () => {
-    stored(
-      [billed('a', HIDDEN_ARTIST), billed('b', HIDDEN_ARTIST), billed('b', ARTIST_ID)],
-      [{ tourId: TOUR_ID }],
-      []
-    );
+/** Have a search find one venue, one artist billed on one date, and one tour. */
+const searchFinds = (): void => {
+  venues.find.mockReturnValueOnce(fakeQuery([{ _id: VENUE_ID }]));
+  artists.find.mockReturnValueOnce(fakeQuery([{ _id: ARTIST_ID }]));
+  headliners.find.mockReturnValueOnce(fakeQuery([{ tourDateId: DATE_ID }]));
+  dates.find.mockReturnValueOnce(fakeQuery([{ tourId: TOUR_ID }]));
+};
 
-    expect(await readHiddenTours()).toEqual({ dateIds: ['a'], tourIds: [TOUR_ID] });
-    expect(artists.find.mock.calls).toEqual([
-      [
-        {
-          _id: { $in: [HIDDEN_ARTIST, HIDDEN_ARTIST, ARTIST_ID] },
-          ...publicArtist.filter,
-        },
-      ],
-    ]);
+const ARTIST_NAME = { $or: [{ firstName: text }, { surname: text }, { displayName: text }] };
+const ON_THE_DATE = { $or: [{ venueId: { $in: [VENUE_ID] } }, { _id: { $in: [DATE_ID] } }] };
+const FOUND = { $or: [...OWN_TEXT, { _id: { $in: [TOUR_ID] } }] };
+
+describe('tourFilter', () => {
+  it('reads every tour with no search', async () => {
+    expect(await tourFilter()).toEqual({});
   });
 
-  it('keeps a tour that still has a date that shows', async () => {
-    stored([billed('a', HIDDEN_ARTIST)], [{ tourId: TOUR_ID }], [{ tourId: TOUR_ID }]);
+  it('searches the tour, its venues and its headliners, whoever they are', async () => {
+    searchFinds();
 
-    expect(await readHiddenTours()).toEqual({ dateIds: ['a'], tourIds: [] });
-    expect(dates.find.mock.calls).toEqual([
-      [{ _id: { $in: ['a'] } }, { tourId: 1 }],
-      [{ tourId: { $in: [TOUR_ID] }, _id: { $nin: ['a'] } }, { tourId: 1 }],
-    ]);
-  });
-
-  it('reads only the headliners that name an artist', async () => {
-    stored([], [], []);
-
-    expect(await readHiddenTours()).toEqual({ dateIds: [], tourIds: [] });
-    expect(headliners.find.mock.calls).toEqual([
-      [{ artistId: { $ne: null } }, { tourDateId: 1, artistId: 1 }],
-    ]);
-  });
-});
-
-describe('tourListFilter', () => {
-  /** Have the search find one venue, one artist billed on one date, and one tour. */
-  const found = (): void => {
-    venues.find.mockReturnValueOnce(fakeQuery([{ _id: VENUE_ID }]));
-    artists.find.mockReturnValueOnce(fakeQuery([{ _id: ARTIST_ID }]));
-    headliners.find.mockReturnValueOnce(fakeQuery([{ tourDateId: DATE_ID }]));
-    dates.find.mockReturnValueOnce(fakeQuery([{ tourId: TOUR_ID }]));
-  };
-  const ARTIST_NAME = { $or: [{ firstName: text }, { surname: text }, { displayName: text }] };
-  const ON_THE_DATE = { $or: [{ venueId: { $in: [VENUE_ID] } }, { _id: { $in: [DATE_ID] } }] };
-
-  it('reads every tour with no search, and for the public all but the hidden', async () => {
-    expect([await tourListFilter(), await tourListFilter(undefined, HIDDEN)]).toEqual([
-      {},
-      { _id: { $nin: ['hidden-tour'] } },
-    ]);
-  });
-
-  it('searches the tour, its venues and its headliners', async () => {
-    found();
-
-    expect(await tourListFilter('ceschi')).toEqual({
-      $or: [...OWN_TEXT, { _id: { $in: [TOUR_ID] } }],
-    });
+    expect(await tourFilter('ceschi')).toEqual(FOUND);
     expect([
       venues.find.mock.calls,
       artists.find.mock.calls,
@@ -113,17 +70,44 @@ describe('tourListFilter', () => {
       [[ON_THE_DATE, { tourId: 1 }]],
     ]);
   });
+});
+
+describe('publicTourFilter', () => {
+  it('leaves out a tour whose every date bills artists, none of them public', async () => {
+    billsStored(
+      [billed('a', HIDDEN_ARTIST), billed('b', HIDDEN_ARTIST), billed('b', ARTIST_ID)],
+      [{ tourId: TOUR_ID }],
+      []
+    );
+
+    expect(await publicTourFilter()).toEqual({ _id: { $nin: [TOUR_ID] } });
+    expect([headliners.find.mock.calls, artists.find.mock.calls]).toEqual([
+      [[isPresent('artistId'), { tourDateId: 1, artistId: 1 }]],
+      [[{ _id: { $in: [HIDDEN_ARTIST, HIDDEN_ARTIST, ARTIST_ID] }, ...publicArtist.filter }]],
+    ]);
+    expect(dates.find.mock.calls).toEqual([
+      [{ _id: { $in: ['a'] } }, { tourId: 1 }],
+      [{ tourId: { $in: [TOUR_ID] }, _id: { $nin: ['a'] } }, { tourId: 1 }],
+    ]);
+  });
+
+  it('keeps a tour that still has a date that shows', async () => {
+    billsStored([billed('a', HIDDEN_ARTIST)], [{ tourId: TOUR_ID }], [{ tourId: TOUR_ID }]);
+
+    expect(await publicTourFilter()).toEqual({ _id: { $nin: [] } });
+  });
 
   it('searches names of public headliners only, on dates the public may see', async () => {
-    found();
+    billsStored([billed('a', HIDDEN_ARTIST)], [{ tourId: 'hidden-tour' }], []);
+    searchFinds();
 
-    expect(await tourListFilter('ceschi', HIDDEN)).toEqual({
+    expect(await publicTourFilter('ceschi')).toEqual({
+      ...FOUND,
       _id: { $nin: ['hidden-tour'] },
-      $or: [...OWN_TEXT, { _id: { $in: [TOUR_ID] } }],
     });
-    expect([artists.find.mock.calls, dates.find.mock.calls]).toEqual([
-      [[{ ...ARTIST_NAME, ...publicArtist.filter }]],
-      [[{ ...ON_THE_DATE, _id: { $nin: ['hidden-date'] } }, { tourId: 1 }]],
+    expect([artists.find.mock.lastCall, dates.find.mock.lastCall]).toEqual([
+      [{ ...ARTIST_NAME, ...publicArtist.filter }],
+      [{ ...ON_THE_DATE, _id: { $nin: ['a'] } }, { tourId: 1 }],
     ]);
   });
 });

@@ -18,11 +18,6 @@ import { runTransaction } from '../_internal/transaction';
 
 import type { ClientSession } from 'mongoose';
 
-export interface HeadlinerInput {
-  artistId: string;
-  setTime?: Date | null;
-}
-
 export interface TourDateCreateData {
   tourId: string;
   startDate: Date;
@@ -150,9 +145,11 @@ export class TourDateRepository {
   }
 
   /**
-   * Update a date, and replace its whole bill when `headlinerIds` is given,
-   * in one transaction; NOT_FOUND when the date or its new venue is not
-   * stored. See {@link updateOf} for what null leaves alone.
+   * Update a date, and replace its whole bill when `headlinerIds` is given, in
+   * one transaction: NOT_FOUND, with nothing written, when the date or its new
+   * venue is not stored. A date whose tour or old venue is gone is updated,
+   * but cannot be answered whole, and is NOT_FOUND too. See {@link updateOf}
+   * for what null leaves alone.
    */
   static async update(id: string, data: TourDateUpdateData): Promise<TourDateWithTourAndRelations> {
     const { headlinerIds, venueId } = data;
@@ -233,7 +230,10 @@ export class TourDateRepository {
     return deletedCount > 0;
   }
 
-  /** Order headliners as given, in one transaction; NOT_FOUND when one is not stored. */
+  /**
+   * Order headliners as given, in one transaction; NOT_FOUND when one is not
+   * stored. The date's id is not read: the headliners' own ids name the rows.
+   */
   static async reorderHeadliners(_tourDateId: string, headlinerIds: string[]): Promise<void> {
     await runTransaction(async (session) => {
       for (const [sortOrder, id] of headlinerIds.entries()) {

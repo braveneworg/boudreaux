@@ -23,7 +23,6 @@ import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 import { publicArtist } from './visibility';
 
 import type { AssertExact } from './drift';
-import type { HiddenTours } from './tour-filter';
 
 // Compile-time drift guards: fail `pnpm run typecheck` if a hand-written
 // scalar type diverges from its stored row. The venue's and the images' are
@@ -86,33 +85,27 @@ export const withVenueAndHeadliners = async (
   });
 };
 
-/** A date naming only the headliners the public may see. */
-const withPublicHeadliners = (date: TourDateWithRelations): TourDateWithRelations => ({
-  ...date,
-  headliners: date.headliners.filter(({ artist }) => artist && publicArtist.matches(artist)),
-});
-
-/** The dates of these tours by tour, soonest first; given `hidden`, only what the public may see. */
-const datesByTour = async (
-  tourIds: string[],
-  hidden?: HiddenTours
-): Promise<Map<string, TourDateWithRelations[]>> => {
+/** The dates of these tours by tour, soonest first. */
+const datesByTour = async (tourIds: string[]): Promise<Map<string, TourDateWithRelations[]>> => {
   const dates = await dataModel('tourDate')
-    .find({ tourId: { $in: tourIds }, ...(hidden && { _id: { $nin: hidden.dateIds } }) })
+    .find({ tourId: { $in: tourIds } })
     .sort({ startDate: 1, _id: 1 })
     .lean();
-  const read = await withVenueAndHeadliners(dates.map((date) => toRow('tourDate', date)));
-  return groupBy(hidden ? read.map(withPublicHeadliners) : read, ({ tourId }) => tourId);
+  return groupBy(
+    await withVenueAndHeadliners(dates.map((date) => toRow('tourDate', date))),
+    ({ tourId }) => tourId
+  );
 };
 
 /**
  * Stored tours, each with its images in display order and its dates soonest
- * first. Given `hidden`, only the dates and headliners the public may see.
+ * first, whatever a headliner's state: for admin reads. The public reads
+ * {@link withPublicTourRelations}.
  */
 export const withTourRelations = async (
-  stored: readonly unknown[],
-  hidden?: HiddenTours
+  stored: readonly unknown[]
 ): Promise<TourWithRelations[]> => {
+  if (stored.length === 0) return [];
   const tours = stored.map((tour) => toRow('tour', tour));
   const tourIds = tours.map(({ id }) => id);
   const [images, dates] = await Promise.all([
@@ -120,7 +113,7 @@ export const withTourRelations = async (
       .find({ tourId: { $in: tourIds } })
       .sort({ displayOrder: 1, _id: 1 })
       .lean(),
-    datesByTour(tourIds, hidden),
+    datesByTour(tourIds),
   ]);
   const imagesByTour = groupBy(
     images.map((image) => toRow('tourImage', image)),
@@ -132,3 +125,28 @@ export const withTourRelations = async (
     tourDates: dates.get(tour.id) ?? [],
   }));
 };
+
+const isPublicHeadliner = ({ artist }: HeadlinerWithArtist): boolean =>
+  artist !== null && publicArtist.matches(artist);
+
+/** Whether a date names no artist, or at least one public one. */
+const isVisibleDate = ({ headliners }: TourDateWithRelations): boolean =>
+  headliners.every(({ artistId }) => artistId === null) || headliners.some(isPublicHeadliner);
+
+/** What the public may see of a tour: none of it when every one of its dates is hidden. */
+const toPublicTour = (tour: TourWithRelations): TourWithRelations[] => {
+  const tourDates = tour.tourDates
+    .filter(isVisibleDate)
+    .map((date) => ({ ...date, headliners: date.headliners.filter(isPublicHeadliner) }));
+  return tour.tourDates.length > 0 && tourDates.length === 0 ? [] : [{ ...tour, tourDates }];
+};
+
+/**
+ * {@link withTourRelations} for the public (ADR-0015): only the dates it may
+ * see, naming only public artists, and no tour whose dates are all hidden.
+ * Decided on the rows read, so a date billed while the read runs is judged by
+ * the bill it is shown with. `tour-filter` holds the same rule as a filter.
+ */
+export const withPublicTourRelations = async (
+  stored: readonly unknown[]
+): Promise<TourWithRelations[]> => (await withTourRelations(stored)).flatMap(toPublicTour);

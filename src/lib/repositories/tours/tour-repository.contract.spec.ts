@@ -28,7 +28,7 @@ const ids: Record<string, string> = {};
 const searched = async (search: string): Promise<string[]> =>
   (await TourRepository.findAll({ search })).map(({ id }) => id);
 
-const requireStored = <T>(value: T | null): T => {
+const found = <T>(value: T | null): T => {
   if (value === null) throw new Error('Not stored');
   return value;
 };
@@ -74,7 +74,7 @@ afterAll(async () => {
 
 describe('TourRepository reads (Docker Mongo contract)', () => {
   it('reads a tour whole: images, dates and headliners each in order', async () => {
-    const tour = requireStored(await TourRepository.findById(ids.whole));
+    const tour = found(await TourRepository.findById(ids.whole));
     const [sooner, later] = tour.tourDates;
 
     expect({
@@ -92,7 +92,7 @@ describe('TourRepository reads (Docker Mongo contract)', () => {
       later: [],
       undefinedPaths: [],
     });
-    expect(keysOf(requireStored(sooner.headliners[0].artist))).toEqual(fieldsOf(CREDIT_FIELDS));
+    expect(keysOf(found(sooner.headliners[0].artist))).toEqual(fieldsOf(CREDIT_FIELDS));
   });
 
   it('answers null for an id that is not stored or not an id', async () => {

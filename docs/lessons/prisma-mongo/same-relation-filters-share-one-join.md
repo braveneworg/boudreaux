@@ -39,7 +39,8 @@ afterwards):
 | two `videoArtists` filters that join to the same depth        | works       |
 
 The tour search's error 17124 (two `tourDates.some` filters under one `OR`,
-`tours/tour-repository.ts`) is likely the same join collision.
+in `tours/tour-repository.ts` until #979 moved it to Mongoose) is likely the
+same join collision.
 
 Rules:
 

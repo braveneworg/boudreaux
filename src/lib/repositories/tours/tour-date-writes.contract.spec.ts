@@ -9,7 +9,7 @@ import { countRows, deleteRows, findRows } from '@/test-utils/contract-db/contra
 import { undefinedPaths } from '@/test-utils/contract-db/graph-shape';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
-import { TourDateRepository } from './tour-date-repository';
+import { TourDateRepository, type TourDateCreateData } from './tour-date-repository';
 
 // Contract: the writes of tour dates and their headliners on a real MongoDB.
 // Each test stores rows of its own, under a tour of its own. The reads are
@@ -23,7 +23,7 @@ const PAST = new Date('2020-01-01T00:00:00.000Z');
 const ids: Record<string, string> = {};
 
 /** A tour of its own with one stored date, headlined by `lead`. */
-const seedDate = async () => {
+const seedDate = async (): Promise<Record<'tourId' | 'dateId' | 'headlinerId', string>> => {
   const tourId = await seed('tour');
   const dateId = await seed('tourDate', {
     tourId,
@@ -57,7 +57,7 @@ afterAll(async () => {
 });
 
 describe('TourDateRepository writes (Docker Mongo contract)', () => {
-  const details = () => ({
+  const details = (): Omit<TourDateCreateData, 'tourId' | 'headlinerIds'> => ({
     startDate: day(3),
     showStartTime: day(3),
     venueId: ids.venue,
@@ -157,7 +157,7 @@ describe('TourDateRepository writes (Docker Mongo contract)', () => {
 
   it('sets a headliner’s time, by row or by date and artist', async () => {
     const { dateId, headlinerId } = await seedDate();
-    const timeOf = async () =>
+    const timeOf = async (): Promise<Date | null | undefined> =>
       (await findRows('tourDateHeadliner', { id: headlinerId }, ['setTime']))[0]?.setTime;
 
     await TourDateRepository.updateHeadlinerSetTime(headlinerId, day(5));
@@ -202,14 +202,14 @@ describe('TourDateRepository writes (Docker Mongo contract)', () => {
   });
 
   it('reorders headliners to the order given', async () => {
-    const { tourId, dateId, headlinerId } = await seedDate();
+    const { dateId, headlinerId } = await seedDate();
     const second = await seed('tourDateHeadliner', {
       tourDateId: dateId,
       artistId: ids.hidden,
       sortOrder: 1,
     });
 
-    await TourDateRepository.reorderHeadliners(tourId, [second, headlinerId]);
+    await TourDateRepository.reorderHeadliners(dateId, [second, headlinerId]);
 
     expect(await headlinersOf(dateId)).toEqual([
       [ids.hidden, 0],

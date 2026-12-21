@@ -1,7 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import {
+  FAKE_SESSION,
+  NO_DOCUMENT,
+  fakeModel,
+  fakeQuery,
+  useFakeModels,
+} from '@/test-utils/fake-data-model';
 import {
   ARTIST_ID,
   DATE_ID,
@@ -25,7 +31,6 @@ const headliners = fakeModel();
 const dateImages = fakeModel();
 const artists = fakeModel();
 const SECOND_ARTIST = '507f1f77bcf86cd799439035';
-const NOT_FOUND = Object.assign(new Error('none'), { name: 'DocumentNotFoundError' });
 const IN_SESSION = { session: FAKE_SESSION };
 /** The two headliners a write bills, in the order given. */
 const BILL = [
@@ -93,7 +98,7 @@ describe('TourDateRepository writes', () => {
       ['tour', tours],
       ['venue', venues],
     ])('is NOT_FOUND when the %s is not stored, creating nothing', async (_named, model) => {
-      model.countDocuments.mockImplementation(() => fakeQuery(0));
+      model.countDocuments.mockReturnValueOnce(fakeQuery(0));
 
       await expect(
         TourDateRepository.create({ ...data, headlinerIds: [ARTIST_ID] })
@@ -154,7 +159,7 @@ describe('TourDateRepository writes', () => {
 
     it('replaces the whole bill, in the same transaction', async () => {
       const clearing = fakeQuery({ deletedCount: 1 });
-      headliners.deleteMany.mockImplementation(() => clearing);
+      headliners.deleteMany.mockReturnValueOnce(clearing);
 
       await TourDateRepository.update(DATE_ID, { headlinerIds: [ARTIST_ID, SECOND_ARTIST] });
 
@@ -180,7 +185,7 @@ describe('TourDateRepository writes', () => {
     });
 
     it('is NOT_FOUND when no date has the id, leaving the bill alone', async () => {
-      dates.updateOne.mockImplementation(() => fakeQuery(null, NOT_FOUND));
+      dates.updateOne.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
 
       await expect(
         TourDateRepository.update(DATE_ID, { headlinerIds: [ARTIST_ID] })
@@ -189,7 +194,7 @@ describe('TourDateRepository writes', () => {
     });
 
     it('is NOT_FOUND when the new venue is not stored, writing nothing', async () => {
-      venues.countDocuments.mockImplementation(() => fakeQuery(0));
+      venues.countDocuments.mockReturnValueOnce(fakeQuery(0));
 
       await expect(TourDateRepository.update(DATE_ID, { venueId: VENUE_ID })).rejects.toMatchObject(
         { code: 'NOT_FOUND' }
@@ -198,7 +203,7 @@ describe('TourDateRepository writes', () => {
     });
 
     it('is NOT_FOUND when the date cannot be read back whole', async () => {
-      tours.find.mockImplementation(() => fakeQuery([]));
+      tours.find.mockReturnValueOnce(fakeQuery([]));
 
       await expect(TourDateRepository.update(DATE_ID, { notes: 'n' })).rejects.toMatchObject({
         code: 'NOT_FOUND',
@@ -217,7 +222,7 @@ describe('TourDateRepository writes', () => {
     });
 
     it('is NOT_FOUND when no date has the id', async () => {
-      dates.findOne.mockReturnValueOnce(fakeQuery(null, NOT_FOUND));
+      dates.findOne.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
 
       await expect(TourDateRepository.delete(DATE_ID)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });

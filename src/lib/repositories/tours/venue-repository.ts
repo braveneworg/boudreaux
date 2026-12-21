@@ -87,6 +87,7 @@ export class VenueRepository {
   /**
    * Find the most recently created venues, ordered by createdAt descending.
    * Used as the default list before the user types a search term.
+   * Sorted by that field alone, so the sort stays on its index.
    */
   static async findRecent(limit = 5): Promise<VenueScalars[]> {
     return runQuery(async () =>
@@ -102,12 +103,16 @@ export class VenueRepository {
     });
   }
 
-  /** Find a venue by its whole name, whatever the case: at most one. Used for duplicate checking. */
+  /**
+   * Find a venue by its whole name, whatever the case: at most one, the first
+   * stored of those with the name. Used for duplicate checking.
+   */
   static async findByName(name: string): Promise<VenueScalars[]> {
     return runQuery(async () =>
       toVenues(
         await dataModel('venue')
           .find({ name: equalsText(name) })
+          .sort({ _id: 1 })
           .limit(1)
           .lean()
       )

@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { ObjectId } from 'mongodb';
+
 import { closeDataConnection, dataModel } from '@/lib/mongoose';
 import { DataError } from '@/lib/types/domain/errors';
 import { countRows, readRow } from '@/test-utils/contract-db/contract-database';
@@ -67,6 +69,15 @@ describe('runTransaction (Docker Mongo contract)', () => {
     const refused = new DataError('LIMIT_EXCEEDED', 'Playlist is full');
 
     await expect(runTransaction(() => Promise.reject(refused))).rejects.toBe(refused);
+  });
+
+  it('runs the work once when the failure is not a transient one', async () => {
+    const work = vi.fn(async () => {
+      await dataModel('playlist').findOne({ _id: new ObjectId() }).orFail();
+    });
+
+    await expect(runTransaction(work)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(work).toHaveBeenCalledTimes(1);
   });
 
   it('runs the work again when it loses a write conflict, until it is kept', async () => {

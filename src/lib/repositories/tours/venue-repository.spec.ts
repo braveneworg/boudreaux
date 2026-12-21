@@ -1,9 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { Error as MongooseError } from 'mongoose';
-
-import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import {
+  FAKE_SESSION,
+  NO_DOCUMENT,
+  fakeModel,
+  fakeQuery,
+  useFakeModels,
+} from '@/test-utils/fake-data-model';
 import { ADMIN_ID, VENUE_ID, rowOf, storedVenue } from '@/test-utils/tour-rows';
 
 import { VenueRepository } from './venue-repository';
@@ -22,7 +26,6 @@ const matching = (text: string): object => ({
     { city: containsText(text) },
   ],
 });
-const notFound = (): Error => new MongooseError.DocumentNotFoundError('no venue');
 
 /** Have the next listing answer these venues. */
 const venuesStored = (stored: object[]): ReturnType<typeof fakeQuery> => {
@@ -111,13 +114,13 @@ describe('VenueRepository', () => {
   });
 
   describe('findByName', () => {
-    it('finds at most one venue of the whole name', async () => {
+    it('finds the first stored venue of the whole name', async () => {
       const reading = venuesStored([venue]);
 
       expect(await VenueRepository.findByName('The Grand Theater')).toEqual([rowOf(venue)]);
       expect([venues.find.mock.calls, reading.chain]).toEqual([
         [[{ name: equalsText('The Grand Theater') }]],
-        [['limit', 1], ['lean']],
+        [['sort', { _id: 1 }], ['limit', 1], ['lean']],
       ]);
     });
 
@@ -179,7 +182,7 @@ describe('VenueRepository', () => {
     });
 
     it('is NOT_FOUND when no venue has the id', async () => {
-      venues.findOneAndUpdate.mockReturnValueOnce(fakeQuery(null, notFound()));
+      venues.findOneAndUpdate.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
 
       await expect(
         VenueRepository.update(VENUE_ID, { name: 'Test' }, ADMIN_ID)
@@ -208,7 +211,7 @@ describe('VenueRepository', () => {
     });
 
     it('is NOT_FOUND when no venue has the id', async () => {
-      venues.findOne.mockReturnValueOnce(fakeQuery(null, notFound()));
+      venues.findOne.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
 
       await expect(VenueRepository.delete(VENUE_ID)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });

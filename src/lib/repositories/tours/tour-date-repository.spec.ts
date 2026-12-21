@@ -98,8 +98,7 @@ describe('TourDateRepository reads', () => {
       expect(await TourDateRepository.findByTourId(TOUR_ID)).toEqual([]);
     });
 
-    // Tour dates are read by the public API too (`/api/tours/[tourId]/dates`),
-    // so an artist carries only its public scalars (#765), and no bio.
+    // The admin screens read no private field of an artist (#765) and no bio.
     it.each([...ARTIST_PRIVATE_FIELDS, ...ARTIST_OWN_PAGE_FIELDS])(
       'never reads the artist field %s',
       async (field) => {

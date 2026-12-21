@@ -10,7 +10,13 @@ import {
   rowOf,
   storedFormat,
 } from '@/test-utils/digital-format-rows';
-import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import {
+  FAKE_SESSION,
+  NO_DOCUMENT,
+  fakeModel,
+  fakeQuery,
+  useFakeModels,
+} from '@/test-utils/fake-data-model';
 
 import { ReleaseDigitalFormatRepository } from './release-digital-format-repository';
 
@@ -26,7 +32,6 @@ const { releaseDigitalFormat: formats, releaseDigitalFormatFile: files } = fakes
 const NOW = new Date('2026-05-01T00:00:00.000Z');
 const KEY = { releaseId: RELEASE_ID, formatType: 'FLAC' };
 const AFTER = { returnDocument: 'after' };
-const NOT_FOUND = Object.assign(new Error('none'), { name: 'DocumentNotFoundError' });
 
 /** Have the next update answer the format stored with `fields`, and hand back its query. */
 const updatedTo = (
@@ -85,7 +90,7 @@ describe('ReleaseDigitalFormatRepository writes', () => {
     });
 
     it('surfaces a format that does not exist as a NOT_FOUND DataError', async () => {
-      updatedTo({}, NOT_FOUND);
+      updatedTo({}, NO_DOCUMENT);
 
       await expect(repository.updateS3Key(RELEASE_ID, 'WAV', 'moved')).rejects.toMatchObject({
         name: 'DataError',

@@ -2,7 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { FILE_ID, FORMAT_ID, rowOf, storedFile } from '@/test-utils/digital-format-rows';
-import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import {
+  FAKE_SESSION,
+  NO_DOCUMENT,
+  fakeModel,
+  fakeQuery,
+  useFakeModels,
+} from '@/test-utils/fake-data-model';
 
 import { ReleaseDigitalFormatFileRepository } from './release-digital-format-file-repository';
 
@@ -91,9 +97,7 @@ describe('ReleaseDigitalFormatFileRepository', () => {
     });
 
     it('surfaces no such file as a NOT_FOUND DataError', async () => {
-      files.findOneAndDelete.mockReturnValueOnce(
-        fakeQuery(null, Object.assign(new Error('none'), { name: 'DocumentNotFoundError' }))
-      );
+      files.findOneAndDelete.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
 
       await expect(repository.deleteById(FILE_ID)).rejects.toMatchObject({
         name: 'DataError',

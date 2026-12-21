@@ -26,7 +26,7 @@ prefixed rows that were deleted afterwards.
 | `some: { artist: { is: { AND: [gate, nameMatch] } } }` in a `where`    | works  |
 
 Tour shapes, probed with a tour that has no dates (the case behind error
-17124, see `tour-repository.ts`):
+17124; `tour-repository.ts` reads with Mongoose since #979):
 
 | Shape                                                               | Result                             |
 | ------------------------------------------------------------------- | ---------------------------------- |

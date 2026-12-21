@@ -1,8 +1,22 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
-import { ADMIN_ID, ARTIST_ID, DATE_ID, TOUR_ID, rowOf, storedTour } from '@/test-utils/tour-rows';
+import {
+  FAKE_SESSION,
+  NO_DOCUMENT,
+  fakeModel,
+  fakeQuery,
+  useFakeModels,
+} from '@/test-utils/fake-data-model';
+import {
+  ADMIN_ID,
+  DATE_ID,
+  HEADLINER_ID,
+  IMAGE_ID,
+  TOUR_ID,
+  rowOf,
+  storedTour,
+} from '@/test-utils/tour-rows';
 
 import { TourRepository } from './tour-repository';
 
@@ -18,7 +32,6 @@ const artists = fakeModel();
 const venues = fakeModel();
 const related = [tourImages, tourDates, headliners, dateImages, artists, venues];
 const whole = { ...rowOf(storedTour()), images: [], tourDates: [] };
-const NOT_FOUND = Object.assign(new Error('none'), { name: 'DocumentNotFoundError' });
 
 /** Have the next tour listing answer these tours. */
 const toursStored = (stored: object[]): ReturnType<typeof fakeQuery> => {
@@ -70,22 +83,27 @@ describe('TourRepository writes', () => {
     ]);
   });
 
-  it('is NOT_FOUND when no tour has the id', async () => {
-    tours.findOneAndUpdate.mockReturnValueOnce(fakeQuery(null, NOT_FOUND));
-    tours.findOne.mockReturnValueOnce(fakeQuery(null, NOT_FOUND));
+  it('updates nothing, as NOT_FOUND, when no tour has the id', async () => {
+    tours.findOneAndUpdate.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
 
     await expect(TourRepository.update(TOUR_ID, {}, ADMIN_ID)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
+  });
+
+  it('deletes nothing, as NOT_FOUND, when no tour has the id', async () => {
+    tours.findOne.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
+
     await expect(TourRepository.delete(TOUR_ID)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(tours.deleteMany).not.toHaveBeenCalled();
   });
 
   it('deletes a tour with its dates, headliners and images, in one transaction', async () => {
     tours.findOne.mockReturnValueOnce(fakeQuery(storedTour()));
     toursStored([{ _id: TOUR_ID }]);
     tourDates.find.mockReturnValueOnce(fakeQuery([{ _id: DATE_ID }]));
-    headliners.find.mockReturnValueOnce(fakeQuery([{ _id: ARTIST_ID }]));
-    tourImages.find.mockReturnValueOnce(fakeQuery([{ _id: 'image' }]));
+    headliners.find.mockReturnValueOnce(fakeQuery([{ _id: HEADLINER_ID }]));
+    tourImages.find.mockReturnValueOnce(fakeQuery([{ _id: IMAGE_ID }]));
     const deleting = [tours, tourDates, headliners, tourImages].map(({ deleteMany }) => {
       const query = fakeQuery({ deletedCount: 1 });
       deleteMany.mockReturnValueOnce(query);
@@ -96,6 +114,13 @@ describe('TourRepository writes', () => {
     expect(deleting.map(({ chain }) => chain)).toEqual(
       deleting.map(() => [['session', FAKE_SESSION]])
     );
-    expect(tours.deleteMany.mock.calls).toEqual([[{ _id: { $in: [TOUR_ID] } }]]);
+    expect([tourDates, headliners, tourImages].map(({ find }) => find.mock.calls[0][0])).toEqual([
+      { tourId: { $in: [TOUR_ID] } },
+      { tourDateId: { $in: [DATE_ID] } },
+      { tourId: { $in: [TOUR_ID] } },
+    ]);
+    expect(
+      [headliners, tourDates, tourImages, tours].map(({ deleteMany }) => deleteMany.mock.calls)
+    ).toEqual([HEADLINER_ID, DATE_ID, IMAGE_ID, TOUR_ID].map((id) => [[{ _id: { $in: [id] } }]]));
   });
 });

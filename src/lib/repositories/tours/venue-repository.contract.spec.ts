@@ -33,6 +33,9 @@ beforeAll(async () => {
     city: `${word}-town`,
   });
   ids.byCity = await seed('venue', { name: `${prefix}C`, city: `North ${word}` });
+  // Stored first, and last by the name index: capitals sort before small letters.
+  ids.first = await seed('venue', { name: `${prefix}twice` });
+  await seed('venue', { name: `${prefix}TWICE`, city: 'Elsewhere' });
   ids.newest = await seed('venue', { name: `${prefix}newest`, createdAt: FUTURE });
   ids.edited = await seed('venue', { name: `${prefix}edited`, notes: 'kept', capacity: 9 });
 });
@@ -73,6 +76,10 @@ describe('VenueRepository reads (Docker Mongo contract)', () => {
     expect([byName?.id, await VenueRepository.findByName(`${prefix}B`)]).toEqual([ids.byName, []]);
     expect(await VenueRepository.findById(ids.byName)).toEqual(byName);
     expect(await VenueRepository.findById(admin)).toBeNull();
+  });
+
+  it('finds the venue stored first of those with the same name', async () => {
+    expect(await VenueRepository.findByName(`${prefix}twice`)).toMatchObject([{ id: ids.first }]);
   });
 
   it('lists the venues created last first', async () => {

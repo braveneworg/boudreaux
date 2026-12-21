@@ -32,11 +32,11 @@ let created = 0;
 const seedTour = async (label: string): Promise<string> =>
   seed('tour', { title: `${word} ${label}`, createdAt: day((created += 1)) });
 
-/** A date headlined by `artistIds` in order, undefined standing for no artist. */
+/** A date headlined by `artistIds` in order; null and undefined name no artist, stored and absent. */
 const seedDate = async (
   tourId: string,
   startDate: Date,
-  artistIds: Array<string | undefined>,
+  artistIds: Array<string | null | undefined>,
   venueName = 'Hall'
 ): Promise<string> => {
   const venueId = await seed('venue', { name: venueName });
@@ -60,9 +60,12 @@ beforeAll(async () => {
   tour.unannounced = await seedTour('unannounced');
   date.bare = await seedDate(tour.unannounced, day(1), []);
   date.toBeNamed = await seedDate(tour.unannounced, day(2), [undefined]);
+  date.stillToBeNamed = await seedDate(tour.unannounced, day(3), [null]);
+  tour.unnamed = await seedTour('unnamed');
+  await seedDate(tour.unnamed, day(1), [undefined, null]);
   tour.hidden = await seedTour('hidden');
   await seedDate(tour.hidden, day(1), [artist.draft]);
-  await seedDate(tour.hidden, day(2), [artist.deleted, undefined]);
+  await seedDate(tour.hidden, day(2), [artist.deleted, undefined, null]);
   tour.mixed = await seedTour('mixed');
   date.hidden = await seedDate(tour.mixed, day(1), [artist.draft], HIDDEN_VENUE_WORD);
   date.shown = await seedDate(
@@ -77,19 +80,19 @@ afterAll(removeSeeded);
 
 describe('public tours (Docker Mongo contract)', () => {
   it('lists the tours with no dates or a date that shows, newest first, by page', async () => {
-    const shown = [tour.mixed, tour.unannounced, tour.undated];
+    const shown = [tour.mixed, tour.unnamed, tour.unannounced, tour.undated];
 
     expect([
       idsOf(await find(word)),
       idsOf(await TourRepository.findAllPublic({ search: word, skip: 1, take: 1 })),
-    ]).toEqual([shown, [tour.unannounced]]);
+    ]).toEqual([shown, [tour.unnamed]]);
   });
 
   it('lists the same tours without a search', async () => {
     const seeded = Object.values(tour);
     const listed = idsOf(await TourRepository.findAllPublic()).filter((id) => seeded.includes(id));
 
-    expect(listed).toEqual([tour.mixed, tour.unannounced, tour.undated]);
+    expect(listed).toEqual([tour.mixed, tour.unnamed, tour.unannounced, tour.undated]);
   });
 
   it('carries only the dates that show, naming only public headliners', async () => {
@@ -104,6 +107,7 @@ describe('public tours (Docker Mongo contract)', () => {
       [
         [date.bare, []],
         [date.toBeNamed, []],
+        [date.stillToBeNamed, []],
       ],
     ]);
   });

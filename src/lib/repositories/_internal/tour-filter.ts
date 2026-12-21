@@ -6,8 +6,8 @@
  * What of a tour the public may see (ADR-0015), and what a tour search
  * finds. A hidden artist's name never reaches a public tour payload, a show
  * that would name nobody else is not announced, and a public search cannot
- * confirm that a hidden artist exists. Proved by
- * `tours/public-tours.contract.spec.ts`.
+ * confirm that a hidden artist exists. `tour-graph` holds the same rule for
+ * rows already read. Proved by `tours/public-tours.contract.spec.ts`.
  */
 
 import { dataModel } from '@/lib/mongoose';
@@ -22,7 +22,7 @@ const idsOf = (stored: ReadonlyArray<{ _id: unknown }>): string[] =>
   stored.map(({ _id }) => String(_id));
 
 /** The tour dates and tours the public may not see, by id. */
-export interface HiddenTours {
+interface HiddenTours {
   dateIds: string[];
   tourIds: string[];
 }
@@ -56,7 +56,7 @@ const readHiddenDateIds = async (): Promise<string[]> => {
  * What the public may not see: the hidden dates, and the tours whose dates
  * are all hidden. A tour with no dates yet stays visible.
  */
-export const readHiddenTours = async (): Promise<HiddenTours> => {
+const readHiddenTours = async (): Promise<HiddenTours> => {
   const dateIds = await readHiddenDateIds();
   const hiddenDates = await dataModel('tourDate')
     .find({ _id: { $in: dateIds } }, { tourId: 1 })
@@ -70,8 +70,8 @@ export const readHiddenTours = async (): Promise<HiddenTours> => {
   return { dateIds, tourIds: [...tourIds] };
 };
 
-/** The dates a search finds by their venue, or by a headliner's name. */
-const matchingDateFilter = async (search: string, hidden?: HiddenTours): Promise<object> => {
+/** The dates a search finds by their venue, or by a headliner's name; for the public, less the `hidden`. */
+const matchingDateFilter = async (search: string, hidden: HiddenTours | null): Promise<object> => {
   const text = containsText(search);
   const [venues, artists] = await Promise.all([
     dataModel('venue')
@@ -98,20 +98,17 @@ const matchingDateFilter = async (search: string, hidden?: HiddenTours): Promise
   };
 };
 
-/**
- * The tours a list or a count reads: every one, or those `search` finds in
- * a title, the description, a date's venue or a headliner's name. Given
- * `hidden`, only what the public may see is read, and only that is searched.
- */
-export const tourListFilter = async (search?: string, hidden?: HiddenTours): Promise<object> => {
-  const visible = hidden ? { _id: { $nin: hidden.tourIds } } : {};
-  if (!search) return visible;
+/** The clause a tour matches when `search` finds it; every tour does when there is none. */
+const searchClause = async (
+  search: string | undefined,
+  hidden: HiddenTours | null
+): Promise<object> => {
+  if (!search) return {};
   const text = containsText(search);
   const dates = await dataModel('tourDate')
     .find(await matchingDateFilter(search, hidden), { tourId: 1 })
     .lean();
   return {
-    ...visible,
     $or: [
       { title: text },
       { subtitle: text },
@@ -120,4 +117,16 @@ export const tourListFilter = async (search?: string, hidden?: HiddenTours): Pro
       { _id: { $in: dates.map(({ tourId }) => tourId) } },
     ],
   };
+};
+
+/**
+ * The tours an admin list or count reads: every one, or those `search` finds
+ * in a title, the description, a date's venue or a headliner's name.
+ */
+export const tourFilter = (search?: string): Promise<object> => searchClause(search, null);
+
+/** {@link tourFilter} for the public: the tours it may see, searched by what it may see of them. */
+export const publicTourFilter = async (search?: string): Promise<object> => {
+  const hidden = await readHiddenTours();
+  return { ...(await searchClause(search, hidden)), _id: { $nin: hidden.tourIds } };
 };
