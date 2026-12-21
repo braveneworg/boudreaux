@@ -73,7 +73,10 @@ overridden per call site; `code` is the stable fact callers branch on.
   translated, but the transaction's own start/commit/rollback is not a model
   operation, so those calls keep `runQuery`. Before this, ~90 of ~269 methods
   were unwrapped and a database outage reached `failFromError` as `UNKNOWN`
-  (500) instead of `UNAVAILABLE` (503).
+  (500) instead of `UNAVAILABLE` (503). Amended 2026-12-21: Prisma and its
+  extension are gone (ADR-0036). A repository method wraps its work in
+  `runQuery` or `runTransaction` again, which translate what Mongoose and the
+  MongoDB driver throw (`_internal/map-mongo-error.ts`).
 
 ## Alternatives considered
 

@@ -343,7 +343,7 @@ Key boundaries:
 - **`BioImageService.rehostWithVariants`** fetches each external image, rejects non-images and
   > 50MB payloads, uploads to S3 under `media/artists/{artistId}/bio/…`, builds width variants
   > via `generateVariantsFromBuffer`, and returns a **CDN** URL — so nothing is hotlinked.
-- **`ArtistRepository.replaceBioContent`** runs a `$transaction` that deletes old
+- **`ArtistRepository.replaceBioContent`** runs a transaction that deletes old
   images/links, then updates the artist and recreates rows — regeneration never leaves stale
   data.
 - **Sanitization is defense-in-depth**: AI bios are sanitized on _write_; `ArtistService`

@@ -16,3 +16,9 @@ BOTH the root and `bio-generator` (the lockfile is unchanged, so it only
 re-copies the package) before running either typecheck or test suite. The
 web spec passing first is no evidence the root copy is fresh: it only means
 nothing in the web app had imported the new export yet.
+
+`stripe-webhook` holds a copy of `packages/data-models` the same way. On
+2026-12-21 the collections were renamed in that package, and the webhook's
+contract specs went on reading the old names: its type check passed against
+the old copy as well. After an edit there, run
+`(cd stripe-webhook && pnpm install --frozen-lockfile)` first.

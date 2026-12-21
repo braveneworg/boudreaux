@@ -197,8 +197,8 @@ jobs:
   # Combines both blobs into a single coverage report, runs the regression
   # check, posts the PR comment, and updates badges on main.
   # ── Database contract specs ───────────────────────────────────────────────
-  # `*.contract.spec.ts` prove repository `where` fragments against a real
-  # MongoDB (null vs absent fields filter differently on this stack — see
+  # `*.contract.spec.ts` prove repository filters against a real
+  # MongoDB (a mocked model cannot say what a filter matches — see
   # docs/lessons/mongo/gate-where-shapes-need-a-live-probe.md). They are
   # excluded from the unit shards, which have no database, and run here under
   # the `db-contract` vitest project against the same replica set the E2E

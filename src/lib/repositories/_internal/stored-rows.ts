@@ -149,8 +149,8 @@ const schemaOf = (model: ModelKey): Schema => Reflect.get(MODEL_DEFINITIONS, mod
 
 /** A document `lean()` read, as its model's row. */
 export const toRow = <K extends ModelKey>(model: K, document: unknown): Row<K> =>
-  // Safe: every field is read through its own schema path, and the schemas
-  // are held to `StoredRow` at compile time (`stored-row-drift.ts`).
+  // Safe: every field is read through its own schema path, and `Row<K>` is
+  // worked out from that same schema.
   readFields(storedDocument(model, document), readersOf(schemaOf(model))) as Row<K>;
 
 /** A document `lean()` read with a projection, as the fields of its row asked for. */

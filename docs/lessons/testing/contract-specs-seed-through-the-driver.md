@@ -8,16 +8,15 @@ all 42 specs did that.
 `src/test-utils/contract-db/` holds what a spec uses instead:
 
 - `contract-database.ts` seeds, reads, counts and deletes rows by model name.
-- `collection-names.ts` is the only place that knows a collection's name.
+- `collection-names.ts` writes out each model's collection, so a schema that
+  names another one fails the specs.
 - `stored-shapes.ts` says how each model is stored. Its contract spec stores a
   row through the library and one through the driver, and compares them.
 - `sample-rows.ts` has a row of every model, for a spec that cares that there is
   one and not what it holds, and a seeder that takes its rows out again.
-- `data-library.ts` and the `library-*.ts` files are the only ones that know the
-  library. Use them for a bare `where` fragment, a delete no repository offers,
-  or to make a step of a transaction fail (`failing-write.ts` reports what
-  that left). For anything a repository method does, call the repository. Lint
-  bans Prisma from the specs.
+- `failing-step.ts` makes a step of a transaction fail, and `failing-write.ts`
+  reports what that left. For anything a repository method does, call the
+  repository.
 - `delete-rules.ts` writes out the delete rule of every relation.
 
 Rules:
@@ -38,5 +37,5 @@ Rules:
   written before the failure. Without that it passes on a write that did
   nothing yet, and proves no rollback. `itUndoesEach` in `failing-write.ts`
   does both. The step it fails is named in the specs' own words
-  (`StepOperation`): a change of library maps them in `library-transactions.ts`
-  and leaves the specs alone.
+  (`StepOperation`): a change of library maps them in `failing-step.ts` and
+  leaves the specs alone.

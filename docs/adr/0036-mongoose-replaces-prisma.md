@@ -99,6 +99,10 @@ in one branch, and Prisma is removed.**
 - The webhook Lambda deploys on its own when a change merges. Old and new
   code must never run side by side across the renames, or a purchase could
   be written to a collection the other side does not read. Its workflow
-  refuses to deploy while the old names exist, as the app's does.
+  refuses to deploy while the old names exist, as the app's does. Three
+  paths have no such check, and the switch runbook has to close them: the
+  automatic step back to the images on the host after a failed deploy,
+  `scripts/manual-deploy.sh`, and `scripts/force-container-refresh.sh`,
+  which start whatever `latest` names.
 - Repository unit specs are rewritten to mock Mongoose. A mock proves the
   filter that was sent, not what MongoDB matches, so the contract specs stay.

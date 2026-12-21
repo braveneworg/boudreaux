@@ -6,7 +6,7 @@ import { lineOf, repositorySources } from '@/test-utils/repository-sources';
 import { listedRelease, publicArtist } from './visibility';
 
 // A publication or deletion gate written by hand: a `{ $ne`, `{ not` or `{ isSet`
-// clause on a field the visibility rules read, or a where-kit call naming one.
+// clause on a field the visibility rules read, or a filter-kit call naming one.
 const HAND_WRITTEN_GATE =
   /(?:publishedOn|publishedAt|deletedOn)\s*:\s*\{\s*(?:\$ne|not|isSet)\b|is(?:Present|Unset)(?:Or)?\(\s*'(?:publishedOn|publishedAt|deletedOn)'/g;
 

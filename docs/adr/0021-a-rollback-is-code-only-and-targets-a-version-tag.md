@@ -123,9 +123,15 @@ changed with it:
   and use `force` when the live version only added to it.
 - **It always blocks a target from before the schema package.** That
   version reads the collections by their old names, and would start on an
-  empty database and pass its health check. The renames have to be reversed
+  empty database and pass its health check. That holds when the live version
+  is unknown too, as after a deploy that failed half-way: the check used to
+  be skipped there. The renames have to be reversed
   first; then the run is forced. The webhook goes back with it, from a
   commit of the same age: it deploys on its own, and a rollback does not
   touch it.
 - The rule that a version must be readable by the one before it moved to
   `packages/data-models/AGENTS.md`.
+- **The remote script's own reflex knows nothing of this.** A forward deploy
+  whose health check fails puts back the images it found on the host. On the
+  switch deploy those are Prisma's, on a renamed database. The switch runbook
+  (#984) has to rule that out, and until it does the switch must not run.

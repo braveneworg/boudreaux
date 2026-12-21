@@ -95,7 +95,7 @@ const resolveUserId = async (
   // Create a new user for first-time guest purchasers so the purchase can be
   // linked and the auto-login flow can create a session for them.
   // UserService.createGuestPurchaser handles concurrent webhook deliveries
-  // racing on the unique email index (P2002) by re-fetching on conflict.
+  // racing on the unique email index by re-fetching on conflict.
   const guest = await UserService.createGuestPurchaser(customerEmail);
   return guest.id;
 };
