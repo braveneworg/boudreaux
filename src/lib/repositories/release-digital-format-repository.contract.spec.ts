@@ -5,12 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import { ObjectId } from 'mongodb';
 
-import {
-  countRows,
-  deleteRows,
-  ensureUniqueIndex,
-  readRow,
-} from '@/test-utils/contract-db/contract-database';
+import { countRows, deleteRows, readRow } from '@/test-utils/contract-db/contract-database';
 import { keysOf } from '@/test-utils/contract-db/graph-shape';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
@@ -58,14 +53,6 @@ const seedRelease = async () => {
   });
   return { releaseId, flac, mp3, first, second };
 };
-
-beforeAll(async () => {
-  await ensureUniqueIndex(
-    'releaseDigitalFormat',
-    ['releaseId', 'formatType'],
-    'ReleaseDigitalFormat_releaseId_formatType_key'
-  );
-});
 
 afterAll(async () => {
   await removeSeeded();

@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import type { AddPlaylistItemData } from '@/lib/types/domain/playlist';
 import {
   deleteRows,
-  ensureUniqueIndex,
   findRowIds,
   findRows,
   readRow,
@@ -69,10 +68,6 @@ const playlistOf = async (length: number): Promise<{ id: string; itemIds: string
 };
 
 const notFound = { name: 'DataError', code: 'NOT_FOUND' };
-
-beforeAll(async () => {
-  await ensureUniqueIndex('playlist', ['ownerId', 'title'], 'Playlist_ownerId_title_key');
-});
 
 afterAll(async () => {
   await deleteRows('playlistItem', { artistName: prefix });

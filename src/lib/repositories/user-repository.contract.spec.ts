@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { ensureUniqueIndex, readRow } from '@/test-utils/contract-db/contract-database';
+import { readRow } from '@/test-utils/contract-db/contract-database';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
 import { UserRepository } from './user-repository';
@@ -33,7 +33,6 @@ const ofMine = <T extends { id: string }>(rows: T[]): T[] => {
 };
 
 beforeAll(async () => {
-  await ensureUniqueIndex('user', ['email'], 'User_email_key');
   ids.fan = await seed('user', {
     ...FAN,
     name: 'A Fan',

@@ -5,12 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import { ObjectId } from 'mongodb';
 
-import {
-  countRows,
-  deleteRows,
-  ensureUniqueIndex,
-  findRows,
-} from '@/test-utils/contract-db/contract-database';
+import { countRows, deleteRows, findRows } from '@/test-utils/contract-db/contract-database';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
 import { ProducerRepository } from './producer-repository';
@@ -36,12 +31,6 @@ const storeVideo = async (): Promise<string> => {
 };
 
 beforeAll(async () => {
-  await ensureUniqueIndex(
-    'videoArtist',
-    ['videoId', 'artistId'],
-    'VideoArtist_videoId_artistId_key'
-  );
-  await ensureUniqueIndex('producer', ['name'], 'Producer_name_key');
   ids.lead = await seed('artist', { firstName: 'Francisco', surname: 'Ramos', displayName: 'C' });
   ids.guest = await seed('artist', { firstName: 'G', surname: 'Uest' });
   ids.second = await seed('producer', { name: `${prefix}b ${word}` });

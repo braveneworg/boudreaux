@@ -4,11 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { closeDataConnection, dataModel } from '@/lib/mongoose';
-import {
-  deleteRows,
-  ensureUniqueIndex,
-  insertRow,
-} from '@/test-utils/contract-db/contract-database';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { runQuery } from './map-mongo-error';
 
@@ -20,7 +16,6 @@ const prefix = `__contract:${randomUUID()}:`;
 const takenName = `${prefix}taken`;
 
 beforeAll(async () => {
-  await ensureUniqueIndex('producer', ['name'], 'Producer_name_key');
   await insertRow('producer', { name: takenName });
 });
 

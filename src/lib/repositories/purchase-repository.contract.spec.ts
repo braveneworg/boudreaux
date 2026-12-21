@@ -5,12 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import { ObjectId } from 'mongodb';
 
-import {
-  deleteRows,
-  ensureUniqueIndex,
-  readDocument,
-  readRow,
-} from '@/test-utils/contract-db/contract-database';
+import { deleteRows, readDocument, readRow } from '@/test-utils/contract-db/contract-database';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
 import { PurchaseRepository } from './purchase-repository';
@@ -51,14 +46,6 @@ const purchased = async (fields: { stripeSessionId?: string } = {}) => {
   });
   return { userId, releaseId, purchase };
 };
-
-beforeAll(async () => {
-  await ensureUniqueIndex(
-    'releasePurchase',
-    ['stripePaymentIntentId'],
-    'ReleasePurchase_stripePaymentIntentId_key'
-  );
-});
 
 afterAll(async () => {
   await deleteRows('releasePurchase', { userId: buyers });

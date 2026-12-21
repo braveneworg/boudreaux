@@ -4,9 +4,11 @@
 
 import {
   claimConfirmationEmail,
+  createPurchase,
+  heldPurchaseOf,
   markRefunded,
   releaseTitleOf,
-  storePurchase,
+  replacePayment,
 } from './purchases.js';
 import { dataModel } from '../lib/database.js';
 
@@ -20,7 +22,7 @@ vi.mock('../lib/database.js', async (importOriginal) => ({
 }));
 vi.mock('../lib/secrets.js', () => ({ getSecrets: vi.fn() }));
 
-const PURCHASE = {
+const PAYMENT = {
   userId: 'f6e5d4c3b2a1f6e5d4c3b2a1',
   releaseId: 'a1b2c3d4e5f6a1b2c3d4e5f6',
   amountTotal: 500,
@@ -47,16 +49,14 @@ beforeEach(() => {
   updateOne.mockResolvedValue({ modifiedCount: 1 });
 });
 
-describe('storePurchase', () => {
+describe('createPurchase', () => {
   it('stores what Stripe confirmed, not yet emailed or refunded', async () => {
-    finding(null);
-    finding(null);
     create.mockResolvedValueOnce({ _id: 'new' });
 
-    expect(await storePurchase(PURCHASE)).toBe('new');
+    expect(await createPurchase(PAYMENT)).toBe('new');
     expect(create).toHaveBeenCalledWith({
-      userId: PURCHASE.userId,
-      releaseId: PURCHASE.releaseId,
+      userId: PAYMENT.userId,
+      releaseId: PAYMENT.releaseId,
       amountPaid: 500,
       currency: 'usd',
       stripePaymentIntentId: 'pi_1',
@@ -67,43 +67,80 @@ describe('storePurchase', () => {
   });
 
   it('answers the purchase another delivery stored in between, by its payment', async () => {
-    finding(null);
-    finding(null);
     create.mockRejectedValueOnce(duplicate);
     finding({ _id: 'raced' });
 
-    expect(await storePurchase(PURCHASE)).toBe('raced');
+    expect(await createPurchase(PAYMENT)).toBe('raced');
     expect(updateOne).toHaveBeenCalledWith({ _id: 'raced' }, { $set: { stripeSessionId: 'cs_1' } });
   });
 
   it('answers the purchase another checkout stored in between, by its buyer', async () => {
-    finding(null);
-    finding(null);
     create.mockRejectedValueOnce(duplicate);
     finding(null);
-    finding({ _id: 'held' });
+    finding({ _id: 'held', stripePaymentIntentId: 'pi_0' });
 
-    expect(await storePurchase(PURCHASE)).toBe('held');
+    expect(await createPurchase(PAYMENT)).toBe('held');
     expect(updateOne).toHaveBeenCalledWith({ _id: 'held' }, { $set: { stripeSessionId: 'cs_1' } });
   });
 
-  it('fails when a duplicate is refused and no purchase is there to answer', async () => {
-    finding(null);
-    finding(null);
+  it.each([
+    ['none is there', null],
+    ['the one there was refunded', { _id: 'held', refundedAt: new Date() }],
+  ])('fails when a duplicate is refused and %s', async (_why, held) => {
     create.mockRejectedValueOnce(duplicate);
     finding(null);
-    finding(null);
+    finding(held);
 
-    await expect(storePurchase(PURCHASE)).rejects.toBe(duplicate);
+    await expect(createPurchase(PAYMENT)).rejects.toBe(duplicate);
+    expect(updateOne).not.toHaveBeenCalled();
   });
 
   it('fails on any other error of the write, without looking again', async () => {
-    finding(null);
-    finding(null);
     create.mockRejectedValueOnce(new Error('connection lost'));
 
-    await expect(storePurchase(PURCHASE)).rejects.toThrow('connection lost');
-    expect(findOne).toHaveBeenCalledTimes(2);
+    await expect(createPurchase(PAYMENT)).rejects.toThrow('connection lost');
+    expect(findOne).not.toHaveBeenCalled();
+  });
+});
+
+describe('heldPurchaseOf', () => {
+  it.each([
+    ['null', { refundedAt: null }, false],
+    ['no field', {}, false],
+    ['a date', { refundedAt: new Date() }, true],
+  ])('reads %s as the refund date', async (_name, fields, isRefunded) => {
+    finding({ _id: 'held', stripePaymentIntentId: 'pi_0', ...fields });
+
+    expect(await heldPurchaseOf(PAYMENT)).toEqual({
+      id: 'held',
+      paymentIntentId: 'pi_0',
+      isRefunded,
+    });
+  });
+});
+
+describe('replacePayment', () => {
+  it.each([
+    [1, true],
+    [0, false],
+  ])('with %i purchase changed, answers %s', async (modifiedCount, replaced) => {
+    updateOne.mockResolvedValueOnce({ modifiedCount });
+
+    expect(await replacePayment({ id: 'held', paymentIntentId: 'pi_0' }, PAYMENT)).toBe(replaced);
+    expect(updateOne).toHaveBeenCalledWith(
+      { _id: 'held', stripePaymentIntentId: 'pi_0' },
+      {
+        $set: {
+          amountPaid: 500,
+          currency: 'usd',
+          stripePaymentIntentId: 'pi_1',
+          stripeSessionId: 'cs_1',
+          confirmationEmailSentAt: null,
+          refundedAt: null,
+          purchasedAt: expect.any(Date),
+        },
+      }
+    );
   });
 });
 
@@ -132,6 +169,6 @@ describe('releaseTitleOf', () => {
   it('names a release that is gone', async () => {
     finding(null);
 
-    expect(await releaseTitleOf(PURCHASE.releaseId)).toBe('Unknown Release');
+    expect(await releaseTitleOf(PAYMENT.releaseId)).toBe('Unknown Release');
   });
 });

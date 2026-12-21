@@ -3,8 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { handleCheckoutSessionCompleted } from './checkout-session-completed.js';
+import { storePurchase } from './store-purchase.js';
 import { emailOfUser, findOrCreateBuyer } from '../data/buyers.js';
-import { releaseTitleOf, storePurchase } from '../data/purchases.js';
+import { releaseTitleOf } from '../data/purchases.js';
 import { sendPurchaseConfirmationEmail } from '../email/send-purchase-confirmation.js';
 
 import type Stripe from 'stripe';
@@ -14,7 +15,8 @@ vi.mock('../lib/stripe.js', () => ({
   getStripe: () => ({ checkout: { sessions: { retrieve } } }),
 }));
 vi.mock('../data/buyers.js', () => ({ findOrCreateBuyer: vi.fn(), emailOfUser: vi.fn() }));
-vi.mock('../data/purchases.js', () => ({ storePurchase: vi.fn(), releaseTitleOf: vi.fn() }));
+vi.mock('../data/purchases.js', () => ({ releaseTitleOf: vi.fn() }));
+vi.mock('./store-purchase.js', () => ({ storePurchase: vi.fn() }));
 vi.mock('../email/send-purchase-confirmation.js', () => ({
   sendPurchaseConfirmationEmail: vi.fn(),
 }));
@@ -129,6 +131,15 @@ describe('handleCheckoutSessionCompleted', () => {
 
     expect(storePurchase).toHaveBeenCalledOnce();
     expect(sendPurchaseConfirmationEmail).not.toHaveBeenCalled();
+  });
+
+  it('emails nobody about a payment that was refunded', async () => {
+    vi.mocked(storePurchase).mockResolvedValueOnce(null);
+
+    await deliver();
+
+    expect(sendPurchaseConfirmationEmail).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledOnce();
   });
 
   it('warns when the email was not sent', async () => {

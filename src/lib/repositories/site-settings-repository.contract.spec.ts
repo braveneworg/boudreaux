@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { deleteRows, ensureUniqueIndex, readRow } from '@/test-utils/contract-db/contract-database';
+import { deleteRows, readRow } from '@/test-utils/contract-db/contract-database';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
 import { SiteSettingsRepository } from './site-settings-repository';
@@ -19,10 +19,6 @@ const TODAY = '2026-11-11';
 const keyOf = (name: string): string => `${prefix}made:${name}`;
 
 const { claimValue, findByKey, upsertByKey } = SiteSettingsRepository;
-
-beforeAll(async () => {
-  await ensureUniqueIndex('siteSettings', ['key'], 'SiteSettings_key_key');
-});
 
 afterAll(async () => {
   await deleteRows('siteSettings', { key: { startsWith: `${prefix}made:` } });

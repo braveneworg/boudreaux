@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import {
   countRows,
   deleteRows,
-  ensureUniqueIndex,
   findRowIds,
   findRows,
   readDocuments,
@@ -22,7 +21,11 @@ import type Stripe from 'stripe';
 
 const { retrieve, send } = vi.hoisted(() => ({ retrieve: vi.fn(), send: vi.fn() }));
 vi.mock('../../stripe-webhook/src/lib/stripe.js', () => ({
-  getStripe: () => ({ checkout: { sessions: { retrieve } } }),
+  getStripe: () => ({
+    checkout: { sessions: { retrieve } },
+    // No payment here was refunded. `stripe-webhook-buy-again.contract.spec.ts` has those.
+    paymentIntents: { retrieve: async () => ({ latest_charge: null }) },
+  }),
 }));
 vi.mock('../../stripe-webhook/src/lib/secrets.js', () => ({
   getSecrets: () => ({ databaseUrl: process.env.DATABASE_URL }),
@@ -86,12 +89,6 @@ const refund = async (payment: string): Promise<void> => {
 const paidBy = (payment: string) => ({ stripePaymentIntentId: `pi_${prefix}_${payment}` });
 
 beforeAll(async () => {
-  await ensureUniqueIndex('user', ['email'], 'User_email_key');
-  await ensureUniqueIndex(
-    'releasePurchase',
-    ['stripePaymentIntentId'],
-    'ReleasePurchase_stripePaymentIntentId_key'
-  );
   releaseId = await seed('release', { title: `${prefix} Album` });
   otherReleaseId = await seed('release', { title: `${prefix} Other` });
   memberId = await seed('user', { email: emailOf('member') });

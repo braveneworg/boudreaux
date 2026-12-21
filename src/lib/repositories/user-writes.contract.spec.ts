@@ -3,12 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import {
-  deleteRows,
-  ensureUniqueIndex,
-  readDocument,
-  readRow,
-} from '@/test-utils/contract-db/contract-database';
+import { deleteRows, readDocument, readRow } from '@/test-utils/contract-db/contract-database';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
 import { UserRepository } from './user-repository';
@@ -32,10 +27,6 @@ const userOfItsOwn = async (fields: object = {}): Promise<string> => {
   await seed('session', { userId });
   return userId;
 };
-
-beforeAll(async () => {
-  await ensureUniqueIndex('user', ['email'], 'User_email_key');
-});
 
 afterAll(async () => {
   await deleteRows('user', { email: { startsWith: `${prefix}made:` } });

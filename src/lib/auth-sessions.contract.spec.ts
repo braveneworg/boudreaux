@@ -7,7 +7,6 @@ import { authBrowser, stubAuthEnv, type AuthBrowser } from '@/test-utils/auth-br
 import {
   countRows,
   deleteRows,
-  ensureUniqueIndex,
   findRows,
   readRow,
 } from '@/test-utils/contract-db/contract-database';
@@ -61,8 +60,6 @@ const signInAs = async (name: string): Promise<string> => {
 
 beforeAll(async () => {
   stubAuthEnv(FAKE_PROVIDER_ENV);
-  await ensureUniqueIndex('user', ['email'], 'User_email_key');
-  await ensureUniqueIndex('session', ['token'], 'Session_token_key');
   await seedHolder('fresh', { expiresAt: inDays(6.9) });
   await seedHolder('stale', { expiresAt: inDays(3) });
   await seedHolder('expired', { expiresAt: inDays(-1) });

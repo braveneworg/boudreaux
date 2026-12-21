@@ -3,8 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { readCheckout, type CheckoutDetails } from './checkout-details.js';
+import { storePurchase } from './store-purchase.js';
 import { emailOfUser, findOrCreateBuyer } from '../data/buyers.js';
-import { releaseTitleOf, storePurchase } from '../data/purchases.js';
+import { releaseTitleOf } from '../data/purchases.js';
 import { sendPurchaseConfirmationEmail } from '../email/send-purchase-confirmation.js';
 import { getStripe } from '../lib/stripe.js';
 
@@ -56,6 +57,13 @@ const recordPurchase = async (checkout: CheckoutDetails): Promise<void> => {
     paymentIntentId,
     sessionId,
   });
+  if (!purchaseId) {
+    console.warn('release_purchase webhook: the payment was refunded, nothing stored', {
+      sessionId,
+      paymentIntentId,
+    });
+    return;
+  }
 
   const releaseTitle = await releaseTitleOf(releaseId);
   const recipient = customerEmail ?? (await emailOfUser(userId));

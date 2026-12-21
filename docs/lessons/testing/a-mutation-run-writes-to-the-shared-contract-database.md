@@ -24,8 +24,8 @@ Rules:
 - When a contract spec fails on an index or row no spec made, look at
   what the last runs, mutation runs included, left in
   `boudreaux-contract` before changing the spec or its sample rows.
-- Put back only what the run made. The indexes specs create for
-  themselves (`ensureUniqueIndex`) stay.
+- Put back only what the run made. The unique indexes
+  `setupIndexes.db.ts` builds stay.
 - Drop that database before each mutation too, not only after the run.
 - Run the specs unchanged before the first mutation and after the last. If
   either fails, none of the results count.

@@ -6,12 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { BoardMessageStatus } from '@/lib/constants/board';
 import type { CreateBoardAttachmentData } from '@/lib/types/domain/board-attachment';
 import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
-import {
-  countRows,
-  deleteRows,
-  ensureUniqueIndex,
-  insertRow,
-} from '@/test-utils/contract-db/contract-database';
+import { countRows, deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { BoardAttachmentRepository } from './board-attachment-repository';
 import { BoardMessageRepository } from './board-message-repository';
@@ -93,7 +88,6 @@ beforeAll(async () => {
   // The schema's unique index, which `prisma db push` makes everywhere but
   // here: a first write to a member row that two transactions both make
   // collides on it. Creating it again is a no-op.
-  await ensureUniqueIndex('boardMember', ['userId'], 'BoardMember_userId_key');
   await insertRow('boardMember', { userId: idOf('bob') });
   ({ id: topicId } = await BoardTopicRepository.create({
     creatorId: idOf('ann'),
