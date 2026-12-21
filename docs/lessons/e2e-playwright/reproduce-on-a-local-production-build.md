@@ -54,6 +54,13 @@ NEXT_PUBLIC_HOST_NAME=http://127.0.0.1:3000`). Next.js inlines
   `NEXT_PUBLIC_BASE_URL` of `webServer.env`
   (`playwright test --config <file>`). Delete the file afterwards. The
   database variables come from the spread config and stay as they are.
+- Give the build the CDN address itself
+  (`NEXT_PUBLIC_CDN_DOMAIN=https://cdn.fakefourrecords.com`), not `''`. An
+  empty value keeps the env file out, but the image address code takes it as
+  set and fails with `Invalid URL`. On 2026-12-21 that failed 57 tests.
+- Two workers, as above, for the whole suite too. With six, the server took
+  20 seconds to answer a static file on 2026-12-21 and eight admin specs timed
+  out; the same files passed in 36 seconds with two.
 - `--repeat-each` with several workers runs copies of one test at once.
   A spec that edits one seeded row (`admin-video-artist-review.spec.ts`)
   then collides with itself; that failure is the stress, not the bug (see

@@ -5,6 +5,7 @@ import type { Row } from '@/lib/repositories/_internal/stored-rows';
 
 import { PLACEHOLDER_COVER_ART } from './seeded-rows';
 import { database } from '../e2e-database';
+
 import type { NewRow } from '../../../scripts/database/open-database';
 
 /** The E2E Artist and the three albums it plays on. */
