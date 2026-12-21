@@ -20,7 +20,7 @@ import {
   ARTIST_PAGE_FIELDS,
   PAGE_IMAGE_FIELDS,
 } from './artist-public-fields';
-import { bioImageFilter } from './bio-media-where';
+import { bioImageFilter } from './bio-media-filter';
 import { groupBy } from './group-by';
 import { publicReleaseGraphs } from './release-graph';
 import { projectionOf, toPartialRow, toRow } from './stored-rows';

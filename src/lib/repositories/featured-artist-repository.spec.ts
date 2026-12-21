@@ -13,7 +13,7 @@ import {
   useFeaturedFakes,
 } from '@/test-utils/featured-artist-rows';
 
-import { featuredArtistWhere, featuredWindowAt } from './_internal/featured-artist-where';
+import { featuredArtistWhere, featuredWindowAt } from './_internal/featured-artist-filter';
 import { containsText } from './_internal/filter-kit';
 import { publicArtist } from './_internal/visibility';
 import { FeaturedArtistRepository } from './featured-artist-repository';

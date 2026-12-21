@@ -7,7 +7,7 @@ import { isPresent, isUnset } from './filter-kit';
  * Featured-artist filters for Mongoose. A row is published by stamping
  * `publishedOn`, and runs from `featuredOn` until `featuredUntil`, which is
  * usually absent, not null, on a row featured indefinitely; the filter kit's
- * `isUnset` matches both. Proved by `featured-artist-where.contract.spec.ts`.
+ * `isUnset` matches both. Proved by `featured-artist-filter.contract.spec.ts`.
  */
 export const featuredArtistWhere = {
   /** Published: `publishedOn` holds a date. */

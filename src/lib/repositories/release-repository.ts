@@ -35,13 +35,13 @@ import {
   listedReleaseWithTracks,
   wholeRelease,
 } from './_internal/release-detail';
+import { publicationFilter, releaseFilter } from './_internal/release-filter';
 import {
   adminListing,
   coversOfArtist,
   publicListing,
   releaseIdsWithoutByline,
 } from './_internal/release-listings';
-import { publicationFilter, releaseFilter } from './_internal/release-where';
 import { projectionOf, toPartialRow, toRow } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 import { listedRelease } from './_internal/visibility';

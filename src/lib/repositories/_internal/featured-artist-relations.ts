@@ -20,7 +20,7 @@ import type {
 } from '@/lib/types/domain/featured-artist';
 import type { ReleaseDigitalFormatRecord } from '@/lib/types/domain/release';
 
-import { bioImageFilter } from './bio-media-where';
+import { bioImageFilter } from './bio-media-filter';
 import { groupBy } from './group-by';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 import { publicArtist } from './visibility';

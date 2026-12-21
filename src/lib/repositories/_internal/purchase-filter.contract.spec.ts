@@ -7,7 +7,7 @@ import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
-import { purchaseFilter } from './purchase-where';
+import { purchaseFilter } from './purchase-filter';
 
 // Contract: `purchaseFilter` matches exactly the rows the rule says on a real
 // MongoDB, for every way `refundedAt` can be stored. Runs only under

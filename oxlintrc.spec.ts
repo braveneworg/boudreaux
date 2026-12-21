@@ -123,52 +123,33 @@ describe('.oxlintrc.json', () => {
 
   // A contract spec judges the library the repositories use, so it cannot
   // seed or check through that library. The last override that matches a file
-  // decides, so the ban has to follow the one that frees the repositories.
-  it('keeps Prisma out of contract specs, those beside a repository included', () => {
-    const overrides = config.overrides.map(({ files, rules }) => ({
-      files,
-      imports: JSON.stringify(rules?.['no-restricted-imports'] ?? null),
-    }));
-    const freed = overrides.findIndex(({ files }) => files.includes('src/lib/repositories/**'));
-    const banned = overrides.findLastIndex(({ files }) =>
-      files.includes('src/**/*.contract.spec.ts')
-    );
-
-    expect(banned).toBeGreaterThan(freed);
-    expect(overrides.at(banned)?.imports).toContain('"@/lib/prisma"');
-    expect(overrides.at(banned)?.imports).toContain('"@prisma/client"');
-  });
-
-  // The specs of the data layer's own parts (the connection, the delete
-  // function, the transaction helper, …) have no repository to go through;
-  // every other contract spec reaches Mongoose only through one, as Prisma.
+  // decides, so the ban has to follow the one that frees the repositories,
+  // and the specs of the data layer's own parts are freed after it.
   it('keeps Mongoose out of contract specs but those of the data layer itself', () => {
     const overrides = config.overrides.map(({ files, rules }) => ({
       files,
       imports: JSON.stringify(rules?.['no-restricted-imports'] ?? null),
     }));
-    const contract = overrides.findLastIndex(({ files }) =>
-      files.includes('src/**/*.contract.spec.ts')
-    );
-    const internal = overrides.findLastIndex(({ files }) =>
-      files.includes('src/lib/repositories/_internal/*.contract.spec.ts')
-    );
+    const lastNaming = (glob: string): number =>
+      overrides.findLastIndex(({ files }) => files.includes(glob));
+    const freed = lastNaming('src/lib/repositories/**');
+    const contract = lastNaming('src/**/*.contract.spec.ts');
+    const internal = lastNaming('src/lib/repositories/_internal/*.contract.spec.ts');
     const mongooseNames = ['@/lib/mongoose', 'mongoose', '@fakefour/data-models'];
 
     expect({
+      order: freed < contract && contract < internal,
       banned: mongooseNames.filter((name) => overrides.at(contract)?.imports.includes(`"${name}"`)),
-      freedAfter: internal > contract,
       freedFiles: overrides.at(internal)?.files,
-      stillNoPrisma: overrides.at(internal)?.imports.includes('"@/lib/prisma"'),
     }).toEqual({
+      order: true,
       banned: mongooseNames,
-      freedAfter: true,
       freedFiles: [
         'src/lib/mongoose.contract.spec.ts',
         'src/lib/repositories/_internal/*.contract.spec.ts',
         'src/lib/utils/database-observability.contract.spec.ts',
+        'src/test-utils/contract-db/stored-shape.contract.spec.ts',
       ],
-      stillNoPrisma: true,
     });
   });
 

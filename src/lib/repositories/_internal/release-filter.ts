@@ -7,7 +7,7 @@ import { isPresent, isUnset } from './filter-kit';
  * Release filters: the release states and the admin published filter. Every
  * repository read of a Release composes these, or the listed Release rule
  * (`listedRelease` in `visibility.ts`), instead of spelling `publishedAt` /
- * `deletedOn` by hand, and `release-where.contract.spec.ts` proves each one
+ * `deletedOn` by hand, and `release-filter.contract.spec.ts` proves each one
  * against Docker Mongo.
  *
  * "Public" always implies "not deleted": a public read uses `listedRelease`.

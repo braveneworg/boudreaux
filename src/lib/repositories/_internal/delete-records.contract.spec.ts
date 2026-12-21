@@ -20,8 +20,8 @@ import { deleteRecord, deleteRecords } from './delete-records';
 import { runTransaction } from './transaction';
 
 // Contract: the one delete function (ADR-0036) applies every delete rule the
-// contract expects, in a transaction, as Prisma does today. The rules it is
-// held to are the contract's own list, not the table it applies. Runs only
+// contract expects, in a transaction. The rules it is held
+// to are the contract's own list, not the table it applies. Runs only
 // under `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
@@ -116,9 +116,36 @@ describe('deleteRecords (Docker Mongo contract)', () => {
     );
   });
 
+  it('unlinks the rows that point at a row its cascade removes', async () => {
+    const releaseId = await seed('release');
+    const digitalFormatId = await seed('releaseDigitalFormat', { releaseId });
+    const featuredId = await seed('featuredArtist', { digitalFormatId });
+
+    await deleteRecords('release', { _id: releaseId });
+
+    await expect(linkOf('featuredArtist', 'digitalFormatId', featuredId)).resolves.toBeNull();
+  });
+
+  it('keeps every record matched when a rule refuses one of them', async () => {
+    const videoIds = [await seed('video'), await seed('video')];
+    const creditId = await seed('videoArtist', { videoId: videoIds[0] });
+
+    const outcome = await outcomeOf(() => deleteRecords('video', { _id: { $in: videoIds } }));
+
+    expect({
+      outcome,
+      stored: await Promise.all(videoIds.map((id) => isStored('video', id))),
+      credit: await linkOf('videoArtist', 'videoId', creditId),
+    }).toEqual({ outcome: 'VALIDATION', stored: [true, true], credit: videoIds[0] });
+  });
+
+  // The ban refuses the delete of a user whose playlists would be deleted
+  // and whose downloads would be unlinked.
   it('undoes every other rule when one refuses the delete', async () => {
     const userId = await seed('user');
-    const sessionId = await seed('session', { userId });
+    const playlistId = await seed('playlist', { ownerId: userId });
+    const itemId = await seed('playlistItem', { playlistId });
+    const eventId = await seed('downloadEvent', { userId });
     const banId = await seed('bannedIdentity', { bannedByAdminId: userId });
 
     const outcome = await outcomeOf(() => deleteRecords('user', { _id: userId }));
@@ -126,9 +153,18 @@ describe('deleteRecords (Docker Mongo contract)', () => {
     expect({
       outcome,
       userStored: await isStored('user', userId),
-      sessionStored: await isStored('session', sessionId),
-      banLink: await linkOf('bannedIdentity', 'bannedByAdminId', banId),
-    }).toEqual({ outcome: 'VALIDATION', userStored: true, sessionStored: true, banLink: userId });
+      playlist: await linkOf('playlist', 'ownerId', playlistId),
+      item: await linkOf('playlistItem', 'playlistId', itemId),
+      event: await linkOf('downloadEvent', 'userId', eventId),
+      ban: await linkOf('bannedIdentity', 'bannedByAdminId', banId),
+    }).toEqual({
+      outcome: 'VALIDATION',
+      userStored: true,
+      playlist: userId,
+      item: playlistId,
+      event: userId,
+      ban: userId,
+    });
   });
 
   it('joins a transaction it is given, so the caller’s failure undoes it', async () => {

@@ -11,7 +11,7 @@ import { dataModel } from '@/lib/mongoose';
 import type { PublishedReleaseFilters, ReleaseListFilters } from '@/lib/types/domain/release';
 
 import { containsText } from './filter-kit';
-import { publicationFilter, releaseFilter } from './release-where';
+import { publicationFilter, releaseFilter } from './release-filter';
 import { listedRelease, publicArtist } from './visibility';
 
 /** The ids `ids` hold, as text. */

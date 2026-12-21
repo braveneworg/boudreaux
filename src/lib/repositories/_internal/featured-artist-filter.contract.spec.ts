@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
-import { featuredArtistWhere, featuredWindowAt } from './featured-artist-where';
+import { featuredArtistWhere, featuredWindowAt } from './featured-artist-filter';
 import { containsText } from './filter-kit';
 
 // Contract: `featuredArtistWhere` and the window fragment match exactly the

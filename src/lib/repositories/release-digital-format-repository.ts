@@ -8,7 +8,7 @@ import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { dataModel } from '@/lib/mongoose';
 
 import { deleteRecords } from './_internal/delete-records';
-import { digitalFormatFilter } from './_internal/digital-format-where';
+import { digitalFormatFilter } from './_internal/digital-format-filter';
 import {
   recountTracks,
   replaceFormatTracks,

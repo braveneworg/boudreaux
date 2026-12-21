@@ -3,9 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { modelNameOf } from '@fakefour/data-models';
+
+import { dataConnection } from '@/lib/mongoose';
+
 import { COLLECTION_NAMES } from './collection-names';
 import { deleteRows, insertRow, readDocument } from './contract-database';
-import { createThroughLibrary } from './data-library';
 import { shapeOf, type SeedRow } from './documents';
 import { sampleRow } from './sample-rows';
 
@@ -13,7 +16,7 @@ import type { ContractModel } from './stored-rows';
 import type { Document } from 'mongodb';
 
 // Contract: a row seeded through the driver is stored in the same document as
-// one the application's own library writes: the same fields, the same BSON
+// one the application writes through its schemas: the same fields, the same BSON
 // types, the same defaults, and nothing where nothing was given. Without it a
 // spec could pass on documents production never holds. Runs only under
 // `pnpm run test:db`.
@@ -66,13 +69,26 @@ const storedBy = async <M extends ContractModel>(
   }
 };
 
+/** Store a row the way the application does, and answer its id. */
+const createThroughSchema = async <M extends ContractModel>(
+  model: M,
+  row: SeedRow<M>
+): Promise<string> => {
+  const { textId } = shapeOf(model);
+  const document = Object.fromEntries(
+    Object.entries(row).map(([field, value]) => [field === textId ? '_id' : field, value])
+  );
+  const [created] = await dataConnection().model(modelNameOf(model)).create([document]);
+  return String(created?._id);
+};
+
 describe('a seeded row (Docker Mongo contract)', () => {
-  it.each(MODELS)('is stored as the library stores it: %s', async (model) => {
+  it.each(MODELS)('is stored as the schema stores it: %s', async (model) => {
     const row = sampleRow(model, prefix);
-    const byLibrary = await storedBy(model, row, createThroughLibrary);
+    const bySchema = await storedBy(model, row, createThroughSchema);
     const byDriver = await storedBy(model, row, insertRow);
 
-    expect(byDriver).toEqual(byLibrary);
+    expect(byDriver).toEqual(bySchema);
   });
 
   // The documents cannot show this one: a byte count and any other integer are

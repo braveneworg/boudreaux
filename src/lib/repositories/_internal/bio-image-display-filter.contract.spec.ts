@@ -5,18 +5,16 @@ import { randomUUID } from 'node:crypto';
 
 import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching } from '@/test-utils/contract-db/data-library';
 
 import { ArtistBioImageRepository } from '../artist-bio-image-repository';
-import { bioImageFilter, bioImageWhere } from './bio-media-where';
+import { bioImageFilter } from './bio-media-filter';
 
-// Contract: `bioImageWhere.displayCandidate` matches exactly the rows the
+// Contract: `bioImageFilter.displayCandidate` matches exactly the rows the
 // card's display image can come from — a human's chosen row (any numeric
 // `displayOrder`) or the job's suggested row (`isPrimary`) — and
-// `bioImageWhere.pageCandidate` the rows the artist page's can — a chosen row
-// or a row whose `alt` is set — for every way `displayOrder` and `alt` can be
-// stored. `bioImageFilter`, the Mongoose form of each rule, matches the same
-// rows. Runs only under `pnpm run test:db`.
+// `bioImageFilter.pageCandidate` the rows the artist page's can — a chosen
+// row or a row whose `alt` is set — for every way `displayOrder` and `alt`
+// can be stored. Runs only under `pnpm run test:db`.
 
 type OrderStorage = 'absent' | 'null' | 'zero' | 'two';
 const ORDERS: OrderStorage[] = ['absent', 'null', 'zero', 'two'];
@@ -106,16 +104,8 @@ afterAll(async () => {
   await deleteRows('artist', { id: [artistId, altArtistId] });
 });
 
-describe('bioImageWhere.chosen (Docker Mongo contract)', () => {
+describe('bioImageFilter.chosen (Docker Mongo contract)', () => {
   it('matches exactly the rows a human has chosen, whatever the stored order', async () => {
-    const rows = await rowsMatching.artistBioImage({ artistId }, bioImageWhere.chosen);
-
-    expect(rows.map(({ url }) => url).sort()).toEqual(
-      expectUrls((order) => order === 'zero' || order === 'two')
-    );
-  });
-
-  it('bioImageFilter.chosen matches the same rows', async () => {
     expect(await urlsMatching(artistId, bioImageFilter.chosen)).toEqual(
       expectUrls((order) => order === 'zero' || order === 'two')
     );
@@ -128,39 +118,18 @@ describe('bioImageWhere.chosen (Docker Mongo contract)', () => {
   });
 });
 
-describe('bioImageWhere.displayCandidate (Docker Mongo contract)', () => {
+describe('bioImageFilter.displayCandidate (Docker Mongo contract)', () => {
   it('matches a chosen row or a suggested row, whatever the stored order', async () => {
-    const rows = await rowsMatching.artistBioImage({ artistId }, bioImageWhere.displayCandidate);
-
-    expect(rows.map(({ url }) => url).sort()).toEqual(
-      expectUrls((order, primary) => primary || order === 'zero' || order === 'two')
-    );
-  });
-
-  it('bioImageFilter.displayCandidate matches the same rows', async () => {
     expect(await urlsMatching(artistId, bioImageFilter.displayCandidate)).toEqual(
       expectUrls((order, primary) => primary || order === 'zero' || order === 'two')
     );
   });
 });
 
-describe('bioImageWhere.pageCandidate (Docker Mongo contract)', () => {
+describe('bioImageFilter.pageCandidate (Docker Mongo contract)', () => {
   // An empty alt is set, so it is read; the resolver then skips it, as it
   // skips whitespace (`isDisplayEligible`).
   it('matches a chosen row or a row whose alt is set, whatever the stored order and alt', async () => {
-    const rows = await rowsMatching.artistBioImage(
-      { artistId: altArtistId },
-      bioImageWhere.pageCandidate
-    );
-
-    expect(rows.map(({ url }) => url).sort()).toEqual(
-      expectAltUrls(
-        (order, alt) => order === 'zero' || order === 'two' || alt === 'empty' || alt === 'text'
-      )
-    );
-  });
-
-  it('bioImageFilter.pageCandidate matches the same rows', async () => {
     expect(await urlsMatching(altArtistId, bioImageFilter.pageCandidate)).toEqual(
       expectAltUrls(
         (order, alt) => order === 'zero' || order === 'two' || alt === 'empty' || alt === 'text'

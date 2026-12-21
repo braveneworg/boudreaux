@@ -4,7 +4,7 @@
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { dataModel } from '@/lib/mongoose';
 
-import { digitalFormatFilter } from './digital-format-where';
+import { digitalFormatFilter } from './digital-format-filter';
 import { containsText } from './filter-kit';
 import { playableFormatFilter } from './playable-formats';
 import { creditedArtists, creditsByRelease } from './release-graph';

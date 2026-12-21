@@ -10,7 +10,7 @@
 
 import { dataModel } from '@/lib/mongoose';
 
-import { bioMediaFilter } from './bio-media-where';
+import { bioMediaFilter } from './bio-media-filter';
 import { isUnsetOr } from './filter-kit';
 import { runQuery } from './map-mongo-error';
 import { runTransaction } from './transaction';

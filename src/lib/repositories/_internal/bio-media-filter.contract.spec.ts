@@ -10,11 +10,10 @@ import {
   insertRow,
   readDocument,
 } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 
-import { bioLinkFilter, bioLinkWhere, bioMediaFilter, bioMediaWhere } from './bio-media-where';
+import { bioLinkFilter, bioMediaFilter } from './bio-media-filter';
 
-// Contract: the bio-media fragments match exactly the rows the rule says on a
+// Contract: the bio-media filters match exactly the rows the rule says on a
 // real MongoDB, for every way `origin` (both models) and `reference` (links)
 // can be stored. Runs only under `pnpm run test:db`.
 
@@ -47,14 +46,18 @@ const expectLinks = (
     )
   ).sort();
 
-const findImages = async (where: FragmentWhere<'artistBioImage'>): Promise<string[]> => {
-  const rows = await rowsMatching.artistBioImage({ artistId }, where);
+/** The urls of the artist's rows that `filter` matches. */
+const urlsOf = async (
+  model: 'artistBioImage' | 'artistBioLink',
+  filter: object
+): Promise<string[]> => {
+  const rows = await dataModel(model)
+    .find({ artistId, ...filter }, { url: 1 })
+    .lean();
   return rows.map(({ url }) => url).sort();
 };
-const findLinks = async (where: FragmentWhere<'artistBioLink'>): Promise<string[]> => {
-  const rows = await rowsMatching.artistBioLink({ artistId }, where);
-  return rows.map(({ url }) => url).sort();
-};
+const findImages = (filter: object): Promise<string[]> => urlsOf('artistBioImage', filter);
+const findLinks = (filter: object): Promise<string[]> => urlsOf('artistBioLink', filter);
 
 beforeAll(async () => {
   artistId = await insertRow('artist', {
@@ -90,57 +93,29 @@ afterAll(async () => {
   await deleteRows('artist', { id: artistId });
 });
 
-describe('bioMediaWhere (Docker Mongo contract)', () => {
+describe('bioMediaFilter (Docker Mongo contract)', () => {
   it('seeds one image per origin storage and one link per pair', async () => {
     expect(await findImages({})).toEqual(expectImages(() => true));
     expect(await findLinks({})).toEqual(expectLinks(() => true));
   });
 
   it('generatedOrLegacy matches generated, null and absent origin on both models', async () => {
-    expect(await findImages(bioMediaWhere.generatedOrLegacy)).toEqual(
+    expect(await findImages(bioMediaFilter.generatedOrLegacy)).toEqual(
       expectImages((origin) => origin !== 'custom')
     );
-    expect(await findLinks(bioMediaWhere.generatedOrLegacy)).toEqual(
+    expect(await findLinks(bioMediaFilter.generatedOrLegacy)).toEqual(
       expectLinks((origin) => origin !== 'custom')
     );
   });
 
-  it('a bare null filter misses the absent row (the defect this fragment replaces)', async () => {
-    expect(await findImages({ origin: null })).toEqual([imageUrlOf('null')]);
-  });
-
   it('custom matches only an explicit custom origin', async () => {
-    expect(await findImages(bioMediaWhere.custom)).toEqual(
+    expect(await findImages(bioMediaFilter.custom)).toEqual(
       expectImages((origin) => origin === 'custom')
     );
   });
-
-  it('the filters match the same rows as the wheres, on both models', async () => {
-    const urlsOf = async (
-      model: 'artistBioImage' | 'artistBioLink',
-      filter: object
-    ): Promise<string[]> =>
-      (
-        await dataModel(model)
-          .find({ artistId, ...filter }, { url: 1 })
-          .lean()
-      )
-        .map(({ url }) => url)
-        .sort();
-
-    expect([
-      await urlsOf('artistBioImage', bioMediaFilter.generatedOrLegacy),
-      await urlsOf('artistBioLink', bioMediaFilter.generatedOrLegacy),
-      await urlsOf('artistBioImage', bioMediaFilter.custom),
-    ]).toEqual([
-      expectImages((origin) => origin !== 'custom'),
-      expectLinks((origin) => origin !== 'custom'),
-      expectImages((origin) => origin === 'custom'),
-    ]);
-  });
 });
 
-describe('bioLinkWhere (Docker Mongo contract)', () => {
+describe('bioLinkFilter (Docker Mongo contract)', () => {
   it('the absent-reference rows are genuinely unset, not defaulted', async () => {
     const ids = await findRowIds('artistBioLink', { artistId });
     const links = await Promise.all(ids.map((id) => readDocument('artistBioLink', id)));
@@ -152,17 +127,7 @@ describe('bioLinkWhere (Docker Mongo contract)', () => {
   });
 
   it('reference matches true, null and absent — only an explicit false opts out', async () => {
-    expect(await findLinks(bioLinkWhere.reference)).toEqual(
-      expectLinks((_, reference) => reference !== 'false')
-    );
-  });
-
-  it('the reference filter matches the same rows as the where', async () => {
-    const rows = await dataModel('artistBioLink')
-      .find({ artistId, ...bioLinkFilter.reference }, { url: 1 })
-      .lean();
-
-    expect(rows.map(({ url }) => url).sort()).toEqual(
+    expect(await findLinks(bioLinkFilter.reference)).toEqual(
       expectLinks((_, reference) => reference !== 'false')
     );
   });

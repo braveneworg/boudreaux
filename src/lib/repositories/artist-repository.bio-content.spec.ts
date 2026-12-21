@@ -10,7 +10,7 @@ import {
 } from '@/test-utils/artist-admin-rows';
 import { FAKE_SESSION, fakeQuery } from '@/test-utils/fake-data-model';
 
-import { bioMediaFilter } from './_internal/bio-media-where';
+import { bioMediaFilter } from './_internal/bio-media-filter';
 import { isUnsetOr } from './_internal/filter-kit';
 import { ArtistRepository } from './artist-repository';
 

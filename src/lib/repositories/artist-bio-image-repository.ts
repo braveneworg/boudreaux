@@ -12,7 +12,7 @@ import type {
 } from '@/lib/types/domain/artist';
 
 import { batchImage, nextImageSortOrder, poolOf, uploadedImage } from './_internal/bio-image-pool';
-import { bioImageFilter } from './_internal/bio-media-where';
+import { bioImageFilter } from './_internal/bio-media-filter';
 import { runQuery } from './_internal/map-mongo-error';
 import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';

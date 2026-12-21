@@ -6,7 +6,7 @@ import { isUnset } from './filter-kit';
 /**
  * Digital-format filters. Formats are soft-deleted by stamping `deletedAt`; a
  * never-deleted row usually has no `deletedAt` field at all, which a MongoDB
- * filter reads as null. Proved by `digital-format-where.contract.spec.ts`.
+ * filter reads as null. Proved by `digital-format-filter.contract.spec.ts`.
  */
 export const digitalFormatFilter = {
   /** Active: not soft-deleted — `deletedAt` null or absent. */

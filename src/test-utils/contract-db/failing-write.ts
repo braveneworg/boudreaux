@@ -4,11 +4,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { readDocuments } from './contract-database';
-import {
-  withFailingTransactionStep,
-  type ReadRows,
-  type StepOperation,
-} from './library-transactions';
+import { withFailingTransactionStep, type ReadRows, type StepOperation } from './failing-step';
 
 import type { RowMatch } from './documents';
 import type { ContractModel } from './stored-rows';
@@ -68,8 +64,7 @@ const runFailingWrite = async ({ step, places, write }: FailingWrite): Promise<F
     {
       ...step,
       error: injected,
-      // The committed rows are read at the step, by the library the write
-      // uses: rows read by two libraries never compare equal.
+      // Both are read at the step: nothing else may write to these places.
       beforeFailing: async ({ readRows, readCommittedRows }) => {
         wroteBeforeStep = !isDeepStrictEqual(
           await rowsIn(places, readRows),

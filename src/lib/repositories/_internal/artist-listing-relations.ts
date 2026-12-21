@@ -13,7 +13,7 @@ import type { ArtistListingName } from '@/lib/types/domain/artist';
 import type { ReleaseDigitalFormatRecord } from '@/lib/types/domain/release';
 
 import { LISTING_NAME_FIELDS } from './artist-public-fields';
-import { bioImageFilter } from './bio-media-where';
+import { bioImageFilter } from './bio-media-filter';
 import { groupBy } from './group-by';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 import { publicVideoFilter } from './video-filter';

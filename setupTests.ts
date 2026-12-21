@@ -18,20 +18,6 @@ vi.mock('server-only', () => ({}));
 // state between tests, so module-level stores cannot leak state across tests.
 vi.mock('zustand');
 
-// Global safety-net mock for the Prisma client singleton. `src/lib/prisma.ts`
-// constructs `new PrismaClient()` at module load, and the generated library
-// engine initializes its native N-API addon eagerly. Loading that native engine
-// inside vitest's vmThreads VM context aborts the worker ("Failed to deserialize
-// constructor options" -> SIGABRT, exit 134) — this only bites in CI, where
-// `prisma generate` has produced a real client (locally the un-generated stub is
-// inert). Per project convention, unit tests mock Prisma at the service/repository
-// boundary; this is the global guard so no spec can ever reach the real engine.
-// Specs needing behavior supply their own `vi.mock('@/lib/prisma', ...)`, which
-// overrides this; `prisma.spec.ts` tests the real singleton via `vi.importActual`.
-vi.mock('@/lib/prisma', () => ({
-  prisma: new Proxy({}, { get: (_target, prop) => (prop === 'then' ? undefined : vi.fn()) }),
-}));
-
 // Global safety-net mock for the better-auth server instance. `src/lib/auth.ts`
 // calls `betterAuth({...})` at module load, which pulls in the whole better-auth
 // graph — measured at up to ~700ms of import time per spec file, paid by every

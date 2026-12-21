@@ -13,10 +13,7 @@ import {
   insertRows,
   readRow,
 } from '@/test-utils/contract-db/contract-database';
-import {
-  withFailingTransactionStep,
-  type ReadRowIds,
-} from '@/test-utils/contract-db/library-transactions';
+import { withFailingTransactionStep, type ReadRowIds } from '@/test-utils/contract-db/failing-step';
 
 import { ReleaseRepository } from './release-repository';
 

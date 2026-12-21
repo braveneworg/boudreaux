@@ -14,7 +14,7 @@ import {
 import { fakeQuery } from '@/test-utils/fake-data-model';
 
 import { artistFilter } from './_internal/artist-filter';
-import { bioImageFilter } from './_internal/bio-media-where';
+import { bioImageFilter } from './_internal/bio-media-filter';
 import { containsText, isPresent } from './_internal/filter-kit';
 import { ArtistRepository } from './artist-repository';
 

@@ -17,7 +17,7 @@ import { FeaturedArtistRepository } from './featured-artist-repository';
 // all hidden; a delete leaves its artists with no featured row. The window
 // is set in 2001, which no other row shares. `count` reads every row, and
 // other contract files write featured rows at the same time, so no count can
-// be checked here; `featured-artist-where.contract.spec.ts` proves its filter.
+// be checked here; `featured-artist-filter.contract.spec.ts` proves its filter.
 // Runs only under `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;

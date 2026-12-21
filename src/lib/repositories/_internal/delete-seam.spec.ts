@@ -9,18 +9,10 @@ import { lineOf, repositorySources } from '@/test-utils/repository-sources';
 // project does not use (ADR-0036). `deleteRecords` applies them, so this
 // spec is the seam: a repository that deletes a parent model, or a model it
 // cannot name, any other way fails here. A model that is no rule's parent
-// may be deleted directly, written as `dataModel('<key>')`. Repositories
-// still on Prisma, whose deletes Prisma applies the rules to, are skipped
-// until they import the connection, Mongoose, the driver or the package.
+// may be deleted directly, written as `dataModel('<key>')`.
 
 /** The one module allowed to delete a parent: it applies the rules. */
 const DELETE_FUNCTION = '/_internal/delete-records.ts';
-
-/** An import of the connection, Mongoose, the driver or the schemas package. */
-const MONGO_IMPORT = /from '(?:@\/lib\/mongoose|mongoose|mongodb|@fakefour\/data-models)'/;
-
-/** Whether a source reaches MongoDB other than through Prisma, so may delete there. */
-const reachesMongo = (source: string): boolean => MONGO_IMPORT.test(source);
 
 const PARENTS = new Set<string>(DELETE_RULES.map(({ parent }) => parent));
 
@@ -65,20 +57,6 @@ describe('the delete seam', () => {
     ]);
   });
 
-  it.each([
-    "import { dataModel } from '@/lib/mongoose';",
-    "import mongoose from 'mongoose';",
-    "import type { Model } from 'mongoose';",
-    "import { MongoClient } from 'mongodb';",
-    "import { MODEL_DEFINITIONS } from '@fakefour/data-models';",
-  ])('scans a repository that reaches MongoDB through %s', (line) => {
-    expect(reachesMongo(line)).toBe(true);
-  });
-
-  it('leaves a repository on Prisma to Prisma', () => {
-    expect(reachesMongo("import { prisma } from '@/lib/prisma';")).toBe(false);
-  });
-
   it('scans the delete function’s neighbours, so the scan is looking at the right tree', () => {
     const paths = repositorySources().map(({ path }) => path);
 
@@ -86,9 +64,9 @@ describe('the delete seam', () => {
     expect(paths).toContain('/playlist-repository.ts');
   });
 
-  it('leaves no repository on Mongoose deleting a parent but through deleteRecords', () => {
+  it('leaves no repository deleting a parent but through deleteRecords', () => {
     const offenders = repositorySources()
-      .filter(({ path, source }) => path !== DELETE_FUNCTION && reachesMongo(source))
+      .filter(({ path }) => path !== DELETE_FUNCTION)
       .flatMap(({ path, source }) => deletesSkippingRules(source).map((hit) => `${path}:${hit}`));
 
     expect(offenders).toEqual([]);

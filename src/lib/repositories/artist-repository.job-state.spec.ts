@@ -12,7 +12,7 @@ import {
 } from '@/test-utils/artist-job-rows';
 import { fakeQuery } from '@/test-utils/fake-data-model';
 
-import { bioLinkFilter } from './_internal/bio-media-where';
+import { bioLinkFilter } from './_internal/bio-media-filter';
 import { ArtistRepository } from './artist-repository';
 
 vi.mock('server-only', () => ({}));

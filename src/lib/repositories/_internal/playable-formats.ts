@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { PLAYABLE_FORMAT_TYPE } from '@/lib/utils/playable-format';
 
-import { digitalFormatFilter } from './digital-format-where';
+import { digitalFormatFilter } from './digital-format-filter';
 
 /**
  * The playable format, not withdrawn (`deletedAt` null or absent): the only

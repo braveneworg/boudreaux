@@ -6,14 +6,13 @@ import { randomUUID } from 'node:crypto';
 import { ArtistBioImageRepository } from '@/lib/repositories/artist-bio-image-repository';
 
 import { readRow } from './contract-database';
+import { withFailingTransactionStep } from './failing-step';
 import { itUndoesEach, type RollbackCase } from './failing-write';
-import { withFailingTransactionStep } from './library-transactions';
 import { sampleSeeder } from './sample-rows';
 
-// Contract: a failing step works on a write through Mongoose as it does on
-// one through Prisma. The step's words map to the model calls that do them,
-// the readers see what the open transaction has written, and only the first
-// such call fails. The write is a display-image choice: it clears every
+// Contract: a failing step fails the write it is given. The step's words map
+// to the model calls that do them, the readers see what the open transaction
+// has written, and only the first such call fails. The write is a display-image choice: it clears every
 // position with updateMany, then sets each chosen one with updateOne, in one
 // transaction. Runs only under `pnpm run test:db`.
 
@@ -31,7 +30,7 @@ const artistWithTwoImages = async (): Promise<[string, string, string]> => {
 
 const CASES: RollbackCase[] = [
   {
-    name: 'a Mongoose transaction that fails at its first updateOne',
+    name: 'a transaction that fails at its first updateOne',
     prepare: async () => {
       const [artistId, first, second] = await artistWithTwoImages();
       return {
@@ -45,7 +44,7 @@ const CASES: RollbackCase[] = [
 
 afterAll(removeSeeded);
 
-describe('a failing step on a Mongoose write (Docker Mongo contract)', () => {
+describe('a failing step (Docker Mongo contract)', () => {
   itUndoesEach(CASES);
 
   it('fails only the first call, so a retry goes through', async () => {

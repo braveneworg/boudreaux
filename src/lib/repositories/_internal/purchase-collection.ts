@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { dataModel } from '@/lib/mongoose';
 
-import { digitalFormatFilter } from './digital-format-where';
+import { digitalFormatFilter } from './digital-format-filter';
 import { groupBy } from './group-by';
 import { creditedArtists, creditsByRelease, firstFilesByFormat } from './release-graph';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';

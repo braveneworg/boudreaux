@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
-import { digitalFormatFilter } from './digital-format-where';
+import { digitalFormatFilter } from './digital-format-filter';
 
 // Contract: `digitalFormatFilter` matches exactly the rows the rule says on a
 // real MongoDB, for every way `deletedAt` can be stored. Runs only under

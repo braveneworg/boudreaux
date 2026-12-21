@@ -16,7 +16,7 @@ import {
 } from '@/test-utils/bio-image-rows';
 import { fakeQuery } from '@/test-utils/fake-data-model';
 
-import { bioImageFilter } from './_internal/bio-media-where';
+import { bioImageFilter } from './_internal/bio-media-filter';
 import { ArtistBioImageRepository } from './artist-bio-image-repository';
 
 vi.mock('server-only', () => ({}));

@@ -22,7 +22,7 @@ import { tokenizeSearchQuery } from '@/lib/utils/tokenize-search-query';
 
 import { withAdminRelations } from './artist-admin-relations';
 import { artistFilter } from './artist-filter';
-import { bioImageFilter } from './bio-media-where';
+import { bioImageFilter } from './bio-media-filter';
 import { containsText, equalsText, isPresent } from './filter-kit';
 import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow, toRow } from './stored-rows';

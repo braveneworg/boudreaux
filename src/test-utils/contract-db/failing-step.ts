@@ -3,24 +3,53 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * A failing step for a write through Mongoose: the step's words, which are
- * Prisma's, map to the model calls that do them, and the first such call on
- * the step's model fails inside the write's transaction. Its readers read
- * through that transaction's session, so they see what it has written and
- * not committed.
+ * Fails one step of a write's transaction, for the rollback specs. The first
+ * model call that does the step's operation fails inside the transaction.
+ * Every other call is real, and so is the rollback: it is the database's own.
  */
 
 import { dataModel } from '@/lib/mongoose';
 
-import { toFilter } from './documents';
+import { toFilter, type RowMatch } from './documents';
 
-import type {
-  FailingStep,
-  ReadRows,
-  StepOperation,
-  TransactionReaders,
-} from './library-transactions';
+import type { ContractModel } from './stored-rows';
 import type { ClientSession } from 'mongodb';
+
+/** Every row matched, in id order, as it is stored. */
+export type ReadRows = <M extends ContractModel>(
+  model: M,
+  match: RowMatch<M>
+) => Promise<Array<{ id: string }>>;
+
+/** The ids of every row matched, in id order. */
+export type ReadRowIds = <M extends ContractModel>(
+  model: M,
+  match: RowMatch<M>
+) => Promise<string[]>;
+
+/** What a failing step does, in the specs' own words: `CALLS_FOR` maps each to model calls. */
+export type StepOperation = 'count' | 'create' | 'createMany' | 'delete' | 'update' | 'updateMany';
+
+/**
+ * Reads through the open transaction, which sees what it has written and not
+ * committed, and the committed rows to compare with, read the same way.
+ */
+interface TransactionReaders {
+  readRowIds: ReadRowIds;
+  readRows: ReadRows;
+  readCommittedRows: ReadRows;
+}
+
+interface FailingStep {
+  /** The model the failing step writes. */
+  model: ContractModel;
+  /** What the failing step does to it. */
+  operation: StepOperation;
+  /** What the step rejects with. */
+  error: Error;
+  /** Runs in place of the step, inside the transaction, before it rejects. */
+  beforeFailing: (readers: TransactionReaders) => Promise<void>;
+}
 
 /** The model calls that do what each step word says. */
 const CALLS_FOR = new Map<StepOperation, readonly string[]>([
@@ -32,7 +61,7 @@ const CALLS_FOR = new Map<StepOperation, readonly string[]>([
   ['updateMany', ['updateMany']],
 ]);
 
-/** Every document matched, in key order, read through `session` or, without one, committed. */
+/** Every document matched, in id order, read through `session` or, without one, committed. */
 const readRowsThrough =
   (session?: ClientSession): ReadRows =>
   async (model, match) => {
@@ -42,15 +71,12 @@ const readRowsThrough =
     return documents.map((document) => ({ ...document, id: String(document._id) }));
   };
 
-/** Every committed document matched, to compare with what an open transaction sees. */
-export const readCommittedDocuments: ReadRows = readRowsThrough();
-
 const readersThrough = (session?: ClientSession): TransactionReaders => {
   const readRows = readRowsThrough(session);
   return {
     readRows,
     readRowIds: async (model, match) => (await readRows(model, match)).map(({ id }) => id),
-    readCommittedRows: readCommittedDocuments,
+    readCommittedRows: readRowsThrough(),
   };
 };
 
@@ -97,16 +123,11 @@ const failingQuery = (
 };
 
 /**
- * Fail the first Mongoose call that does `step`, after running its
- * `beforeFailing` inside the transaction. Every later call is real. Answers
- * the function that puts the model's calls back.
+ * Fail the first call that does `step`, after running its `beforeFailing`
+ * inside the transaction. Answers the function that puts the model's calls
+ * back.
  */
-export const failMongooseStepOnce = ({
-  model,
-  operation,
-  error,
-  beforeFailing,
-}: FailingStep): (() => void) => {
+const failStepOnce = ({ model, operation, error, beforeFailing }: FailingStep): (() => void) => {
   const stepModel = dataModel(model);
   let failed = false;
   const fail = async (session?: ClientSession): Promise<never> => {
@@ -128,4 +149,17 @@ export const failMongooseStepOnce = ({
   return () => {
     for (const spy of spies) spy.mockRestore();
   };
+};
+
+/** Run a write whose first transaction fails at one step. */
+export const withFailingTransactionStep = async <T>(
+  step: FailingStep,
+  write: () => Promise<T>
+): Promise<T> => {
+  const restore = failStepOnce(step);
+  try {
+    return await write();
+  } finally {
+    restore();
+  }
 };

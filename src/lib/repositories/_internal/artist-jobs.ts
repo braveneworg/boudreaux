@@ -19,7 +19,7 @@ import type { BioProgress, BioStatus } from '@/lib/validation/bio-generation-sch
 import type { AsyncJobStatus } from '@/utils/async-job-lifecycle';
 
 import { mayBeginRunFilter } from './async-job-filter';
-import { bioLinkFilter } from './bio-media-where';
+import { bioLinkFilter } from './bio-media-filter';
 import { jobWrites } from './job-writes';
 import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow } from './stored-rows';

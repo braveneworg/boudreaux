@@ -19,7 +19,7 @@ import {
 } from '@/test-utils/artist-public-rows';
 import { fakeQuery } from '@/test-utils/fake-data-model';
 
-import { bioImageFilter } from './_internal/bio-media-where';
+import { bioImageFilter } from './_internal/bio-media-filter';
 import { creditSort } from './_internal/credit-order';
 import { playableFormatFilter } from './_internal/playable-formats';
 import { publicArtist } from './_internal/visibility';

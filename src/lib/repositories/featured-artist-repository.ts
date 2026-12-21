@@ -13,12 +13,12 @@ import type {
 } from '@/lib/types/domain/featured-artist';
 
 import { deleteRecords } from './_internal/delete-records';
+import { featuredArtistWhere, featuredWindowAt } from './_internal/featured-artist-filter';
 import {
   oneWithRelations,
   withoutHiddenOnlyArtists,
   withRelations,
 } from './_internal/featured-artist-relations';
-import { featuredArtistWhere, featuredWindowAt } from './_internal/featured-artist-where';
 import { containsText } from './_internal/filter-kit';
 import { runQuery } from './_internal/map-mongo-error';
 import { requireStored } from './_internal/require-stored';

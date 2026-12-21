@@ -9,7 +9,7 @@ import { dataModel } from '@/lib/mongoose';
 import { isUnset } from './_internal/filter-kit';
 import { runQuery } from './_internal/map-mongo-error';
 import { collectionOf, type CollectionPurchase } from './_internal/purchase-collection';
-import { purchaseFilter } from './_internal/purchase-where';
+import { purchaseFilter } from './_internal/purchase-filter';
 import { toRow, type Row } from './_internal/stored-rows';
 
 /** A release bought through Stripe checkout. */

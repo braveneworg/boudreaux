@@ -3,11 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Null-safe and text filters for Mongoose, the counterpart of `where-kit.ts`
- * (ADR-0036).
+ * Null-safe and text filters for Mongoose (ADR-0036).
  *
  * An optional field can be stored set, `null`, or absent from the document.
- * Unlike Prisma's, a MongoDB filter treats absent as null: `{ field: null }`
+ * A MongoDB filter treats absent as null: `{ field: null }`
  * matches both, and `{ field: { $ne: null } }` excludes both. These helpers
  * are still the one spelling of the rule, so a repository never reasons
  * about absent fields by hand. Proved by `filter-kit.contract.spec.ts`.

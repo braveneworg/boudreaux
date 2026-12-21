@@ -7,7 +7,7 @@ import { dataModel } from '@/lib/mongoose';
 import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
-import { publicationFilter, releaseFilter } from './release-where';
+import { publicationFilter, releaseFilter } from './release-filter';
 
 // Contract: every `releaseFilter` filter matches exactly the rows the rule
 // says, on a real MongoDB, across all three ways a nullable field can be
