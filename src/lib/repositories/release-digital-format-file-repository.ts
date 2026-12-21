@@ -5,96 +5,27 @@
 import 'server-only';
 
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 
-import { orderedCredits } from './_internal/credit-order';
-import { digitalFormatWhere } from './_internal/digital-format-where';
-import { listedRelease } from './_internal/visibility';
-import { containsText } from './_internal/where-kit';
+import { runQuery } from './_internal/map-mongo-error';
+import { toRow, type Row } from './_internal/stored-rows';
+import {
+  downloadTracksOf,
+  tracksTitled,
+  tracksWithRelease,
+  type PlaylistDownloadFile,
+  type TrackFileWithRelease,
+} from './_internal/track-file-graph';
 
-import type { Prisma, ReleaseDigitalFormatFile } from '@prisma/client';
+export type { PlaylistDownloadFile, TrackFileWithRelease };
 
-// =============================================================================
-// Query shapes
-// =============================================================================
-
-/**
- * Select projection shared by `findManyByIdsWithRelease` and
- * `searchTracksByTitle`. Deliberately omits `fileSize` (BigInt) which breaks
- * JSON serialisation in API route responses.
- */
-const trackFileWithReleaseSelect = {
-  id: true,
-  trackNumber: true,
-  title: true,
-  duration: true,
-  s3Key: true,
-  fileName: true,
-  mimeType: true,
-  format: {
-    select: {
-      formatType: true,
-      releaseId: true,
-      release: {
-        select: {
-          id: true,
-          title: true,
-          coverArt: true,
-          publishedAt: true,
-          // The full credit order with each artist's gate fields; the
-          // playlist service names the album artist through the byline
-          // rule, so only a public artist is ever named (ADR-0015).
-          artistReleases: orderedCredits({
-            select: {
-              artist: {
-                select: {
-                  displayName: true,
-                  firstName: true,
-                  surname: true,
-                  publishedOn: true,
-                  deletedOn: true,
-                },
-              },
-            },
-          }),
-        },
-      },
-    },
-  },
-} as const satisfies Prisma.ReleaseDigitalFormatFileSelect;
+/** One track file of a digital format. */
+export type ReleaseDigitalFormatFile = Row<'releaseDigitalFormatFile'>;
 
 /**
- * Select for playlist zip downloads: just enough to match a requested-format
- * file to a playlist item by (releaseId, trackNumber) and stream it from S3.
- * `fileSize` (BigInt) is deliberately omitted — JSON-unsafe.
- */
-const playlistDownloadFileSelect = {
-  id: true,
-  trackNumber: true,
-  s3Key: true,
-  fileName: true,
-  format: { select: { formatType: true, releaseId: true } },
-} as const satisfies Prisma.ReleaseDigitalFormatFileSelect;
-
-// =============================================================================
-// Return types
-// =============================================================================
-
-/** Track file row joined with its parent format and release. Exported for
- * downstream services (playlist service, search handler). `fileSize` is
- * intentionally absent — BigInt cannot be serialised to JSON. */
-export type TrackFileWithRelease = Prisma.ReleaseDigitalFormatFileGetPayload<{
-  select: typeof trackFileWithReleaseSelect;
-}>;
-
-/** Requested-format file row for playlist downloads. */
-export type PlaylistDownloadFile = Prisma.ReleaseDigitalFormatFileGetPayload<{
-  select: typeof playlistDownloadFileSelect;
-}>;
-
-/**
- * Repository for ReleaseDigitalFormatFile data access
- * Handles CRUD operations for individual track files within a digital format
+ * Data access for the track files of digital formats, as the format admin
+ * and the playlist service use them. A track file is no delete rule's
+ * parent, so it is deleted directly. Failures surface as a `DataError`.
  */
 export class ReleaseDigitalFormatFileRepository {
   /**
@@ -108,15 +39,9 @@ export class ReleaseDigitalFormatFileRepository {
     fileSize: bigint;
     mimeType: string;
   }): Promise<ReleaseDigitalFormatFile> {
-    return await prisma.releaseDigitalFormatFile.create({
-      data: {
-        format: { connect: { id: data.formatId } },
-        trackNumber: data.trackNumber,
-        s3Key: data.s3Key,
-        fileName: data.fileName,
-        fileSize: data.fileSize,
-        mimeType: data.mimeType,
-      },
+    return runQuery(async () => {
+      const created = await dataModel('releaseDigitalFormatFile').create(data);
+      return toRow('releaseDigitalFormatFile', created.toObject());
     });
   }
 
@@ -124,10 +49,14 @@ export class ReleaseDigitalFormatFileRepository {
    * Find all track files for a format, ordered by trackNumber
    */
   async findAllByFormatId(formatId: string): Promise<ReleaseDigitalFormatFile[]> {
-    return await prisma.releaseDigitalFormatFile.findMany({
-      where: { formatId },
-      orderBy: { trackNumber: 'asc' },
-    });
+    return runQuery(async () =>
+      (
+        await dataModel('releaseDigitalFormatFile')
+          .find({ formatId })
+          .sort({ trackNumber: 1 })
+          .lean()
+      ).map((file) => toRow('releaseDigitalFormatFile', file))
+    );
   }
 
   /**
@@ -137,10 +66,11 @@ export class ReleaseDigitalFormatFileRepository {
     formatId: string,
     trackNumber: number
   ): Promise<ReleaseDigitalFormatFile | null> {
-    return await prisma.releaseDigitalFormatFile.findUnique({
-      where: {
-        formatId_trackNumber: { formatId, trackNumber },
-      },
+    return runQuery(async () => {
+      const file = await dataModel('releaseDigitalFormatFile')
+        .findOne({ formatId, trackNumber })
+        .lean();
+      return file ? toRow('releaseDigitalFormatFile', file) : null;
     });
   }
 
@@ -149,40 +79,40 @@ export class ReleaseDigitalFormatFileRepository {
    * @returns Count of deleted records
    */
   async deleteAllByFormatId(formatId: string): Promise<number> {
-    const result = await prisma.releaseDigitalFormatFile.deleteMany({
-      where: { formatId },
-    });
-    return result.count;
+    const { deletedCount } = await runQuery(() =>
+      dataModel('releaseDigitalFormatFile').deleteMany({ formatId }).exec()
+    );
+    return deletedCount;
   }
 
   /**
-   * Delete a single track file by ID
+   * Delete a single track file by ID, returning it; NOT_FOUND when there is none.
    */
   async deleteById(id: string): Promise<ReleaseDigitalFormatFile> {
-    return await prisma.releaseDigitalFormatFile.delete({
-      where: { id },
-    });
+    return runQuery(async () =>
+      toRow(
+        'releaseDigitalFormatFile',
+        await dataModel('releaseDigitalFormatFile').findOneAndDelete({ _id: id }).orFail().lean()
+      )
+    );
   }
 
   /**
    * Get the count of track files for a format
    */
   async getFileCount(formatId: string): Promise<number> {
-    return await prisma.releaseDigitalFormatFile.count({
-      where: { formatId },
-    });
+    return runQuery(() =>
+      dataModel('releaseDigitalFormatFile').countDocuments({ formatId }).exec()
+    );
   }
 
   /**
    * Fetch track files by their ids, joining parent format and release.
    * Used by the playlist service to resolve playlist-item track references.
-   * `fileSize` is omitted from the select — BigInt breaks JSON serialisation.
+   * `fileSize` is never read — BigInt breaks JSON serialisation.
    */
   async findManyByIdsWithRelease(ids: string[]): Promise<TrackFileWithRelease[]> {
-    return prisma.releaseDigitalFormatFile.findMany({
-      where: { id: { in: ids } },
-      select: trackFileWithReleaseSelect,
-    });
+    return runQuery(() => tracksWithRelease(ids));
   }
 
   /**
@@ -190,48 +120,20 @@ export class ReleaseDigitalFormatFileRepository {
    * non-deleted MP3_320KBPS formats on published, non-deleted releases.
    * Ordered by title asc for deterministic results. Used by the playlist
    * media-search endpoint.
-   * `fileSize` is omitted from the select — BigInt breaks JSON serialisation.
    */
   async searchTracksByTitle(q: string, take: number): Promise<TrackFileWithRelease[]> {
-    return prisma.releaseDigitalFormatFile.findMany({
-      where: {
-        title: containsText(q),
-        format: {
-          is: {
-            formatType: 'MP3_320KBPS',
-            ...digitalFormatWhere.active,
-            release: { is: listedRelease.where },
-          },
-        },
-      },
-      orderBy: { title: 'asc' },
-      take,
-      select: trackFileWithReleaseSelect,
-    });
+    return runQuery(() => tracksTitled(q, take));
   }
 
   /**
    * Fetch every track file of `formatType` across a set of releases, restricted
    * to non-deleted formats on published, non-deleted releases. The playlist
-   * download route matches these to items by (releaseId, trackNumber) — the
-   * PR2 lookup the PR1 plan deferred.
+   * download route matches these to items by (releaseId, trackNumber).
    */
   async findManyByReleaseIdsAndFormatType(
     releaseIds: string[],
     formatType: DigitalFormatType
   ): Promise<PlaylistDownloadFile[]> {
-    return prisma.releaseDigitalFormatFile.findMany({
-      where: {
-        format: {
-          is: {
-            formatType,
-            releaseId: { in: releaseIds },
-            ...digitalFormatWhere.active,
-            release: { is: listedRelease.where },
-          },
-        },
-      },
-      select: playlistDownloadFileSelect,
-    });
+    return runQuery(() => downloadTracksOf(releaseIds, formatType));
   }
 }

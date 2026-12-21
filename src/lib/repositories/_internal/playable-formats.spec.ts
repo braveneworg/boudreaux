@@ -17,6 +17,11 @@ const NON_PUBLIC_FORMAT_LOADS: Readonly<Record<string, { count: number; reason: 
     count: 3,
     reason: 'admin detail, admin create/soft-delete/restore, and the S3 cleanup before a delete',
   },
+  '/_internal/track-file-graph.ts': {
+    count: 1,
+    reason:
+      'the playlist download route’s chosen format, whose downloads go through the download gate',
+  },
   '/_internal/purchase-collection.ts': {
     count: 1,
     reason: "the signed-in buyer's own collection, whose downloads go through the download gate",
