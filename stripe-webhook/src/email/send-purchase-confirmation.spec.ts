@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { claimConfirmationEmail, releaseConfirmationEmail } from '../data/purchases.js';
 import { sendPurchaseConfirmationEmail } from './send-purchase-confirmation.js';
+import { claimConfirmationEmail, releaseConfirmationEmail } from '../data/purchases.js';
 import { buildPurchaseConfirmationEmailHtml } from './templates/purchase-confirmation-html.js';
 import { buildPurchaseConfirmationEmailText } from './templates/purchase-confirmation-text.js';
 

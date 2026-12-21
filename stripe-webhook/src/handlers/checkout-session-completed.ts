@@ -2,11 +2,11 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { readCheckout, type CheckoutDetails } from './checkout-details.js';
 import { emailOfUser, findOrCreateBuyer } from '../data/buyers.js';
 import { releaseTitleOf, storePurchase } from '../data/purchases.js';
 import { sendPurchaseConfirmationEmail } from '../email/send-purchase-confirmation.js';
 import { getStripe } from '../lib/stripe.js';
-import { readCheckout, type CheckoutDetails } from './checkout-details.js';
 
 import type Stripe from 'stripe';
 

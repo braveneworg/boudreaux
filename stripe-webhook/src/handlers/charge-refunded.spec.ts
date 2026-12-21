@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { markRefunded } from '../data/purchases.js';
 import { handleChargeRefunded } from './charge-refunded.js';
+import { markRefunded } from '../data/purchases.js';
 
 import type Stripe from 'stripe';
 
