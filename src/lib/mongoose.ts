@@ -3,20 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { MODEL_DEFINITIONS, modelNameOf, type ModelKey } from '@fakefour/data-models';
-import mongoose, {
-  ConnectionStates,
-  type Connection,
-  type InferRawDocType,
-  type Model,
-} from 'mongoose';
+import { bindModels, boundModel, type DataDocument, type ModelKey } from '@fakefour/data-models';
+import mongoose, { ConnectionStates, type Connection, type Model } from 'mongoose';
 
 import { loggers } from '@/lib/utils/logger';
-
-/** A model's documents as Mongoose reads them through `lean()`, typed from its definition. */
-export type DataDocument<K extends ModelKey> = InferRawDocType<
-  (typeof MODEL_DEFINITIONS)[K]['definition']
->;
 
 /**
  * Open `connection` to `url`, with no index or collection made on connect:
@@ -36,10 +26,7 @@ const open = (connection: Connection, url: string): void => {
  * is {@link dataConnection}; contract specs make others.
  */
 export const createDataConnection = (url: string): Connection => {
-  const connection = mongoose.createConnection();
-  for (const { name, schema } of Object.values(MODEL_DEFINITIONS)) {
-    connection.model(name, schema);
-  }
+  const connection = bindModels(mongoose.createConnection());
   open(connection, url);
   return connection;
 };
@@ -74,7 +61,7 @@ export const dataConnection = (): Connection => {
 
 /** One model, by the name the application calls it, on the application's connection. */
 export const dataModel = <K extends ModelKey>(key: K): Model<DataDocument<K>> =>
-  dataConnection().model<DataDocument<K>>(modelNameOf(key));
+  boundModel(dataConnection(), key);
 
 /** Close the application's connection, if it was made; the next use makes another. */
 export const closeDataConnection = async (): Promise<void> => {

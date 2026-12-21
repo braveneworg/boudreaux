@@ -2,15 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { MODEL_DEFINITIONS, modelNameOf, type ModelKey } from '@fakefour/data-models';
-import mongoose, { type Connection, type InferRawDocType, type Model } from 'mongoose';
+import { bindModels, boundModel, type DataDocument, type ModelKey } from '@fakefour/data-models';
+import mongoose, { type Connection, type Model } from 'mongoose';
 
 import { getSecrets } from './secrets.js';
-
-/** A model's documents as Mongoose reads them through `lean()`, typed from its definition. */
-type DataDocument<K extends ModelKey> = InferRawDocType<
-  (typeof MODEL_DEFINITIONS)[K]['definition']
->;
 
 const CONNECTION_OPTIONS = {
   // Indexes and collections are the deploy's to make (ADR-0036).
@@ -30,11 +25,8 @@ const DUPLICATE_KEY = 11000;
 /** Reused across warm Lambda invocations. */
 let opening: Promise<Connection> | null = null;
 
-const open = async (): Promise<Connection> => {
-  const connection = mongoose.createConnection();
-  for (const { name, schema } of Object.values(MODEL_DEFINITIONS)) connection.model(name, schema);
-  return connection.openUri(getSecrets().databaseUrl, CONNECTION_OPTIONS);
-};
+const open = async (): Promise<Connection> =>
+  bindModels(mongoose.createConnection()).openUri(getSecrets().databaseUrl, CONNECTION_OPTIONS);
 
 const connected = async (): Promise<Connection> => {
   opening ??= open();
@@ -54,7 +46,7 @@ const connected = async (): Promise<Connection> => {
  * an error, so Stripe sends it again, and the next one opens a new connection.
  */
 export const dataModel = async <K extends ModelKey>(key: K): Promise<Model<DataDocument<K>>> =>
-  (await connected()).model<DataDocument<K>>(modelNameOf(key));
+  boundModel(await connected(), key);
 
 /** Whether a write failed because a unique index already holds the value. */
 export const isDuplicate = (error: unknown): boolean =>
