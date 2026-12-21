@@ -47,8 +47,9 @@ const purchase = (userId: string, releaseId: string, day: number): Promise<strin
 beforeAll(async () => {
   ids.older = await seed('release', { title: `${prefix}older` });
   ids.newer = await seed('release', { title: `${prefix}newer`, coverArt: 'cover.jpg' });
-  ids.secondImage = await seed('image', { releaseId: ids.newer, sortOrder: 0 });
-  ids.firstImage = await seed('image', { releaseId: ids.newer, sortOrder: 1 });
+  // Stored first, sorted last: the collection reads images in stored order.
+  ids.storedFirst = await seed('image', { releaseId: ids.newer, sortOrder: 1 });
+  ids.storedSecond = await seed('image', { releaseId: ids.newer, sortOrder: 0 });
   ids.lead = await seed('artist', { displayName: 'Lead', publishedOn: AT(1) });
   ids.guest = await seed('artist', { displayName: 'Guest', deletedOn: AT(2) });
   await seed('artistRelease', { artistId: ids.guest, releaseId: ids.newer, position: 1 });
@@ -136,7 +137,7 @@ describe('PurchaseRepository.findAllByUser (Docker Mongo contract)', () => {
       artistKeys: keysOf(release.artistReleases[0]?.artist ?? {}),
       gone: release.artistReleases[1]?.artist.deletedOn,
     }).toEqual({
-      images: [ids.secondImage, ids.firstImage],
+      images: [ids.storedFirst, ids.storedSecond],
       imageKeys: fieldsOf(IMAGE_FIELDS),
       credits: ['Lead', 'Guest'],
       creditKeys: ['artist'],
