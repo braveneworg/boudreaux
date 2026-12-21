@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** `src/lib/repositories`, the only layer that loads relations from Prisma. */
+/** `src/lib/repositories`, the only layer that queries the database. */
 export const REPOSITORIES_DIR = join(__dirname, '..', 'lib', 'repositories');
 
 /** One repository source file: its path relative to the repositories directory, and its text. */
@@ -28,24 +28,13 @@ export const sourcePaths = (dir: string, extension = /\.ts$/): string[] =>
 /**
  * Every non-spec TypeScript source under `src/lib/repositories`, recursively,
  * for specs that scan the repositories for a load written outside the seam
- * every such load must be built from (`orderedCredits`, `playableFormats`).
+ * every such load must be built from (`creditSort`, `playableFormatFilter`).
  */
 export const repositorySources = (): RepositorySource[] =>
   sourcePaths(REPOSITORIES_DIR).map((path) => ({
     path: path.replace(REPOSITORIES_DIR, ''),
     source: readFileSync(path, 'utf8'),
   }));
-
-/** An import of the Prisma client or its types. */
-const PRISMA_IMPORT = /from '(?:@\/lib\/prisma|@prisma\/client)'/;
-
-/**
- * Whether a repository source queries through Prisma, where a relation load
- * is a key of the query's arguments. A module on Mongoose names those keys
- * only on the result it assembles, so its loads are read off its `find`
- * calls instead (ADR-0036).
- */
-export const queriesThroughPrisma = (source: string): boolean => PRISMA_IMPORT.test(source);
 
 /** The 1-based line a match index falls on. */
 export const lineOf = (source: string, index: number | undefined): number =>

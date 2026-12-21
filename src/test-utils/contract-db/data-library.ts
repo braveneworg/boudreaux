@@ -67,17 +67,6 @@ export const rowsMatching = {
     prisma.producer.findMany({ where: within('producer', scope, fragment) }),
   release: (scope: RowMatch<'release'>, fragment: Prisma.ReleaseWhereInput = {}) =>
     prisma.release.findMany({ where: within('release', scope, fragment) }),
-  releaseDigitalFormat: (
-    scope: RowMatch<'releaseDigitalFormat'>,
-    fragment: Prisma.ReleaseDigitalFormatWhereInput = {}
-  ) =>
-    prisma.releaseDigitalFormat.findMany({
-      where: within('releaseDigitalFormat', scope, fragment),
-    }),
-  releasePurchase: (
-    scope: RowMatch<'releasePurchase'>,
-    fragment: Prisma.ReleasePurchaseWhereInput = {}
-  ) => prisma.releasePurchase.findMany({ where: within('releasePurchase', scope, fragment) }),
   user: (scope: RowMatch<'user'>, fragment: Prisma.UserWhereInput = {}) =>
     prisma.user.findMany({ where: within('user', scope, fragment) }),
   video: (scope: RowMatch<'video'>, fragment: Prisma.VideoWhereInput = {}) =>

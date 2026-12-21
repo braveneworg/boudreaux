@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Artist filters for Mongoose: the artist states and the ADR-0015 credit
- * gates, the counterpart of `artist-where.ts`. The public artist rule itself
- * is `publicArtist.filter` in `visibility.ts`.
+ * Artist filters: the artist states and the ADR-0015 credit gates. The
+ * public artist rule itself is `publicArtist.filter` in `visibility.ts`.
+ * Proved by `artist-filter.contract.spec.ts`.
  */
 
 import { isPresent, isUnset } from './filter-kit';

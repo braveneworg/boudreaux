@@ -5,12 +5,11 @@ import { randomUUID } from 'node:crypto';
 
 import { dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
-import { purchaseFilter, purchaseWhere } from './purchase-where';
+import { purchaseFilter } from './purchase-where';
 
-// Contract: `purchaseWhere` matches exactly the rows the rule says on a real
+// Contract: `purchaseFilter` matches exactly the rows the rule says on a real
 // MongoDB, for every way `refundedAt` can be stored. Runs only under
 // `pnpm run test:db`.
 
@@ -31,9 +30,11 @@ const scope = (): RowMatch<'releasePurchase'> => ({ userId });
 const expectIntents = (predicate: (storage: Storage) => boolean): string[] =>
   STORAGES.filter(predicate).map(intentOf).sort();
 
-const findIntents = async (where: FragmentWhere<'releasePurchase'>): Promise<string[]> => {
-  const rows = await rowsMatching.releasePurchase(scope(), where);
-  return rows.map(({ stripePaymentIntentId }) => stripePaymentIntentId).sort();
+const findIntents = async (filter: object): Promise<string[]> => {
+  const rows = await dataModel('releasePurchase')
+    .find({ userId, ...filter }, { stripePaymentIntentId: 1 })
+    .lean();
+  return rows.map(({ stripePaymentIntentId }) => String(stripePaymentIntentId)).sort();
 };
 
 beforeAll(async () => {
@@ -63,34 +64,14 @@ afterAll(async () => {
   await deleteRows('user', { id: userId });
 });
 
-describe('purchaseWhere (Docker Mongo contract)', () => {
+describe('purchaseFilter (Docker Mongo contract)', () => {
   it('seeds one row per storage', async () => {
     expect(await findIntents({})).toEqual(expectIntents(() => true));
   });
 
   it('active matches absent and null refundedAt', async () => {
-    expect(await findIntents(purchaseWhere.active)).toEqual(
+    expect(await findIntents(purchaseFilter.active)).toEqual(
       expectIntents((storage) => storage !== 'set')
-    );
-  });
-
-  it('a bare null filter misses the absent row (the defect this fragment replaces)', async () => {
-    expect(await findIntents({ refundedAt: null })).toEqual([intentOf('null')]);
-  });
-
-  it('refunded matches only a set refundedAt', async () => {
-    expect(await findIntents(purchaseWhere.refunded)).toEqual(
-      expectIntents((storage) => storage === 'set')
-    );
-  });
-
-  it('the active Mongo filter matches the same rows as the active where', async () => {
-    const byFilter = await dataModel('releasePurchase')
-      .find({ userId, ...purchaseFilter.active }, { stripePaymentIntentId: 1 })
-      .lean();
-
-    expect(byFilter.map(({ stripePaymentIntentId }) => stripePaymentIntentId).sort()).toEqual(
-      await findIntents(purchaseWhere.active)
     );
   });
 });

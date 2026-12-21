@@ -140,7 +140,7 @@ format, which is served unsigned, and the download dialog reads the formats
 on offer from its own query.
 
 A public read now loads only the **playable format** — the active
-`MP3_320KBPS` — through one fragment, `playableFormats`
+`MP3_320KBPS` — through one filter, `playableFormatFilter`
 (`src/lib/repositories/_internal/playable-formats.ts`). A spec scans the
 repositories for any other format load and fails unless it is listed with
 its reason (admin detail, admin create/restore, deletion cleanup, the

@@ -77,9 +77,9 @@ band's release counts without leading it.
   **Closed 2026-10-03:** credit order is a stored fact. `ArtistRelease.position`
   (dense from 0; position 0 is the album artist) is written whole by
   `syncCredits` from the form's list order (inside the release save's own
-  transaction since 2026-10-04, `_internal/release-credits.ts`), so moving
+  transaction since 2026-10-04, `_internal/credit-writes.ts`), so moving
   an artist to the front makes it the album artist, and every credit read
-  orders by `creditOrderBy` (`position`, then `id` for rows that predate the
+  orders by `creditSort` (`position`, then `_id` for rows that predate the
   field — their insertion order). `scripts/backfill-credit-positions.ts`
   stamps the rows written before the field existed; until it runs, those
   rows read in the order they always did. (The script was deleted on

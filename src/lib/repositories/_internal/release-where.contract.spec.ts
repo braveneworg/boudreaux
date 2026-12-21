@@ -3,13 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import { dataModel } from '@/lib/mongoose';
+import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
-import { releasePublishedFilter, releaseWhere } from './release-where';
+import { publicationFilter, releaseFilter } from './release-where';
 
-// Contract: every `releaseWhere` fragment matches exactly the rows the rule
+// Contract: every `releaseFilter` filter matches exactly the rows the rule
 // says, on a real MongoDB, across all three ways a nullable field can be
 // stored — absent, explicit null, set. Runs only under `pnpm run test:db`.
 
@@ -40,8 +40,8 @@ const rows: SeededRow[] = STORAGES.flatMap((deletedOn) =>
   }))
 );
 
-const keysOf = (found: Array<{ title: string }>): string[] =>
-  found.map(({ title }) => title.slice(prefix.length)).sort();
+const keysOf = (found: Array<{ title: unknown }>): string[] =>
+  found.map(({ title }) => String(title).slice(prefix.length)).sort();
 
 const expectKeys = (predicate: (row: SeededRow) => boolean): string[] =>
   rows
@@ -49,8 +49,14 @@ const expectKeys = (predicate: (row: SeededRow) => boolean): string[] =>
     .map(({ key }) => key)
     .sort();
 
-const findKeys = async (where: FragmentWhere<'release'>): Promise<string[]> =>
-  keysOf(await rowsMatching.release(scope, where));
+const findKeys = async (filter: object): Promise<string[]> => {
+  const ids = await findRowIds('release', scope);
+  return keysOf(
+    await dataModel('release')
+      .find({ _id: { $in: ids }, ...filter }, { title: 1 })
+      .lean()
+  );
+};
 
 beforeAll(async () => {
   // A field given as `undefined` is absent from the document.
@@ -69,44 +75,38 @@ afterAll(async () => {
   await deleteRows('release', scope);
 });
 
-describe('releaseWhere (Docker Mongo contract)', () => {
+describe('releaseFilter (Docker Mongo contract)', () => {
   it('seeds one row per storage combination', async () => {
     expect(await findKeys({})).toEqual(expectKeys(() => true));
   });
 
   it('notDeleted matches absent and null deletedOn, never a set one', async () => {
-    expect(await findKeys(releaseWhere.notDeleted)).toEqual(
+    expect(await findKeys(releaseFilter.notDeleted)).toEqual(
       expectKeys(({ deletedOn }) => deletedOn !== 'set')
     );
   });
 
-  it('deleted matches only a set deletedOn', async () => {
-    expect(await findKeys(releaseWhere.deleted)).toEqual(
-      expectKeys(({ deletedOn }) => deletedOn === 'set')
-    );
-  });
-
   it('unpublished matches absent and null publishedAt, never a set one', async () => {
-    expect(await findKeys(releaseWhere.unpublished)).toEqual(
+    expect(await findKeys(releaseFilter.unpublished)).toEqual(
       expectKeys(({ publishedAt }) => publishedAt !== 'set')
     );
   });
 
-  describe('releasePublishedFilter', () => {
+  describe('publicationFilter', () => {
     it('true matches every published row, deleted or not', async () => {
-      expect(await findKeys(releasePublishedFilter(true))).toEqual(
+      expect(await findKeys(publicationFilter(true))).toEqual(
         expectKeys(({ publishedAt }) => publishedAt === 'set')
       );
     });
 
     it('false matches every never-published row', async () => {
-      expect(await findKeys(releasePublishedFilter(false))).toEqual(
+      expect(await findKeys(publicationFilter(false))).toEqual(
         expectKeys(({ publishedAt }) => publishedAt !== 'set')
       );
     });
 
     it('undefined matches everything', async () => {
-      expect(await findKeys(releasePublishedFilter(undefined))).toEqual(expectKeys(() => true));
+      expect(await findKeys(publicationFilter(undefined))).toEqual(expectKeys(() => true));
     });
   });
 });
