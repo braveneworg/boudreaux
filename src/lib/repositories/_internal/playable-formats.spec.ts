@@ -13,9 +13,9 @@ import { playableFormatFilter, playableFormats, playableFormatWhere } from './pl
  * the moment to ask whether the payload can reach a public surface.
  */
 const NON_PUBLIC_FORMAT_LOADS: Readonly<Record<string, { count: number; reason: string }>> = {
-  '/release-repository.ts': {
-    count: 3,
-    reason: 'admin detail, admin create/soft-delete/restore, and the S3 cleanup before a delete',
+  '/_internal/release-detail.ts': {
+    count: 1,
+    reason: 'the admin’s whole release, and the S3 cleanup before a delete',
   },
   '/release-digital-format-repository.ts': {
     count: 2,

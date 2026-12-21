@@ -109,7 +109,7 @@ describe('ReleaseDigitalFormatRepository reads and create', () => {
       ]);
       expect([files.find.mock.calls, reading.chain]).toEqual([
         [[{ formatId: { $in: [FORMAT_ID] } }]],
-        [['sort', { trackNumber: 1 }], ['lean']],
+        [['sort', { trackNumber: 1 }], ['session', null], ['lean']],
       ]);
     });
 

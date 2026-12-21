@@ -46,7 +46,8 @@ export const requireRelease = async (releaseId: string, session: ClientSession):
 
 /** Stored formats, each with its track files in track order; no file read for no formats. */
 export const withFiles = async (
-  stored: readonly unknown[]
+  stored: readonly unknown[],
+  session: ClientSession | null = null
 ): Promise<ReleaseDigitalFormatWithFiles[]> => {
   const formats = stored.map((format) => toRow('releaseDigitalFormat', format));
   if (formats.length === 0) return [];
@@ -54,6 +55,7 @@ export const withFiles = async (
     await dataModel('releaseDigitalFormatFile')
       .find({ formatId: { $in: formats.map(({ id }) => id) } })
       .sort({ trackNumber: 1 })
+      .session(session)
       .lean()
   ).map((file) => toRow('releaseDigitalFormatFile', file));
   const byFormat = groupBy(files, ({ formatId }) => formatId);

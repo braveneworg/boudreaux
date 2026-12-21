@@ -139,7 +139,7 @@ describe('ArtistRepository.findPublishedBySlugWithReleases', () => {
 
     expect([credits.find.mock.calls[1]?.[0], read.chain]).toEqual([
       { releaseId: { $in: [idOf(10), idOf(11)] } },
-      [['sort', creditSort], ['lean']],
+      [['sort', creditSort], ['session', null], ['lean']],
     ]);
   });
 

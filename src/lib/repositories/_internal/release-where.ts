@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import * as filterKit from './filter-kit';
 import { isPresent, isUnset } from './where-kit';
 
 import type { Prisma } from '@prisma/client';
@@ -38,3 +39,21 @@ export const releasePublishedFilter = (published: boolean | undefined): Prisma.R
     : published === false
       ? releaseWhere.unpublished
       : {};
+
+/** The release state filters for Mongoose, on the null-safe kit. */
+export const releaseFilter = {
+  /** Not soft-deleted — `deletedOn` is null or absent. */
+  notDeleted: filterKit.isUnset('deletedOn'),
+
+  /** Published — `publishedAt` holds a date; deleted releases included. */
+  published: filterKit.isPresent('publishedAt'),
+
+  /** Never published — `publishedAt` is null or absent (admin draft filter). */
+  unpublished: filterKit.isUnset('publishedAt'),
+} as const;
+
+/** The admin's "published?" tri-state as a Mongo filter; `undefined` asks for nothing. */
+export const publicationFilter = (published: boolean | undefined): object => {
+  if (published === undefined) return {};
+  return published ? releaseFilter.published : releaseFilter.unpublished;
+};

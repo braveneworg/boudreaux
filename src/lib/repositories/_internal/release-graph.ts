@@ -20,6 +20,11 @@ import { groupBy } from './group-by';
 import { playableFormatFilter } from './playable-formats';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 
+import type { ClientSession } from 'mongoose';
+
+/** The caller's transaction, or null outside one. */
+type Session = ClientSession | null;
+
 type ArtistField = keyof Row<'artist'> & string;
 
 /** A credit with its artist read through `fields`. */
@@ -31,27 +36,24 @@ export type CreditWith<F extends ArtistField> = Row<'artistRelease'> & {
 const distinct = (ids: readonly string[]): string[] => [...new Set(ids)];
 
 /**
- * The credits of these releases in credit order, each with its artist read
- * through `fields`. Hidden artists are kept: a public read derives each
- * release's credit from the full order (ADR-0015). A credit whose artist is
- * not stored is left out, where Prisma failed the whole read.
+ * The credits of these releases in credit order, each with its artist as
+ * `readArtists` answers it, by id. Hidden artists are kept: a public read
+ * derives each release's credit from the full order (ADR-0015). A credit
+ * whose artist is not stored is left out, where Prisma failed the whole read.
  */
-export const creditsByRelease = async <F extends ArtistField>(
+export const joinCredits = async <A extends object>(
   releaseIds: readonly string[],
-  fields: readonly F[]
-): Promise<Map<string, Array<CreditWith<F>>>> => {
+  readArtists: (artistIds: string[]) => Promise<Map<string, A>>,
+  session: Session = null
+): Promise<Map<string, Array<Row<'artistRelease'> & { artist: A }>>> => {
   const credits = (
     await dataModel('artistRelease')
       .find({ releaseId: { $in: releaseIds } })
       .sort(creditSort)
+      .session(session)
       .lean()
   ).map((credit) => toRow('artistRelease', credit));
-  const artists = await dataModel('artist')
-    .find({ _id: { $in: distinct(credits.map(({ artistId }) => artistId)) } }, projectionOf(fields))
-    .lean();
-  const artistById = new Map(
-    artists.map((artist) => [String(artist._id), toPartialRow('artist', artist, fields)])
-  );
+  const artistById = await readArtists(distinct(credits.map(({ artistId }) => artistId)));
   return groupBy(
     credits.flatMap((credit) => {
       const artist = artistById.get(credit.artistId);
@@ -60,6 +62,20 @@ export const creditsByRelease = async <F extends ArtistField>(
     ({ releaseId }) => releaseId
   );
 };
+
+/** The credits of these releases ({@link joinCredits}), each artist read through `fields`. */
+export const creditsByRelease = <F extends ArtistField>(
+  releaseIds: readonly string[],
+  fields: readonly F[]
+): Promise<Map<string, Array<CreditWith<F>>>> =>
+  joinCredits(releaseIds, async (artistIds) => {
+    const artists = await dataModel('artist')
+      .find({ _id: { $in: artistIds } }, projectionOf(fields))
+      .lean();
+    return new Map(
+      artists.map((artist) => [String(artist._id), toPartialRow('artist', artist, fields)])
+    );
+  });
 
 /**
  * The first track of each of these formats, by format id: lowest track
@@ -109,29 +125,34 @@ export const playableFormatsByRelease = async (
 
 /** The images of these releases, each release's in sort order. */
 export const imagesByRelease = async (
-  releaseIds: readonly string[]
+  releaseIds: readonly string[],
+  session: Session = null
 ): Promise<Map<string, Array<Row<'image'>>>> =>
   groupBy(
     (
       await dataModel('image')
         .find({ releaseId: { $in: releaseIds } })
         .sort({ sortOrder: 1, _id: 1 })
+        .session(session)
         .lean()
     ).map((image) => toRow('image', image)),
     ({ releaseId }) => releaseId
   );
 
 /** The links of these releases, each with its url; a link whose url is not stored is left out. */
-const linksByRelease = async (
-  releaseIds: readonly string[]
+export const linksByRelease = async (
+  releaseIds: readonly string[],
+  session: Session = null
 ): Promise<Map<string, ReleaseUrlRecord[]>> => {
   const links = (
     await dataModel('releaseUrl')
       .find({ releaseId: { $in: releaseIds } })
+      .session(session)
       .lean()
   ).map((link) => toRow('releaseUrl', link));
   const urls = await dataModel('url')
     .find({ _id: { $in: distinct(links.map(({ urlId }) => urlId)) } })
+    .session(session)
     .lean();
   const urlById = new Map(urls.map((url) => [String(url._id), toRow('url', url)]));
   return groupBy(
