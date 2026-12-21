@@ -29,11 +29,13 @@ import type {
   ReleaseScalars,
   ReleaseUrlRecord,
 } from '@/lib/types/domain/release';
+import type { SmsBlastRecord } from '@/lib/types/domain/sms-blast';
 import type { UrlRecord } from '@/lib/types/domain/url';
 import type { AccountRecord, SessionRecord, UserScalars } from '@/lib/types/domain/user';
 import type { Video } from '@/lib/types/domain/video';
 import type { VideoArtistRecord } from '@/lib/types/domain/video-artist';
 import type { VideoEnrichmentSuggestionRecord } from '@/lib/types/domain/video-enrichment';
+import type { VisitorIdentityRecord } from '@/lib/types/domain/visitor-identity';
 import type { ArtistLabel, ArtistUrl, Label, Tag } from '@/lib/types/media-models';
 import type {
   TourDateHeadlinerScalars,
@@ -122,6 +124,13 @@ interface ReleaseDownloadRow {
   lastDownloadedAt: Date | null;
 }
 
+interface SiteSettingsRow {
+  id: string;
+  key: string;
+  value: string;
+  updatedAt: Date;
+}
+
 interface UserDownloadQuotaRow {
   id: string;
   userId: string | null;
@@ -165,6 +174,8 @@ export interface StoredRows {
   releasePurchase: PurchaseRecord;
   releaseUrl: Omit<ReleaseUrlRecord, 'url'>;
   session: SessionRecord;
+  siteSettings: SiteSettingsRow;
+  smsBlast: SmsBlastRecord;
   tag: Tag;
   tour: TourScalars;
   tourDate: TourDateScalars;
@@ -179,6 +190,7 @@ export interface StoredRows {
   videoArtist: VideoArtistRecord;
   videoEnrichmentSuggestion: VideoEnrichmentSuggestionRecord;
   videoProducer: VideoProducer;
+  visitorIdentity: VisitorIdentityRecord;
 }
 
 /** A model the contract specs seed or read, by its Prisma client name. */

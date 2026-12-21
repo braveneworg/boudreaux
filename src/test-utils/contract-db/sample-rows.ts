@@ -140,6 +140,15 @@ const samplesNamed = (label: string): { [M in ContractModel]: SeedRow<M> } => ({
   },
   releaseUrl: { releaseId: id(), urlId: id() },
   session: { token: label, userId: id(), expiresAt: AT, impersonatedBy: label },
+  siteSettings: { key: label, value: '8' },
+  smsBlast: {
+    message: label,
+    sentById: id(),
+    sentByEmail: label,
+    recipientCount: 2,
+    sentCount: 1,
+    failedCount: 1,
+  },
   tag: { name: label },
   tour: { title: label, createdBy: id(), updatedBy: id() },
   tourDate: { tourId: id(), venueId: id(), startDate: AT, showStartTime: AT, utcOffset: -420 },
@@ -171,6 +180,7 @@ const samplesNamed = (label: string): { [M in ContractModel]: SeedRow<M> } => ({
     appliedBy: id(),
   },
   videoProducer: { videoId: id(), producerId: id() },
+  visitorIdentity: { visitorId: label, fingerprintHash: label },
 });
 
 /**

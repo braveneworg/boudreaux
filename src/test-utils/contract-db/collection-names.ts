@@ -41,6 +41,8 @@ export const COLLECTION_NAMES: Record<ContractModel, string> = {
   releasePurchase: 'ReleasePurchase',
   releaseUrl: 'ReleaseUrl',
   session: 'Session',
+  siteSettings: 'SiteSettings',
+  smsBlast: 'SmsBlast',
   tag: 'Tag',
   tour: 'Tour',
   tourDate: 'TourDate',
@@ -55,4 +57,5 @@ export const COLLECTION_NAMES: Record<ContractModel, string> = {
   videoArtist: 'VideoArtist',
   videoEnrichmentSuggestion: 'VideoEnrichmentSuggestion',
   videoProducer: 'VideoProducer',
+  visitorIdentity: 'VisitorIdentity',
 };

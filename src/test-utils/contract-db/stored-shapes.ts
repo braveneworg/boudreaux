@@ -117,6 +117,8 @@ export const STORED_SHAPES = {
   },
   releaseUrl: { objectIds: ['releaseId', 'urlId'] },
   session: { objectIds: ['userId'], timestamps: CREATED_AND_UPDATED },
+  siteSettings: { objectIds: [], timestamps: ['updatedAt'] },
+  smsBlast: { objectIds: ['sentById'], timestamps: CREATED },
   tag: { objectIds: [], timestamps: CREATED_AND_UPDATED },
   tour: { objectIds: AUTHORED_BY, timestamps: CREATED_AND_UPDATED },
   tourDate: { objectIds: ['tourId', 'venueId'], timestamps: CREATED_AND_UPDATED },
@@ -158,4 +160,8 @@ export const STORED_SHAPES = {
     defaults: { status: 'pending' },
   },
   videoProducer: { objectIds: ['videoId', 'producerId'], defaults: { sortOrder: 0 } },
+  visitorIdentity: {
+    objectIds: [],
+    timestamps: ['firstSeenAt', 'lastSeenAt', ...CREATED_AND_UPDATED],
+  },
 } as const satisfies { [M in ContractModel]: StoredShape<M> };
