@@ -1,15 +1,23 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
+import type { VisitorIdentityRecord } from '@/lib/types/domain/visitor-identity';
 
-import type { VisitorIdentity } from '@prisma/client';
+import { runQuery } from './_internal/map-mongo-error';
+import { toRow, type Row } from './_internal/stored-rows';
+
+import type { AssertExact } from './_internal/drift';
+
+// Compile-time drift guard: fails `pnpm run typecheck` if the hand-written
+// record diverges from the stored row.
+type _VisitorIdentityDrift = AssertExact<VisitorIdentityRecord, Row<'visitorIdentity'>>;
+const _visitorIdentityDrift: _VisitorIdentityDrift = true;
 
 /**
- * Repository for `VisitorIdentity` rows.
+ * Repository for anonymous visitors' identities.
  *
  * Composite-identity store for anonymous free-download visitors. Maps a
  * long-lived first-party `visitorId` cookie to a server-derived
@@ -20,8 +28,11 @@ export class VisitorIdentityRepository {
   /**
    * Look up an identity row by canonical `visitorId` (the cookie value).
    */
-  async findByVisitorId(visitorId: string): Promise<VisitorIdentity | null> {
-    return prisma.visitorIdentity.findUnique({ where: { visitorId } });
+  async findByVisitorId(visitorId: string): Promise<VisitorIdentityRecord | null> {
+    return runQuery(async () => {
+      const stored = await dataModel('visitorIdentity').findOne({ visitorId }).lean();
+      return stored && toRow('visitorIdentity', stored);
+    });
   }
 
   /**
@@ -31,10 +42,13 @@ export class VisitorIdentityRepository {
    * Returns the most recently seen row when multiple rows share a hash
    * (e.g., shared CGNAT prefixes).
    */
-  async findByFingerprintHash(fingerprintHash: string): Promise<VisitorIdentity | null> {
-    return prisma.visitorIdentity.findFirst({
-      where: { fingerprintHash },
-      orderBy: { lastSeenAt: 'desc' },
+  async findByFingerprintHash(fingerprintHash: string): Promise<VisitorIdentityRecord | null> {
+    return runQuery(async () => {
+      const stored = await dataModel('visitorIdentity')
+        .findOne({ fingerprintHash })
+        .sort({ lastSeenAt: -1 })
+        .lean();
+      return stored && toRow('visitorIdentity', stored);
     });
   }
 
@@ -46,22 +60,22 @@ export class VisitorIdentityRepository {
    * @param now - injectable clock for tests; defaults to `new Date()`
    */
   async upsert(
-    params: { visitorId: string; fingerprintHash: string },
+    { visitorId, fingerprintHash }: { visitorId: string; fingerprintHash: string },
     now: Date = new Date()
-  ): Promise<VisitorIdentity> {
-    return prisma.visitorIdentity.upsert({
-      where: { visitorId: params.visitorId },
-      create: {
-        visitorId: params.visitorId,
-        fingerprintHash: params.fingerprintHash,
-        firstSeenAt: now,
-        lastSeenAt: now,
-      },
-      update: {
-        fingerprintHash: params.fingerprintHash,
-        lastSeenAt: now,
-      },
-    });
+  ): Promise<VisitorIdentityRecord> {
+    return runQuery(async () =>
+      toRow(
+        'visitorIdentity',
+        await dataModel('visitorIdentity')
+          .findOneAndUpdate(
+            { visitorId },
+            { $set: { fingerprintHash, lastSeenAt: now }, $setOnInsert: { firstSeenAt: now } },
+            { upsert: true, returnDocument: 'after' }
+          )
+          .orFail()
+          .lean()
+      )
+    );
   }
 }
 

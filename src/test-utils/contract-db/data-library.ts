@@ -43,18 +43,12 @@ export const rowsMatching = {
     scope: RowMatch<'artistBioLink'>,
     fragment: Prisma.ArtistBioLinkWhereInput = {}
   ) => prisma.artistBioLink.findMany({ where: within('artistBioLink', scope, fragment) }),
-  bannedIdentity: (
-    scope: RowMatch<'bannedIdentity'>,
-    fragment: Prisma.BannedIdentityWhereInput = {}
-  ) => prisma.bannedIdentity.findMany({ where: within('bannedIdentity', scope, fragment) }),
   boardMessage: (scope: RowMatch<'boardMessage'>, fragment: Prisma.BoardMessageWhereInput = {}) =>
     prisma.boardMessage.findMany({ where: within('boardMessage', scope, fragment) }),
   boardTopic: (scope: RowMatch<'boardTopic'>, fragment: Prisma.BoardTopicWhereInput = {}) =>
     prisma.boardTopic.findMany({ where: within('boardTopic', scope, fragment) }),
   producer: (scope: RowMatch<'producer'>, fragment: Prisma.ProducerWhereInput = {}) =>
     prisma.producer.findMany({ where: within('producer', scope, fragment) }),
-  user: (scope: RowMatch<'user'>, fragment: Prisma.UserWhereInput = {}) =>
-    prisma.user.findMany({ where: within('user', scope, fragment) }),
 };
 
 /** The `where` a fragment of one model is written in. */

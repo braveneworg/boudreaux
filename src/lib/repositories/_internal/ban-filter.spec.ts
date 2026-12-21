@@ -1,12 +1,12 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { banWhere } from './ban-where';
-import { isPresent, isUnset } from './where-kit';
+import { banFilter } from './ban-filter';
+import { isPresent, isUnset } from './filter-kit';
 
-describe('banWhere', () => {
+describe('banFilter', () => {
   it('active and lifted are the null-safe pair over unbannedAt', () => {
-    expect(banWhere.active).toEqual(isUnset('unbannedAt'));
-    expect(banWhere.lifted).toEqual(isPresent('unbannedAt'));
+    expect(banFilter.active).toEqual(isUnset('unbannedAt'));
+    expect(banFilter.lifted).toEqual(isPresent('unbannedAt'));
   });
 });

@@ -240,7 +240,10 @@ export const TARGETS: QueryTarget[] = [
     // user-repository.ts findSmsOptedInUsers — opted-in + phone set.
     label: 'User.findSmsOptedInUsers (allowSmsNotifications + phone)',
     collection: 'User',
-    filter: { allowSmsNotifications: true, phone: { $ne: null } },
+    filter: {
+      allowSmsNotifications: true,
+      $and: [{ phone: { $ne: null } }, { phone: { $ne: '' } }],
+    },
     acceptableLeadingFields: ['allowSmsNotifications'],
     requiredKeyPrefix: ['allowSmsNotifications', 'phone'],
   },

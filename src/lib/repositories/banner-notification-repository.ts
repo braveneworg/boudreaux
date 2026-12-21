@@ -3,36 +3,63 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type {
   BannerNotificationRecord,
   BannerNotificationSearchRecord,
   UpsertBannerNotificationData,
 } from '@/lib/types/domain/banner-notification';
 
-import { containsText } from './_internal/where-kit';
+import { containsText, isPresent } from './_internal/filter-kit';
+import { givenFields } from './_internal/given-fields';
+import { runQuery } from './_internal/map-mongo-error';
+import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 import type { AssertExact } from './_internal/drift';
-import type { Prisma } from '@prisma/client';
 
-// Compile-time drift guard: fail `pnpm run typecheck` if the hand-written
-// domain record diverges from the Prisma payload the queries actually return.
-type _BannerNotificationDrift = AssertExact<
-  BannerNotificationRecord,
-  Prisma.BannerNotificationGetPayload<Record<never, never>>
->;
+// Compile-time drift guard: fails `pnpm run typecheck` if the hand-written
+// domain record diverges from the stored row.
+type _BannerNotificationDrift = AssertExact<BannerNotificationRecord, Row<'bannerNotification'>>;
 const _bannerNotificationDrift: _BannerNotificationDrift = true;
 
-/** Build the search `where` from an optional query (case-insensitive contains). */
-const buildSearchWhere = (query: string): Prisma.BannerNotificationWhereInput =>
-  query ? { content: containsText(query) } : { content: { not: null } };
+const SEARCH_FIELDS = [
+  'id',
+  'content',
+  'textColor',
+  'backgroundColor',
+  'slotNumber',
+  'createdAt',
+] as const;
+
+const hasContent = isPresent('content');
+
+/** The banners a search finds: those containing the text, or all with content. */
+const matching = (query: string): object => (query ? { content: containsText(query) } : hasContent);
+
+/** The fields an upsert may write; the slot is its key and nothing else is the caller's. */
+const writtenFields = ({
+  content,
+  textColor,
+  backgroundColor,
+  displayFrom,
+  displayUntil,
+  repostedFromId,
+  addedById,
+}: UpsertBannerNotificationData): Record<string, unknown> =>
+  givenFields({
+    content,
+    textColor,
+    backgroundColor,
+    displayFrom,
+    displayUntil,
+    repostedFromId,
+    addedById,
+  });
 
 /**
- * Data-access layer for `BannerNotification` records. The only layer that touches
- * Prisma for the homepage banner carousel: it owns the query shapes, surfaces
- * failures as vendor-neutral `DataError`s, and returns hand-written domain
- * types. Business logic (sanitization, caching,
- * ServiceResponse wrapping) stays in the service.
+ * Data access for the homepage banner's slots. Returns hand-written domain
+ * types; failures surface as a `DataError`. Business logic (sanitization,
+ * caching, ServiceResponse wrapping) stays in the service.
  */
 export class BannerNotificationRepository {
   /**
@@ -40,16 +67,15 @@ export class BannerNotificationRepository {
    * Used by both the public carousel and the admin management view.
    */
   static async findAllOrderedBySlot(): Promise<BannerNotificationRecord[]> {
-    return prisma.bannerNotification.findMany({
-      orderBy: { slotNumber: 'asc' },
+    return runQuery(async () => {
+      const stored = await dataModel('bannerNotification').find().sort({ slotNumber: 1 }).lean();
+      return stored.map((banner) => toRow('bannerNotification', banner));
     });
   }
 
   /** Count banner slots that have content (used by the admin dashboard). */
   static async countActive(): Promise<number> {
-    return prisma.bannerNotification.count({
-      where: { content: { not: null } },
-    });
+    return runQuery(async () => dataModel('bannerNotification').countDocuments(hasContent));
   }
 
   /**
@@ -61,18 +87,15 @@ export class BannerNotificationRepository {
     query: string,
     take: number
   ): Promise<BannerNotificationSearchRecord[]> {
-    return prisma.bannerNotification.findMany({
-      where: buildSearchWhere(query),
-      select: {
-        id: true,
-        content: true,
-        textColor: true,
-        backgroundColor: true,
-        slotNumber: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: 'desc' },
-      take,
+    // MongoDB reads a limit of 0 as no limit.
+    if (take === 0) return [];
+    return runQuery(async () => {
+      const stored = await dataModel('bannerNotification')
+        .find(matching(query), projectionOf(SEARCH_FIELDS))
+        .sort({ createdAt: -1 })
+        .limit(take)
+        .lean();
+      return stored.map((banner) => toPartialRow('bannerNotification', banner, SEARCH_FIELDS));
     });
   }
 
@@ -83,37 +106,31 @@ export class BannerNotificationRepository {
     slotNumber: number,
     data: UpsertBannerNotificationData
   ): Promise<BannerNotificationRecord> {
-    return prisma.bannerNotification.upsert({
-      where: { slotNumber },
-      update: {
-        content: data.content,
-        textColor: data.textColor,
-        backgroundColor: data.backgroundColor,
-        displayFrom: data.displayFrom,
-        displayUntil: data.displayUntil,
-        repostedFromId: data.repostedFromId,
-        addedById: data.addedById,
-      },
-      create: {
-        slotNumber,
-        content: data.content,
-        textColor: data.textColor,
-        backgroundColor: data.backgroundColor,
-        displayFrom: data.displayFrom,
-        displayUntil: data.displayUntil,
-        repostedFromId: data.repostedFromId,
-        addedById: data.addedById,
-      },
-    });
+    return runQuery(async () =>
+      toRow(
+        'bannerNotification',
+        await dataModel('bannerNotification')
+          .findOneAndUpdate(
+            { slotNumber },
+            { $set: writtenFields(data) },
+            { upsert: true, returnDocument: 'after' }
+          )
+          .orFail()
+          .lean()
+      )
+    );
   }
 
   /**
-   * Delete the notification occupying a given banner slot. The repository wraps
-   * Prisma's `P2025` (no record) as a `NOT_FOUND` `DataError`.
+   * Delete the notification occupying a given banner slot; `NOT_FOUND` when
+   * the slot is empty.
    */
   static async deleteBySlot(slotNumber: number): Promise<BannerNotificationRecord> {
-    return prisma.bannerNotification.delete({
-      where: { slotNumber },
-    });
+    return runQuery(async () =>
+      toRow(
+        'bannerNotification',
+        await dataModel('bannerNotification').findOneAndDelete({ slotNumber }).orFail().lean()
+      )
+    );
   }
 }

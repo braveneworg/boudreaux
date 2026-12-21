@@ -3,13 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
-import { rowsMatching, type FragmentWhere } from '@/test-utils/contract-db/data-library';
+import { dataModel } from '@/lib/mongoose';
+import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 import type { RowMatch } from '@/test-utils/contract-db/documents';
 
-import { userWhere } from './user-where';
+import { userFilter } from './user-filter';
 
-// Contract: `userWhere.hasPhone` matches exactly the rows the rule says on a
+// Contract: `userFilter.hasPhone` matches exactly the rows the rule says on a
 // real MongoDB, for every way `phone` can be stored. Runs only under
 // `pnpm run test:db`.
 
@@ -34,8 +34,11 @@ const scope = (): RowMatch<'user'> => ({ email: { startsWith: prefix } });
 const expectEmails = (predicate: (storage: Storage) => boolean): string[] =>
   STORAGES.filter(predicate).map(emailOf).sort();
 
-const findEmails = async (where: FragmentWhere<'user'>): Promise<string[]> => {
-  const rows = await rowsMatching.user(scope(), where);
+const findEmails = async (filter: object): Promise<string[]> => {
+  const ids = await findRowIds('user', scope());
+  const rows = await dataModel('user')
+    .find({ _id: { $in: ids }, ...filter }, { email: 1 })
+    .lean();
   return rows.map(({ email }) => email).sort();
 };
 
@@ -54,19 +57,19 @@ afterAll(async () => {
   await deleteRows('user', scope());
 });
 
-describe('userWhere (Docker Mongo contract)', () => {
+describe('userFilter (Docker Mongo contract)', () => {
   it('seeds one row per storage', async () => {
     expect(await findEmails({})).toEqual(expectEmails(() => true));
   });
 
   it('hasPhone matches only a set, non-empty phone — not-null alone drops the absent row', async () => {
-    expect(await findEmails(userWhere.hasPhone)).toEqual(
+    expect(await findEmails(userFilter.hasPhone)).toEqual(
       expectEmails((storage) => storage === 'set')
     );
   });
 
-  it('not-null alone already excludes the absent row, so the old isSet guard was redundant', async () => {
-    expect(await findEmails({ phone: { not: null } })).toEqual(
+  it('not-null alone already excludes the absent row', async () => {
+    expect(await findEmails({ phone: { $ne: null } })).toEqual(
       expectEmails((storage) => storage === 'set' || storage === 'empty')
     );
   });

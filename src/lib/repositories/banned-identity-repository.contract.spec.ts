@@ -8,7 +8,7 @@ import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 import { BannedIdentityRepository } from './banned-identity-repository';
 
 // Contract: which ban the check at sign-in finds on a real MongoDB. How each
-// storage of `unbannedAt` reads is `_internal/ban-where.contract.spec.ts`.
+// storage of `unbannedAt` reads is `_internal/ban-filter.contract.spec.ts`.
 // Runs only under `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
