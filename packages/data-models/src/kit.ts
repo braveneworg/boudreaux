@@ -101,6 +101,8 @@ export const defineModel = <const D extends SchemaDefinition>(
     // Without this, Mongoose's `id` getter lets a write of `id` through and drops it.
     id: false,
     versionKey: false,
+    // Mongoose drops an empty object from a JSON field otherwise; Prisma stored it.
+    minimize: false,
     autoIndex: false,
     autoCreate: false,
     strict: 'throw',

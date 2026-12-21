@@ -5,13 +5,14 @@ import { Long } from 'mongodb';
 import { Mongoose } from 'mongoose';
 
 import { optional, required } from './fields';
-import { Int64, defineModel } from './kit';
+import { Int64, Mixed, defineModel } from './kit';
 
 // What a document holds before it is written, checked without a database.
 const { schema } = defineModel('KitProbe', {
   count: required(Int64),
   label: required(String),
   limit: optional(Int64),
+  facts: optional(Mixed),
 });
 const KitProbe = new Mongoose().model('KitProbe', schema);
 
@@ -55,6 +56,18 @@ describe('a required string field', () => {
   it('may be empty, as Prisma allows', () => {
     expect(new KitProbe({ count: 1, label: '' }).validateSync()).toBeUndefined();
   });
+});
+
+describe('a JSON field', () => {
+  // Mongoose's own `minimize` would drop each empty object, and a field that holds only one.
+  it.each([[{}], [[{ url: 'x', extra: {} }]], [{ tags: {}, streams: [] }]])(
+    'keeps the empty objects of %j, as Prisma stores them',
+    (facts) => {
+      const document = new KitProbe({ count: 1, label: 'x', facts });
+
+      expect(document.toObject().facts).toEqual(facts);
+    }
+  );
 });
 
 describe('a chosen id', () => {
