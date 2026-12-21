@@ -214,6 +214,7 @@ export default defineConfig((): ViteUserConfig => {
                     'submission-reencoder/**',
                     'stripe-webhook/**',
                   ],
+                  globalSetup: ['./setupIndexes.db.ts'],
                   setupFiles: ['./setupTests.db.ts'],
                 },
               },

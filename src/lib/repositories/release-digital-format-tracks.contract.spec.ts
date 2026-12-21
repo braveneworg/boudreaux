@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import { DataError } from '@/lib/types/domain/errors';
 import {
   deleteRows,
-  ensureUniqueIndex,
   findRowIds,
   findRows,
   insertRow,
@@ -91,16 +90,6 @@ beforeAll(async () => {
   // them once something creates them. The rollback case depends on the
   // track-number index, so create both here rather than rely on a prior
   // `prisma db push`.
-  await ensureUniqueIndex(
-    'releaseDigitalFormat',
-    ['releaseId', 'formatType'],
-    'ReleaseDigitalFormat_releaseId_formatType_key'
-  );
-  await ensureUniqueIndex(
-    'releaseDigitalFormatFile',
-    ['formatId', 'trackNumber'],
-    'ReleaseDigitalFormatFile_formatId_trackNumber_key'
-  );
 
   freshReleaseId = await createRelease('fresh');
   withdrawnReleaseId = await createRelease('withdrawn');

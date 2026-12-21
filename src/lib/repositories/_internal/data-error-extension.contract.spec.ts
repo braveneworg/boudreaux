@@ -4,11 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { DataError } from '@/lib/types/domain/errors';
-import {
-  deleteRows,
-  ensureUniqueIndex,
-  insertRow,
-} from '@/test-utils/contract-db/contract-database';
+import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 import { updateInBareTransaction } from '@/test-utils/contract-db/data-library';
 
 import { ReleaseRepository } from '../release-repository';
@@ -34,7 +30,6 @@ beforeAll(async () => {
   // The schema declares `Release.title @unique`; a scratch database only has
   // the index once something creates it, so make the duplicate case
   // deterministic here instead of depending on a prior `prisma db push`.
-  await ensureUniqueIndex('release', ['title'], 'Release_title_key');
 });
 
 afterAll(async () => {

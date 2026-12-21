@@ -340,8 +340,10 @@ download rule is keyed on the subject.
 _Avoid_: visitor (one half of a guest identity), customer.
 
 **entitlement** — whether a **download subject** holds a non-refunded purchase
-of a Release. A refund revokes it. Entitlement decides which rules apply to a
-download, never which formats exist.
+of a Release. A refund revokes it. Paying for the Release again restores it:
+the refunded purchase takes the new payment, as a user has one per Release.
+Entitlement decides which rules apply to a download, never which formats
+exist.
 _Avoid_: access, has purchased (as a synonym for the unrefunded check).
 
 **free tier** — the download rules for a **download subject** without

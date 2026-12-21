@@ -12,6 +12,7 @@ import {
   type RowMatch,
   type SeedRow,
 } from './documents';
+import { UNIQUE_INDEXES } from './unique-indexes';
 
 import type { ContractModel, StoredRows } from './stored-rows';
 
@@ -141,21 +142,18 @@ export const deleteRows = async <M extends ContractModel>(
 };
 
 /**
- * Create a unique index the schema declares. A scratch database has none
- * until something creates it; creating it again changes nothing.
+ * Create the unique indexes the specs rely on. A scratch database has none
+ * until something creates them; creating one again changes nothing.
  *
- * @param name - The index's name in the schema, which a second one on the
- * same fields must not differ from.
+ * `setupIndexes.db.ts` calls it once, before any spec runs. Building an index
+ * locks its collection, and a transaction that writes there meanwhile fails
+ * with a LockTimeout, so no spec may build one while others run.
  */
-export const ensureUniqueIndex = async <M extends ContractModel>(
-  model: M,
-  fields: ReadonlyArray<keyof StoredRows[M] & string>,
-  name: string
-): Promise<void> => {
-  await collectionOf(model).createIndex(Object.fromEntries(fields.map((field) => [field, 1])), {
-    name,
-    unique: true,
-  });
+export const createUniqueIndexes = async (): Promise<void> => {
+  for (const { model, fields, name } of UNIQUE_INDEXES) {
+    const keys = Object.fromEntries(fields.map((field) => [field, 1]));
+    await collectionOf(model).createIndex(keys, { name, unique: true });
+  }
 };
 
 /** A stored document as the driver reads it, no value converted: what the shape spec compares. */
