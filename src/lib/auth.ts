@@ -15,7 +15,9 @@ import {
   buildSocialProvidersConfig,
   resolveAppleClientSecret,
 } from '@/lib/auth/social-providers-config';
+import { withStorableVerificationIds } from '@/lib/auth/storable-verification-ids';
 import { turnstileGateBeforeHook } from '@/lib/auth/turnstile-gate-hook';
+import { userAdditionalFields } from '@/lib/auth/user-additional-fields';
 import { userCreateBeforeHook } from '@/lib/auth/user-create-before-hook';
 import { getAuthUrl } from '@/lib/config/runtime-config';
 import { sendMagicLinkEmail } from '@/lib/email/send-magic-link-email';
@@ -129,7 +131,7 @@ const resolveEmailForUser = async (userId: string): Promise<string | null> => {
  * ObjectIds (better-auth's own string ids are not valid ObjectIds).
  */
 export const auth = betterAuth({
-  database: prismaAdapter(prisma, { provider: 'mongodb' }),
+  database: withStorableVerificationIds(prismaAdapter(prisma, { provider: 'mongodb' })),
   secret: process.env.AUTH_SECRET,
   // Per-request base URL (apex + subdomains) so auth stays same-origin behind
   // the NGINX proxy; see `buildAuthBaseURL`. The dynamic config also derives the
@@ -151,16 +153,7 @@ export const auth = betterAuth({
   //   <AUTH_URL>/api/auth/callback/<provider>
   socialProviders: buildSocialProvidersConfig(),
   user: {
-    additionalFields: {
-      // Server-controlled; never writable from the client.
-      role: { type: 'string', required: false, input: false },
-      termsAcceptedAt: { type: 'date', required: false, input: false },
-      // Surface `username` on the session so the client `useSession()` can render
-      // the `@username` profile link (desktop/mobile auth menus). It is written
-      // only via the dedicated change-username action (with uniqueness checks),
-      // so `input: false` keeps it read-only through better-auth's updateUser.
-      username: { type: 'string', required: false, input: false },
-    },
+    additionalFields: userAdditionalFields,
   },
   session: {
     cookieCache: {
