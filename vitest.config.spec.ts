@@ -11,6 +11,7 @@ interface ProjectShape {
     include?: string[];
     exclude?: string[];
     pool?: string;
+    globalSetup?: string[];
     setupFiles?: string[];
   };
 }
@@ -113,5 +114,6 @@ describe('vitest.config — db-contract specs', () => {
 
     expect(db?.test?.pool).toBe('forks');
     expect(db?.test?.setupFiles).toEqual(['./setupTests.db.ts']);
+    expect(db?.test?.globalSetup).toEqual(['./setupIndexes.db.ts']);
   });
 });

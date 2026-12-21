@@ -9,7 +9,6 @@ import { AUTH_ORIGIN, authBrowser, stubAuthEnv } from '@/test-utils/auth-browser
 import {
   countRows,
   deleteRows,
-  ensureUniqueIndex,
   findRowIds,
   readDocument,
   readRow,
@@ -63,8 +62,6 @@ const idOf = async (name: string): Promise<string> => {
 
 beforeAll(async () => {
   stubAuthEnv();
-  await ensureUniqueIndex('user', ['email'], 'User_email_key');
-  await ensureUniqueIndex('session', ['token'], 'Session_token_key');
   memberId = await seed('user', { email: emailOf('member'), emailVerified: false });
   ({ auth } = await import('./auth'));
 });

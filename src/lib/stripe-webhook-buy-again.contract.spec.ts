@@ -3,11 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import {
-  deleteRows,
-  ensureUniqueIndex,
-  findRows,
-} from '@/test-utils/contract-db/contract-database';
+import { deleteRows, findRows } from '@/test-utils/contract-db/contract-database';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
 import type Stripe from 'stripe';
@@ -91,19 +87,6 @@ const active = (name: string, amountPaid = 500): Record<string, unknown> => ({
   stripeSessionId: checkout(name),
   amountPaid,
   refundedAt: null,
-});
-
-beforeAll(async () => {
-  await ensureUniqueIndex(
-    'releasePurchase',
-    ['stripePaymentIntentId'],
-    'ReleasePurchase_stripePaymentIntentId_key'
-  );
-  await ensureUniqueIndex(
-    'releasePurchase',
-    ['userId', 'releaseId'],
-    'ReleasePurchase_userId_releaseId_key'
-  );
 });
 
 beforeEach(async () => {

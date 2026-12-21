@@ -7,7 +7,6 @@ import { SIGNUP_CONSENT_COOKIE } from '@/lib/auth/signup-consent';
 import { authBrowser, type AuthBrowser, stubAuthEnv } from '@/test-utils/auth-browser';
 import {
   deleteRows,
-  ensureUniqueIndex,
   findRowIds,
   readRow,
   readDocument,
@@ -63,12 +62,6 @@ const accountsOf = async (name: string) => findRowIds('account', { accountId: ac
 
 beforeAll(async () => {
   stubAuthEnv(FAKE_PROVIDER_ENV);
-  await ensureUniqueIndex('user', ['email'], 'User_email_key');
-  await ensureUniqueIndex(
-    'account',
-    ['providerId', 'accountId'],
-    'Account_providerId_accountId_key'
-  );
   for (const provider of PROVIDERS) {
     const name = `linking-${provider}`;
     seeded.set(name, await seed('user', { email: emailOf(name), emailVerified: true }));
