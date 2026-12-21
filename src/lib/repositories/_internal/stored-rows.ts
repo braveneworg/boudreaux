@@ -70,6 +70,18 @@ const listOf =
   (stored) =>
     Array.isArray(stored) ? stored.map(decode) : [];
 
+/**
+ * A field read as its schema's fixed default when the document has none, as
+ * Prisma reads a required field: one written before the field existed. An
+ * absent optional field stays null, whatever its default. A default made at
+ * the write, such as the time, is not a reading.
+ */
+const filledIn = (type: SchemaType, decode: Decode): Decode => {
+  const { required, default: value }: { required?: unknown; default?: unknown } = type.options;
+  if (!required || value === undefined || typeof value === 'function') return decode;
+  return (stored) => (stored === undefined ? value : decode(stored));
+};
+
 const readers = new WeakMap<Schema, Map<string, FieldReader>>();
 
 /** The schema a path holds documents of, when it holds any. */
@@ -105,7 +117,10 @@ const readersOf = (schema: Schema): Map<string, FieldReader> => {
   if (known) return known;
   const made = new Map<string, FieldReader>();
   schema.eachPath((path, type) => {
-    made.set(path === '_id' ? 'id' : path, { stored: path, decode: decoderOf(type) });
+    made.set(path === '_id' ? 'id' : path, {
+      stored: path,
+      decode: filledIn(type, decoderOf(type)),
+    });
   });
   readers.set(schema, made);
   return made;

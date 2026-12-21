@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { MODEL_DEFINITIONS, type ModelKey } from '@fakefour/data-models';
 
 import { closeDataConnection, dataModel } from '@/lib/mongoose';
+import { shapeOf } from '@/test-utils/contract-db/documents';
 import { readRowsThroughLibrary } from '@/test-utils/contract-db/library-transactions';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 import { STORED_SHAPES } from '@/test-utils/contract-db/stored-shapes';
@@ -37,6 +38,18 @@ afterAll(async () => {
 describe('a stored row (Docker Mongo contract)', () => {
   it.each(MODELS)('reads as Prisma reads it: %s', async (model) => {
     const id = await seed(model);
+
+    const [throughPrisma] = await readRowsThroughLibrary(model, { id });
+    const stored: unknown = await dataModel(model).findById(id).lean();
+
+    expect(toRow(model, stored)).toEqual({ ...throughPrisma });
+  });
+
+  // A document written before the schema gave a field its default has none.
+  it.each(MODELS)('reads as Prisma reads it with no defaulted field stored: %s', async (model) => {
+    const defaulted = Object.keys(shapeOf(model).defaults ?? {});
+    const absent = Object.fromEntries(defaulted.map((field) => [field, undefined]));
+    const id = await seed(model, absent);
 
     const [throughPrisma] = await readRowsThroughLibrary(model, { id });
     const stored: unknown = await dataModel(model).findById(id).lean();

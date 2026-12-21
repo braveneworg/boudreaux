@@ -33,6 +33,13 @@ describe('toRow', () => {
     });
   });
 
+  it('reads an absent required field as its fixed default, and an optional one as null', () => {
+    const { position } = toRow('artistRelease', { _id: 'c' });
+    const { emailVerified, role } = toPartialRow('user', { _id: 'u' }, ['emailVerified', 'role']);
+
+    expect([position, emailVerified, role]).toEqual([0, false, null]);
+  });
+
   it('reads an absent list as empty, as Prisma does', () => {
     const row = toRow('artist', { _id: IMAGE_ID, firstName: 'A', surname: 'B', slug: 'a-b' });
 
