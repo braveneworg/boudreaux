@@ -1,15 +1,10 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 /** 1×1 transparent PNG — always loads, never triggers onError in <Image>. */
 export const PLACEHOLDER_COVER_ART =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQI12NgAAIABQABNjN9GQAAAABJRl5ErkJggg==';
-
-/**
- * E2E database URL — always uses the local Docker MongoDB container.
- * Never reads from process.env.DATABASE_URL to prevent accidentally
- * wiping a remote Atlas database during test seeding.
- */
 
 /**
  * Deterministic id of the dedicated bio-palette artist used by

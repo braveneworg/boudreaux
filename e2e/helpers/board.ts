@@ -9,8 +9,6 @@ import { newStampedUserContext } from './stamped-user';
 import type { StampedUser } from './stamped-user';
 import type { Browser, Locator, Page } from '@playwright/test';
 
-/** The E2E database: the Docker container, never a URL from the environment files. */
-
 /**
  * A fixed day in the past. A row a board spec seeds never sorts ahead of
  * another under Most recent, and its announcement never tops the admin's

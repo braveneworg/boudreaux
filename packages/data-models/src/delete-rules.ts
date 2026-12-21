@@ -18,7 +18,8 @@ export type DeleteRule = {
 
 /**
  * Every relation's delete rule (ADR-0036). MongoDB enforces none of them;
- * the repositories' one delete function applies them, in a transaction.
+ * the repositories' one delete function applies them, in a transaction, and
+ * so does the tools' own (`scripts/database/removals.ts`).
  */
 export const DELETE_RULES: readonly DeleteRule[] = [
   { parent: 'artist', child: 'tourDateHeadliner', field: 'artistId', rule: 'cascade' },

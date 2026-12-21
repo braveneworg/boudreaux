@@ -5,6 +5,7 @@ import type { Row } from '@/lib/repositories/_internal/stored-rows';
 
 import { PLACEHOLDER_COVER_ART } from './seeded-rows';
 import { database } from '../e2e-database';
+import type { NewRow } from '../../../scripts/database/open-database';
 
 /** The E2E Artist and the three albums it plays on. */
 export interface SeededCatalogue {
@@ -110,7 +111,7 @@ const seedE2eArtist = async (): Promise<Row<'artist'>> => {
   return e2eArtist;
 };
 
-const albumRow = (title: string, releasedOn: string) => ({
+const albumRow = (title: string, releasedOn: string): NewRow<'release'> => ({
   title,
   releasedOn: new Date(releasedOn),
   coverArt: PLACEHOLDER_COVER_ART,

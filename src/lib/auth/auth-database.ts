@@ -34,7 +34,7 @@ const openCollection = async (name: string): Promise<Collection> => {
   return db.collection(name);
 };
 
-const lazyCollection = (name: string) => ({
+const lazyCollection = (name: string): Record<string, unknown> => ({
   ...Object.fromEntries(
     FORWARDED.map((method) => [
       method,

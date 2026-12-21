@@ -8,7 +8,9 @@ type Environment = Readonly<Record<string, string | undefined>>;
 /** The admins the environment names: `ADMIN_EMAIL`, `SECONDARY_ADMIN_EMAIL` and so on. */
 const PREFIXES = ['ADMIN', 'SECONDARY_ADMIN', 'TERTIARY_ADMIN'];
 
-const adminFrom = (environment: Environment, prefix: string) => {
+type Admin = Record<'firstName' | 'lastName' | 'email' | 'phone', string>;
+
+const adminFrom = (environment: Environment, prefix: string): Admin => {
   const values = new Map(Object.entries(environment));
   const names = ['FIRST_NAME', 'LAST_NAME', 'EMAIL', 'PHONE'].map((field) => `${prefix}_${field}`);
   const [firstName, lastName, email, phone] = names.map((name) => values.get(name));

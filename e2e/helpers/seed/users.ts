@@ -98,7 +98,15 @@ const userRow = (user: NewRow<'user'>): NewRow<'user'> => ({
   ...user,
 });
 
-const signedInRow = ({ id, email, name, username, role, firstName, lastName }: TestUser) =>
+const signedInRow = ({
+  id,
+  email,
+  name,
+  username,
+  role,
+  firstName,
+  lastName,
+}: TestUser): NewRow<'user'> =>
   userRow({ _id: id, email, name, username, role, firstName, lastName });
 
 /**

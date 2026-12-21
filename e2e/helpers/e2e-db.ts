@@ -43,7 +43,7 @@ export const deleteUnlinkedArtistByDisplayName = async (displayName: string): Pr
   for (const { id: artistId } of artists) {
     const linkedCount = await database.count('videoArtist', { artistId });
     if (linkedCount === 0) {
-      await database.purge('artist', { _id: artistId });
+      await database.remove('artist', { _id: artistId });
     }
   }
 };

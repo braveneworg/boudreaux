@@ -29,8 +29,8 @@ these rules are what keep E2E runs on the container.
   variables blanked to `''`, so videos play from `/e2e/video/e2e-video.mp4`
   as in CI instead of a signed URL on the live CDN.
 - Before running, confirm the web server's effective `DATABASE_URL` points to
-  `localhost:27018`; if not, refuse to run. The `E2E_SEED_ALLOW_NONLOCAL`
-  escape hatch is forbidden.
+  `localhost:27018`; if not, refuse to run. There is no
+  escape hatch, and none may be added.
 - Unexpected results (empty seed, "release not found", 404s) → first
   hypothesis is wrong-database. Stop and surface to the user before retrying.
 

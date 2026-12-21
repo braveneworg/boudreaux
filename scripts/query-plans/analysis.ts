@@ -30,6 +30,7 @@ export const collectStages = (node: unknown): PlanStage[] => {
       n.forEach(visit);
       return;
     }
+    // Safe: a non-null object that is no array; each value is checked before use.
     const record = n as Record<string, unknown>;
     if (typeof record.stage === 'string') {
       out.push({
@@ -37,7 +38,8 @@ export const collectStages = (node: unknown): PlanStage[] => {
         indexName: typeof record.indexName === 'string' ? record.indexName : undefined,
         keyPattern:
           record.keyPattern && typeof record.keyPattern === 'object'
-            ? (record.keyPattern as Record<string, number>)
+            ? // Safe: MongoDB writes an index's key pattern as field names with a direction.
+              (record.keyPattern as Record<string, number>)
             : undefined,
       });
     }

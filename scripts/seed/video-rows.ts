@@ -86,7 +86,7 @@ const VIDEO_SEEDS: VideoSeed[] = [
     durationSeconds: 145,
   },
   {
-    title: 'E2E Video Golf',
+    title: GOLF_TITLE,
     artist: 'E2E Artist Three',
     category: 'INFORMATIONAL',
     releasedOn: new Date('2026-01-01T00:00:00.000Z'),

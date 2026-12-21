@@ -41,7 +41,9 @@ in one branch, and Prisma is removed.**
   only the repositories and that file import the package inside the app, and
   CI fails if any of it reaches the browser bundle.
 - **Delete rules are one typed table, applied by one function** inside a
-  transaction. Mongoose hooks are not used: document and query deletes fire
+  transaction. The seeds, scripts and end-to-end specs cannot load the
+  server-only repositories, so `scripts/database` applies the same table for
+  them, and can also take the rows that would refuse a delete. Mongoose hooks are not used: document and query deletes fire
   different hooks, and a write that bypasses Mongoose fires none.
 - **Filters with an unknown field throw.** By default Mongoose may drop or
   pass on such a field, and a dropped one widens a delete.

@@ -139,6 +139,22 @@ describe('updating a whole number', () => {
 });
 
 describe('removing rows', () => {
+  it('leaves everything as it was when it fails part way', async () => {
+    const release = await database.create('release', releaseNamed('half'));
+    await database.create('releaseDigitalFormat', { releaseId: release.id, formatType: 'WAV' });
+    const connection = await database.connection();
+    const failing = vi
+      .spyOn(connection.model('ReleaseDigitalFormat'), 'deleteMany')
+      .mockImplementation(() => {
+        throw new Error('lost the connection');
+      });
+
+    await expect(database.remove('release', { _id: release.id })).rejects.toThrow('lost');
+    failing.mockRestore();
+
+    expect(await database.count('release', { _id: release.id })).toBe(1);
+  });
+
   it('takes every row that points at them, one that forbids it too, when purged', async () => {
     const artist = await database.create('artist', artistNamed('parent'));
     const release = await database.create('release', releaseNamed('parent'));
@@ -219,6 +235,28 @@ describe('every row', () => {
     await database.create('artist', artistNamed('any'));
 
     expect(await database.count('artist', EVERY_ROW)).toBeGreaterThan(0);
+  });
+});
+
+describe('a database that does not answer', () => {
+  const unreachable = 'mongodb://localhost:1/none?serverSelectionTimeoutMS=100';
+
+  it('is closed without a second error, so the first one is what is seen', async () => {
+    const other = openDatabase(unreachable);
+    await expect(other.connection()).rejects.toThrow(/ECONNREFUSED/);
+
+    await expect(other.close()).resolves.toBeUndefined();
+  });
+
+  it('is asked again on the next use', async () => {
+    const other = openDatabase(unreachable);
+    const first = other.connection();
+    await expect(first).rejects.toThrow(/ECONNREFUSED/);
+
+    const second = other.connection();
+    await expect(second).rejects.toThrow(/ECONNREFUSED/);
+
+    expect(second).not.toBe(first);
   });
 });
 

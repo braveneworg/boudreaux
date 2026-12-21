@@ -12,7 +12,7 @@ import mongoose, { type Connection, type Model } from 'mongoose';
 import { toRow, type Row } from '@/lib/repositories/_internal/stored-rows';
 
 import { requireNamed, type RowFilter } from './filters';
-import { removeRows } from './removals';
+import { purgeRows, removeRows } from './removals';
 
 type Definition<K extends ModelKey> = (typeof MODEL_DEFINITIONS)[K]['definition'];
 
@@ -60,7 +60,7 @@ export interface ToolDatabase {
     filter: RowFilter<K>,
     changes: Partial<Omit<Row<K>, 'id'>>
   ) => Promise<void>;
-  /** Remove the rows matched by the delete rules. @throws When a rule forbids it. */
+  /** Remove the rows matched by the delete rules, all or none. @throws When a rule forbids it. */
   remove: <K extends ModelKey>(model: K, filter: RowFilter<K>) => Promise<void>;
   /** Remove the rows matched, and every row that would have forbidden it. */
   purge: <K extends ModelKey>(model: K, filter: RowFilter<K>) => Promise<void>;
@@ -75,10 +75,13 @@ export const openDatabase = (url: string): ToolDatabase => {
   let opening: Promise<Connection> | undefined;
 
   const connection = (): Promise<Connection> => {
-    opening ??= bindModels(mongoose.createConnection()).openUri(url, {
-      autoIndex: false,
-      autoCreate: false,
-    });
+    opening ??= bindModels(mongoose.createConnection())
+      .openUri(url, { autoIndex: false, autoCreate: false })
+      .catch((error: unknown) => {
+        // Nothing is open: the next use tries again, and there is nothing to close.
+        opening = undefined;
+        throw error;
+      });
     return opening;
   };
   // A filter's values are cast by the schema, which also refuses a field it does not name.
@@ -126,9 +129,9 @@ export const openDatabase = (url: string): ToolDatabase => {
       await (await modelOf(model)).updateMany(named, { $set: changes }, { runValidators: true });
     },
     remove: async (model, filter) =>
-      removeRows(await connection(), model, requireNamed(model, filter), 'refuse'),
+      removeRows(await connection(), model, requireNamed(model, filter)),
     purge: async (model, filter) =>
-      removeRows(await connection(), model, requireNamed(model, filter), 'take'),
+      purgeRows(await connection(), model, requireNamed(model, filter)),
     connection,
     close: async () => {
       const opened = opening;

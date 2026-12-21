@@ -143,7 +143,8 @@ describe('magic-link sign-in (Docker Mongo contract)', () => {
     const at = new Date('2026-12-01T10:00:00.000Z');
     consentCookie.value = JSON.stringify({ t: at.toISOString(), sms: true, email: true });
 
-    await authBrowser(auth).get(await linkFor(emailOf('agreed')));
+    const browser = authBrowser(auth);
+    await browser.get(await linkFor(emailOf('agreed')));
 
     const fields = [
       'termsAcceptedAt',
@@ -156,6 +157,9 @@ describe('magic-link sign-in (Docker Mongo contract)', () => {
       termsAndConditions: true,
       allowSmsNotifications: true,
       allowEmailNotifications: true,
+    });
+    expect(await browser.session()).toMatchObject({
+      user: { allowSmsNotifications: true, allowEmailNotifications: true },
     });
   });
 
