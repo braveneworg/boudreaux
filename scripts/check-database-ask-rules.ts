@@ -20,13 +20,13 @@ const SCRIPT_FILE = /\.(?:m?js|ts)$/;
 const SPEC_FILE = /\.spec\.(?:m?js|ts)$/;
 /** Source that loads a database client or the app's data layer. */
 const DATABASE_CLIENT =
-  /PrismaClient|@prisma\/client|@\/lib\/prisma|@\/lib\/mongoose|from 'mongoose'|@\/lib\/repositories\/|@\/lib\/services\/|MongoClient|mongorestore|DATABASE_URL/;
+  /PrismaClient|@prisma\/client|@\/lib\/prisma|@\/lib\/mongoose|from 'mongoose'|@\/lib\/repositories\/|@\/lib\/services\/|database\/open-database|MongoClient|mongorestore|DATABASE_URL/;
 /**
  * Calls that change data or indexes through Prisma, Mongoose, a repository or
- * service, or the Mongo driver.
+ * service, the tools' own database (`scripts/database`), or the Mongo driver.
  */
 const DATABASE_WRITE =
-  /\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany|insertOne|insertMany|updateOne|replaceOne|deleteOne|bulkWrite|drop|createIndex|createIndexes|createCollection)\(|\$(?:executeRaw|runCommandRaw)|mongorestore/;
+  /\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany|insertOne|insertMany|updateOne|replaceOne|deleteOne|remove|purge|bulkWrite|drop|createIndex|createIndexes|createCollection)\(|\$(?:executeRaw|runCommandRaw)|mongorestore/;
 /** Package-script bodies that change data without naming a script file. */
 const DATA_COMMAND = /\bprisma\s+(?:db|migrate|studio)\b|\bnext\s+(?:dev|start)\b/;
 const SCRIPT_REFERENCE = /(?:prisma|scripts)\/[\w./-]+\.(?:m?js|ts)/g;

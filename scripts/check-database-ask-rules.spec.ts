@@ -25,6 +25,10 @@ const INDEX_WRITE =
   "import { MongoClient } from 'mongodb';\nawait db.collection('Tag').createIndex({ name: 1 });\n";
 const MONGOOSE_WRITE =
   "import { dataModel } from '@/lib/mongoose';\nawait dataModel('tag').insertMany([]);\n";
+const TOOL_WRITE =
+  "import { openDatabase } from './database/open-database';\nawait database.purge('tag', EVERY_ROW);\n";
+const TOOL_READ =
+  "import { openDatabase } from './database/open-database';\nawait database.find('tag', EVERY_ROW);\n";
 const HASH_ONLY = "import { createHash } from 'crypto';\ncreateHash('sha256').update('x');\n";
 
 const COMPLETE_RULES = [
@@ -39,6 +43,8 @@ const COMPLETE_RULES = [
   'Bash(tsx scripts/migrate-*)',
   'Bash(pnpm exec tsx scripts/migrate-*)',
   'Bash(tsx scripts/build-indexes.ts *)',
+  'Bash(tsx scripts/drop-tags.ts *)',
+  'Bash(pnpm exec tsx scripts/drop-tags.ts *)',
   'Bash(pnpm exec tsx scripts/build-indexes.ts *)',
   'Bash(tsx scripts/import-tags.ts *)',
   'Bash(pnpm exec tsx scripts/import-tags.ts *)',
@@ -61,7 +67,9 @@ const projectTree = (): Tree => ({
   }),
   'prisma/seed.ts': PRISMA_WRITE,
   'scripts/build-indexes.ts': INDEX_WRITE,
+  'scripts/drop-tags.ts': TOOL_WRITE,
   'scripts/hash-images.ts': HASH_ONLY,
+  'scripts/list-tags.ts': TOOL_READ,
   'scripts/import-tags.ts': MONGOOSE_WRITE,
   'scripts/migrate-releases.spec.ts': PRISMA_WRITE,
   'scripts/migrate-releases.ts': PRISMA_WRITE,
@@ -93,6 +101,7 @@ describe('findDatabaseWritingFiles', () => {
     expect(findDatabaseWritingFiles(root)).toEqual([
       'prisma/seed.ts',
       'scripts/build-indexes.ts',
+      'scripts/drop-tags.ts',
       'scripts/import-tags.ts',
       'scripts/migrate-releases.ts',
     ]);
@@ -106,6 +115,7 @@ describe('requiredAskCommands', () => {
       'pnpm dev',
       'pnpm exec tsx prisma/seed.ts',
       'pnpm exec tsx scripts/build-indexes.ts',
+      'pnpm exec tsx scripts/drop-tags.ts',
       'pnpm exec tsx scripts/import-tags.ts',
       'pnpm exec tsx scripts/migrate-releases.ts',
       'pnpm run db:push',
@@ -114,6 +124,7 @@ describe('requiredAskCommands', () => {
       'pnpm seed',
       'tsx prisma/seed.ts',
       'tsx scripts/build-indexes.ts',
+      'tsx scripts/drop-tags.ts',
       'tsx scripts/import-tags.ts',
       'tsx scripts/migrate-releases.ts',
     ]);
