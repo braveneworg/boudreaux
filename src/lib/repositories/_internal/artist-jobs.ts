@@ -20,6 +20,7 @@ import type { AsyncJobStatus } from '@/utils/async-job-lifecycle';
 
 import { mayBeginRunFilter } from './async-job-where';
 import { bioLinkFilter } from './bio-media-where';
+import { jobWrites } from './job-writes';
 import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow } from './stored-rows';
 
@@ -87,19 +88,7 @@ export type BioGenerationStateRecord = Pick<ArtistScalars, BioStateField> & {
 /** What {@link ArtistRepository.getImageLinksJobState} answers: the job columns plus the slug. */
 export type ImageLinksJobStateRecord = Pick<ArtistScalars, ImageLinksStateField>;
 
-/** Write `fields` to the artist; NOT_FOUND when there is no such artist. */
-const setOnArtist = async (artistId: string, fields: Partial<ArtistScalars>): Promise<void> => {
-  await runQuery(async () => {
-    await dataModel('artist').updateOne({ _id: artistId }, { $set: fields }).orFail();
-  });
-};
-
-/** One conditional write; true iff this caller's write matched the artist. */
-const setIfMatched = async (filter: object, fields: Partial<ArtistScalars>): Promise<boolean> =>
-  runQuery(async () => {
-    const { matchedCount } = await dataModel('artist').updateOne(filter, { $set: fields });
-    return matchedCount === 1;
-  });
+const { setOnRecord: setOnArtist, setIfMatched } = jobWrites<Partial<ArtistScalars>>('artist');
 
 export const artistJobs = {
   /**

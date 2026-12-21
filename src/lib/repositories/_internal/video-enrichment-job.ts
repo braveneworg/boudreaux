@@ -14,6 +14,7 @@ import type { VideoEnrichmentState } from '@/lib/types/domain/video-enrichment';
 import type { AsyncJobStatus } from '@/utils/async-job-lifecycle';
 
 import { mayBeginRunFilter } from './async-job-where';
+import { jobWrites } from './job-writes';
 import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow } from './stored-rows';
 
@@ -45,19 +46,7 @@ type JobFields = Partial<
   >
 > & { enrichmentProgress?: unknown };
 
-/** Write `fields` to the video; NOT_FOUND when there is no such video. */
-const setOnVideo = async (videoId: string, fields: JobFields): Promise<void> => {
-  await runQuery(async () => {
-    await dataModel('video').updateOne({ _id: videoId }, { $set: fields }).orFail();
-  });
-};
-
-/** One conditional write; true iff this caller's write matched the video. */
-const setIfMatched = async (filter: object, fields: JobFields): Promise<boolean> =>
-  runQuery(async () => {
-    const { matchedCount } = await dataModel('video').updateOne(filter, { $set: fields });
-    return matchedCount === 1;
-  });
+const { setOnRecord: setOnVideo, setIfMatched } = jobWrites<JobFields>('video');
 
 export const videoEnrichmentJob = {
   /**
