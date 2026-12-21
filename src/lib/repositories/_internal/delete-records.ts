@@ -114,3 +114,19 @@ export const deleteRecords = (
   session
     ? deleteWithin(model, filter, session)
     : runTransaction((own) => deleteWithin(model, filter, own));
+
+/**
+ * Delete the one record of `model` with the id by {@link deleteRecords}'s
+ * rules, in a transaction of its own, answering it as it was stored;
+ * NOT_FOUND when there is none.
+ */
+export const deleteRecord = (model: ModelKey, id: string): Promise<unknown> =>
+  runTransaction(async (session) => {
+    const stored: unknown = await modelOf(model)
+      .findOne({ _id: id })
+      .session(session)
+      .orFail()
+      .lean();
+    await deleteWithin(model, { _id: id }, session);
+    return stored;
+  });

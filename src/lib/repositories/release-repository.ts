@@ -27,6 +27,7 @@ import {
   type CreditPublication,
 } from './_internal/credit-writes';
 import { equalsText } from './_internal/filter-kit';
+import { givenFields } from './_internal/given-fields';
 import { runQuery } from './_internal/map-mongo-error';
 import { deleteRelease } from './_internal/release-delete';
 import {
@@ -69,9 +70,8 @@ const updateRelease = async (
   data: UpdateReleaseData,
   session: ClientSession | null = null
 ): Promise<unknown> => {
-  const given = Object.entries(data).filter(([, value]) => value !== undefined);
   return dataModel('release')
-    .findOneAndUpdate({ _id: id }, { $set: Object.fromEntries(given) }, { returnDocument: 'after' })
+    .findOneAndUpdate({ _id: id }, { $set: givenFields(data) }, { returnDocument: 'after' })
     .session(session)
     .orFail()
     .lean();

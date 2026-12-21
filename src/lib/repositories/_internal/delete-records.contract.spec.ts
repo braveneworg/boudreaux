@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { ObjectId } from 'mongodb';
+
 import { closeDataConnection } from '@/lib/mongoose';
 import { DataError } from '@/lib/types/domain/errors';
 import { countRows, readDocument } from '@/test-utils/contract-db/contract-database';
@@ -14,7 +16,7 @@ import {
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 import type { ContractModel } from '@/test-utils/contract-db/stored-rows';
 
-import { deleteRecords } from './delete-records';
+import { deleteRecord, deleteRecords } from './delete-records';
 import { runTransaction } from './transaction';
 
 // Contract: the one delete function (ADR-0036) applies every delete rule the
@@ -143,5 +145,25 @@ describe('deleteRecords (Docker Mongo contract)', () => {
     await expect(
       Promise.all([isStored('playlist', playlistId), isStored('playlistItem', itemId)])
     ).resolves.toEqual([true, true]);
+  });
+});
+
+describe('deleteRecord (Docker Mongo contract)', () => {
+  it('deletes the one record with what cascades from it, answering it as stored', async () => {
+    const id = await seed('tour');
+    const imageId = await seed('tourImage', { tourId: id });
+    const stored = await readDocument('tour', id);
+
+    expect(await deleteRecord('tour', id)).toEqual(stored);
+    expect([await isStored('tour', id), await isStored('tourImage', imageId)]).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  it('is NOT_FOUND when no record has the id', async () => {
+    await expect(deleteRecord('tour', new ObjectId().toHexString())).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 });

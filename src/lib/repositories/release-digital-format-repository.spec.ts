@@ -56,7 +56,7 @@ describe('ReleaseDigitalFormatRepository reads and create', () => {
       formats.create.mockResolvedValueOnce([{ toObject: () => storedFormat() }]);
 
       expect(await repository.create(data)).toEqual(rowOf(storedFormat()));
-      expect(releases.countDocuments.mock.calls).toEqual([[{ _id: RELEASE_ID }]]);
+      expect(releases.countDocuments.mock.calls).toEqual([[{ _id: { $in: [RELEASE_ID] } }]]);
       expect(checking.chain).toEqual([['session', FAKE_SESSION]]);
       expect(formats.create.mock.calls).toEqual([
         [

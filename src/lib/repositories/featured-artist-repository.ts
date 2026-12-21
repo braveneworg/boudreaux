@@ -4,7 +4,6 @@
 import 'server-only';
 
 import { dataModel } from '@/lib/mongoose';
-import { DataError } from '@/lib/types/domain/errors';
 import type {
   CreateFeaturedArtistData,
   FeaturedArtist,
@@ -22,6 +21,7 @@ import {
 import { featuredArtistWhere, featuredWindowAt } from './_internal/featured-artist-where';
 import { containsText } from './_internal/filter-kit';
 import { runQuery } from './_internal/map-mongo-error';
+import { requireStored } from './_internal/require-stored';
 import { toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 import { publicArtist } from './_internal/visibility';
@@ -64,22 +64,6 @@ const storedFields = ({
   ...(digitalFormat && { digitalFormatId: digitalFormat.connect.id }),
   ...(release && { releaseId: release.connect.id }),
 });
-
-/** Fail with NOT_FOUND, rolling the write back, unless every id names a stored record. */
-const requireStored = async (
-  model: 'artist' | 'releaseDigitalFormat' | 'release',
-  ids: string[],
-  session: ClientSession
-): Promise<void> => {
-  const unique = [...new Set(ids)];
-  if (unique.length === 0) return;
-  const found = await dataModel(model)
-    .countDocuments({ _id: { $in: unique } })
-    .session(session);
-  if (found !== unique.length) {
-    throw new DataError('NOT_FOUND', `A featured artist names a ${model} that is not stored`);
-  }
-};
 
 const idsOf = (named: Array<{ id: string }>): string[] => named.map(({ id }) => id);
 

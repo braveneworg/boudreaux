@@ -12,13 +12,13 @@ import { digitalFormatFilter } from './_internal/digital-format-where';
 import {
   recountTracks,
   replaceFormatTracks,
-  requireRelease,
   withFiles,
   type ReleaseDigitalFormatWithFiles,
   type TrackFileInput,
   type TrackReplacement,
 } from './_internal/format-tracks';
 import { runQuery } from './_internal/map-mongo-error';
+import { requireStored } from './_internal/require-stored';
 import { toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
@@ -72,7 +72,7 @@ export class ReleaseDigitalFormatRepository {
   async create({ release, ...fields }: CreateDigitalFormatData): Promise<ReleaseDigitalFormat> {
     const releaseId = release.connect.id;
     return runTransaction(async (session) => {
-      await requireRelease(releaseId, session);
+      await requireStored('release', [releaseId], session);
       const [created] = await dataModel('releaseDigitalFormat').create([{ releaseId, ...fields }], {
         session,
       });

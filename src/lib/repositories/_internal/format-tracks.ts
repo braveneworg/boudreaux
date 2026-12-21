@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { dataModel } from '@/lib/mongoose';
-import { DataError } from '@/lib/types/domain/errors';
 
 import { groupBy } from './group-by';
+import { requireStored } from './require-stored';
 import { toPartialRow, toRow, type Row } from './stored-rows';
 import { runTransaction } from './transaction';
 
@@ -35,14 +35,6 @@ export interface TrackReplacement {
   fileCount: number;
   replacedKeys: string[];
 }
-
-/** Refuse, as Prisma's `connect` did, a format on a release that is not stored. */
-export const requireRelease = async (releaseId: string, session: ClientSession): Promise<void> => {
-  const stored = await dataModel('release').countDocuments({ _id: releaseId }).session(session);
-  if (stored === 0) {
-    throw new DataError('NOT_FOUND', 'A digital format names a release that is not stored');
-  }
-};
 
 /** Stored formats, each with its track files in track order; no file read for no formats. */
 export const withFiles = async (
@@ -103,7 +95,7 @@ const restoredOrCreated = async (
     .session(session)
     .lean();
   if (restored) return String(restored._id);
-  await requireRelease(releaseId, session);
+  await requireStored('release', [releaseId], session);
   const [created] = await dataModel('releaseDigitalFormat').create(
     [{ releaseId, formatType, trackCount: 0 }],
     {

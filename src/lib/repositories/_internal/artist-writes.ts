@@ -22,6 +22,7 @@ import { withAdminRelationsOf } from './artist-admin-relations';
 import { artistFilter } from './artist-filter';
 import { renumberCredits } from './credit-positions';
 import { deleteRecords } from './delete-records';
+import { givenFields } from './given-fields';
 import { runQuery } from './map-mongo-error';
 import { toRow } from './stored-rows';
 import { runTransaction } from './transaction';
@@ -46,11 +47,9 @@ const createdFields = ({ urls: _urls, links, ...scalars }: CreateArtistData): ob
  * or removed for a `null`. A field left undefined is not written.
  */
 const updateOf = ({ links, ...rest }: UpdateArtistData): object => {
-  const given = Object.entries({ ...rest, ...(links ? { links } : {}) }).filter(
-    ([, value]) => value !== undefined
-  );
+  const given = givenFields({ ...rest, ...(links ? { links } : {}) });
   return {
-    ...(given.length > 0 ? { $set: Object.fromEntries(given) } : {}),
+    ...(Object.keys(given).length > 0 ? { $set: given } : {}),
     ...(links === null ? { $unset: { links: 1 } } : {}),
   };
 };
