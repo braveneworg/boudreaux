@@ -9,15 +9,9 @@
 
 import { dirname, resolve, join } from 'path';
 
+import { runMongoTool, startFailureOf, TOOLS_HELP } from './mongo-tool';
 import { parseMongoUri } from './mongo-uri';
-import {
-  execSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  statSync,
-  unlinkSync,
-} from '../src/lib/system-utils';
+import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from '../src/lib/system-utils';
 
 /**
  * Clean up old backup files, keeping only the most recent ones
@@ -64,10 +58,20 @@ export const cleanupOldBackups = (backupDir: string, keepCount = 5): void => {
   }
 };
 
+const failDump = (...lines: string[]): never => {
+  console.error('');
+  lines.forEach((line) => console.error(line));
+  process.exit(1);
+};
+
 /**
- * Create a MongoDB dump
+ * Create a MongoDB dump. Exits 1 when mongodump cannot be started or fails;
+ * never prints the URI, which carries the credentials.
  */
-export const dumpDatabase = (outputFile: string | undefined, dbUrl: string): void => {
+export const dumpDatabase = async (
+  outputFile: string | undefined,
+  dbUrl: string
+): Promise<void> => {
   const { uri, database } = parseMongoUri(dbUrl);
 
   // Generate default filename if not provided (ISO 8601 format: YYYY-MM-DDTHH-MM-SS-mongo-backup.archive)
@@ -87,39 +91,25 @@ export const dumpDatabase = (outputFile: string | undefined, dbUrl: string): voi
   console.info(`Output file: ${backupPath}`);
   console.info('');
 
-  try {
-    // Use mongodump with --archive flag for single-file backup
-    // --gzip compresses the archive
-    // --uri includes connection string
-    const command = `mongodump --uri="${uri}" --archive="${backupPath}" --gzip`;
+  console.info('Running mongodump...');
+  // --gzip compresses the archive
+  const run = await runMongoTool('mongodump', uri, [`--archive=${backupPath}`, '--gzip']).catch(
+    (error: unknown) =>
+      failDump(
+        `❌ Backup failed: mongodump could not be started (${startFailureOf(error)}).`,
+        ...TOOLS_HELP
+      )
+  );
+  if (run.code !== 0) failDump(`❌ Backup failed: mongodump exited with code ${run.code}.`);
 
-    console.info('Running mongodump...');
-    execSync(command, {
-      stdio: 'inherit',
-      env: { ...process.env },
-    });
+  console.info('');
+  console.info('✅ Backup completed successfully!');
+  console.info(`📁 Backup saved to: ${backupPath}`);
+  console.info('');
 
-    console.info('');
-    console.info('✅ Backup completed successfully!');
-    console.info(`📁 Backup saved to: ${backupPath}`);
-    console.info('');
+  // Clean up old backups (keep only 5 most recent), only after a good dump
+  cleanupOldBackups(backupDir, 5);
 
-    // Clean up old backups (keep only 5 most recent)
-    cleanupOldBackups(backupDir, 5);
-
-    console.info(`To restore this backup, run:`);
-    console.info(`  pnpm run mongo:restore ${backupPath}`);
-  } catch (error) {
-    console.error('');
-    console.error('❌ Backup failed!');
-    if (error instanceof Error) {
-      console.error(`Error: ${error.message}`);
-    }
-    console.error('');
-    console.error('Make sure MongoDB Database Tools are installed:');
-    console.error('  macOS: brew install mongodb/brew/mongodb-database-tools');
-    console.error('  Ubuntu/Debian: sudo apt-get install mongodb-database-tools');
-    console.error('  Windows: Download from https://www.mongodb.com/try/download/database-tools');
-    process.exit(1);
-  }
+  console.info(`To restore this backup, run:`);
+  console.info(`  pnpm run mongo:restore ${backupPath}`);
 };

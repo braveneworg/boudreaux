@@ -4,30 +4,25 @@
 import { join, resolve } from 'path';
 
 import { cleanupOldBackups, dumpDatabase } from './mongo-dump';
+import { fakeToolRun, unstartableToolRun } from '../src/test-utils/fake-tool-run';
 
-const {
-  execSyncMock,
-  existsSyncMock,
-  mkdirSyncMock,
-  readdirSyncMock,
-  statSyncMock,
-  unlinkSyncMock,
-} = vi.hoisted(() => ({
-  execSyncMock: vi.fn(),
-  existsSyncMock: vi.fn(),
-  mkdirSyncMock: vi.fn(),
-  readdirSyncMock: vi.fn(),
-  statSyncMock: vi.fn(),
-  unlinkSyncMock: vi.fn(),
-}));
+const { existsSyncMock, mkdirSyncMock, readdirSyncMock, statSyncMock, unlinkSyncMock, spawnMock } =
+  vi.hoisted(() => ({
+    existsSyncMock: vi.fn(),
+    mkdirSyncMock: vi.fn(),
+    readdirSyncMock: vi.fn(),
+    statSyncMock: vi.fn(),
+    unlinkSyncMock: vi.fn(),
+    spawnMock: vi.fn(),
+  }));
 
 vi.mock('../src/lib/system-utils', () => ({
-  execSync: execSyncMock,
   existsSync: existsSyncMock,
   mkdirSync: mkdirSyncMock,
   readdirSync: readdirSyncMock,
   statSync: statSyncMock,
   unlinkSync: unlinkSyncMock,
+  spawn: spawnMock,
 }));
 
 describe('mongo-dump', () => {
@@ -139,84 +134,94 @@ describe('mongo-dump', () => {
   });
 
   describe('dumpDatabase', () => {
-    const testUri = 'mongodb://user:pass@localhost:27017/testdb';
+    const testUri = 'mongodb://user:secret-pass@localhost:27017/testdb';
+    const dumpFails = (): Promise<void> =>
+      expect(dumpDatabase('backup.archive', testUri)).rejects.toThrow('Process exited with code 1');
 
     beforeEach(() => {
       existsSyncMock.mockReturnValue(true);
-      execSyncMock.mockReturnValue(Buffer.from(''));
+      readdirSyncMock.mockReturnValue([]);
+      vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     });
 
-    it('should create backup with default filename', () => {
+    it('should run mongodump to a gzip archive with no shell, the URI as its own argument', async () => {
+      spawnMock.mockImplementationOnce(() => fakeToolRun(['done\n']));
+
+      await dumpDatabase('backup.archive', testUri);
+
+      expect(spawnMock).toHaveBeenCalledWith(
+        'mongodump',
+        [`--uri=${testUri}`, `--archive=${resolve('backup.archive')}`, '--gzip'],
+        { stdio: ['inherit', 'inherit', 'pipe'] }
+      );
+      expect(mockConsoleInfo).toHaveBeenCalledWith('Database: testdb');
+    });
+
+    it('should create backup with default filename', async () => {
       const now = new Date();
       vi.setSystemTime(now);
+      spawnMock.mockImplementationOnce(() => fakeToolRun([]));
 
-      dumpDatabase(undefined, testUri);
+      await dumpDatabase(undefined, testUri);
 
       const expectedTimestamp = now.toISOString().replace(/:/g, '-').replace(/\..+/, '');
-      expect(execSyncMock).toHaveBeenCalledWith(
-        expect.stringContaining(`backups/${expectedTimestamp}-mongo-backup.archive`),
-        expect.any(Object)
+      expect(mockConsoleInfo).toHaveBeenCalledWith(
+        `Output file: ${resolve(`backups/${expectedTimestamp}-mongo-backup.archive`)}`
       );
-      expect(mockConsoleInfo).toHaveBeenCalledWith('Starting MongoDB dump...');
-      expect(mockConsoleInfo).toHaveBeenCalledWith('Database: testdb');
-
       vi.useRealTimers();
     });
 
-    it('should create backup with custom filename', () => {
-      dumpDatabase('custom-backup.archive', testUri);
+    it('should create backup directory if it does not exist', async () => {
+      existsSyncMock.mockReturnValueOnce(false);
+      spawnMock.mockImplementationOnce(() => fakeToolRun([]));
 
-      expect(execSyncMock).toHaveBeenCalledWith(
-        expect.stringContaining('custom-backup.archive'),
-        expect.any(Object)
-      );
-    });
-
-    it('should create backup directory if it does not exist', () => {
-      existsSyncMock.mockReturnValue(false);
-
-      dumpDatabase('backups/new-dir/backup.archive', testUri);
+      await dumpDatabase('backups/new-dir/backup.archive', testUri);
 
       expect(mkdirSyncMock).toHaveBeenCalledWith(expect.stringContaining('new-dir'), {
         recursive: true,
       });
     });
 
-    it('should use --gzip flag in mongodump command', () => {
-      dumpDatabase('backup.archive', testUri);
+    it('should report the backup and clean up old backups in the archive’s folder', async () => {
+      spawnMock.mockImplementationOnce(() => fakeToolRun([]));
 
-      expect(execSyncMock).toHaveBeenCalledWith(
-        expect.stringContaining('--gzip'),
-        expect.any(Object)
-      );
-    });
+      await dumpDatabase('backups/backup.archive', testUri);
 
-    it('should handle mongodump failure', () => {
-      execSyncMock.mockImplementation(() => {
-        throw new Error('mongodump command failed');
-      });
-
-      expect(() => dumpDatabase('backup.archive', testUri)).toThrow('Process exited with code 1');
-
-      expect(mockConsoleError).toHaveBeenCalledWith('❌ Backup failed!');
-      expect(mockProcessExit).toHaveBeenCalledWith(1);
-    });
-
-    it('should clean up old backups in the archive’s folder after a backup', () => {
-      readdirSyncMock.mockReturnValueOnce([]);
-
-      dumpDatabase('backups/backup.archive', testUri);
-
+      expect(mockConsoleInfo).toHaveBeenCalledWith('✅ Backup completed successfully!');
       expect(readdirSyncMock).toHaveBeenCalledWith(resolve('backups'));
     });
 
-    it('should include database URI in mongodump command', () => {
-      dumpDatabase('backup.archive', testUri);
-
-      expect(execSyncMock).toHaveBeenCalledWith(
-        expect.stringContaining(`--uri="${testUri}"`),
-        expect.any(Object)
+    it('should fail with mongodump’s exit code, never printing the URI, and keep old backups', async () => {
+      spawnMock.mockImplementationOnce(() =>
+        fakeToolRun([`Failed: can't create session: failed to connect to ${testUri}\n`], 1)
       );
+
+      await dumpFails();
+
+      expect(mockConsoleError).toHaveBeenCalledWith(
+        '❌ Backup failed: mongodump exited with code 1.'
+      );
+      const printed = JSON.stringify([
+        mockConsoleError.mock.calls,
+        mockConsoleInfo.mock.calls,
+        vi.mocked(process.stderr.write).mock.calls.map(([chunk]) => String(chunk)),
+      ]);
+      expect(printed).not.toContain('secret-pass');
+      expect(readdirSyncMock).not.toHaveBeenCalled();
+    });
+
+    it('should fail when mongodump cannot be started', async () => {
+      spawnMock.mockImplementationOnce(() => unstartableToolRun('spawn mongodump ENOENT'));
+
+      await dumpFails();
+
+      expect(mockConsoleError).toHaveBeenCalledWith(
+        '❌ Backup failed: mongodump could not be started (spawn mongodump ENOENT).'
+      );
+      expect(mockConsoleError).toHaveBeenCalledWith(
+        'Make sure MongoDB Database Tools are installed:'
+      );
+      expect(mockProcessExit).toHaveBeenCalledWith(1);
     });
   });
 });

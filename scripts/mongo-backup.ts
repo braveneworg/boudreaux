@@ -77,7 +77,7 @@ if (isMainModule) {
   switch (command.toLowerCase()) {
     case 'dump':
     case 'backup':
-      dumpDatabase(args[1], DATABASE_URL ?? '');
+      await dumpDatabase(args[1], DATABASE_URL ?? '');
       break;
 
     case 'restore':
