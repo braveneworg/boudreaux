@@ -1,10 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { CountReport } from './count-reads';
+import { KEPT_CHILD } from './switch-names';
 
-/** The model whose rows are never removed, even when orphaned (#984). */
-const KEPT_CHILD = 'releasePurchase';
+import type { CountReport } from './count-reads';
 
 const shown = (documents: number | null): string => (documents === null ? 'none' : `${documents}`);
 

@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { collectionNames } from './stored-reads';
+
 import type { RemovedEntry, StoredDocument } from './removed-file';
 import type { Collection, Db, Document } from 'mongodb';
 
@@ -12,7 +14,7 @@ export interface CleanupCounts {
   collections: number;
 }
 
-const rowsOf = (db: Db, collection: string): Collection<StoredDocument> =>
+const collectionOf = (db: Db, collection: string): Collection<StoredDocument> =>
   db.collection<StoredDocument>(collection);
 
 type Entry<K extends RemovedEntry['kind']> = Extract<RemovedEntry, { kind: K }>;
@@ -46,21 +48,19 @@ export const applyRemovals = async (
   const dropped = new Set(entriesOf(entries, 'dropped').map(({ collection }) => collection));
   const rows = entriesOf(entries, 'row').filter(({ collection }) => !dropped.has(collection));
   for (const [collection, removed] of byCollection(rows)) {
-    await rowsOf(db, collection).deleteMany({
+    await collectionOf(db, collection).deleteMany({
       _id: { $in: removed.map(({ document }) => document._id) },
     });
   }
   for (const { collection, id, field } of entriesOf(entries, 'field')) {
-    await rowsOf(db, collection).updateOne({ _id: id }, { $unset: { [field]: '' } });
+    await collectionOf(db, collection).updateOne({ _id: id }, { $unset: { [field]: '' } });
   }
   for (const { collection, id, field } of entriesOf(entries, 'link')) {
-    await rowsOf(db, collection).updateOne({ _id: id }, { $set: { [field]: null } });
+    await collectionOf(db, collection).updateOne({ _id: id }, { $set: { [field]: null } });
   }
-  const existing = new Set(
-    (await db.listCollections({}, { nameOnly: true }).toArray()).map(({ name }) => name)
-  );
+  const existing = await collectionNames(db);
   for (const collection of dropped) {
-    if (existing.has(collection)) await rowsOf(db, collection).drop();
+    if (existing.has(collection)) await collectionOf(db, collection).drop();
   }
   return {
     rows: entriesOf(entries, 'row').length,
@@ -71,16 +71,16 @@ export const applyRemovals = async (
 };
 
 const restoreCollections = async (db: Db, entries: readonly RemovedEntry[]): Promise<number> => {
-  const existing = new Set(
-    (await db.listCollections({}, { nameOnly: true }).toArray()).map(({ name }) => name)
-  );
+  const existing = await collectionNames(db);
   let made = 0;
   for (const { collection, indexes } of entriesOf(entries, 'dropped')) {
     if (existing.has(collection)) continue;
     await db.createCollection(collection);
     // Safe: each was read from `indexes()`, so it has the key and name createIndexes needs.
     if (indexes.length > 0)
-      await rowsOf(db, collection).createIndexes(indexes as Array<Document & { key: Document }>);
+      await collectionOf(db, collection).createIndexes(
+        indexes as Array<Document & { key: Document }>
+      );
     made += 1;
   }
   return made;
@@ -90,14 +90,14 @@ const restoreRows = async (db: Db, entries: readonly RemovedEntry[]): Promise<nu
   let inserted = 0;
   for (const [collection, rows] of byCollection(entriesOf(entries, 'row'))) {
     const ids = rows.map(({ document }) => document._id);
-    const present = await rowsOf(db, collection)
+    const present = await collectionOf(db, collection)
       .find({ _id: { $in: ids } }, { projection: { _id: 1 } })
       .toArray();
     const there = new Set(present.map(({ _id }) => JSON.stringify(_id)));
     const missing = rows
       .map(({ document }) => document)
       .filter(({ _id }) => !there.has(JSON.stringify(_id)));
-    if (missing.length > 0) await rowsOf(db, collection).insertMany(missing);
+    if (missing.length > 0) await collectionOf(db, collection).insertMany(missing);
     inserted += missing.length;
   }
   return inserted;
@@ -116,7 +116,7 @@ export const restoreRemoved = async (
   const rows = await restoreRows(db, entries);
   let fields = 0;
   for (const { collection, id, field, value } of entriesOf(entries, 'field')) {
-    const { modifiedCount } = await rowsOf(db, collection).updateOne(
+    const { modifiedCount } = await collectionOf(db, collection).updateOne(
       { _id: id, [field]: { $exists: false } },
       { $set: { [field]: value } }
     );
@@ -124,7 +124,7 @@ export const restoreRemoved = async (
   }
   let links = 0;
   for (const { collection, id, field, value } of entriesOf(entries, 'link')) {
-    const { modifiedCount } = await rowsOf(db, collection).updateOne(
+    const { modifiedCount } = await collectionOf(db, collection).updateOne(
       { _id: id, [field]: null },
       { $set: { [field]: value } }
     );

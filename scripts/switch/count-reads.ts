@@ -3,7 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { DELETE_RULES, type DeleteRuleKind } from '@fakefour/data-models';
 
-import { COLLECTION_PAIRS, COUNTED_ONLY, RETIRED, storedNameOf } from './switch-names';
+import { isPresent } from '@/lib/repositories/_internal/filter-kit';
+
+import { collectionNames, missingParentStages } from './stored-reads';
+import { COLLECTION_PAIRS, COUNTED_ONLY, RETIRED, storedNameOf, storedNames } from './switch-names';
 
 import type { Db } from 'mongodb';
 
@@ -39,18 +42,15 @@ export interface CountReport {
   unlisted: Array<{ name: string; documents: number }>;
 }
 
-const PAIRS = new Map(COLLECTION_PAIRS.map((pair) => [pair.model, pair]));
-
 /** Every collection's name and its document count. */
 export const readDocuments = async (db: Db): Promise<Map<string, number>> => {
-  const collections = await db.listCollections({}, { nameOnly: true }).toArray();
   const counted = await Promise.all(
-    collections.map(async ({ name }) => [name, await db.collection(name).countDocuments()] as const)
+    [...(await collectionNames(db))].map(
+      async (name) => [name, await db.collection(name).countDocuments()] as const
+    )
   );
   return new Map(counted);
 };
-
-const linked = (field: string): Record<string, unknown> => ({ [field]: { $ne: null } });
 
 /** Rows of `child` whose `field` names no document of `parent` (every linked row when there is no parent). */
 export const countOrphans = async (
@@ -59,15 +59,10 @@ export const countOrphans = async (
   field: string,
   parent: string | null
 ): Promise<number> => {
-  if (parent === null) return db.collection(child).countDocuments(linked(field));
+  if (parent === null) return db.collection(child).countDocuments(isPresent(field));
   const [result] = await db
     .collection(child)
-    .aggregate<{ rows: number }>([
-      { $match: linked(field) },
-      { $lookup: { from: parent, localField: field, foreignField: '_id', as: 'parent' } },
-      { $match: { parent: { $size: 0 } } },
-      { $count: 'rows' },
-    ])
+    .aggregate<{ rows: number }>([...missingParentStages(field, parent), { $count: 'rows' }])
     .toArray();
   return result?.rows ?? 0;
 };
@@ -97,10 +92,7 @@ export const countUnknownFields = async (
 export const readCountReport = async (db: Db): Promise<CountReport> => {
   const documents = await readDocuments(db);
   const documentsOf = (name: string): Documents => documents.get(name) ?? null;
-  const storedName = (model: string): string | null => {
-    const pair = PAIRS.get(model);
-    return pair ? storedNameOf(pair, documents) : null;
-  };
+  const storedName = storedNames(documents);
 
   const orphans = await Promise.all(
     DELETE_RULES.map(async ({ parent, child, field, rule }) => {

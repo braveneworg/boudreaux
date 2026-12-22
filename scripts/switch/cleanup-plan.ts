@@ -3,9 +3,18 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { DELETE_RULES, type DeleteRule } from '@fakefour/data-models';
 
-import { planRetired } from './cleanup-retired';
+import { isPresent } from '@/lib/repositories/_internal/filter-kit';
+
+import { planRetired, type RetiredPlan } from './cleanup-retired';
 import { countUnknownFields, readDocuments } from './count-reads';
-import { COLLECTION_PAIRS, storedNameOf, type StoredName } from './switch-names';
+import { AS_STORED, missingParentStages } from './stored-reads';
+import {
+  COLLECTION_PAIRS,
+  KEPT_CHILD,
+  storedNameOf,
+  storedNames,
+  type StoredName,
+} from './switch-names';
 
 import type { RemovedEntry, StoredDocument } from './removed-file';
 import type { Db } from 'mongodb';
@@ -14,14 +23,8 @@ export interface CleanupPlan {
   /** Everything the clean-up removes or clears, with its content, and the purchases it keeps. */
   entries: RemovedEntry[];
   /** Retired collections kept because rows still link to them. */
-  keptRetired: Array<{ collection: string; links: number }>;
+  keptRetired: RetiredPlan['keptRetired'];
 }
-
-/** The model whose orphaned rows are listed, never removed (#984). */
-const KEPT_CHILD = 'releasePurchase';
-/** Numbers keep their stored type: a 64-bit amount must not come back a double. */
-const AS_STORED = { promoteValues: false } as const;
-const PARENT = '__switchParent';
 
 const keyOf = (id: unknown): string => JSON.stringify(id);
 
@@ -47,27 +50,13 @@ const orphansOf = async (
   { child, field, parent }: Relation,
   removedIds: unknown[]
 ): Promise<StoredDocument[]> => {
-  const linked = { [field]: { $ne: null } };
+  const rows = db.collection<StoredDocument>(child);
   const missing = parent
-    ? await db
-        .collection<StoredDocument>(child)
-        .aggregate<StoredDocument>(
-          [
-            { $match: linked },
-            { $lookup: { from: parent, localField: field, foreignField: '_id', as: PARENT } },
-            { $match: { [PARENT]: { $size: 0 } } },
-            { $project: { [PARENT]: 0 } },
-          ],
-          AS_STORED
-        )
-        .toArray()
-    : await db.collection<StoredDocument>(child).find(linked, AS_STORED).toArray();
+    ? await rows.aggregate<StoredDocument>(missingParentStages(field, parent), AS_STORED).toArray()
+    : await rows.find(isPresent(field), AS_STORED).toArray();
   const below =
     removedIds.length > 0
-      ? await db
-          .collection<StoredDocument>(child)
-          .find({ [field]: { $in: removedIds } }, AS_STORED)
-          .toArray()
+      ? await rows.find({ [field]: { $in: removedIds } }, AS_STORED).toArray()
       : [];
   return [...missing, ...below];
 };
@@ -162,11 +151,7 @@ const planFields = async (
  */
 export const planCleanup = async (db: Db): Promise<CleanupPlan> => {
   const documents = await readDocuments(db);
-  const pairs = new Map(COLLECTION_PAIRS.map((pair) => [pair.model, pair]));
-  const storedName = (model: string): string | null => {
-    const pair = pairs.get(model);
-    return pair ? storedNameOf(pair, documents) : null;
-  };
+  const storedName = storedNames(documents);
   const retired = await planRetired(db, documents, storedName);
   return {
     entries: [

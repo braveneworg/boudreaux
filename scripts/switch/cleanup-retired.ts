@@ -2,14 +2,19 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { countOrphans } from './count-reads';
+import { AS_STORED } from './stored-reads';
 import { RETIRED, type StoredName } from './switch-names';
 
-import type { CleanupPlan } from './cleanup-plan';
 import type { RemovedEntry } from './removed-file';
 import type { Db } from 'mongodb';
 
-/** Numbers keep their stored type: a 64-bit amount must not come back a double. */
-const AS_STORED = { promoteValues: false } as const;
+/** The retired collections' part of a clean-up. */
+export interface RetiredPlan {
+  /** Each collection dropped, and its documents. */
+  entries: RemovedEntry[];
+  /** Retired collections kept because rows still link to them. */
+  keptRetired: Array<{ collection: string; links: number }>;
+}
 
 /**
  * The retired collections to drop, under either name, with their documents
@@ -20,7 +25,7 @@ export const planRetired = async (
   db: Db,
   documents: ReadonlyMap<string, number>,
   storedName: StoredName
-): Promise<CleanupPlan> => {
+): Promise<RetiredPlan> => {
   const plans = await Promise.all(
     RETIRED.map(async ({ oldName, newName, links }) => {
       const names = [oldName, newName].filter((name) => documents.has(name));

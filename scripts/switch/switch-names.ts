@@ -92,3 +92,15 @@ export const storedNameOf = (
   if (documents.has(oldName)) return oldName;
   return documents.has(newName) ? newName : null;
 };
+
+/** The model whose orphaned rows are listed, never removed (#984). */
+export const KEPT_CHILD = 'releasePurchase';
+
+/** Each kept model's stored name, read from `documents` (`storedNameOf`); null for any other model. */
+export const storedNames = (documents: ReadonlyMap<string, number>): StoredName => {
+  const pairs = new Map(COLLECTION_PAIRS.map((pair) => [pair.model, pair]));
+  return (model) => {
+    const pair = pairs.get(model);
+    return pair ? storedNameOf(pair, documents) : null;
+  };
+};
