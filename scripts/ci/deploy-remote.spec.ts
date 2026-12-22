@@ -13,7 +13,11 @@ import {
   runDeploy,
 } from './deploy-remote-harness';
 
-describe('deploy-remote.sh — a forward deploy', () => {
+// Each case runs the real script and about 25 stub commands. Alongside the
+// other shell spec files that has taken 4 s, close to the 5 s default.
+const SCRIPT_MS = 20_000;
+
+describe('deploy-remote.sh — a forward deploy', { timeout: SCRIPT_MS }, () => {
   it('serves the new images and exits 0 when the health check passes', () => {
     const result = runDeploy();
 
@@ -112,7 +116,7 @@ describe('deploy-remote.sh — a forward deploy', () => {
   });
 });
 
-describe('deploy-remote.sh — a rollback run (ROLLBACK_RUN=true)', () => {
+describe('deploy-remote.sh — a rollback run (ROLLBACK_RUN=true)', { timeout: SCRIPT_MS }, () => {
   // WEBSITE_DIGEST is the target; the digests found on the host are the live
   // version being escaped, so a failure never re-pulls them (ADR-0021).
 
