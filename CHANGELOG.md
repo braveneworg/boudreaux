@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.517.0] - 2026-12-22
+
+### Fixed
+
+- fix(scripts): a failed dump never prints the password (#1001)
+
+## [4.516.0] - 2026-12-22
+
+### Fixed
+
+- fix(scripts): fail a restore that restored nothing (#1000)
+
 ## [4.515.0] - 2026-12-22
 
 ### Added
