@@ -61,6 +61,9 @@ jobs:
       - name: Run nginx -t inside the production nginx image
         run: bash scripts/ci/nginx-config-test.sh .
 
+      - name: Prove the maintenance switch in that image
+        run: bash scripts/ci/nginx-maintenance-test.sh
+
   # ── Lambda quality (bio-generator + submission-reencoder + stripe-webhook) ─
   # The lambdas are standalone pnpm projects excluded from the root tsconfig,
   # so the quality job above never typechecks them, and their vitest suites
