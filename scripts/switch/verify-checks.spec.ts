@@ -1,7 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { compareCounts, type CountsBefore } from './verify-checks';
+import {
+  compareCounts,
+  retiredLeftIn,
+  verifyReportOf,
+  type CountsBefore,
+  type SwitchFindings,
+} from './verify-checks';
 
 import type { RemovedEntry } from './removed-file';
 
@@ -51,5 +57,52 @@ describe('compareCounts', () => {
     expect(compareCounts(BEFORE, REMOVED, stored(['users', 9], ['sessions', 3]))).toEqual([
       'ChatMessage holds 0 documents; it is left alone and held 2',
     ]);
+  });
+});
+
+describe('retiredLeftIn', () => {
+  it('names each retired collection still stored, under either name, with its documents', () => {
+    expect(retiredLeftIn(stored(['Label', 3], ['tags', 0], ['users', 9]))).toEqual([
+      'Label (3 documents)',
+      'tags (0 documents)',
+    ]);
+  });
+
+  it('finds none once clean-up dropped them all', () => {
+    expect(retiredLeftIn(stored(['users', 9]))).toEqual([]);
+  });
+});
+
+const CLEAN: SwitchFindings = {
+  differences: [],
+  oldNames: [],
+  retiredLeft: [],
+  indexConflicts: [],
+  indexesMissing: 2,
+};
+
+describe('verifyReportOf', () => {
+  it('passes, saying so for each check, when nothing was found', () => {
+    expect(verifyReportOf(CLEAN)).toEqual({
+      passed: true,
+      lines: [
+        'Counts: as expected',
+        'Old names left: none',
+        'Retired collections left: none',
+        'Indexes that would be dropped: none',
+        'Indexes the next deploy creates: 2',
+      ],
+    });
+  });
+
+  it.each<[keyof SwitchFindings, string]>([
+    ['differences', 'Counts:'],
+    ['oldNames', 'Old names left:'],
+    ['retiredLeft', 'Retired collections left:'],
+    ['indexConflicts', 'Indexes that would be dropped:'],
+  ])('fails, listing what it found, on any %s', (check, heading) => {
+    const { passed, lines } = verifyReportOf({ ...CLEAN, [check]: ['found'] });
+
+    expect([passed, lines]).toEqual([false, expect.arrayContaining([heading, '  found'])]);
   });
 });

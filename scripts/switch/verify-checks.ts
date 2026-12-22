@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
+import { RETIRED } from './switch-names';
+
 import type { RemovedEntry } from './removed-file';
 
 const documents = z.number().int().nonnegative().nullable();
@@ -50,4 +52,46 @@ export const compareCounts = (
       : [`${name} holds ${holds} documents; it is left alone and held ${held ?? 0}`];
   });
   return [...models, ...leftAlone];
+};
+
+/**
+ * Each retired collection still stored, under either name, with its
+ * documents: clean-up must drop them all before the app deploys (#984).
+ *
+ * @param documents - each existing collection's name and document count
+ */
+export const retiredLeftIn = (documents: ReadonlyMap<string, number>): string[] =>
+  RETIRED.flatMap(({ oldName, newName }) => [oldName, newName]).flatMap((name) => {
+    const held = documents.get(name);
+    return held === undefined ? [] : [`${name} (${held} documents)`];
+  });
+
+/** What `verify` found: every list empty is a switch that kept what it meant to. */
+export interface SwitchFindings {
+  differences: string[];
+  oldNames: string[];
+  retiredLeft: string[];
+  indexConflicts: string[];
+  /** Declared indexes not stored yet; the next deploy makes them, so they are not a failure. */
+  indexesMissing: number;
+}
+
+const listed = (heading: string, items: readonly string[], fine: string): string[] =>
+  items.length === 0
+    ? [`${heading}: ${fine}`]
+    : [`${heading}:`, ...items.map((item) => `  ${item}`)];
+
+/** The lines `verify` prints, and whether the switch passed. */
+export const verifyReportOf = (findings: SwitchFindings): { passed: boolean; lines: string[] } => {
+  const { differences, oldNames, retiredLeft, indexConflicts, indexesMissing } = findings;
+  return {
+    passed: [differences, oldNames, retiredLeft, indexConflicts].every((list) => list.length === 0),
+    lines: [
+      ...listed('Counts', differences, 'as expected'),
+      ...listed('Old names left', oldNames, 'none'),
+      ...listed('Retired collections left', retiredLeft, 'none'),
+      ...listed('Indexes that would be dropped', indexConflicts, 'none'),
+      `Indexes the next deploy creates: ${indexesMissing}`,
+    ],
+  };
 };
