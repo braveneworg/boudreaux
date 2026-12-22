@@ -148,6 +148,9 @@ services:
       - SETGID
     volumes:
       - ./certbot-webroot:/var/www/certbot:rw
+      # The maintenance switch: nginx holds the site while `on` exists here
+      # (.github/workflows/maintenance.yml sets it, nginx/nginx.conf reads it).
+      - ./maintenance:/etc/nginx/maintenance:ro
     secrets:
       - ssl_cert
       - ssl_key
