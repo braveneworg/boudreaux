@@ -7,56 +7,12 @@
  * newest five, for `pnpm run mongo:dump` (scripts/mongo-backup.ts).
  */
 
-import { dirname, resolve, join } from 'path';
+import { dirname, resolve } from 'path';
 
-import { runMongoTool, startFailureOf, TOOLS_HELP } from './mongo-tool';
+import { cleanupOldBackups } from './mongo-backup-retention';
+import { exitText, runMongoTool, startFailureOf, TOOLS_HELP } from './mongo-tool';
 import { parseMongoUri } from './mongo-uri';
-import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from '../src/lib/system-utils';
-
-/**
- * Clean up old backup files, keeping only the most recent ones
- * @param backupDir Directory containing backup files
- * @param keepCount Number of most recent backups to keep (default: 5)
- */
-export const cleanupOldBackups = (backupDir: string, keepCount = 5): void => {
-  if (!existsSync(backupDir)) {
-    return;
-  }
-
-  try {
-    // Get all .archive files in the backup directory
-    const files = readdirSync(backupDir)
-      .filter((file) => file.endsWith('.archive'))
-      .map((file) => ({
-        name: file,
-        path: join(backupDir, file),
-        mtime: statSync(join(backupDir, file)).mtime.getTime(),
-      }))
-      // Sort by modification time, newest first
-      .sort((a, b) => b.mtime - a.mtime);
-
-    // If we have more than keepCount files, delete the oldest ones
-    if (files.length > keepCount) {
-      const filesToDelete = files.slice(keepCount);
-
-      if (filesToDelete.length > 0) {
-        console.info(`Cleaning up ${filesToDelete.length} old backup(s)...`);
-
-        filesToDelete.forEach((file) => {
-          console.info(`  Deleting: ${file.name}`);
-          unlinkSync(file.path);
-        });
-
-        console.info('');
-      }
-    }
-  } catch (error) {
-    console.warn(
-      'Warning: Failed to clean up old backups:',
-      error instanceof Error ? error.message : 'Unknown error'
-    );
-  }
-};
+import { existsSync, mkdirSync } from '../src/lib/system-utils';
 
 const failDump = (...lines: string[]): never => {
   console.error('');
@@ -68,10 +24,7 @@ const failDump = (...lines: string[]): never => {
  * Create a MongoDB dump. Exits 1 when mongodump cannot be started or fails;
  * never prints the URI, which carries the credentials.
  */
-export const dumpDatabase = async (
-  outputFile: string | undefined,
-  dbUrl: string
-): Promise<void> => {
+export const dumpDatabase = async (dbUrl: string, outputFile?: string): Promise<void> => {
   const { uri, database } = parseMongoUri(dbUrl);
 
   // Generate default filename if not provided (ISO 8601 format: YYYY-MM-DDTHH-MM-SS-mongo-backup.archive)
@@ -100,7 +53,7 @@ export const dumpDatabase = async (
         ...TOOLS_HELP
       )
   );
-  if (run.code !== 0) failDump(`❌ Backup failed: mongodump exited with code ${run.code}.`);
+  if (run.code !== 0) failDump(`❌ Backup failed: mongodump ${exitText(run)}.`);
 
   console.info('');
   console.info('✅ Backup completed successfully!');
