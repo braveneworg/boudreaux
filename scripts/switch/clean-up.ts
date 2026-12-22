@@ -24,16 +24,16 @@ import { withDatabase } from '../database/with-database';
 
 import type { Db } from 'mongodb';
 
-interface Options {
-  restore: boolean;
-  apply: boolean;
-  file: string | null;
-}
+/** What one run does: only a run that changes something names a file. */
+type CleanUpRun =
+  | { action: 'dry run' }
+  | { action: 'clean up'; file: string }
+  | { action: 'restore'; file: string; apply: boolean };
 
-/** The options, or why they are refused. */
-const parseOptions = (args: readonly string[]): Options | string => {
-  const restore = args.at(0) === 'restore-removed';
-  const flags = restore ? args.slice(1) : args;
+/** The run the arguments ask for, or why they are refused. */
+const parseRun = (args: readonly string[]): CleanUpRun | string => {
+  const restoring = args.at(0) === 'restore-removed';
+  const flags = restoring ? args.slice(1) : args;
   const fileAt = flags.indexOf('--file');
   const file = fileAt === -1 ? null : (flags.at(fileAt + 1) ?? null);
   const unknown = flags.find(
@@ -41,33 +41,40 @@ const parseOptions = (args: readonly string[]): Options | string => {
   );
   if (unknown !== undefined) return `Unknown argument: ${unknown}`;
   const apply = flags.includes('--apply');
-  if (file === null && (apply || restore)) {
-    return restore
+  if (restoring) {
+    return file === null
       ? 'restore-removed needs --file <the file clean-up wrote>'
-      : '--apply needs --file <a new file outside any git checkout>: everything removed is written there first';
+      : { action: 'restore', file, apply };
   }
-  return { restore, apply, file };
+  if (!apply) return { action: 'dry run' };
+  return file === null
+    ? '--apply needs --file <a new file outside any git checkout>: everything removed is written there first'
+    : { action: 'clean up', file };
 };
 
 const countsLine = ({ rows, fields, links, collections }: CleanupCounts): string =>
   `rows ${rows}, fields ${fields}, links ${links}, collections ${collections}`;
 
-const cleanUp = async (db: Db, { apply, file }: Options): Promise<string[]> => {
+const dryRun = async (db: Db): Promise<string[]> => {
   const { entries, keptRetired } = await planCleanup(db);
-  const summary = summarizeCleanup(entries, keptRetired);
-  if (!apply || file === null) {
-    return [
-      ...summary,
-      'Dry run: nothing changed. Run again with --apply --file <path> to remove it.',
-    ];
-  }
-  await writeRemovedFile(file, entries);
-  const counts = await applyRemovals(db, entries);
-  return [...summary, `Removed: ${countsLine(counts)}. What was removed is in ${file}.`];
+  return [
+    ...summarizeCleanup(entries, keptRetired),
+    'Dry run: nothing changed. Run again with --apply --file <path> to remove it.',
+  ];
 };
 
-const restore = async (db: Db, { apply, file }: Options): Promise<string[]> => {
-  const entries = file === null ? [] : await readRemovedFile(file);
+const cleanUp = async (db: Db, file: string): Promise<string[]> => {
+  const { entries, keptRetired } = await planCleanup(db);
+  await writeRemovedFile(file, entries);
+  const counts = await applyRemovals(db, entries);
+  return [
+    ...summarizeCleanup(entries, keptRetired),
+    `Removed: ${countsLine(counts)}. What was removed is in ${file}.`,
+  ];
+};
+
+const restore = async (db: Db, file: string, apply: boolean): Promise<string[]> => {
+  const entries = await readRemovedFile(file);
   const summary = ['The file holds:', ...summarizeCleanup(entries, [])];
   if (!apply)
     return [...summary, 'Dry run: nothing changed. Run again with --apply to put it back.'];
@@ -77,16 +84,25 @@ const restore = async (db: Db, { apply, file }: Options): Promise<string[]> => {
   ];
 };
 
+const runOn = (db: Db, run: CleanUpRun): Promise<string[]> => {
+  switch (run.action) {
+    case 'dry run':
+      return dryRun(db);
+    case 'clean up':
+      return cleanUp(db, run.file);
+    case 'restore':
+      return restore(db, run.file, run.apply);
+  }
+};
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const options = parseOptions(process.argv.slice(2));
-  if (typeof options === 'string') {
-    console.error(options);
+  const run = parseRun(process.argv.slice(2));
+  if (typeof run === 'string') {
+    console.error(run);
     process.exitCode = 1;
   } else {
     withDatabase(async (db) => {
-      console.info(
-        (options.restore ? await restore(db, options) : await cleanUp(db, options)).join('\n')
-      );
+      console.info((await runOn(db, run)).join('\n'));
     }).catch((error: unknown) => {
       console.error('The clean-up stopped:', error instanceof Error ? error.message : error);
       process.exitCode = 1;
