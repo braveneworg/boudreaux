@@ -90,7 +90,9 @@ pnpm run mongo:restore backups/2026-02-07T10-00-00-mongo-backup.archive
 - Restore fails with exit 1 when any document fails to restore, or when none
   was restored: an archive restored under another database's name restores
   nothing (see the root README for mapping the names)
-- Restore streams mongorestore's log and never prints `DATABASE_URL`
+- Dump and restore run the tools with no shell and stream their logs, with
+  the password in `DATABASE_URL` shown as `***`: the tools print the whole
+  URL when they cannot connect
 - Auto-generated ISO 8601 timestamped filenames
 - Automatic cleanup — keeps only the 5 most recent backups
 - Connection string parsing from `DATABASE_URL` environment variable
