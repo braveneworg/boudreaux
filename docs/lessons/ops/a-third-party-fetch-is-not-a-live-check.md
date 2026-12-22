@@ -23,7 +23,10 @@ Rules:
 
 - To check what visitors see during a window, ask the owner to load the
   page from a device off the allowed network, such as a phone with Wi-Fi
-  off. Nothing else answers that.
+  off. The Maintenance workflow's last step is the other reliable check: it
+  loads the home page from GitHub's runner, which is never on the allowed
+  list, and prints the status code (`home page: 503 (wanted 503)`). Read it
+  in the run's log before deleting the run.
 - A check from the machine whose address is allowed tells you nothing about
   visitors.
 - Say which check a claim about live state rests on, and how far it can be
