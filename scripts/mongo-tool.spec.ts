@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { runMongoTool, startFailureOf } from './mongo-tool';
+import { exitText, runMongoTool, startFailureOf } from './mongo-tool';
 import { fakeToolRun, unstartableToolRun } from '../src/test-utils/fake-tool-run';
 
 const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
@@ -77,13 +77,42 @@ describe('runMongoTool', () => {
 
     expect(run.code).toBe(3);
     expect(run.logTail).toHaveLength(4096);
-    expect(run.logTail.endsWith('user:*** end\n')).toBe(true);
+    expect(run.logTail).toMatch(/user:\*\*\* end\n$/);
+  });
+
+  // decodeURIComponent throws on a stray %, which URL accepts as written.
+  it('should hide a password that is not valid percent-encoding, the tool still run once', async () => {
+    spawnMock.mockImplementationOnce(() => fakeToolRun(['auth with 50%off\n']));
+
+    const run = await runMongoTool('mongodump', 'mongodb://user:50%off@localhost:27017/db', []);
+
+    expect(run.code).toBe(0);
+    expect(shown()).toBe('auth with ***\n');
+    expect(spawnMock).toHaveBeenCalledOnce();
+  });
+
+  it('should resolve with the signal that stopped the tool', async () => {
+    spawnMock.mockImplementationOnce(() => fakeToolRun([], null, 'SIGTERM'));
+
+    const run = await runMongoTool('mongodump', testUri, []);
+
+    expect(run).toEqual({ code: null, signal: 'SIGTERM', logTail: '' });
   });
 
   it('should reject when the tool cannot be started', async () => {
     spawnMock.mockImplementationOnce(() => unstartableToolRun('spawn mongodump ENOENT'));
 
     await expect(runMongoTool('mongodump', testUri, [])).rejects.toThrow('spawn mongodump ENOENT');
+  });
+});
+
+describe('exitText', () => {
+  it('should give the exit code', () => {
+    expect(exitText({ code: 1, signal: null, logTail: '' })).toBe('exited with code 1');
+  });
+
+  it('should give the signal that stopped the tool', () => {
+    expect(exitText({ code: null, signal: 'SIGTERM', logTail: '' })).toBe('was stopped by SIGTERM');
   });
 });
 

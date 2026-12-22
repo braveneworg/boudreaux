@@ -14,7 +14,9 @@ import { spawn } from '../src/lib/system-utils';
 const LOG_TAIL = 4096;
 
 export interface MongoToolRun {
+  /** The exit code, or null when a signal stopped the tool. */
   code: number | null;
+  signal: string | null;
   logTail: string;
 }
 
@@ -25,10 +27,20 @@ export const TOOLS_HELP: readonly string[] = [
   '  Windows: Download from https://www.mongodb.com/try/download/database-tools',
 ];
 
+// URL accepts a stray % as written, which decodeURIComponent throws on.
+const decodedOf = (password: string): string => {
+  try {
+    return decodeURIComponent(password);
+  } catch (error) {
+    if (error instanceof URIError) return password;
+    throw error;
+  }
+};
+
 /** Hides the URI's password, in either spelling, wherever a log line shows it. */
 const redactorOf = (uri: string): ((line: string) => string) => {
   const { password } = new URL(uri);
-  const spellings = [...new Set([password, decodeURIComponent(password)])].filter(Boolean);
+  const spellings = [...new Set([password, decodedOf(password)])].filter(Boolean);
   return (line) => spellings.reduce((shown, secret) => shown.split(secret).join('***'), line);
 };
 
@@ -45,10 +57,13 @@ export const runMongoTool = (
   args: readonly string[]
 ): Promise<MongoToolRun> =>
   new Promise((done, fail) => {
+    // Made before the tool starts, so nothing after the spawn can throw.
+    const redact = redactorOf(uri);
+    // With --archive=<file> the tools write their whole log to stderr; stdout
+    // carries an archive only when no file is named, which never happens here.
     const child = spawn(tool, [`--uri=${uri}`, ...args], {
       stdio: ['inherit', 'inherit', 'pipe'],
     });
-    const redact = redactorOf(uri);
     let logTail = '';
     let partLine = '';
     const show = (text: string): void => {
@@ -62,11 +77,15 @@ export const runMongoTool = (
       lines.forEach((line) => show(`${line}\n`));
     });
     child.on('error', fail);
-    child.on('close', (code) => {
+    child.on('close', (code: number | null, signal: string | null) => {
       if (partLine) show(partLine);
-      done({ code, logTail });
+      done({ code, signal, logTail });
     });
   });
+
+/** How a finished run ended, for a failure message. */
+export const exitText = ({ code, signal }: MongoToolRun): string =>
+  code === null ? `was stopped by ${signal}` : `exited with code ${code}`;
 
 /** The reason a tool could not be started, for a failure message. */
 export const startFailureOf = (error: unknown): string =>

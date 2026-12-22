@@ -9,7 +9,13 @@
 
 import { resolve } from 'path';
 
-import { runMongoTool, startFailureOf, TOOLS_HELP, type MongoToolRun } from './mongo-tool';
+import {
+  exitText,
+  runMongoTool,
+  startFailureOf,
+  TOOLS_HELP,
+  type MongoToolRun,
+} from './mongo-tool';
 import { parseMongoUri } from './mongo-uri';
 import { existsSync } from '../src/lib/system-utils';
 
@@ -33,9 +39,9 @@ const failRestore = (...lines: string[]): never => {
 };
 
 /** Why a finished mongorestore run is not a restore, or nothing when it is one. */
-const problemsOf = ({ code, logTail }: MongoToolRun, database: string): string[] => {
-  if (code !== 0) return [`❌ Restore failed: mongorestore exited with code ${code}.`];
-  const { restored, failed } = countsOf(logTail);
+const problemsOf = (run: MongoToolRun, database: string): string[] => {
+  if (run.code !== 0) return [`❌ Restore failed: mongorestore ${exitText(run)}.`];
+  const { restored, failed } = countsOf(run.logTail);
   if (failed > 0) {
     return [`❌ Restore failed: ${failed} documents failed to restore (${restored} restored).`];
   }
