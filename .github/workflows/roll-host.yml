@@ -35,6 +35,16 @@ on:
         required: false
         type: boolean
         default: false
+      step_back:
+        description: >-
+          false turns off the forward deploy's step back: when the new
+          containers fail their health check, the remote script leaves them
+          as they are instead of re-pulling the digests it found on the host.
+          The switch deploy (#984) turns it off, because the version on the
+          host reads the collection names the switch renamed.
+        required: false
+        type: boolean
+        default: true
 
 env:
   REGISTRY: ghcr.io
@@ -68,6 +78,7 @@ jobs:
           echo "  Nginx: $NGINX_DIGEST"
           echo "  Host files from: ${{ inputs.files_ref }}"
           echo "  Rollback run: ${{ inputs.rollback_run }}"
+          echo "  Step back: ${{ inputs.step_back }}"
 
           if [ -z "$WEBSITE_DIGEST" ] || [ "$WEBSITE_DIGEST" = "null" ]; then
             echo "ERROR: Missing website image digest"
@@ -237,13 +248,14 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USERNAME: ${{ github.actor }}
           ROLLBACK_RUN: ${{ inputs.rollback_run }}
+          STEP_BACK: ${{ inputs.step_back }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           timeout: 60s
           command_timeout: 30m
-          envs: WEBSITE_IMAGE,NGINX_IMAGE,WEBSITE_DIGEST,NGINX_DIGEST,REQUIRE_TRUSTED_CERT,LETSENCRYPT_EMAIL,GHCR_TOKEN,GHCR_USERNAME,ROLLBACK_RUN
+          envs: WEBSITE_IMAGE,NGINX_IMAGE,WEBSITE_DIGEST,NGINX_DIGEST,REQUIRE_TRUSTED_CERT,LETSENCRYPT_EMAIL,GHCR_TOKEN,GHCR_USERNAME,ROLLBACK_RUN,STEP_BACK
           script: |
             mv -f ~/boudreaux/scripts/ci/deploy-remote.sh ~/boudreaux/deploy-remote.sh
             rm -rf ~/boudreaux/scripts

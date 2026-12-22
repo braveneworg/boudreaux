@@ -30,6 +30,10 @@
 #                         containers left as they are, instead of re-pulling
 #                         the digests found on the host (the version being
 #                         rolled back from). See ADR-0021.
+#   STEP_BACK           - 'false' turns the step back off for a forward deploy:
+#                         a failure then leaves the containers as they are, as
+#                         for a rollback. The switch deploy (#984) sets it, since
+#                         the version on the host reads the names it renamed.
 
 set -euo pipefail
 
@@ -353,6 +357,13 @@ fail_deploy() {
     # from. Putting them back would serve the version the rollback was meant
     # to remove. Fail loudly instead.
     echo "::error::Rollback failed: $reason. Containers left as they are (website $NEW_WEBSITE_DIGEST, nginx $NEW_NGINX_DIGEST); nothing was rolled back automatically. Pick another version or fix forward."
+    exit 1
+  fi
+
+  if [ "${STEP_BACK:-true}" = "false" ]; then
+    # The version on the host cannot serve the database as it now is (the
+    # switch renamed its collections), so it is not started again.
+    echo "::error::Deploy failed: $reason, and the step back is off for this deploy: containers left as they are (website $NEW_WEBSITE_DIGEST, nginx $NEW_NGINX_DIGEST); nothing older was started. Fix forward, or take the way back in the switch runbook."
     exit 1
   fi
 

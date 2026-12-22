@@ -58,6 +58,8 @@ export interface World {
   selfSigned?: boolean;
   /** rollback.yml's run (`ROLLBACK_RUN=true`). */
   rollbackRun?: boolean;
+  /** `false` for a forward deploy with the step back off (`STEP_BACK=false`). */
+  stepBack?: boolean;
 }
 
 export interface RunResult {
@@ -132,6 +134,7 @@ const scriptEnv = (dirs: HostDirs, world: World, previous: Previous | null): Nod
   NODE_ENV: 'test',
   PATH: `${dirs.bin}:/usr/bin:/bin`,
   ROLLBACK_RUN: world.rollbackRun ? 'true' : 'false',
+  STEP_BACK: world.stepBack === false ? 'false' : 'true',
   USER: 'ubuntu',
   WEBSITE_DIGEST: 'sha256:new-website',
   WEBSITE_IMAGE,
