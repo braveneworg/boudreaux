@@ -73,6 +73,11 @@ if [ ! -d ~/boudreaux/certbot-webroot ]; then
   sudo chmod -R 755 ~/boudreaux/certbot-webroot
 fi
 
+# The maintenance switch's flag folder, mounted into nginx. Made here, as
+# this user, so .github/workflows/maintenance.yml can write the flag:
+# Docker would make a missing one as root.
+mkdir -p ~/boudreaux/maintenance
+
 # Ensure SSH authorized_keys has correct permissions
 mkdir -p ~/.ssh
 chmod 700 ~/.ssh
