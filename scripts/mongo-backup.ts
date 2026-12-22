@@ -29,6 +29,8 @@ import { fileURLToPath } from 'url';
 
 import dotenv from 'dotenv';
 
+import { parseMongoUri } from './mongo-backup-uri';
+import { restoreDatabase } from './mongo-restore';
 import {
   execSync,
   existsSync,
@@ -53,44 +55,6 @@ if (!DATABASE_URL && isMainModule) {
   console.error('Please ensure your .env.local or .env file contains DATABASE_URL');
   process.exit(1);
 }
-
-interface MongoConnectionInfo {
-  uri: string;
-  database: string;
-}
-
-/**
- * Parse MongoDB connection string to extract database name and connection URI
- */
-export const parseMongoUri = (uri: string): MongoConnectionInfo => {
-  try {
-    // MongoDB URI format: mongodb[+srv]://username:password@host[:port]/database[?options]
-    const url = new URL(uri);
-
-    // Extract database name from pathname (remove leading /)
-    let database = url.pathname.slice(1);
-
-    // If there are query parameters, remove them from database name
-    const queryIndex = database.indexOf('?');
-    if (queryIndex !== -1) {
-      database = database.substring(0, queryIndex);
-    }
-
-    if (!database) {
-      throw new Error('Database name not found in connection string');
-    }
-
-    return {
-      uri,
-      database,
-    };
-  } catch (error) {
-    throw new Error(
-      `Failed to parse MongoDB URI: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      { cause: error }
-    );
-  }
-};
 
 /**
  * Clean up old backup files, keeping only the most recent ones
@@ -198,57 +162,6 @@ export const dumpDatabase = (outputFile?: string, dbUrl?: string): void => {
 };
 
 /**
- * Restore a MongoDB dump
- */
-export const restoreDatabase = (inputFile: string, dbUrl?: string): void => {
-  const { uri, database } = parseMongoUri(dbUrl || DATABASE_URL || '');
-  const backupPath = resolve(inputFile);
-
-  if (!existsSync(backupPath)) {
-    console.error(`Error: Backup file not found: ${backupPath}`);
-    process.exit(1);
-  }
-
-  console.info('⚠️  WARNING: This will restore the database and may overwrite existing data!');
-  console.info(`Database: ${database}`);
-  console.info(`Input file: ${backupPath}`);
-  console.info('');
-
-  // In a real scenario, you might want to add a confirmation prompt here
-  // For now, we'll proceed directly
-
-  try {
-    // Use mongorestore with --archive flag
-    // --gzip handles compressed archives
-    // --drop drops each collection before restoring
-    // --uri includes connection string
-    const command = `mongorestore --uri="${uri}" --archive="${backupPath}" --gzip --drop`;
-
-    console.info('Running mongorestore...');
-    execSync(command, {
-      stdio: 'inherit',
-      env: { ...process.env },
-    });
-
-    console.info('');
-    console.info('✅ Restore completed successfully!');
-    console.info(`📁 Database restored from: ${backupPath}`);
-  } catch (error) {
-    console.error('');
-    console.error('❌ Restore failed!');
-    if (error instanceof Error) {
-      console.error(`Error: ${error.message}`);
-    }
-    console.error('');
-    console.error('Make sure MongoDB Database Tools are installed:');
-    console.error('  macOS: brew install mongodb/brew/mongodb-database-tools');
-    console.error('  Ubuntu/Debian: sudo apt-get install mongodb-database-tools');
-    console.error('  Windows: Download from https://www.mongodb.com/try/download/database-tools');
-    process.exit(1);
-  }
-};
-
-/**
  * Display usage information
  */
 export const showUsage = (): void => {
@@ -288,7 +201,7 @@ if (isMainModule) {
         showUsage();
         process.exit(1);
       }
-      restoreDatabase(args[1]);
+      restoreDatabase(args[1], DATABASE_URL ?? '');
       break;
 
     default:

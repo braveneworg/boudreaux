@@ -3,13 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { join } from 'path';
 
-import {
-  cleanupOldBackups,
-  dumpDatabase,
-  parseMongoUri,
-  restoreDatabase,
-  showUsage,
-} from './mongo-backup';
+import { cleanupOldBackups, dumpDatabase, showUsage } from './mongo-backup';
 
 const {
   execSyncMock,
@@ -45,66 +39,6 @@ describe('mongo-backup', () => {
     .mockImplementation((code: number | string | null | undefined) => {
       throw new Error(`Process exited with code ${code}`);
     }) as unknown as typeof process.exit;
-  describe('parseMongoUri', () => {
-    it('should parse a standard MongoDB URI', () => {
-      const uri = 'mongodb://user:pass@localhost:27017/mydb';
-      const result = parseMongoUri(uri);
-
-      expect(result).toEqual({
-        uri,
-        database: 'mydb',
-      });
-    });
-
-    it('should parse a MongoDB+srv URI', () => {
-      const uri = 'mongodb+srv://user:pass@cluster.mongodb.net/production';
-      const result = parseMongoUri(uri);
-
-      expect(result).toEqual({
-        uri,
-        database: 'production',
-      });
-    });
-
-    it('should parse a URI with query parameters', () => {
-      const uri = 'mongodb://user:pass@localhost:27017/mydb?retryWrites=true&w=majority';
-      const result = parseMongoUri(uri);
-
-      expect(result).toEqual({
-        uri,
-        database: 'mydb',
-      });
-    });
-
-    it('should handle encoded special characters in URI', () => {
-      const uri = 'mongodb+srv://user:%23Pass123@cluster.mongodb.net/mydb?retryWrites=true';
-      const result = parseMongoUri(uri);
-
-      expect(result).toEqual({
-        uri,
-        database: 'mydb',
-      });
-    });
-
-    it('should throw error if database name is missing', () => {
-      const uri = 'mongodb://user:pass@localhost:27017/';
-
-      expect(() => parseMongoUri(uri)).toThrow('Database name not found in connection string');
-    });
-
-    it('should throw error for invalid URI', () => {
-      const uri = 'not-a-valid-uri';
-
-      expect(() => parseMongoUri(uri)).toThrow('Failed to parse MongoDB URI');
-    });
-
-    it('should handle URI without database', () => {
-      const uri = 'mongodb://user:pass@localhost:27017';
-
-      expect(() => parseMongoUri(uri)).toThrow('Database name not found in connection string');
-    });
-  });
-
   describe('cleanupOldBackups', () => {
     beforeEach(() => {
       existsSyncMock.mockReturnValue(true);
@@ -287,79 +221,6 @@ describe('mongo-backup', () => {
       expect(execSyncMock).toHaveBeenCalledWith(
         expect.stringContaining(`--uri="${testUri}"`),
         expect.any(Object)
-      );
-    });
-  });
-
-  describe('restoreDatabase', () => {
-    const testUri = 'mongodb://user:pass@localhost:27017/testdb';
-    const backupFile = 'backup.archive';
-
-    beforeEach(() => {
-      existsSyncMock.mockReturnValue(true);
-      execSyncMock.mockReturnValue(Buffer.from(''));
-    });
-
-    it('should restore from backup file', () => {
-      restoreDatabase(backupFile, testUri);
-
-      expect(execSyncMock).toHaveBeenCalledWith(
-        expect.stringContaining('mongorestore'),
-        expect.any(Object)
-      );
-      expect(mockConsoleInfo).toHaveBeenCalledWith(
-        '⚠️  WARNING: This will restore the database and may overwrite existing data!'
-      );
-      expect(mockConsoleInfo).toHaveBeenCalledWith('Database: testdb');
-    });
-
-    it('should exit if backup file does not exist', () => {
-      existsSyncMock.mockReturnValue(false);
-
-      expect(() => restoreDatabase('nonexistent.archive', testUri)).toThrow(
-        'Process exited with code 1'
-      );
-
-      expect(mockConsoleError).toHaveBeenCalledWith(
-        expect.stringContaining('Backup file not found')
-      );
-      expect(mockProcessExit).toHaveBeenCalledWith(1);
-    });
-
-    it('should use --gzip and --drop flags in mongorestore command', () => {
-      restoreDatabase(backupFile, testUri);
-
-      const call = execSyncMock.mock.calls[0][0] as string;
-      expect(call).toContain('--gzip');
-      expect(call).toContain('--drop');
-    });
-
-    it('should handle mongorestore failure', () => {
-      execSyncMock.mockImplementation(() => {
-        throw new Error('mongorestore command failed');
-      });
-
-      expect(() => restoreDatabase(backupFile, testUri)).toThrow('Process exited with code 1');
-
-      expect(mockConsoleError).toHaveBeenCalledWith('❌ Restore failed!');
-      expect(mockProcessExit).toHaveBeenCalledWith(1);
-    });
-
-    it('should include database URI in mongorestore command', () => {
-      restoreDatabase(backupFile, testUri);
-
-      expect(execSyncMock).toHaveBeenCalledWith(
-        expect.stringContaining(`--uri="${testUri}"`),
-        expect.any(Object)
-      );
-    });
-
-    it('should show success message after restore', () => {
-      restoreDatabase(backupFile, testUri);
-
-      expect(mockConsoleInfo).toHaveBeenCalledWith('✅ Restore completed successfully!');
-      expect(mockConsoleInfo).toHaveBeenCalledWith(
-        expect.stringContaining('Database restored from')
       );
     });
   });
