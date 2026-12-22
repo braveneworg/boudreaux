@@ -156,8 +156,9 @@ pnpm run mongo:restore backups/2026-02-07T10-00-00-mongo-backup.archive
 The restore goes into the database `DATABASE_URL` names, and an archive keeps
 the name of the database it was dumped from. When the two differ, mongorestore
 restores nothing, so `mongo:restore` fails with exit 1 when no documents were
-restored. To restore under another name, run mongorestore yourself and map the
-names:
+restored, as it does when any document fails to restore. To restore under
+another name, run mongorestore yourself with a `--uri` that names no database,
+and map the names:
 
 ```bash
 mongorestore --uri='mongodb://localhost:27018/?replicaSet=rs0' \
