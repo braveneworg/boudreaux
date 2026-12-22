@@ -297,6 +297,34 @@ must admit GitHub Actions runners.
   is the one serving. If the annotation says manual intervention is required, the rolled-back
   version did not come up healthy either.
 
+**`.github/workflows/maintenance.yml`** — close the site and pause the Stripe webhook, or open
+both again, around a database change.
+
+Actions → Maintenance → Run workflow, with `state` `on` or `off`. One run does both:
+
+- **The site.** It sets or removes `~/boudreaux/maintenance/on` on the host over SSH. While the
+  file exists, nginx answers every page with the maintenance page (`nginx/maintenance.html`) and
+  status 503 (`nginx/maintenance.conf`), checked per request, so nothing is reloaded. `/api/health`, `/health`, Let's
+  Encrypt's challenge and `/grafana/` still pass, so a deploy during the window can check the
+  app. A deploy keeps the flag: it lives on the host, outside the containers.
+- **The webhook.** It writes `true` or `false` to SSM `/fakefour/stripe/webhook-paused`. While it
+  holds `true`, the Lambda answers every delivery 503 before it reads or writes anything, and
+  Stripe delivers each event again later, for up to three days. The Lambda reads the parameter
+  at most once a minute, so the run waits a minute before it ends.
+
+**Smoke tests during the window.** Give your public IP address (v4 or v6) as `allow_ip` with
+`on`: nginx lets that one address past the page (it writes `~/boudreaux/maintenance/allow-<ip>`),
+so you test the real site at its own address. The address shows in the run's log. Run `on`
+again with another address to change it; `off` forgets it.
+
+The webhook is paused first. If the host cannot be reached, the run fails with the webhook
+paused and the site open, and Stripe delivers anything bought meanwhile later.
+
+The run fails if the home page does not answer 503 (`on`) or 200 (`off`), or the health check
+does not answer 200. The OIDC deploy role (`AWS_DEPLOY_ROLE_ARN`) needs `ssm:PutParameter` on
+`arn:aws:ssm:us-east-1:<account>:parameter/fakefour/stripe/webhook-paused`.
+`scripts/ci/nginx-maintenance-test.sh` proves nginx's side in CI.
+
 **`.github/workflows/rollback.yml`** — manual rollback to an earlier version (ADR-0021).
 
 Actions → Rollback → Run workflow. Two inputs, both optional:

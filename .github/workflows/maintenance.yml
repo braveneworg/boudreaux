@@ -1,0 +1,145 @@
+name: Maintenance
+
+# Closes the site and pauses the Stripe webhook around a database change, and
+# opens both again (the Mongoose switch plan, #984/#985).
+# - nginx answers every page with the maintenance page while
+#   ~/boudreaux/maintenance/on exists on the host (nginx/nginx.conf). The
+#   health checks, Let's Encrypt and Grafana still pass. A deploy keeps the
+#   flag: it lives on the host, outside the containers.
+# - The webhook answers 503 while SSM /fakefour/stripe/webhook-paused holds
+#   `true`, and Stripe delivers each event again later. The Lambda reads it
+#   at most once a minute, so an `on` run waits a minute before it ends.
+# The webhook is paused first: if the host cannot be reached, the run fails
+# with the webhook paused and the site open, and nothing a buyer does is
+# lost (Stripe delivers it later). The other order could leave the webhook
+# writing while the data changes.
+# The deploy role needs ssm:PutParameter on that one parameter.
+
+on:
+  workflow_dispatch:
+    inputs:
+      state:
+        description: on closes the site and pauses the webhook; off opens both
+        required: true
+        type: choice
+        options:
+          - 'on'
+          - 'off'
+      allow_ip:
+        description: >-
+          With on, your public IP address (v4 or v6): nginx lets it past the
+          maintenance page, so you can smoke-test the site. Shown in this
+          run's log. Ignored with off, which forgets every address.
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: maintenance
+  cancel-in-progress: false
+
+jobs:
+  switch:
+    name: Maintenance ${{ inputs.state }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      STATE: ${{ inputs.state }}
+      AWS_SECURITY_GROUP_ID: ${{ secrets.AWS_SECURITY_GROUP_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # Before anything changes: the address becomes a file name on the host.
+      - name: Check the address to let through
+        id: allow
+        env:
+          ALLOW_IP: ${{ inputs.allow_ip }}
+        run: |
+          set -euo pipefail
+          ip=''
+          if [ "$STATE" = 'on' ] && [ -n "$ALLOW_IP" ]; then
+            # nginx compares the written form it uses, so write that form.
+            ip=$(python3 -c 'import ipaddress, sys; print(ipaddress.ip_address(sys.argv[1].strip()))' "$ALLOW_IP") \
+              || { echo "::error::allow_ip is not an IP address"; exit 1; }
+          fi
+          echo "ip=$ip" >> "$GITHUB_OUTPUT"
+
+      - name: Configure AWS credentials for the webhook (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Pause or resume the Stripe webhook
+        run: |
+          set -euo pipefail
+          paused=$([ "$STATE" = 'on' ] && echo true || echo false)
+          aws ssm put-parameter --name /fakefour/stripe/webhook-paused \
+            --type String --overwrite --value "$paused" > /dev/null
+          echo "webhook paused: $paused"
+
+      - name: Configure AWS credentials for the host's security groups
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Get runner public IP
+        id: ip
+        run: |
+          set -euo pipefail
+          ipv4=$(curl -sf https://api.ipify.org)
+          echo "ipv4=$ipv4" >> "$GITHUB_OUTPUT"
+
+      - name: Temporarily whitelist runner IP for SSH on all Security Groups
+        run: bash scripts/ci/whitelist-runner-ip.sh "${{ steps.ip.outputs.ipv4 }}"
+
+      - name: Set or clear the maintenance flag on the host
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          ALLOW_IP: ${{ steps.allow.outputs.ip }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          timeout: 60s
+          envs: STATE,ALLOW_IP
+          script: |
+            set -eu
+            mkdir -p ~/boudreaux/maintenance
+            if [ "$STATE" = 'on' ]; then
+              rm -f ~/boudreaux/maintenance/allow-*
+              if [ -n "$ALLOW_IP" ]; then
+                touch "$HOME/boudreaux/maintenance/allow-$ALLOW_IP"
+              fi
+              touch ~/boudreaux/maintenance/on
+            else
+              rm -f ~/boudreaux/maintenance/on
+              rm -f ~/boudreaux/maintenance/allow-*
+            fi
+            echo "maintenance flag: $(ls ~/boudreaux/maintenance)"
+
+      - name: Revoke runner IP from all Security Groups
+        if: always()
+        env:
+          AWS_SECURITY_GROUP_ID: ${{ env.AWS_SECURITY_GROUP_ID }}
+        run: bash scripts/ci/revoke-runner-ip.sh "${{ steps.ip.outputs.ipv4 }}"
+
+      - name: Wait for the webhook to read the pause
+        if: ${{ inputs.state == 'on' }}
+        run: sleep 60
+
+      - name: Check the site answers as asked
+        run: |
+          set -euo pipefail
+          wanted=$([ "$STATE" = 'on' ] && echo 503 || echo 200)
+          got=$(curl -s -o /dev/null -w '%{http_code}' https://fakefourrecords.com/)
+          echo "home page: $got (wanted $wanted)"
+          [ "$got" = "$wanted" ]
+          health=$(curl -s -o /dev/null -w '%{http_code}' https://fakefourrecords.com/api/health)
+          echo "health check: $health"
+          [ "$health" = 200 ]

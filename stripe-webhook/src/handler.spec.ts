@@ -44,6 +44,8 @@ const DEFAULT_SECRETS = {
   webhookIpRanges: '',
 };
 
+vi.mock('./lib/webhook-pause.js', () => ({ isWebhookPaused: async () => false }));
+
 vi.mock('./lib/secrets.js', () => ({
   initSecrets: vi.fn(),
   getSecrets: vi.fn(),
