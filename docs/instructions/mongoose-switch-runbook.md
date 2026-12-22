@@ -61,17 +61,22 @@ The rehearsal did not cover these:
   environment: read it into an unexported shell variable once, then prefix
   each command with it, so every line shows which database it writes to:
 
-  ```bash
-  read -rs PROD_URL   # paste the URL, press Enter; nothing is echoed
+  ```zsh
+  read -rs 'PROD_URL?Production URL: '; echo
   ```
+
+  Paste the URL at the prompt and press Enter; nothing is echoed.
 
   Never `export` it. A value already in the environment wins over `.env*`
   for every later command, including tests.
 
+- The commands are written for zsh, the macOS shell. Interactive zsh reads
+  `#` as text, not as a comment, so no command here carries one: paste
+  each as it stands.
 - Keep the switch files in a new folder outside every git checkout. They
   hold members' personal data:
 
-  ```bash
+  ```zsh
   mkdir -m 700 ~/boudreaux-switch
   ```
 
@@ -121,7 +126,7 @@ Two runs never overlap: a second one waits for the first to finish.
 The site has no IPv6 address, so nginx sees your IPv4 address. Get it on
 the machine and network you will test from, with any VPN as it will be:
 
-```bash
+```zsh
 curl -4 -s https://api.ipify.org; echo
 ```
 
@@ -137,15 +142,23 @@ pick the `state`, fill in `allow_ip` for `on`, then **Run workflow**.
 
 Or from a terminal:
 
-```bash
-# Close: the site and the webhook, letting your own address through
+To close the site and the webhook, letting your own address through:
+
+```zsh
 gh workflow run maintenance.yml --repo braveneworg/boudreaux --ref main \
   -f state=on -f allow_ip="$(curl -4 -s https://api.ipify.org)"
+```
 
-# Open both again
+To open both again:
+
+```zsh
 gh workflow run maintenance.yml --repo braveneworg/boudreaux --ref main -f state=off
+```
 
-# Follow the newest run to its end (give GitHub a few seconds to list it)
+To follow the newest run to its end (give GitHub a few seconds to list
+it first):
+
+```zsh
 gh run watch --repo braveneworg/boudreaux --exit-status \
   "$(gh run list --repo braveneworg/boudreaux --workflow maintenance.yml \
       --limit 1 --json databaseId -q '.[0].databaseId')"
@@ -159,7 +172,7 @@ gh run watch --repo braveneworg/boudreaux --exit-status \
 - **The webhook:** read the parameter. It is not a secret, and reading it
   needs `ssm:GetParameter`:
 
-  ```bash
+  ```zsh
   aws ssm get-parameter --region us-east-1 \
     --name /fakefour/stripe/webhook-paused --query Parameter.Value --output text
   ```
@@ -184,10 +197,11 @@ The run's log names the step that failed.
 The repository is public, so anyone can read the `on` run's log. The log
 shows your address, both as the input and in the flag listing printed from
 the host. When the window has closed, delete that run: open its **⋯** menu,
-choose **Delete workflow run**, or:
+choose **Delete workflow run**, or run this with `12345678901` replaced by
+the number at the end of the run's address:
 
-```bash
-gh run delete <run id> --repo braveneworg/boudreaux
+```zsh
+gh run delete 12345678901 --repo braveneworg/boudreaux
 ```
 
 ## 1. Before the window (days ahead)
@@ -276,7 +290,7 @@ If the data itself is damaged, restore the archive from 2.3 in place of
    refuses while any collection holds documents under both names.
 2. Restore:
 
-   ```bash
+   ```zsh
    DATABASE_URL="$PROD_URL" pnpm run mongo:restore ~/boudreaux-switch/before-switch.archive
    ```
 
