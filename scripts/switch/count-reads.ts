@@ -1,10 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { DELETE_RULES, type DeleteRuleKind } from '@fakefour/data-models';
+import { COLLECTION_PAIRS, COUNTED_ONLY, KEPT_RULES, RETIRED, storedNameOf } from './switch-names';
 
-import { COLLECTION_PAIRS, COUNTED_ONLY, RETIRED, storedNameOf } from './switch-names';
-
+import type { DeleteRuleKind } from '@fakefour/data-models';
 import type { Db } from 'mongodb';
 
 /** A collection's documents under a name, or null when it does not exist. */
@@ -40,7 +39,6 @@ export interface CountReport {
 }
 
 const PAIRS = new Map(COLLECTION_PAIRS.map((pair) => [pair.model, pair]));
-const RETIRED_MODELS = new Set(RETIRED.map(({ model }) => model));
 
 /** Every collection's name and its document count. */
 export const readDocuments = async (db: Db): Promise<Map<string, number>> => {
@@ -54,7 +52,7 @@ export const readDocuments = async (db: Db): Promise<Map<string, number>> => {
 const linked = (field: string): Record<string, unknown> => ({ [field]: { $ne: null } });
 
 /** Rows of `child` whose `field` names no document of `parent` (every linked row when there is no parent). */
-const countOrphans = async (
+export const countOrphans = async (
   db: Db,
   child: string,
   field: string,
@@ -73,7 +71,7 @@ const countOrphans = async (
   return result?.rows ?? 0;
 };
 
-const countUnknownFields = async (
+export const countUnknownFields = async (
   db: Db,
   collection: string,
   fields: readonly string[]
@@ -103,11 +101,8 @@ export const readCountReport = async (db: Db): Promise<CountReport> => {
     return pair ? storedNameOf(pair, documents) : null;
   };
 
-  const rules = DELETE_RULES.filter(
-    ({ parent, child }) => !RETIRED_MODELS.has(parent) && !RETIRED_MODELS.has(child)
-  );
   const orphans = await Promise.all(
-    rules.map(async ({ parent, child, field, rule }) => {
+    KEPT_RULES.map(async ({ parent, child, field, rule }) => {
       const childName = storedName(child);
       const rows = childName ? await countOrphans(db, childName, field, storedName(parent)) : 0;
       return { parent, child, field, rule, rows };

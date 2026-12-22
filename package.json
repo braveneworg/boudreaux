@@ -59,6 +59,8 @@
     "switch:count": "pnpm exec tsx scripts/switch/count.ts",
     "switch:rename": "pnpm exec tsx scripts/switch/rename.ts",
     "switch:reverse": "pnpm exec tsx scripts/switch/rename.ts --back",
+    "switch:clean-up": "pnpm exec tsx scripts/switch/clean-up.ts",
+    "switch:restore-removed": "pnpm exec tsx scripts/switch/clean-up.ts restore-removed",
     "prepare": "husky",
     "stripe:forward": "stripe listen --forward-to http://localhost:3000/api/stripe/webhook"
   },
