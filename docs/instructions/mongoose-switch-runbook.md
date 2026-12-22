@@ -78,11 +78,123 @@ The rehearsal did not cover these:
 - Every write command has a dry run without `--apply`. Each step below
   says which output to compare.
 
+## The Maintenance workflow
+
+One manual workflow, `.github/workflows/maintenance.yml` (**Actions →
+Maintenance**), closes the site and pauses the Stripe webhook, and opens
+both again. Steps 1.1, 2.1 and 5.1 run it.
+
+### What a run does
+
+With `state` **`on`**, in this order:
+
+1. It checks that `allow_ip`, if given, is an IP address. If not, the run
+   stops here and nothing has changed.
+2. It sets the SSM parameter `/fakefour/stripe/webhook-paused` to `true`.
+   From then on, the webhook answers every Stripe delivery with 503, and
+   Stripe delivers it again later, for up to three days.
+3. Over SSH, it removes any address an earlier run let through. It writes
+   your address, if given, and creates the flag file
+   `~/boudreaux/maintenance/on` on the host.
+4. It waits one minute: the webhook reads the parameter at most once a
+   minute.
+5. It checks that the home page answers 503 and `/api/health` answers 200.
+   The run fails if either does not.
+
+With `state` **`off`**, it sets the parameter to `false`, removes the flag
+and every address, and checks that the home page and `/api/health` both
+answer 200. It does not wait: the webhook takes deliveries again within a
+minute of the run.
+
+nginx looks for the flag on every request, so nothing is reloaded or
+deployed. A deploy keeps the flag, because it lives on the host, outside
+the containers. While it is on:
+
+- visitors get the maintenance page, with status 503;
+- `/api/health`, `/health`, Let's Encrypt, Grafana and your address
+  still pass.
+
+Two runs never overlap: a second one waits for the first to finish.
+
+### Your address
+
+The site has no IPv6 address, so nginx sees your IPv4 address. Get it on
+the machine and network you will test from, with any VPN as it will be:
+
+```bash
+curl -4 -s https://api.ipify.org; echo
+```
+
+A run lets one address through. Each `on` run replaces the one before, so
+if your address changes during the window (a new network, a router
+restart), run `on` again with the new one. Running `on` again changes
+nothing else.
+
+### Run it
+
+In GitHub: **Actions → Maintenance → Run workflow**. Choose branch `main`,
+pick the `state`, fill in `allow_ip` for `on`, then **Run workflow**.
+
+Or from a terminal:
+
+```bash
+# Close: the site and the webhook, letting your own address through
+gh workflow run maintenance.yml --repo braveneworg/boudreaux --ref main \
+  -f state=on -f allow_ip="$(curl -4 -s https://api.ipify.org)"
+
+# Open both again
+gh workflow run maintenance.yml --repo braveneworg/boudreaux --ref main -f state=off
+
+# Follow the newest run to its end (give GitHub a few seconds to list it)
+gh run watch --repo braveneworg/boudreaux --exit-status \
+  "$(gh run list --repo braveneworg/boudreaux --workflow maintenance.yml \
+      --limit 1 --json databaseId -q '.[0].databaseId')"
+```
+
+### Check it yourself
+
+- **The site:** from your address, it works as usual. From any other
+  network, for example a phone with Wi-Fi off, you see the maintenance
+  page. After `off`, both see the site.
+- **The webhook:** read the parameter. It is not a secret, and reading it
+  needs `ssm:GetParameter`:
+
+  ```bash
+  aws ssm get-parameter --region us-east-1 \
+    --name /fakefour/stripe/webhook-paused --query Parameter.Value --output text
+  ```
+
+  It prints `true` while paused and `false` after `off`. Deliveries Stripe
+  tried while it was paused show as failed (503) in the Stripe Dashboard,
+  under the endpoint's event deliveries.
+
+### If a run fails
+
+The run's log names the step that failed.
+
+| Failed step                                   | State left behind                                                           | What to do                                                                                                                                                     |
+| --------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Check the address to let through              | Nothing changed.                                                            | Fix `allow_ip` and run again.                                                                                                                                  |
+| Pause or resume the Stripe webhook            | Nothing changed.                                                            | The deploy role lacks `ssm:PutParameter` (step 1.1).                                                                                                           |
+| Set or clear the maintenance flag on the host | The webhook is paused (`on`) or resumed (`off`), but the site is unchanged. | Run the same state again. If the host stays out of reach, run `off` to resume the webhook, and stop. Nothing a buyer does is lost while the webhook is paused. |
+| Check the site answers as asked               | Both changes made.                                                          | Read the two codes the step printed. Wait a minute and run the same state again. If it fails again, run `off` and stop.                                        |
+
+### Afterwards: your address is public
+
+The repository is public, so anyone can read the `on` run's log. The log
+shows your address, both as the input and in the flag listing printed from
+the host. When the window has closed, delete that run: open its **⋯** menu,
+choose **Delete workflow run**, or:
+
+```bash
+gh run delete <run id> --repo braveneworg/boudreaux
+```
+
 ## 1. Before the window (days ahead)
 
 | #   | Do                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Check before moving on                                                                                                                                                                                                                                                   |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1.1 | Grant the deploy role `ssm:PutParameter` on `/fakefour/stripe/webhook-paused`. Run the **Maintenance** workflow with `on` (and your IP address in `allow_ip`), then `off`.                                                                                                                                                                                                                                                                                                  | With `on`, the site shows the maintenance page, and you get past it from your address. A test delivery from the Stripe dashboard gets 503 after a minute. With `off`, both are back.                                                                                     |
+| 1.1 | Grant the deploy role `ssm:PutParameter` on `/fakefour/stripe/webhook-paused`. Then try the [Maintenance workflow](#the-maintenance-workflow): `on` with your address, then `off`.                                                                                                                                                                                                                                                                                          | With `on`, the site shows the maintenance page, and you get past it from your address. The parameter reads `true`. With `off`, the site is back and the parameter reads `false`. Delete the `on` run afterwards.                                                         |
 | 1.2 | Confirm the repository secret `DATABASE_URL` and SSM `/fakefour/database-url` name the same database, without printing either. GitHub never shows a secret back, so compare each with the value you keep: `aws ssm get-parameter --name /fakefour/database-url --with-decryption --query Parameter.Value --output text \| tr -d '\n' \| shasum -a 256` against `printf '%s' "$PROD_URL" \| shasum -a 256`, and set the repository secret again from that value if in doubt. | The two hashes match.                                                                                                                                                                                                                                                    |
 | 1.3 | After #1000 and #1001 are merged (the restore that fails on 0 documents, the dump that hides its password), merge main into `feat/mongoose-switch`.                                                                                                                                                                                                                                                                                                                         | CI on #995 is green.                                                                                                                                                                                                                                                     |
 | 1.4 | The day before: `DATABASE_URL="$PROD_URL" pnpm run switch:count --save ~/boudreaux-switch/count-day-before.json`                                                                                                                                                                                                                                                                                                                                                            | The counts are those you approved: 47 to rename, 1 link to clear, 54 fields to unset, 7 empty retired collections, no rows. Anything new is a question for the plan before the window. `--save` refuses a file that exists: name a new one for a second run. Took 0.5 s. |
@@ -94,8 +206,8 @@ the deploy trigger.
 
 | #   | Do                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Check before moving on                                                                                                                                                                                                                                                 |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2.1 | **Maintenance** workflow: `state` `on`, `allow_ip` your public address.                                                                                                                                                                                                                                                                                                                                                                                          | The run is green.                                                                                                                                                                                                                                                      |
-| 2.2 | Wait one minute.                                                                                                                                                                                                                                                                                                                                                                                                                                                 | The site shows the maintenance page. A test delivery from the Stripe dashboard gets 503.                                                                                                                                                                               |
+| 2.1 | [Maintenance workflow](#the-maintenance-workflow): `state` `on`, `allow_ip` your public IPv4 address.                                                                                                                                                                                                                                                                                                                                                            | The run is green. It has already waited the minute the webhook needs, and checked the home page (503) and `/api/health` (200).                                                                                                                                         |
+| 2.2 | [Check it yourself](#check-it-yourself).                                                                                                                                                                                                                                                                                                                                                                                                                         | Another network sees the maintenance page while you see the site. The parameter reads `true`.                                                                                                                                                                          |
 | 2.3 | Back up production: `DATABASE_URL="$PROD_URL" pnpm run mongo:dump ~/boudreaux-switch/before-switch.archive`                                                                                                                                                                                                                                                                                                                                                      | It exits 0. On a failed connection it now exits 1 without printing the password (#1001).                                                                                                                                                                               |
 | 2.4 | Prove the archive is whole. Restore it into a scratch Docker database, mapping the names (`pnpm run e2e:docker:up` first):<br>`mongorestore --uri='mongodb://localhost:27018/?replicaSet=rs0' --archive="$HOME/boudreaux-switch/before-switch.archive" --gzip --drop --nsFrom='<production database name>.*' --nsTo='boudreaux-switch-backup.*'`<br>Then `DATABASE_URL='mongodb://localhost:27018/boudreaux-switch-backup?replicaSet=rs0' pnpm run switch:count` | The restore's last line reports the documents restored, **not 0** (2,199 in the rehearsal). Without `--nsFrom`/`--nsTo`, it restores nothing and still exits 0. The count matches 1.4, apart from rows written since. Keep the archive until the switch is a week old. |
 
@@ -132,13 +244,14 @@ and is proved again by the first real delivery after the window, in step 5.3.
 
 ## 5. Close the window
 
-| #   | Do                                                                                            | Check                                                                       |
-| --- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| 5.1 | **Maintenance** workflow: `state` `off`.                                                      | The site is open to everyone; the webhook takes deliveries within a minute. |
-| 5.2 | In the Stripe dashboard, resend any delivery that failed during the window.                   | Each succeeds. The webhook stores a repeat only once.                       |
-| 5.3 | Watch for an hour: Loki `module=DATABASE`, and the webhook Lambda's errors.                   | Nothing new.                                                                |
-| 5.4 | `unset PROD_URL`, and close the terminal.                                                     | —                                                                           |
-| 5.5 | After a week: delete `~/boudreaux-switch/` and the `boudreaux-switch-backup` Docker database. | —                                                                           |
+| #   | Do                                                                                                    | Check                                                                                                                          |
+| --- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 5.1 | [Maintenance workflow](#the-maintenance-workflow): `state` `off`.                                     | The run is green. The site is open to everyone, and the parameter reads `false`; the webhook takes deliveries within a minute. |
+| 5.2 | In the Stripe dashboard, resend any delivery that failed during the window.                           | Each succeeds. The webhook stores a repeat only once.                                                                          |
+| 5.3 | Watch for an hour: Loki `module=DATABASE`, and the webhook Lambda's errors.                           | Nothing new.                                                                                                                   |
+| 5.4 | `unset PROD_URL`, and close the terminal.                                                             | —                                                                                                                              |
+| 5.5 | Delete the `on` run of 2.1, whose log shows your address ([why](#afterwards-your-address-is-public)). | —                                                                                                                              |
+| 5.6 | After a week: delete `~/boudreaux-switch/` and the `boudreaux-switch-backup` Docker database.         | —                                                                                                                              |
 
 ## 6. The way back
 
