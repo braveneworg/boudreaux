@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { KEPT_CHILD } from './switch-names';
+import { KEPT_CHILDREN } from './switch-names';
 
 import type { CountReport } from './count-reads';
 
@@ -38,7 +38,7 @@ export const formatCountReport = ({
     orphans.map(
       ({ parent, child, field, rule, rows }) =>
         `${child}.${field} → ${parent} (${rule}): ${rows}` +
-        (child === KEPT_CHILD ? ', kept: purchases are never removed' : '')
+        (KEPT_CHILDREN.has(child) ? `, kept: ${KEPT_CHILDREN.get(child)} are never removed` : '')
     )
   ),
   ...section(

@@ -1,70 +1,70 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { countOrphans } from './count-reads';
-import { AS_STORED } from './stored-reads';
-import { RETIRED, type StoredName } from './switch-names';
+import { isPresent } from '@/lib/repositories/_internal/filter-kit';
 
-import type { RemovedEntry } from './removed-file';
+import { AS_STORED } from './stored-reads';
+import { RETIRED, type RetiredLink, type StoredName } from './switch-names';
+
+import type { RemovedEntry, StoredDocument } from './removed-file';
 import type { Db } from 'mongodb';
 
-/** The retired collections' part of a clean-up. */
-export interface RetiredPlan {
-  /** Each collection dropped, and its documents. */
-  entries: RemovedEntry[];
-  /** Retired collections kept because rows still link to them. */
-  keptRetired: Array<{ collection: string; links: number }>;
-}
+/** The links a drop clears: each row whose optional link names the dropped collection. */
+const clearedLinks = async (
+  db: Db,
+  links: readonly RetiredLink[],
+  storedName: StoredName
+): Promise<RemovedEntry[]> => {
+  const perLink = await Promise.all(
+    links
+      .filter(({ onDrop }) => onDrop === 'set null')
+      .map(async ({ model, field }) => {
+        const collection = storedName(model);
+        if (!collection) return [];
+        const rows = await db
+          .collection<StoredDocument>(collection)
+          .find(isPresent(field), AS_STORED)
+          .toArray();
+        return rows.map((row): RemovedEntry => ({
+          kind: 'link',
+          collection,
+          id: row._id,
+          field,
+          value: Reflect.get(row, field),
+        }));
+      })
+  );
+  return perLink.flat();
+};
+
+/** One stored collection's drop: its indexes but `_id_`, then each of its documents. */
+const dropOf = async (db: Db, collection: string): Promise<RemovedEntry[]> => {
+  const indexes = (await db.collection(collection).indexes()).filter(({ name }) => name !== '_id_');
+  const documents = await db.collection<StoredDocument>(collection).find({}, AS_STORED).toArray();
+  return [
+    { kind: 'dropped', collection, indexes },
+    ...documents.map((document): RemovedEntry => ({ kind: 'row', collection, document })),
+  ];
+};
 
 /**
  * The retired collections to drop, under either name, with their documents
- * and indexes for the removed file; and those kept because rows still link
- * to them.
+ * and indexes for the removed file, and the optional links to them, set to
+ * null. Nothing reads them, so they go even while rows link to them (the
+ * owner's decision, 2026-12-21); a required link is left as it is.
  */
 export const planRetired = async (
   db: Db,
   documents: ReadonlyMap<string, number>,
   storedName: StoredName
-): Promise<RetiredPlan> => {
+): Promise<RemovedEntry[]> => {
   const plans = await Promise.all(
     RETIRED.map(async ({ oldName, newName, links }) => {
       const names = [oldName, newName].filter((name) => documents.has(name));
-      const linkCounts = await Promise.all(
-        links.map(async ({ model, field }) => {
-          const name = storedName(model);
-          return name ? countOrphans(db, name, field, null) : 0;
-        })
-      );
-      const linking = linkCounts.reduce((sum, count) => sum + count, 0);
-      if (linking > 0)
-        return {
-          entries: [],
-          keptRetired: names.map((collection) => ({ collection, links: linking })),
-        };
-      const rows = await Promise.all(
-        names.map(async (collection) =>
-          (await db.collection(collection).find({}, AS_STORED).toArray()).map(
-            (document): RemovedEntry => ({ kind: 'row', collection, document })
-          )
-        )
-      );
-      const dropped = await Promise.all(
-        names.map(async (collection): Promise<RemovedEntry> => ({
-          kind: 'dropped',
-          collection,
-          indexes: (await db.collection(collection).indexes()).filter(
-            ({ name }) => name !== '_id_'
-          ),
-        }))
-      );
-      return {
-        entries: [...dropped, ...rows.flat()],
-        keptRetired: [],
-      };
+      if (names.length === 0) return [];
+      const drops = await Promise.all(names.map((collection) => dropOf(db, collection)));
+      return [...drops.flat(), ...(await clearedLinks(db, links, storedName))];
     })
   );
-  return {
-    entries: plans.flatMap(({ entries }) => entries),
-    keptRetired: plans.flatMap(({ keptRetired }) => keptRetired),
-  };
+  return plans.flat();
 };

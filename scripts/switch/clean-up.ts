@@ -5,7 +5,7 @@
  * Removes what the switch leaves behind (#984; the plan in
  * docs/auto-generated/2026-12-21-mongoose-switch-plan.md): orphaned rows and
  * those below them, links to parents that are not stored, fields no schema
- * names, and the retired collections nothing links to. Orphaned purchases
+ * names, and the retired collections. Orphaned purchases and bans
  * and the chat's and submissions' collections are never touched. Everything
  * removed is first written to --file, outside every git checkout; with
  * `restore-removed` it is put back. Dry runs unless given --apply. Prints
@@ -56,26 +56,26 @@ const countsLine = ({ rows, fields, links, collections }: CleanupCounts): string
   `rows ${rows}, fields ${fields}, links ${links}, collections ${collections}`;
 
 const dryRun = async (db: Db): Promise<string[]> => {
-  const { entries, keptRetired } = await planCleanup(db);
+  const { entries } = await planCleanup(db);
   return [
-    ...summarizeCleanup(entries, keptRetired),
+    ...summarizeCleanup(entries),
     'Dry run: nothing changed. Run again with --apply --file <path> to remove it.',
   ];
 };
 
 const cleanUp = async (db: Db, file: string): Promise<string[]> => {
-  const { entries, keptRetired } = await planCleanup(db);
+  const { entries } = await planCleanup(db);
   await writeRemovedFile(file, entries);
   const counts = await applyRemovals(db, entries);
   return [
-    ...summarizeCleanup(entries, keptRetired),
+    ...summarizeCleanup(entries),
     `Removed: ${countsLine(counts)}. What was removed is in ${file}.`,
   ];
 };
 
 const restore = async (db: Db, file: string, apply: boolean): Promise<string[]> => {
   const entries = await readRemovedFile(file);
-  const summary = ['The file holds:', ...summarizeCleanup(entries, [])];
+  const summary = ['The file holds:', ...summarizeCleanup(entries)];
   if (!apply)
     return [...summary, 'Dry run: nothing changed. Run again with --apply to put it back.'];
   return [

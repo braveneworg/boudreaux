@@ -5,12 +5,12 @@ import { DELETE_RULES, type DeleteRule } from '@fakefour/data-models';
 
 import { isPresent } from '@/lib/repositories/_internal/filter-kit';
 
-import { planRetired, type RetiredPlan } from './cleanup-retired';
+import { planRetired } from './cleanup-retired';
 import { countUnknownFields, readDocuments } from './count-reads';
 import { AS_STORED, missingParentStages } from './stored-reads';
 import {
   COLLECTION_PAIRS,
-  KEPT_CHILD,
+  KEPT_CHILDREN,
   storedNameOf,
   storedNames,
   type StoredName,
@@ -22,8 +22,6 @@ import type { Db } from 'mongodb';
 export interface CleanupPlan {
   /** Everything the clean-up removes or clears, with its content, and the purchases it keeps. */
   entries: RemovedEntry[];
-  /** Retired collections kept because rows still link to them. */
-  keptRetired: RetiredPlan['keptRetired'];
 }
 
 const keyOf = (id: unknown): string => JSON.stringify(id);
@@ -74,7 +72,7 @@ const record = (
     recorded.set(`${key}${field}`, { kind: 'link', collection, id: row._id, field, value });
     return false;
   }
-  if (child === KEPT_CHILD) {
+  if (KEPT_CHILDREN.has(child)) {
     recorded.set(key, { kind: 'kept', collection, id: row._id });
     return false;
   }
@@ -102,7 +100,7 @@ const walkOnce = async (db: Db, walk: Walk, storedName: StoredName): Promise<boo
   return grew;
 };
 
-/** Orphaned rows, followed down the delete rules until none is new; links cleared; purchases kept. */
+/** Orphaned rows, followed down the delete rules until none is new; links cleared; purchases and bans kept. */
 const planOrphans = async (db: Db, storedName: StoredName): Promise<RemovedEntry[]> => {
   const walk: Walk = { removed: new Map(), recorded: new Map() };
   let grew = true;
@@ -145,20 +143,18 @@ const planFields = async (
 /**
  * Everything `clean-up` removes, read before it changes anything: orphaned
  * rows (and the rows below them), links to parents that are not stored,
- * fields no schema names, and the retired collections nothing links to.
- * Orphaned purchases are listed as kept. The chat's and submissions'
+ * fields no schema names, and the retired collections.
+ * Orphaned purchases and bans are listed as kept. The chat's and submissions'
  * collections are never touched.
  */
 export const planCleanup = async (db: Db): Promise<CleanupPlan> => {
   const documents = await readDocuments(db);
   const storedName = storedNames(documents);
-  const retired = await planRetired(db, documents, storedName);
   return {
     entries: [
       ...(await planOrphans(db, storedName)),
       ...(await planFields(db, documents)),
-      ...retired.entries,
+      ...(await planRetired(db, documents, storedName)),
     ],
-    keptRetired: retired.keptRetired,
   };
 };

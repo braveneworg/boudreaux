@@ -66,6 +66,21 @@ describe('planCleanup (Docker Mongo contract)', () => {
     ).toEqual(['releaseDigitalFormatFiles', 'releaseDigitalFormats']);
   });
 
+  // Removing it would lift the ban (owner's decision, 2026-12-21).
+  it('keeps a ban whose admin is not stored, listing it', async () => {
+    const banId = new ObjectId();
+    await db
+      .collection('bannedIdentities')
+      .insertOne({ _id: banId, email: 'e', bannedByAdminId: goneId });
+
+    const { entries } = await planCleanup(db);
+
+    expect([kinds(entries, 'row'), kinds(entries, 'kept')]).toEqual([
+      [],
+      [{ kind: 'kept', collection: 'bannedIdentities', id: banId }],
+    ]);
+  });
+
   it('keeps an orphaned purchase, listing it', async () => {
     const purchaseId = new ObjectId();
     await db
@@ -131,15 +146,23 @@ describe('planCleanup (Docker Mongo contract)', () => {
     ]);
   });
 
-  it('keeps a retired collection while rows still link to it', async () => {
-    await db.collection('Tag').insertOne({ name: 't' });
-    await db.collection('releases').insertOne({ tagId: new ObjectId() });
+  // Nothing reads them (owner's decision, 2026-12-21); the file keeps them.
+  it('drops a retired collection rows still link to, clearing the links its rule cleared', async () => {
+    const tagId = new ObjectId();
+    const releaseId = new ObjectId();
+    await db.collection('Tag').insertOne({ _id: tagId, name: 't' });
+    await db.collection('releases').insertOne({ _id: releaseId, tagId });
+    await db.collection('Label').insertOne({ name: 'l' });
+    await db.collection('artistLabels').insertOne({ artistId: goneId, labelId: new ObjectId() });
 
-    const { entries, keptRetired } = await planCleanup(db);
+    const { entries } = await planCleanup(db);
 
-    expect([kinds(entries, 'dropped'), keptRetired]).toEqual([
-      [],
-      [{ collection: 'Tag', links: 1 }],
+    expect([
+      kinds(entries, 'dropped').map(({ collection }) => collection),
+      kinds(entries, 'link').filter((entry) => entry.collection === 'releases'),
+    ]).toEqual([
+      ['Label', 'Tag'],
+      [{ kind: 'link', collection: 'releases', id: releaseId, field: 'tagId', value: tagId }],
     ]);
   });
 
@@ -147,12 +170,12 @@ describe('planCleanup (Docker Mongo contract)', () => {
     await db.collection('users').insertOne({ _id: userId, email: 'e' });
     await db.collection('sessions').insertOne({ userId });
 
-    await expect(planCleanup(db)).resolves.toEqual({ entries: [], keptRetired: [] });
+    await expect(planCleanup(db)).resolves.toEqual({ entries: [] });
   });
 
   it('leaves the chat’s and submissions’ collections alone', async () => {
     await db.collection('ChatMessage').insertOne({ userId: goneId, anything: 1 });
 
-    await expect(planCleanup(db)).resolves.toEqual({ entries: [], keptRetired: [] });
+    await expect(planCleanup(db)).resolves.toEqual({ entries: [] });
   });
 });

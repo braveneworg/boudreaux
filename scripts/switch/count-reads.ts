@@ -53,7 +53,7 @@ export const readDocuments = async (db: Db): Promise<Map<string, number>> => {
 };
 
 /** Rows of `child` whose `field` names no document of `parent` (every linked row when there is no parent). */
-export const countOrphans = async (
+const countOrphans = async (
   db: Db,
   child: string,
   field: string,

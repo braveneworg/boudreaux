@@ -19,13 +19,18 @@ export interface CollectionPair {
   fields: string[];
 }
 
-/** A row's field that links to a retired model's collection. */
+/**
+ * A row's field that links to a retired model's collection, and what the
+ * drop does to it: an optional link is set to null, as its delete rule did;
+ * a required one is left as it is, since nothing reads what it names.
+ */
 export interface RetiredLink {
   model: string;
   field: string;
+  onDrop: 'set null' | 'left as is';
 }
 
-/** An unused model whose collection is dropped once nothing links to it. */
+/** An unused model whose collection is dropped, with what still links to it (#984). */
 export interface RetiredCollection {
   /** The key the package defined it under, which its delete rules name. */
   model: string;
@@ -41,9 +46,14 @@ export const RETIRED: readonly RetiredCollection[] = [
     model: 'label',
     oldName: 'Label',
     newName: 'labels',
-    links: [{ model: 'artistLabel', field: 'labelId' }],
+    links: [{ model: 'artistLabel', field: 'labelId', onDrop: 'left as is' }],
   },
-  { model: 'tag', oldName: 'Tag', newName: 'tags', links: [{ model: 'release', field: 'tagId' }] },
+  {
+    model: 'tag',
+    oldName: 'Tag',
+    newName: 'tags',
+    links: [{ model: 'release', field: 'tagId', onDrop: 'set null' }],
+  },
   { model: 'variants', oldName: 'Variants', newName: 'variants', links: [] },
   { model: 'instrument', oldName: 'Instrument', newName: 'instruments', links: [] },
   {
@@ -93,8 +103,15 @@ export const storedNameOf = (
   return documents.has(newName) ? newName : null;
 };
 
-/** The model whose orphaned rows are listed, never removed (#984). */
-export const KEPT_CHILD = 'releasePurchase';
+/**
+ * The models whose orphaned rows are listed, never removed, and what the
+ * report calls them: a purchase is a member's record, and removing a ban
+ * would lift it (#984).
+ */
+export const KEPT_CHILDREN: ReadonlyMap<string, string> = new Map([
+  ['releasePurchase', 'purchases'],
+  ['bannedIdentity', 'bans'],
+]);
 
 /** Each kept model's stored name, read from `documents` (`storedNameOf`); null for any other model. */
 export const storedNames = (documents: ReadonlyMap<string, number>): StoredName => {

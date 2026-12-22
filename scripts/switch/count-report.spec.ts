@@ -38,7 +38,7 @@ describe('formatCountReport', () => {
     ).toEqual(['  User → users: 2 → none', '  Release → releases: none → 0']);
   });
 
-  it('prints the orphaned rows per relation, and says purchases are kept', () => {
+  it('prints the orphaned rows per relation, and says purchases and bans are kept', () => {
     expect(
       sectionOf(
         {
@@ -51,6 +51,13 @@ describe('formatCountReport', () => {
               rule: 'cascade',
               rows: 1,
             },
+            {
+              parent: 'user',
+              child: 'bannedIdentity',
+              field: 'bannedByAdminId',
+              rule: 'restrict',
+              rows: 2,
+            },
           ],
         },
         'Rows whose parent is not stored:'
@@ -58,6 +65,7 @@ describe('formatCountReport', () => {
     ).toEqual([
       '  session.userId → user (cascade): 3',
       '  releasePurchase.releaseId → release (cascade): 1, kept: purchases are never removed',
+      '  bannedIdentity.bannedByAdminId → user (restrict): 2, kept: bans are never removed',
     ]);
   });
 

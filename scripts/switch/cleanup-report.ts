@@ -1,7 +1,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { CleanupPlan } from './cleanup-plan';
 import type { RemovedEntry } from './removed-file';
 
 const tally = (labels: readonly string[]): string[] => {
@@ -20,10 +19,7 @@ const headed = (heading: string, labels: readonly string[]): string[] => [
  * a stored value: what a dry run would change, what a run changed, or what a
  * removed file holds. Rows of dropped collections are counted with them.
  */
-export const summarizeCleanup = (
-  entries: readonly RemovedEntry[],
-  keptRetired: CleanupPlan['keptRetired']
-): string[] => {
+export const summarizeCleanup = (entries: readonly RemovedEntry[]): string[] => {
   const dropped = new Set(
     entries.flatMap((entry) => (entry.kind === 'dropped' ? [entry.collection] : []))
   );
@@ -43,12 +39,9 @@ export const summarizeCleanup = (
       (collection) =>
         `  ${collection}: ${droppedRows.filter((name) => name === collection).length} documents`
     ),
-    `Orphaned purchases kept: ${entries.filter(({ kind }) => kind === 'kept').length}`,
-    ...(keptRetired.length > 0
-      ? [
-          'Retired collections kept, rows still link to them:',
-          ...keptRetired.map(({ collection, links }) => `  ${collection}: ${links} rows`),
-        ]
-      : []),
+    ...headed(
+      'Orphaned rows kept',
+      entries.flatMap((entry) => (entry.kind === 'kept' ? [entry.collection] : []))
+    ),
   ];
 };

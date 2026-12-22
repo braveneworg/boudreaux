@@ -131,16 +131,14 @@ describe('switch:verify (Docker Mongo contract)', () => {
   it(
     'fails, naming it, while a retired collection is left',
     async () => {
-      const labelId = new ObjectId();
-      await db.collection('Label').insertOne({ _id: labelId, name: 'l' });
-      await db.collection('ArtistLabel').insertOne({ artistId: new ObjectId(), labelId });
-      switchData();
+      run('count', '--save', before());
+      run('rename', '--apply');
 
-      const { status, stdout } = verify();
+      const { status, stdout } = run('verify', '--before', before());
 
       expect([status, stdout]).toEqual([
         1,
-        expect.stringContaining('Retired collections left:\n  Label (1 documents)'),
+        expect.stringContaining('Retired collections left:\n  Genre (1 documents)'),
       ]);
     },
     SWITCH_MS

@@ -50,10 +50,11 @@ describe('RETIRED', () => {
     ]);
   });
 
-  it('knows which rows still link to a label or a tag', () => {
+  // labelId is required; tagId is optional, and its delete rule set it to null.
+  it('knows which rows still link to a label or a tag, and what the drop does to them', () => {
     expect(RETIRED.flatMap(({ links }) => links)).toEqual([
-      { model: 'artistLabel', field: 'labelId' },
-      { model: 'release', field: 'tagId' },
+      { model: 'artistLabel', field: 'labelId', onDrop: 'left as is' },
+      { model: 'release', field: 'tagId', onDrop: 'set null' },
     ]);
   });
 });
