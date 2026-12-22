@@ -5,10 +5,11 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 /**
- * The maintenance switch spans four files that must name the same things:
- * the workflow sets a flag file on the host and an SSM parameter; the
- * compose file mounts the flag's folder into nginx, nginx.conf reads the
- * flag, and the webhook's template names the parameter. A rename in one of
+ * The maintenance switch spans files that must name the same things: the
+ * workflow sets a flag file on the host and an SSM parameter; the deploy
+ * makes the flag's folder, compose mounts it into nginx, the image carries
+ * nginx/maintenance.conf, which reads the flag, and the webhook's template
+ * names the parameter. A rename in one of
  * them would leave the site or the webhook open during a database change.
  * scripts/ci/nginx-maintenance-test.sh proves nginx's side in the real image.
  */
@@ -19,6 +20,8 @@ const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const workflow = read('.github/workflows/maintenance.yml');
 const compose = read('docker-compose.prod.yml');
 const nginxConf = read('nginx/nginx.conf');
+const switchConf = read('nginx/maintenance.conf');
+const nginxImage = read('nginx/Dockerfile');
 const template = read('stripe-webhook/template.yaml');
 const ci = read('.github/workflows/ci.yml');
 const deployRemote = read('scripts/ci/deploy-remote.sh');
@@ -33,27 +36,37 @@ describe('maintenance.yml', () => {
   });
 
   it('writes the parameter the webhook template reads', () => {
-    expect([
-      workflow.includes(`--name ${PAUSE_PARAMETER}`),
-      template.includes(`SSM_PATH_STRIPE_WEBHOOK_PAUSED: '${PAUSE_PARAMETER}'`),
-      template.includes(`parameter${PAUSE_PARAMETER}'`),
-    ]).toEqual([true, true, true]);
+    expect(workflow).toContain(`--name ${PAUSE_PARAMETER}`);
+    expect(template).toContain(`SSM_PATH_STRIPE_WEBHOOK_PAUSED: '${PAUSE_PARAMETER}'`);
+    expect(template).toContain(`parameter${PAUSE_PARAMETER}'`);
   });
 
   it('sets the flag file that nginx reads through the compose mount', () => {
-    expect([
-      workflow.includes('touch ~/boudreaux/maintenance/on'),
-      workflow.includes('rm -f ~/boudreaux/maintenance/on'),
-      compose.includes('- ./maintenance:/etc/nginx/maintenance:ro'),
-      nginxConf.includes('if (-f /etc/nginx/maintenance/on)'),
-    ]).toEqual([true, true, true, true]);
+    expect(workflow).toContain('touch ~/boudreaux/maintenance/on');
+    expect(workflow).toContain('rm -f ~/boudreaux/maintenance/on');
+    expect(compose).toContain('- ./maintenance:/etc/nginx/maintenance:ro');
+    expect(switchConf).toContain('if (-f /etc/nginx/maintenance/on)');
+  });
+
+  it('ships the switch in the nginx image and includes it in the HTTPS server', () => {
+    expect(nginxImage).toContain(
+      'COPY ./nginx/maintenance.conf /etc/nginx/snippets/maintenance.conf'
+    );
+    expect(nginxConf).toContain('    include /etc/nginx/snippets/maintenance.conf;');
   });
 
   // Docker would make a missing folder as root, and the workflow could then
   // not write the flag.
   it('finds the flag folder made by the deploy, before any container starts', () => {
     const made = deployRemote.indexOf('mkdir -p ~/boudreaux/maintenance\n');
-    expect([made > -1, made < deployRemote.indexOf('compose up -d')]).toEqual([true, true]);
+    expect(made).toBeGreaterThan(-1);
+    expect(made).toBeLessThan(deployRemote.indexOf('compose up -d'));
+  });
+
+  it('pauses the webhook before it closes the site', () => {
+    expect(workflow.indexOf('aws ssm put-parameter')).toBeLessThan(
+      workflow.indexOf('touch ~/boudreaux/maintenance/on')
+    );
   });
 
   it('closes the runner’s SSH access even when a step fails', () => {
@@ -62,7 +75,7 @@ describe('maintenance.yml', () => {
     );
   });
 
-  it('never cancels a deploy or another switch that is running', () => {
+  it('never cancels a switch that is running', () => {
     expect(workflow).toMatch(
       /concurrency:\n {2}group: maintenance\n {2}cancel-in-progress: false\n/
     );

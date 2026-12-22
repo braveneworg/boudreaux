@@ -105,7 +105,7 @@ const getRawWebhookBody = (event: APIGatewayProxyEventV2): Buffer | string =>
  * later (it retries for up to three days), and 500 when the pause cannot be
  * read. Returns `null` when the delivery may proceed.
  */
-const pausedRejection = async (): Promise<APIGatewayProxyResultV2 | null> => {
+const rejectWhilePaused = async (): Promise<APIGatewayProxyResultV2 | null> => {
   try {
     if (!(await isWebhookPaused())) {
       return null;
@@ -128,9 +128,9 @@ export const lambdaHandler = async (
   }
 
   // Before anything is read or written: the database may be mid-change.
-  const pauseRejection = await pausedRejection();
-  if (pauseRejection) {
-    return pauseRejection;
+  const paused = await rejectWhilePaused();
+  if (paused) {
+    return paused;
   }
 
   let stripeWebhookSecret: string;

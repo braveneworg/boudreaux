@@ -8,7 +8,11 @@ name: Maintenance
 #   flag: it lives on the host, outside the containers.
 # - The webhook answers 503 while SSM /fakefour/stripe/webhook-paused holds
 #   `true`, and Stripe delivers each event again later. The Lambda reads it
-#   at most once a minute, so this run waits a minute before it ends.
+#   at most once a minute, so an `on` run waits a minute before it ends.
+# The webhook is paused first: if the host cannot be reached, the run fails
+# with the webhook paused and the site open, and nothing a buyer does is
+# lost (Stripe delivers it later). The other order could leave the webhook
+# writing while the data changes.
 # The deploy role needs ssm:PutParameter on that one parameter.
 
 on:
@@ -63,7 +67,10 @@ jobs:
 
       - name: Get runner public IP
         id: ip
-        run: echo "ipv4=$(curl -sf https://api.ipify.org)" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          ipv4=$(curl -sf https://api.ipify.org)
+          echo "ipv4=$ipv4" >> "$GITHUB_OUTPUT"
 
       - name: Temporarily whitelist runner IP for SSH on all Security Groups
         run: bash scripts/ci/whitelist-runner-ip.sh "${{ steps.ip.outputs.ipv4 }}"
@@ -92,6 +99,10 @@ jobs:
           AWS_SECURITY_GROUP_ID: ${{ env.AWS_SECURITY_GROUP_ID }}
         run: bash scripts/ci/revoke-runner-ip.sh "${{ steps.ip.outputs.ipv4 }}"
 
+      - name: Wait for the webhook to read the pause
+        if: ${{ inputs.state == 'on' }}
+        run: sleep 60
+
       - name: Check the site answers as asked
         run: |
           set -euo pipefail
@@ -102,6 +113,3 @@ jobs:
           health=$(curl -s -o /dev/null -w '%{http_code}' https://fakefourrecords.com/api/health)
           echo "health check: $health"
           [ "$health" = 200 ]
-
-      - name: Wait for the webhook to read the pause
-        run: sleep 60
