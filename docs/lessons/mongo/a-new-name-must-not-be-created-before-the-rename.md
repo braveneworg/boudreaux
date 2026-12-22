@@ -15,8 +15,7 @@ Rules:
   that skips the check. The webhook deploys by itself at the merge, before
   CI has finished. A failed deploy puts the host's previous images back,
   except while the site is in maintenance (`deploy-remote.sh`), which is
-  how the switch deploy runs. The two manual scripts that started whatever
-  `latest` names were deleted for this; `scripts/restart-containers.sh`
-  still pulls `latest`.
+  how the switch deploy runs. The three manual scripts that started whatever
+  `latest` names were deleted for this.
 - An older version reads the old names. A rollback across a rename needs the
   rename reversed first, and `schema-rollback-tripwire.sh` stops it.
