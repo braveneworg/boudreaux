@@ -8,6 +8,7 @@ import { handleChargeRefunded } from './handlers/charge-refunded.js';
 import { handleCheckoutSessionCompleted } from './handlers/checkout-session-completed.js';
 import { initSecrets, getSecrets } from './lib/secrets.js';
 import { getStripe } from './lib/stripe.js';
+import { isWebhookPaused } from './lib/webhook-pause.js';
 
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
 import type Stripe from 'stripe';
@@ -99,6 +100,24 @@ const enforceStripeIpAllowlist = (
 const getRawWebhookBody = (event: APIGatewayProxyEventV2): Buffer | string =>
   event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64') : (event.body ?? '');
 
+/**
+ * Answers 503 while deliveries are paused, so Stripe delivers each again
+ * later (it retries for up to three days), and 500 when the pause cannot be
+ * read. Returns `null` when the delivery may proceed.
+ */
+const pausedRejection = async (): Promise<APIGatewayProxyResultV2 | null> => {
+  try {
+    if (!(await isWebhookPaused())) {
+      return null;
+    }
+  } catch (err) {
+    console.error('Failed to read whether the Stripe webhook is paused:', err);
+    return { statusCode: 500, body: 'Internal server error' };
+  }
+  console.info('Stripe webhook is paused; Stripe will deliver this event again');
+  return { statusCode: 503, body: 'Paused for maintenance' };
+};
+
 export const lambdaHandler = async (
   event: APIGatewayProxyEventV2
 ): Promise<APIGatewayProxyResultV2> => {
@@ -106,6 +125,12 @@ export const lambdaHandler = async (
   const signature = event.headers['stripe-signature'];
   if (!signature) {
     return { statusCode: 400, body: 'Missing stripe-signature header' };
+  }
+
+  // Before anything is read or written: the database may be mid-change.
+  const pauseRejection = await pausedRejection();
+  if (pauseRejection) {
+    return pauseRejection;
   }
 
   let stripeWebhookSecret: string;
