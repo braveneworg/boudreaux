@@ -7,14 +7,14 @@
  * those below them, links to parents that are not stored, fields no schema
  * names, and the retired collections nothing links to. Orphaned purchases
  * and the chat's and submissions' collections are never touched. Everything
- * removed is first written to --file, outside the repository; with
+ * removed is first written to --file, outside every git checkout; with
  * `restore-removed` it is put back. Dry runs unless given --apply. Prints
  * counts only.
  *
  * Usage: DATABASE_URL='mongodb://…/<database>' pnpm run switch:clean-up [--apply --file <path>]
  *        DATABASE_URL='mongodb://…/<database>' pnpm run switch:restore-removed --file <path> [--apply]
  */
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
 import { applyRemovals, restoreRemoved, type CleanupCounts } from './cleanup-apply';
 import { planCleanup } from './cleanup-plan';
@@ -23,8 +23,6 @@ import { readRemovedFile, writeRemovedFile } from './removed-file';
 import { withDatabase } from '../database/with-database';
 
 import type { Db } from 'mongodb';
-
-const REPOSITORY = fileURLToPath(new URL('../../', import.meta.url));
 
 interface Options {
   restore: boolean;
@@ -46,7 +44,7 @@ const parseOptions = (args: readonly string[]): Options | string => {
   if (file === null && (apply || restore)) {
     return restore
       ? 'restore-removed needs --file <the file clean-up wrote>'
-      : '--apply needs --file <a new file outside the repository>: everything removed is written there first';
+      : '--apply needs --file <a new file outside any git checkout>: everything removed is written there first';
   }
   return { restore, apply, file };
 };
@@ -63,7 +61,7 @@ const cleanUp = async (db: Db, { apply, file }: Options): Promise<string[]> => {
       'Dry run: nothing changed. Run again with --apply --file <path> to remove it.',
     ];
   }
-  await writeRemovedFile(file, entries, REPOSITORY);
+  await writeRemovedFile(file, entries);
   const counts = await applyRemovals(db, entries);
   return [...summary, `Removed: ${countsLine(counts)}. What was removed is in ${file}.`];
 };

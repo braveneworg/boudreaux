@@ -1,9 +1,10 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 import { Double, Int32, Long, ObjectId } from 'mongodb';
 
@@ -52,7 +53,7 @@ describe('the removed file', () => {
   it('reads back what was written, with every stored type intact', async () => {
     const path = join(folder, 'removed.jsonl.gz');
 
-    await writeRemovedFile(path, ENTRIES, '/nowhere');
+    await writeRemovedFile(path, ENTRIES);
 
     await expect(readRemovedFile(path)).resolves.toEqual(ENTRIES);
   });
@@ -60,7 +61,7 @@ describe('the removed file', () => {
   it('writes an empty file when nothing was removed', async () => {
     const path = join(folder, 'removed.jsonl.gz');
 
-    await writeRemovedFile(path, [], '/nowhere');
+    await writeRemovedFile(path, []);
 
     await expect(readRemovedFile(path)).resolves.toEqual([]);
   });
@@ -69,16 +70,40 @@ describe('the removed file', () => {
     const path = join(folder, 'removed.jsonl.gz');
     writeFileSync(path, 'earlier');
 
-    await expect(writeRemovedFile(path, ENTRIES, '/nowhere')).rejects.toThrow('already exists');
+    await expect(writeRemovedFile(path, ENTRIES)).rejects.toThrow('already exists');
   });
 
-  // It holds members' personal data: it must never be committed.
-  it('refuses a path inside the repository', async () => {
-    const path = join(folder, 'repo', 'removed.jsonl.gz');
+  // It holds members' personal data: it must never land where it can be committed.
+  it('refuses a path anywhere inside a git checkout', async () => {
+    mkdirSync(join(folder, 'checkout', '.git'), { recursive: true });
+    mkdirSync(join(folder, 'checkout', 'nested'));
+    const path = join(folder, 'checkout', 'nested', 'removed.jsonl.gz');
 
-    await expect(writeRemovedFile(path, ENTRIES, join(folder, 'repo'))).rejects.toThrow(
-      'outside the repository'
-    );
+    await expect(writeRemovedFile(path, ENTRIES)).rejects.toThrow('outside any git checkout');
     expect(existsSync(path)).toBe(false);
+  });
+
+  // A worktree holds a `.git` file, not a folder.
+  it('refuses a path inside a worktree', async () => {
+    mkdirSync(join(folder, 'worktree'));
+    writeFileSync(join(folder, 'worktree', '.git'), 'gitdir: elsewhere\n');
+    const path = join(folder, 'worktree', 'removed.jsonl.gz');
+
+    await expect(writeRemovedFile(path, ENTRIES)).rejects.toThrow('outside any git checkout');
+  });
+
+  it('refuses a path that reaches a checkout through a link', async () => {
+    mkdirSync(join(folder, 'checkout', '.git'), { recursive: true });
+    symlinkSync(join(folder, 'checkout'), join(folder, 'shortcut'));
+    const path = join(folder, 'shortcut', 'removed.jsonl.gz');
+
+    await expect(writeRemovedFile(path, ENTRIES)).rejects.toThrow('outside any git checkout');
+  });
+
+  it('refuses to read a line that is not an entry', async () => {
+    const path = join(folder, 'removed.jsonl.gz');
+    writeFileSync(path, gzipSync('{"kind":"row","collection":"sessions"}'));
+
+    await expect(readRemovedFile(path)).rejects.toThrow();
   });
 });

@@ -106,7 +106,7 @@ describe('switch:clean-up (Docker Mongo contract)', () => {
   );
 
   it(
-    'removes nothing when the file cannot be written inside the repository',
+    'removes nothing when the file would be written inside a git checkout',
     async () => {
       const file = join(process.cwd(), 'removed.jsonl.gz');
 

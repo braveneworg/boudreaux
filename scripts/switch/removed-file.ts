@@ -5,70 +5,105 @@
  * The file `clean-up` writes before it removes anything, and
  * `restore-removed` reads: one line of MongoDB's canonical extended JSON per
  * entry, gzip'd, so ObjectIds, dates and 64-bit numbers come back as stored.
- * It holds members' personal data: it lives outside the repository, beside
- * the backup, and is never written over.
+ * It holds members' personal data: it lives outside every git checkout,
+ * beside the backup, and is never written over.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
-import { BSON, type Document, type ObjectId } from 'mongodb';
+import { BSON, ObjectId, type Document } from 'mongodb';
+import { z } from 'zod';
 
 // The driver exports BSON's extended JSON only through its namespace.
 const { EJSON } = BSON;
 
 /** A stored id: an ObjectId, or the string a library chose. */
-export type StoredId = ObjectId | string;
+const storedId = z.union([z.instanceof(ObjectId), z.string()]);
+export type StoredId = z.infer<typeof storedId>;
 
 /** A document as stored, with its id. */
 export interface StoredDocument extends Document {
   _id: StoredId;
 }
 
-export type RemovedEntry =
-  /** A whole document removed from `collection`. */
-  | { kind: 'row'; collection: string; document: StoredDocument }
-  /** A field no schema names, unset from one document. */
-  | { kind: 'field'; collection: string; id: StoredId; field: string; value: unknown }
-  /** A link to a parent that is not stored, set to null as its delete rule says. */
-  | { kind: 'link'; collection: string; id: StoredId; field: string; value: unknown }
-  /** A retired collection dropped, with its indexes but `_id_`; its documents are `row` entries. */
-  | { kind: 'dropped'; collection: string; indexes: Document[] }
-  /** An orphaned purchase, listed and never removed. */
-  | { kind: 'kept'; collection: string; id: StoredId };
+const collection = z.string().min(1);
+/** A field set to a value; the value is whatever was stored. */
+const changedField = { collection, id: storedId, field: z.string().min(1), value: z.unknown() };
 
-const insideOf = (folder: string, path: string): boolean => {
-  const between = relative(resolve(folder), resolve(path));
-  return between === '' || (!between.startsWith('..') && !isAbsolute(between));
+const removedEntrySchema = z.discriminatedUnion('kind', [
+  /** A whole document removed from `collection`. */
+  z.object({ kind: z.literal('row'), collection, document: z.looseObject({ _id: storedId }) }),
+  /** A field no schema names, unset from one document. */
+  z.object({ kind: z.literal('field'), ...changedField }),
+  /** A link to a parent that is not stored, set to null as its delete rule says. */
+  z.object({ kind: z.literal('link'), ...changedField }),
+  /** A retired collection dropped, with its indexes but `_id_`; its documents are `row` entries. */
+  z.object({
+    kind: z.literal('dropped'),
+    collection,
+    indexes: z.array(z.record(z.string(), z.unknown())),
+  }),
+  /** An orphaned purchase, listed and never removed. */
+  z.object({ kind: z.literal('kept'), collection, id: storedId }),
+]);
+
+export type RemovedEntry = z.infer<typeof removedEntrySchema>;
+
+/** The nearest folder of `path` that exists, with every link in it followed. */
+const realFolderOf = (path: string): string => {
+  let folder = dirname(resolve(path));
+  while (!existsSync(folder) && dirname(folder) !== folder) folder = dirname(folder);
+  return realpathSync(folder);
 };
+
+/** True when `path` would lie in a git checkout or worktree (a `.git` folder or file above it). */
+const insideACheckout = (path: string): boolean => {
+  for (let folder = realFolderOf(path); ; folder = dirname(folder)) {
+    if (existsSync(join(folder, '.git'))) return true;
+    if (dirname(folder) === folder) return false;
+  }
+};
+
+const ALREADY_EXISTS = 'EEXIST';
 
 /**
  * Write every entry to `path`, which must not exist and must lie outside
- * `repository`.
+ * every git checkout, links followed.
  *
- * @throws When the path is inside the repository or already exists.
+ * @throws When the path is inside a checkout or already exists.
  */
 export const writeRemovedFile = async (
   path: string,
-  entries: readonly RemovedEntry[],
-  repository: string
+  entries: readonly RemovedEntry[]
 ): Promise<void> => {
-  if (insideOf(repository, path)) {
+  if (insideACheckout(path)) {
     throw new Error(
-      'The removed file must be written outside the repository: it holds personal data'
+      'The removed file must be written outside any git checkout: it holds personal data'
     );
   }
-  if (existsSync(path)) throw new Error(`${path} already exists; name a new file`);
   const lines = entries.map((entry) => EJSON.stringify(entry, { relaxed: false })).join('\n');
-  await writeFile(path, gzipSync(lines), { flag: 'wx', mode: 0o600 });
+  try {
+    await writeFile(path, gzipSync(lines), { flag: 'wx', mode: 0o600 });
+  } catch (error) {
+    if (Reflect.get(Object(error), 'code') === ALREADY_EXISTS) {
+      throw new Error(`${path} already exists; name a new file`, { cause: error });
+    }
+    throw error;
+  }
 };
 
-/** Every entry of a file `writeRemovedFile` wrote, in order. */
+/**
+ * Every entry of a file `writeRemovedFile` wrote, in order.
+ *
+ * @throws When a line is not an entry: the path may name any file.
+ */
 export const readRemovedFile = async (path: string): Promise<RemovedEntry[]> => {
   const text = gunzipSync(await readFile(path)).toString('utf8');
-  // Safe: the file is one this tool wrote, one canonical entry per line.
   return text === ''
     ? []
-    : text.split('\n').map((line) => EJSON.parse(line, { relaxed: false }) as RemovedEntry);
+    : text
+        .split('\n')
+        .map((line) => removedEntrySchema.parse(EJSON.parse(line, { relaxed: false })));
 };
