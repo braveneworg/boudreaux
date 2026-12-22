@@ -8,34 +8,21 @@ export interface MongoConnectionInfo {
 }
 
 /**
- * Parse MongoDB connection string to extract database name and connection URI
+ * Parse MongoDB connection string to extract database name and connection URI.
+ * Its errors never hold the URI: Node's own URL error keeps the whole input,
+ * password included, so it is never thrown or kept as a cause.
  */
 export const parseMongoUri = (uri: string): MongoConnectionInfo => {
-  try {
-    // MongoDB URI format: mongodb[+srv]://username:password@host[:port]/database[?options]
-    const url = new URL(uri);
-
-    // Extract database name from pathname (remove leading /)
-    let database = url.pathname.slice(1);
-
-    // If there are query parameters, remove them from database name
-    const queryIndex = database.indexOf('?');
-    if (queryIndex !== -1) {
-      database = database.substring(0, queryIndex);
-    }
-
-    if (!database) {
-      throw new Error('Database name not found in connection string');
-    }
-
-    return {
-      uri,
-      database,
-    };
-  } catch (error) {
-    throw new Error(
-      `Failed to parse MongoDB URI: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      { cause: error }
-    );
+  // MongoDB URI format: mongodb[+srv]://username:password@host[:port]/database[?options]
+  if (!URL.canParse(uri)) {
+    throw new Error('Failed to parse MongoDB URI: Invalid URL');
   }
+
+  // Extract database name from pathname (remove leading /)
+  const database = new URL(uri).pathname.slice(1);
+  if (!database) {
+    throw new Error('Failed to parse MongoDB URI: Database name not found in connection string');
+  }
+
+  return { uri, database };
 };

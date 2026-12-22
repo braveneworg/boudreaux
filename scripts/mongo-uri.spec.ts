@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { inspect } from 'util';
+
 import { parseMongoUri } from './mongo-uri';
 
 describe('parseMongoUri', () => {
@@ -60,5 +62,20 @@ describe('parseMongoUri', () => {
     const uri = 'mongodb://user:pass@localhost:27017';
 
     expect(() => parseMongoUri(uri)).toThrow('Database name not found in connection string');
+  });
+
+  // Node's URL error keeps the whole input, password included, and an
+  // uncaught error is printed with its cause.
+  it('should not carry the URI in the error it throws', () => {
+    const uri = 'mongodb://user:pw-secret@h1:27017,h2:27017/mydb';
+    const thrown = ((): unknown => {
+      try {
+        return parseMongoUri(uri);
+      } catch (error) {
+        return error;
+      }
+    })();
+
+    expect(inspect(thrown, { depth: 5 })).not.toContain('pw-secret');
   });
 });
