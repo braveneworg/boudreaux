@@ -14,6 +14,7 @@ import type {
 
 import { countByTopic } from './_internal/board-activity';
 import { recountVotes } from './_internal/board-counts';
+import { claimRow } from './_internal/claim-row';
 import { runQuery } from './_internal/map-mongo-error';
 import { projectionOf, toPartialRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
@@ -75,10 +76,7 @@ export class BoardVoteRepository {
    */
   static async cast(vote: CastBoardVoteData): Promise<BoardVoteOutcome> {
     return runTransaction(async (session) => {
-      await dataModel('boardMessage')
-        .updateOne({ _id: vote.messageId }, { $set: { updatedAt: new Date() } })
-        .session(session)
-        .orFail();
+      await claimRow('boardMessage', { _id: vote.messageId }, new Date(), session).orFail();
       const myVote = await writeVote(vote, session);
       const counts = await recountVotes(vote.messageId, session);
 

@@ -40,7 +40,7 @@ const OWNERS = [
   {
     owner: 'tour',
     ownerField: 'tourId',
-    newOwner: () => seed('tour'),
+    newOwner: (updatedAt?: Date) => seed('tour', { updatedAt }),
     seedAt: (tourId: string, displayOrder: number) => seed('tourImage', { tourId, displayOrder }),
     stampOf: async (id: string) => (await findRows('tour', { id }, ['updatedAt']))[0]?.updatedAt,
     create: (tourId: string, cap: number) =>
@@ -53,7 +53,7 @@ const OWNERS = [
   {
     owner: 'tour date',
     ownerField: 'tourDateId',
-    newOwner: () => seed('tourDate'),
+    newOwner: (updatedAt?: Date) => seed('tourDate', { updatedAt }),
     seedAt: (tourDateId: string, displayOrder: number) =>
       seed('tourDateImage', { tourDateId, displayOrder }),
     stampOf: async (id: string) =>
@@ -108,6 +108,24 @@ describe.each(OWNERS)('the images of a $owner (Docker Mongo contract)', (images)
 
     expect(raced.filter((image) => image === null)).toHaveLength(1);
     expect((await images.list(ownerId)).map(({ displayOrder }) => displayOrder)).toEqual([0, 1]);
+  });
+
+  // The guard write sets the owner's `updatedAt` to now. Within the millisecond
+  // the owner was last stamped, that changes nothing, MongoDB skips the write,
+  // and the racing confirms no longer conflict (CI run 50930469582).
+  it('records no more than the cap when confirms race in the millisecond the owner was stamped', async () => {
+    const refusals: number[] = [];
+    for (let round = 0; round < 3; round++) {
+      const stamp = new Date();
+      const ownerId = await images.newOwner(stamp);
+      vi.useFakeTimers({ now: stamp, toFake: ['Date'] });
+      const raced = await Promise.all([1, 2, 3].map(() => images.create(ownerId, 2))).finally(() =>
+        vi.useRealTimers()
+      );
+      refusals.push(raced.filter((image) => image === null).length, await images.count(ownerId));
+    }
+
+    expect(refusals).toEqual([1, 2, 1, 2, 1, 2]);
   });
 
   it('refuses an image for an owner that is not stored', async () => {

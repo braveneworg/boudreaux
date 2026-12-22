@@ -111,7 +111,9 @@ describe('BoardVoteRepository', () => {
 
       expect(messages.updateOne.mock.calls[0]).toEqual([
         { _id: MESSAGE_ID },
-        { $set: { updatedAt: expect.any(Date) } },
+        // Never the stored stamp again: MongoDB would skip that write.
+        [{ $set: { updatedAt: { $max: [expect.any(Date), { $add: ['$updatedAt', 1] }] } } }],
+        { timestamps: false, updatePipeline: true },
       ]);
       expect(touching.chain).toEqual([['session', FAKE_SESSION], ['orFail']]);
       expect(messages.updateOne.mock.invocationCallOrder[0]).toBeLessThan(

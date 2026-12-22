@@ -7,6 +7,7 @@ import 'server-only';
 import { dataModel } from '@/lib/mongoose';
 import type { TourImageScalars } from '@/lib/types/tours';
 
+import { claimRow } from '../_internal/claim-row';
 import { runQuery } from '../_internal/map-mongo-error';
 import { toRow, type Row } from '../_internal/stored-rows';
 import { runTransaction } from '../_internal/transaction';
@@ -88,10 +89,7 @@ export class ImageRepository {
   ): Promise<TourImageScalars | null> {
     const { tourId } = data;
     return runTransaction(async (session) => {
-      await dataModel('tour')
-        .updateOne({ _id: tourId }, { $set: { updatedAt: new Date() } })
-        .session(session)
-        .orFail();
+      await claimRow('tour', { _id: tourId }, new Date(), session).orFail();
       const displayOrder = await dataModel('tourImage').countDocuments({ tourId }).session(session);
       if (displayOrder >= maxImages) return null;
       const [created] = await dataModel('tourImage').create([{ ...data, displayOrder }], {

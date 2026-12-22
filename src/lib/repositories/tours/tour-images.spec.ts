@@ -133,7 +133,14 @@ describe.each(REPOSITORIES)('$name', (subject) => {
       expect(await createWithinCap(10)).toEqual(rowOf(stored));
       expect(log).toEqual(['owner written', 'images counted', 'image stored']);
       expect([owners.updateOne.mock.calls, images.create.mock.calls]).toEqual([
-        [[{ _id: ownerId }, { $set: { updatedAt: expect.any(Date) } }]],
+        [
+          [
+            { _id: ownerId },
+            // Never the stored stamp again: MongoDB would skip that write.
+            [{ $set: { updatedAt: { $max: [expect.any(Date), { $add: ['$updatedAt', 1] }] } } }],
+            { timestamps: false, updatePipeline: true },
+          ],
+        ],
         [[[{ ...owned, ...IMAGE_UPLOAD, displayOrder: 3 }], { session: FAKE_SESSION }]],
       ]);
     });

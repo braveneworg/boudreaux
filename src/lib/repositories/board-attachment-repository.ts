@@ -11,6 +11,7 @@ import type {
 } from '@/lib/types/domain/board-attachment';
 
 import { boardAttachmentJob } from './_internal/board-attachment-job';
+import { claimRow } from './_internal/claim-row';
 import { deleteRecord } from './_internal/delete-records';
 import { isUnset } from './_internal/filter-kit';
 import { runQuery } from './_internal/map-mongo-error';
@@ -58,14 +59,18 @@ export class BoardAttachmentRepository {
     const { authorId } = data;
 
     return runTransaction(async (session) => {
-      // Mongoose writes its own `updatedAt` over a given one unless told not to.
-      await dataModel('boardMember')
-        .updateOne(
-          { userId: authorId },
-          { $set: { updatedAt: now } },
-          { upsert: true, timestamps: { updatedAt: false } }
-        )
-        .session(session);
+      const { matchedCount } = await claimRow('boardMember', { userId: authorId }, now, session);
+      if (matchedCount === 0) {
+        // A new row is a real write. Mongoose writes its own `updatedAt` over
+        // a given one unless told not to.
+        await dataModel('boardMember')
+          .updateOne(
+            { userId: authorId },
+            { $set: { updatedAt: now } },
+            { upsert: true, timestamps: { updatedAt: false } }
+          )
+          .session(session);
+      }
       const held = await dataModel('boardAttachment')
         .countDocuments(draftOf(authorId))
         .session(session);

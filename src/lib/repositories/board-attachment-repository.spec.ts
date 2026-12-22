@@ -79,23 +79,39 @@ describe('BoardAttachmentRepository', () => {
     });
 
     it('writes the author’s member row first, so two creates at once run in turn', async () => {
-      const writing = fakeQuery({ matchedCount: 0 });
-      members.updateOne.mockReturnValueOnce(writing);
+      const claiming = fakeQuery({ matchedCount: 1 });
+      members.updateOne.mockReturnValueOnce(claiming);
+
+      await BoardAttachmentRepository.createDraft(data, NOW);
+
+      expect(members.updateOne.mock.calls).toEqual([
+        [
+          { userId: AUTHOR_ID },
+          // Never the stored stamp again: MongoDB would skip that write.
+          [{ $set: { updatedAt: { $max: [NOW, { $add: ['$updatedAt', 1] }] } } }],
+          { timestamps: false, updatePipeline: true },
+        ],
+      ]);
+      expect(claiming.chain).toEqual([['session', FAKE_SESSION]]);
+      expect(members.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
+        attachments.countDocuments.mock.invocationCallOrder[0] ?? 0
+      );
+    });
+
+    it('makes the author’s member row when there is none', async () => {
+      const making = fakeQuery({ upsertedCount: 1 });
+      members.updateOne.mockReturnValueOnce(fakeQuery({ matchedCount: 0 }));
+      members.updateOne.mockReturnValueOnce(making);
 
       await BoardAttachmentRepository.createDraft(data, NOW);
 
       // Mongoose writes its own `updatedAt` over a given one unless told not to.
-      expect(members.updateOne.mock.calls).toEqual([
-        [
-          { userId: AUTHOR_ID },
-          { $set: { updatedAt: NOW } },
-          { upsert: true, timestamps: { updatedAt: false } },
-        ],
+      expect(members.updateOne.mock.calls[1]).toEqual([
+        { userId: AUTHOR_ID },
+        { $set: { updatedAt: NOW } },
+        { upsert: true, timestamps: { updatedAt: false } },
       ]);
-      expect(writing.chain).toEqual([['session', FAKE_SESSION]]);
-      expect(members.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
-        attachments.countDocuments.mock.invocationCallOrder[0] ?? 0
-      );
+      expect(making.chain).toEqual([['session', FAKE_SESSION]]);
     });
   });
 
