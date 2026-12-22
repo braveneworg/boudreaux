@@ -30,10 +30,12 @@
 #                         containers left as they are, instead of re-pulling
 #                         the digests found on the host (the version being
 #                         rolled back from). See ADR-0021.
-#   STEP_BACK           - 'false' turns the step back off for a forward deploy:
-#                         a failure then leaves the containers as they are, as
-#                         for a rollback. The switch deploy (#984) sets it, since
-#                         the version on the host reads the names it renamed.
+#
+# While the site is in maintenance (the flag ~/boudreaux/maintenance/on that
+# .github/workflows/maintenance.yml writes) a forward deploy never steps back
+# either: a failure leaves the containers as they are, as for a rollback. The
+# switch deploy (#984) runs in maintenance, and the version on the host reads
+# the collection names the switch renamed.
 
 set -euo pipefail
 
@@ -360,10 +362,11 @@ fail_deploy() {
     exit 1
   fi
 
-  if [ "${STEP_BACK:-true}" = "false" ]; then
-    # The version on the host cannot serve the database as it now is (the
-    # switch renamed its collections), so it is not started again.
-    echo "::error::Deploy failed: $reason, and the step back is off for this deploy: containers left as they are (website $NEW_WEBSITE_DIGEST, nginx $NEW_NGINX_DIGEST); nothing older was started. Fix forward, or take the way back in the switch runbook."
+  if [ -e "$HOME/boudreaux/maintenance/on" ]; then
+    # The owner is at hand, and the version on the host may not read the
+    # database as it now is (the switch renames its collections), so it is
+    # not started again.
+    echo "::error::Deploy failed: $reason, and the site is in maintenance, so nothing steps back: containers left as they are (website $NEW_WEBSITE_DIGEST, nginx $NEW_NGINX_DIGEST); nothing older was started. Fix forward, or take the way back in the switch runbook."
     exit 1
   fi
 

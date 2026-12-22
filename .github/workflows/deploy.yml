@@ -422,9 +422,6 @@ jobs:
       website_digest: ${{ needs.build-images.outputs.digest }}
       nginx_digest: ${{ needs.build-nginx.outputs.digest }}
       files_ref: ${{ github.event.workflow_run.head_sha }}
-      # Off only while the owner has set the repository variable
-      # DEPLOY_STEP_BACK=off, for the switch deploy (#984): see roll-host.yml.
-      step_back: ${{ vars.DEPLOY_STEP_BACK != 'off' }}
     secrets: inherit
 
   version-bump:

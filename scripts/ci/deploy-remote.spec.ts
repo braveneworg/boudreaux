@@ -156,31 +156,31 @@ describe('deploy-remote.sh — a rollback run (ROLLBACK_RUN=true)', { timeout: S
 });
 
 describe(
-  'deploy-remote.sh — a forward deploy with the step back off (STEP_BACK=false)',
+  'deploy-remote.sh — a forward deploy while the site is in maintenance',
   { timeout: SCRIPT_MS },
   () => {
     // The switch deploy (#984): the version on the host reads the old
     // collection names, so starting it again would serve a renamed database.
 
     it('serves the new images and exits 0 when the health check passes', () => {
-      const result = runDeploy({ stepBack: false });
+      const result = runDeploy({ maintenance: true });
 
       expect([result.status, result.serving]).toEqual([0, NEW_WEBSITE]);
     });
 
     it('fails, naming why, with the new containers as they are when the health check fails', () => {
-      const result = runDeploy({ stepBack: false, unhealthy: [NEW_WEBSITE] });
+      const result = runDeploy({ maintenance: true, unhealthy: [NEW_WEBSITE] });
 
       expect(result.status).not.toBe(0);
       expect(result.serving).toBe(NEW_WEBSITE);
       expect(result.calls).not.toContain(`docker pull ${PREV_WEBSITE}`);
       expect(result.output).toMatch(
-        /^::error::Deploy failed: the health check .*the step back is off/m
+        /^::error::Deploy failed: the health check .*the site is in maintenance/m
       );
     });
 
     it('starts nothing older when compose cannot start the new containers', () => {
-      const result = runDeploy({ stepBack: false, upFails: [NEW_WEBSITE] });
+      const result = runDeploy({ maintenance: true, upFails: [NEW_WEBSITE] });
 
       expect(result.status).not.toBe(0);
       expect(result.calls).not.toContain(`docker pull ${PREV_WEBSITE}`);
