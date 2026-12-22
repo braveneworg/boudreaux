@@ -11,8 +11,8 @@
  * verification reject every minted session.
  *
  * It is intentionally a hardcoded literal — never read from `process.env` —
- * because importing PrismaClient elsewhere in the test process can load `.env`,
- * which may carry a different `AUTH_SECRET`. `playwright.config.ts`,
+ * because `playwright.config.ts` loads the `.env*` files into the test process,
+ * and they may carry a different `AUTH_SECRET`. `playwright.config.ts`,
  * `global-setup.ts`, and the disposable-session helper all import THIS constant
  * so the secret can never drift between them.
  */

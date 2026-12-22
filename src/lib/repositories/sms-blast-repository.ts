@@ -3,27 +3,30 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type { CreateSmsBlastData, SmsBlastRecord } from '@/lib/types/domain';
 
-import type { AssertExact } from './_internal/drift';
-import type { Prisma } from '@prisma/client';
+import { runQuery } from './_internal/map-mongo-error';
+import { toRow, type Row } from './_internal/stored-rows';
 
-// Compile-time drift guard: fail `pnpm run typecheck` if the hand-written
-// domain record diverges from the Prisma payload the queries actually return.
-type _SmsBlastDrift = AssertExact<SmsBlastRecord, Prisma.SmsBlastGetPayload<Record<never, never>>>;
+import type { AssertExact } from './_internal/drift';
+
+// Compile-time drift guard: fails `pnpm run typecheck` if the hand-written
+// domain record diverges from the stored row.
+type _SmsBlastDrift = AssertExact<SmsBlastRecord, Row<'smsBlast'>>;
 const _smsBlastDrift: _SmsBlastDrift = true;
 
 /**
- * Data-access layer for `SmsBlast` records. The only layer that touches Prisma
- * for SMS blast history: it owns the query shapes, surfaces failures as
- * vendor-neutral `DataError`s, and returns hand-written domain types. Business logic (recipient selection, chunked
- * sending, ServiceResponse wrapping) stays in the service.
+ * Data access for the SMS blast history. Returns hand-written domain types;
+ * failures surface as a `DataError`. Business logic (recipient selection,
+ * chunked sending, ServiceResponse wrapping) stays in the service.
  */
 export class SmsBlastRepository {
   /** Persist a completed SMS blast record. */
   static async create(data: CreateSmsBlastData): Promise<SmsBlastRecord> {
-    return prisma.smsBlast.create({ data });
+    return runQuery(async () =>
+      toRow('smsBlast', (await dataModel('smsBlast').create(data)).toObject())
+    );
   }
 
   /**
@@ -31,9 +34,11 @@ export class SmsBlastRepository {
    * Used by the admin announcements history view.
    */
   static async findRecent(take: number): Promise<SmsBlastRecord[]> {
-    return prisma.smsBlast.findMany({
-      orderBy: { createdAt: 'desc' },
-      take,
+    // MongoDB reads a limit of 0 as no limit.
+    if (take === 0) return [];
+    return runQuery(async () => {
+      const stored = await dataModel('smsBlast').find().sort({ createdAt: -1 }).limit(take).lean();
+      return stored.map((blast) => toRow('smsBlast', blast));
     });
   }
 
@@ -42,6 +47,8 @@ export class SmsBlastRepository {
    * when there is none: the message board's count of unread announcements.
    */
   static async countSince(since: Date | null): Promise<number> {
-    return prisma.smsBlast.count({ where: since === null ? {} : { createdAt: { gt: since } } });
+    return runQuery(async () =>
+      dataModel('smsBlast').countDocuments(since === null ? {} : { createdAt: { $gt: since } })
+    );
   }
 }

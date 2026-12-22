@@ -24,7 +24,7 @@ export interface RegisteredImage {
 /**
  * Persistence for Image rows whose binary data was uploaded directly to S3
  * by the client. Encapsulates sort-order computation and the per-row create
- * loop so route handlers and Server Actions don't talk to Prisma directly.
+ * loop so route handlers and Server Actions don't talk to the repository directly.
  */
 export const ImageService = {
   /**

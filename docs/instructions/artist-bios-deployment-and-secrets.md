@@ -52,7 +52,7 @@ is skipped when it is unset). MusicBrainz/Wikidata/Wikimedia need no API key (on
 | App util        | `src/lib/utils/image-variants.ts`                                                                             | `sharp` resize → `_w{width}` (+ `.webp`) variants to S3                                 |
 | App action/hook | `src/lib/actions/generate-artist-bio-action.ts`, `src/components/forms/_hooks/mutations/use-bio-mutations.ts` | Admin-gated Server Action + mutation hook                                               |
 | Rendering       | `src/components/{bio-html,artist-bio-content,artist-list-card}.tsx`, `ui/rich-text-editor.tsx`                | Tiptap editor + Next `Link`/`Image` rendering                                           |
-| Data            | `prisma/schema.prisma`                                                                                        | `Artist.bio/shortBio/altBio/bioGeneratedAt/bioModel`, `ArtistBioImage`, `ArtistBioLink` |
+| Data            | `packages/data-models/src/models/`                                                                            | `Artist.bio/shortBio/altBio/bioGeneratedAt/bioModel`, `ArtistBioImage`, `ArtistBioLink` |
 | Config          | `next.config.ts`                                                                                              | `images.remotePatterns` for CDN + Wikimedia/picsum                                      |
 | Config          | `src/lib/config/env-manifest.ts`                                                                              | Requires `BIO_GENERATOR_LAMBDA_NAME`                                                    |
 
@@ -69,7 +69,7 @@ is skipped when it is unset). MusicBrainz/Wikidata/Wikimedia need no API key (on
 | AWS CLI v2     | <https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html>                                                   |
 | Gemini account | <https://aistudio.google.com> (free tier sufficient for testing)                                                                  |
 | Docker         | E2E isolated MongoDB (`pnpm run e2e:docker:up`)                                                                                   |
-| MongoDB        | Existing app DB (Prisma 6 + MongoDB) — no new connection, only new fields                                                         |
+| MongoDB        | Existing app DB (Mongoose 9 + MongoDB) — no new connection, only new fields                                                       |
 
 ---
 
@@ -308,10 +308,9 @@ aws ssm put-parameter \
 # 0. Toolchain
 mise install                              # Node + pnpm from mise.toml
 
-# 1. Web app deps + Prisma client (adds the new bio fields/models)
+# 1. Web app deps, and the indexes on the Docker Mongo
 pnpm install
-pnpm exec prisma generate
-pnpm exec prisma db push                  # MongoDB: pushes Artist bio fields + ArtistBioImage/Link
+DATABASE_URL='mongodb://localhost:27018/boudreaux-dev?replicaSet=rs0' pnpm run db:indexes
 
 # 2. Store the Gemini key in SSM (section 4.1)
 aws ssm put-parameter --name "/fakefour/gemini/api-key" --type SecureString \
@@ -410,7 +409,7 @@ aws ssm delete-parameter --name "/fakefour/gemini/api-key" --region us-east-1
 
 Bio data lives in existing Artist documents (`bio`, `shortBio`, `altBio`, `bioImages`, `bioLinks`).
 To clear it, null those fields / delete the `ArtistBioImage`/`ArtistBioLink` rows via
-`pnpm exec prisma studio`. The schema fields are additive and safe to leave in place.
+`mongosh`. The schema fields are additive and safe to leave in place.
 
 ---
 

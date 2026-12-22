@@ -41,7 +41,6 @@ The following are excluded from coverage requirements:
 
 - Configuration files (`*.config.ts`, `*.config.mjs`)
 - Type declarations (`*.d.ts`, `types/**`)
-- Prisma schema and generated code
 - Setup files and mocks
 - Test utilities
 - shadcn/ui primitives (Radix UI wrappers)
@@ -187,15 +186,11 @@ expect(mockCallback).toHaveBeenCalledTimes(2);
 // Mock server-only import
 vi.mock('server-only', () => ({}));
 
-// Mock Prisma
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: {
-      findUnique: vi.fn(),
-      create: vi.fn(),
-    },
-  },
-}));
+// Mock Mongoose, in a repository's own spec (src/test-utils/fake-data-model.ts)
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
+const users = fakeModel();
+beforeEach(() => useFakeModels({ user: users }));
+users.findOne.mockReturnValueOnce(fakeQuery({ _id, email }));
 ```
 
 ### What NOT to Mock

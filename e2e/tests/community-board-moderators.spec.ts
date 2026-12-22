@@ -3,11 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
 import {
-  BOARD_E2E_DATABASE_URL,
   boardTopicPath,
   confirmBoardQuestion,
   deleteBoardUsers,
@@ -15,6 +12,7 @@ import {
   openBoardPageAs,
   seedBoardTopic,
 } from '../helpers/board';
+import { database } from '../helpers/e2e-database';
 import { createStampedUser } from '../helpers/stamped-user';
 
 import type { StampedUser } from '../helpers/stamped-user';
@@ -28,8 +26,6 @@ import type { Page } from '@playwright/test';
  * The members are stamped users of this run. The admin is the seeded one:
  * nothing here changes their own state.
  */
-
-const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const TOPIC_TITLE = `E2E zine swap ${STAMP}`;
@@ -45,10 +41,10 @@ let removed: StampedUser | undefined;
 let topicId = '';
 
 test.beforeAll(async () => {
-  helper = await createStampedUser(prisma, { handle: `e2ehelper${STAMP}`, name: 'E2E Helper' });
-  removed = await createStampedUser(prisma, { handle: `e2eremoved${STAMP}`, name: 'E2E Removed' });
-  await prisma.boardMember.create({ data: { userId: removed.id, removedAt: new Date() } });
-  topicId = await seedBoardTopic(prisma, {
+  helper = await createStampedUser({ handle: `e2ehelper${STAMP}`, name: 'E2E Helper' });
+  removed = await createStampedUser({ handle: `e2eremoved${STAMP}`, name: 'E2E Removed' });
+  await database.create('boardMember', { userId: removed.id, removedAt: new Date() });
+  topicId = await seedBoardTopic({
     creatorId: helper.id,
     title: TOPIC_TITLE,
     messages: [{ authorId: helper.id, text: `Bring your doubles, run ${STAMP}.` }],
@@ -56,8 +52,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await deleteBoardUsers(prisma, [helper, removed]);
-  await prisma.$disconnect();
+  await deleteBoardUsers([helper, removed]);
 });
 
 test('an admin makes a member a moderator, and takes the role back', async ({

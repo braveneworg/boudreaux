@@ -1,9 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { PrismaClient } from '@prisma/client';
 
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 import { deleteUnlinkedArtistByDisplayName, deleteVideoCascade } from '../helpers/e2e-db';
 import { pickVideoFile } from '../helpers/video-dropzone';
 
@@ -37,15 +37,6 @@ import { pickVideoFile } from '../helpers/video-dropzone';
  * tolerate via `toPass` reload loops. The row is hard-deleted in `finally` via
  * deleteVideoCascade so nothing survives the run.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-
-test.afterAll(async () => {
-  await prisma.$disconnect();
-});
 
 /** The apply-button accessible name is the aria-label `Apply <field label> suggestion`. */
 const APPLY_FEATURED_ARTIST = 'Apply Featured artist suggestion';
@@ -274,7 +265,7 @@ test.describe('Admin video draft-upload — pre-save enrichment', () => {
         // The draft's artist sync runs after the response and links a
         // VideoArtist; delete only once it has, or the link outlives the video.
         await expect
-          .poll(() => prisma.videoArtist.count({ where: { videoId: id } }), { timeout: 15_000 })
+          .poll(() => database.count('videoArtist', { videoId: id }), { timeout: 15_000 })
           .toBeGreaterThan(0);
         await deleteVideoCascade(id);
       }

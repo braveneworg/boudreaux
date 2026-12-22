@@ -115,7 +115,7 @@ export type DigitalFormatType = keyof typeof FORMAT_SIZE_LIMITS;
 /**
  * The digital format types, spelled once. `digitalFormatTypeSchema` enums
  * over this list and `ReleaseDigitalFormat.formatType` (a plain String in
- * Prisma; not the release-level `Format` enum) stores one of these.
+ * the schema; not the release-level `Format` enum) stores one of these.
  */
 export const VALID_FORMAT_TYPES = [
   'MP3_V0',

@@ -349,7 +349,7 @@ describe('runtime config drift — the code reads only manifest names', () => {
   /**
    * `process.env.NAME` reads (and `env.NAME` on an injected environment, as
    * the boot check takes one), plus destructured names, each mapped to one
-   * file reading it. Prisma's schema reads its connection string itself.
+   * file reading it.
    */
   const namesRead = (): Map<string, string> => {
     const found = new Map<string, string>();
@@ -360,11 +360,6 @@ describe('runtime config drift — the code reads only manifest names', () => {
       for (const name of [...direct, ...destructuredNames(text)]) {
         found.set(name, where);
       }
-    }
-    for (const [, name] of read('prisma', 'schema.prisma').matchAll(
-      /env\("([A-Z][A-Z0-9_]*)"\)/g
-    )) {
-      found.set(name, 'prisma/schema.prisma');
     }
     return found;
   };

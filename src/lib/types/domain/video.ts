@@ -4,13 +4,13 @@
 import type { Json } from './shared';
 
 /**
- * Hand-written, Prisma-free mirror of the `Video` model. Drift-checked against
- * its `Prisma.VideoGetPayload` counterpart in `video-repository`.
+ * Hand-written mirror of the `Video` model. Drift-checked against its stored
+ * row in `video-repository`.
  */
 
 /**
- * Category union mirroring the Prisma `VideoCategory` enum. Kept as a string
- * union (not the generated enum) so layers above the repository stay Prisma-free.
+ * Category union mirroring the schema's `VideoCategory` list. A string
+ * union, so layers above the repository need nothing from the schema.
  */
 export type VideoCategory = 'MUSIC' | 'INFORMATIONAL';
 
@@ -25,7 +25,7 @@ export interface VideoPosterCandidate {
 }
 
 /**
- * Scalar fields of the Prisma `Video` model (no relations). Declared as a `type`
+ * Scalar fields of the `Video` model (no relations). Declared as a `type`
  * (not an `interface`) so video payloads built on it remain assignable to
  * `Record<string, unknown>` — the constraint the generic admin `DataView` uses.
  */
@@ -156,7 +156,7 @@ export interface VideoListFilters {
   artist?: string;
 }
 
-/** Count filters for the admin dashboard (Prisma-free at the boundary). */
+/** Count filters for the admin dashboard (as the services name them). */
 export interface VideoCountFilters {
   published?: boolean;
 }

@@ -3,11 +3,14 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 
-import { containsText } from './_internal/where-kit';
+import { containsText, isPresent } from './_internal/filter-kit';
+import { joinRows } from './_internal/join-rows';
+import { runQuery } from './_internal/map-mongo-error';
+import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
-import type { Prisma } from '@prisma/client';
+import type { Types } from 'mongoose';
 
 interface CreateAbuseReportData {
   reportedUserId: string;
@@ -16,11 +19,7 @@ interface CreateAbuseReportData {
 }
 
 interface ListReportedUsersParams {
-  /**
-   * Case-insensitive username/email filter. Pushed into the `groupBy` `where`
-   * via the `reportedUser` relation so the database only groups matching
-   * reports — the admin search never fetches the full reported-user set.
-   */
+  /** Case-insensitive username/email filter, asked of the reported users alone. */
   search?: string;
 }
 
@@ -34,21 +33,50 @@ export interface ReportedUserSummary {
   removedFromBoard: boolean;
 }
 
+/** The reports about one user, counted. */
+interface ReportGroup {
+  _id: Types.ObjectId;
+  reportCount: number;
+  latestReportedAt: Date | null;
+}
+
+const USER_FIELDS = ['id', 'username', 'email'] as const;
+
+/** The users a search finds: whose username or email contains it; all for a blank one. */
+const matching = (search: string | undefined): object => {
+  const term = search?.trim();
+  return term ? { $or: [{ username: containsText(term) }, { email: containsText(term) }] } : {};
+};
+
+/** When reports were created, for a window that reaches back from now. */
+const within = (sinceMs: number): { createdAt: { $gte: Date } } => ({
+  createdAt: { $gte: new Date(Date.now() - sinceMs) },
+});
+
+/** The ids of those among the users whom a moderator has removed from the board. */
+const removedFromBoard = async (userIds: Types.ObjectId[]): Promise<Set<string>> => {
+  const members = await dataModel('boardMember')
+    .find({ userId: { $in: userIds }, ...isPresent('removedAt') }, { userId: 1 })
+    .lean();
+  return new Set(members.map(({ userId }) => String(userId)));
+};
+
 /**
- * Data-access layer for {@link AbuseReport}. Privacy-critical: callers
+ * Data access for abuse reports. Privacy-critical: callers
  * MUST be careful never to surface `reporterId` or `reporterFingerprint`
  * beyond the rate-limit / audit boundary. Admin-facing methods on this
  * class deliberately omit those fields from their return shapes.
  */
 export class AbuseReportRepository {
   /** Insert a new report. Returns the persisted row including its id. */
-  static async create(data: CreateAbuseReportData) {
-    return prisma.abuseReport.create({
-      data: {
-        reportedUserId: data.reportedUserId,
-        reporterId: data.reporterId,
-        reporterFingerprint: data.reporterFingerprint,
-      },
+  static async create({
+    reportedUserId,
+    reporterId,
+    reporterFingerprint,
+  }: CreateAbuseReportData): Promise<Row<'abuseReport'>> {
+    return runQuery(async () => {
+      const report = { reportedUserId, reporterId, reporterFingerprint };
+      return toRow('abuseReport', (await dataModel('abuseReport').create(report)).toObject());
     });
   }
 
@@ -65,80 +93,74 @@ export class AbuseReportRepository {
     reporterId: string;
     reportedUserId: string;
     sinceMs: number;
-  }) {
-    return prisma.abuseReport.count({
-      where: {
-        reporterId,
-        reportedUserId,
-        createdAt: { gte: new Date(Date.now() - sinceMs) },
-      },
-    });
+  }): Promise<number> {
+    return runQuery(async () =>
+      dataModel('abuseReport').countDocuments({ reporterId, reportedUserId, ...within(sinceMs) })
+    );
   }
 
   /**
    * Count all reports submitted by a given reporter inside a rolling
    * time window. Used by the global per-reporter rate limit.
    */
-  static async countByReporter({ reporterId, sinceMs }: { reporterId: string; sinceMs: number }) {
-    return prisma.abuseReport.count({
-      where: {
-        reporterId,
-        createdAt: { gte: new Date(Date.now() - sinceMs) },
-      },
-    });
+  static async countByReporter({
+    reporterId,
+    sinceMs,
+  }: {
+    reporterId: string;
+    sinceMs: number;
+  }): Promise<number> {
+    return runQuery(async () =>
+      dataModel('abuseReport').countDocuments({ reporterId, ...within(sinceMs) })
+    );
   }
 
   /**
    * Group reports by target user for the admin moderation table.
-   * Returns one row per `reportedUserId` with the count and most recent
-   * report timestamp. Excludes any reporter-identifying fields.
+   * Returns one row per reported user with the count and most recent
+   * report timestamp. Excludes any reporter-identifying fields. A search
+   * filters the users of the groups, so it never reads a user nobody
+   * reported.
    */
   static async listReportedUsers({
     search,
   }: ListReportedUsersParams): Promise<ReportedUserSummary[]> {
-    const where: Prisma.AbuseReportWhereInput = {};
-    const term = search?.trim();
-    if (term) {
-      where.reportedUser = {
-        OR: [{ username: containsText(term) }, { email: containsText(term) }],
-      };
-    }
+    return runQuery(async () => {
+      const groups = await dataModel('abuseReport').aggregate<ReportGroup>([
+        {
+          $group: {
+            _id: '$reportedUserId',
+            reportCount: { $sum: 1 },
+            latestReportedAt: { $max: '$createdAt' },
+          },
+        },
+      ]);
+      if (groups.length === 0) return [];
 
-    const grouped = await prisma.abuseReport.groupBy({
-      by: ['reportedUserId'],
-      where,
-      _count: { _all: true },
-      _max: { createdAt: true },
+      const ids = groups.map(({ _id }) => _id);
+      const [users, removed] = await Promise.all([
+        dataModel('user')
+          .find({ _id: { $in: ids }, ...matching(search) }, projectionOf(USER_FIELDS))
+          .lean(),
+        removedFromBoard(ids),
+      ]);
+      const userById = new Map(
+        users.map((user) => [String(user._id), toPartialRow('user', user, USER_FIELDS)])
+      );
+
+      return joinRows(
+        groups,
+        userById,
+        ({ _id }) => String(_id),
+        ({ reportCount, latestReportedAt }, { id: userId, username, email }) => ({
+          userId,
+          username,
+          email,
+          reportCount,
+          latestReportedAt: latestReportedAt ?? new Date(0),
+          removedFromBoard: removed.has(userId),
+        })
+      ).sort((a, b) => b.latestReportedAt.getTime() - a.latestReportedAt.getTime());
     });
-
-    if (grouped.length === 0) return [];
-
-    const userIds = grouped.map((g) => g.reportedUserId);
-    const users = await prisma.user.findMany({
-      where: { id: { in: userIds } },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        boardMember: { select: { removedAt: true } },
-      },
-    });
-    const userById = new Map(users.map((u) => [u.id, u]));
-
-    return grouped
-      .map((g) => {
-        const u = userById.get(g.reportedUserId);
-        if (!u) return null;
-        return {
-          userId: u.id,
-          username: u.username,
-          email: u.email,
-          reportCount: g._count._all,
-          latestReportedAt: g._max.createdAt ?? new Date(0),
-          removedFromBoard: Boolean(u.boardMember?.removedAt),
-        } satisfies ReportedUserSummary;
-      })
-      .filter((row): row is ReportedUserSummary => row !== null)
-      .sort((a, b) => b.latestReportedAt.getTime() - a.latestReportedAt.getTime());
   }
 }

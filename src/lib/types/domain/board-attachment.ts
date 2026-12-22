@@ -8,8 +8,8 @@ import type { ReencodeProgressStage } from '@fakefour/job-contract';
 
 /**
  * Domain types for the video and audio attached to board messages
- * (ADR-0034). The record is the repository's read model, bound to its Prisma
- * payload by a drift guard in `board-attachment-repository.ts`.
+ * (ADR-0034). The record is the repository's read model, held to the stored
+ * row by a drift guard in `board-attachment-repository.ts`.
  */
 
 /** The scalar fields of a stored attachment. Every key is a private-bucket key. */

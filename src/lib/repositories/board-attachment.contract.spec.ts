@@ -78,6 +78,7 @@ beforeAll(async () => {
     'jon',
     'kim',
     'lou',
+    'mae',
   ]) {
     const id = await insertRow('user', {
       email: `${prefix}${name}@example.com`,
@@ -85,10 +86,11 @@ beforeAll(async () => {
     });
     userIds.set(name, id);
   }
-  // The schema's unique index, which `prisma db push` makes everywhere but
-  // here: a first write to a member row that two transactions both make
-  // collides on it. Creating it again is a no-op.
+  // The schema's unique index, which the deploy makes everywhere but here: a
+  // first write to a member row that two transactions both make collides on
+  // it. Creating it again is a no-op.
   await insertRow('boardMember', { userId: idOf('bob') });
+  await insertRow('boardMember', { userId: idOf('mae'), updatedAt: NOW });
   ({ id: topicId } = await BoardTopicRepository.create({
     creatorId: idOf('ann'),
     title: `${prefix}topic`,
@@ -124,6 +126,8 @@ describe('board attachments (Docker Mongo contract)', () => {
   it.each([
     ['who has a member row', 'bob'],
     ['who has no member row yet', 'gus'],
+    // The guard write would then change nothing, and MongoDB would skip it.
+    ['whose member row was stamped at that very moment', 'mae'],
   ])('keeps one of two drafts created at once by an author %s', async (_standing, name) => {
     const outcomes = await Promise.all(
       [dataFor(name), dataFor(name)].map((data) => BoardAttachmentRepository.createDraft(data, NOW))

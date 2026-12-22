@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { NextRequest } from 'next/server';
 
-import { checkDatabaseHealth } from '@/lib/utils/database-utils';
+import { checkDatabaseHealth } from '@/lib/utils/database-health';
 import { loggers } from '@/lib/utils/logger';
 import { checkRedisHealth } from '@/lib/utils/redis-health';
 
@@ -27,8 +27,8 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
   HEALTH_LIMIT: 10,
 }));
 
-// Mock the database-utils module
-vi.mock('@/lib/utils/database-utils', () => ({
+// Mock the database-health module
+vi.mock('@/lib/utils/database-health', () => ({
   checkDatabaseHealth: vi.fn(),
 }));
 

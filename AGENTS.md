@@ -1,6 +1,6 @@
 # boudreaux — Agent & Contributor Guidelines
 
-Last updated: 2026-12-19
+Last updated: 2026-12-21
 
 Single source of truth for how to work in this repository — for humans and for
 every AI coding agent. Tool-specific files (e.g. `CLAUDE.md`) defer to this
@@ -34,14 +34,14 @@ never preload everything.
 
 1. **Database isolation** — the copied `.env*` files point at live databases.
    Try out new functionality that could change data (dev-server mutations,
-   seed or maintenance scripts, `prisma db push`, migrations) only against a
+   seed or maintenance scripts, `db:indexes`, migrations) only against a
    dockerized MongoDB — `pnpm run e2e:docker:up` serves one on
    `localhost:27018` — never the production, testing, or staging database.
    Point the process at it with a command-scoped variable, e.g.
    `DATABASE_URL='mongodb://localhost:27018/boudreaux-dev?replicaSet=rs0' pnpm run dev`
    (seed it the same way), never `export` it — values already in the
    environment win over `.env*` — and check that URL before anything writes.
-   Seed, `prisma db`/`migrate`/`studio`, restore, backfill/migration scripts,
+   Seed, `db:indexes`, restore, backfill/migration scripts,
    and `next dev`/`next start` run outside Docker prompt for approval
    (`.claude/settings.json` ask rules), so keep the `DATABASE_URL` prefix on
    the command where the approver sees it. Approve such a prompt only when
@@ -75,14 +75,14 @@ never preload everything.
 
 Before working under a directory, read its `AGENTS.md`:
 
-| File                                                   | Covers                                                              |
-| ------------------------------------------------------ | ------------------------------------------------------------------- |
-| [`src/AGENTS.md`](src/AGENTS.md)                       | Architecture, TypeScript rules, data fetching, unit testing, naming |
-| [`src/app/AGENTS.md`](src/app/AGENTS.md)               | Components, forms, styling, accessibility, performance              |
-| [`src/components/AGENTS.md`](src/components/AGENTS.md) | Shared components: what lives here, the one import spelling         |
-| [`src/lib/AGENTS.md`](src/lib/AGENTS.md)               | Server Actions, repositories, services, validation, decorators      |
-| [`e2e/AGENTS.md`](e2e/AGENTS.md)                       | E2E DB isolation (mandatory), Playwright practices                  |
-| [`prisma/AGENTS.md`](prisma/AGENTS.md)                 | Schema, seed, MongoDB safety                                        |
+| File                                                               | Covers                                                              |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| [`src/AGENTS.md`](src/AGENTS.md)                                   | Architecture, TypeScript rules, data fetching, unit testing, naming |
+| [`src/app/AGENTS.md`](src/app/AGENTS.md)                           | Components, forms, styling, accessibility, performance              |
+| [`src/components/AGENTS.md`](src/components/AGENTS.md)             | Shared components: what lives here, the one import spelling         |
+| [`src/lib/AGENTS.md`](src/lib/AGENTS.md)                           | Server Actions, repositories, services, validation, decorators      |
+| [`e2e/AGENTS.md`](e2e/AGENTS.md)                                   | E2E DB isolation (mandatory), Playwright practices                  |
+| [`packages/data-models/AGENTS.md`](packages/data-models/AGENTS.md) | Schemas, indexes, seed, MongoDB safety                              |
 
 ## Lessons (load on demand)
 
@@ -96,7 +96,7 @@ subdirectories:
 | `git-workflow/`   | branching, committing, pushing, PRs, code review            |
 | `e2e-playwright/` | writing, running, or debugging E2E specs; changing the seed |
 | `react-nextjs/`   | UI components, dynamic imports, Radix, bundling             |
-| `prisma-mongo/`   | schema, seed, or query changes                              |
+| `mongo/`          | schema, seed, or query changes                              |
 | `naming/`         | naming a module, function, constant, flag, or file          |
 | `nginx/`          | `nginx/nginx.conf`: rate-limit zones, locations, headers    |
 | `ops/`            | production incidents, third-party free tiers, runbook work  |
@@ -114,12 +114,12 @@ before continuing, so it never happens again.
 Versions track `package.json` — update this block when they change.
 
 - TypeScript 6 (strict), Node 24 + pnpm 12 (both from `mise.toml`, never
-  global) — `pnpm exec` for CLI tools (`prisma`, `tsx`, …). CI enforces that
+  global) — `pnpm exec` for CLI tools (`tsx`, …). CI enforces that
   every other declared version agrees with `mise.toml`
   (`scripts/check-toolchain-pins.sh`), so bump the pin there and nowhere
   else.
 - Next.js 16 (App Router, Turbopack dev, webpack build), React 19.
-- Prisma 6 + MongoDB; AWS SDK S3 v3 (presigned URLs — 24h download, 15min
+- Mongoose 9 + MongoDB; AWS SDK S3 v3 (presigned URLs — 24h download, 15min
   upload); better-auth (magic-link + social OAuth, admin plugin); Stripe 21
   (payment-mode checkout, PWYW); AWS SES.
 - shadcn/ui (Radix), Tailwind v4, lucide-react, Jost font; RHF 7 + Zod 4;
@@ -145,8 +145,8 @@ pnpm run e2e:docker:down      # Tear down E2E Mongo + volumes
 pnpm run typecheck            # tsc on tracked types
 pnpm run lint                 # oxlint check + auto-fix (--max-warnings 0)
 pnpm run format               # Prettier write (format:check = no write)
-pnpm exec prisma db push      # Push schema to MongoDB
-pnpm run seed                 # Seed dev DB (tsx prisma/seed.ts)
+pnpm run db:indexes           # Create the indexes the schemas declare
+pnpm run seed                 # Seed dev DB (tsx scripts/seed/seed.ts)
 pnpm run stripe               # Forward Stripe webhooks to localhost:3000
 ```
 
@@ -166,8 +166,8 @@ pnpm run stripe               # Forward Stripe webhooks to localhost:3000
   rejects WIP/`fixup!` commits, asserts Node/pnpm match `mise.toml`
   (`scripts/assert-toolchain.sh` — fast local feedback, but `--no-verify`
   skips it; CI is the unskippable check), runs `tsc --noEmit`, lint, and
-  `test:coverage:check`; **post-merge** reinstalls deps / regenerates Prisma
-  when the lockfile or schema changed.
+  `test:coverage:check`; **post-merge** reinstalls deps when the
+  lockfile changed.
 
 ## Conventions
 

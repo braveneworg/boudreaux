@@ -6,10 +6,10 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { PrismaClient } from '@prisma/client';
 import NodeID3 from 'node-id3';
 
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 import type { Page } from '@playwright/test';
 
@@ -22,11 +22,6 @@ import type { Page } from '@playwright/test';
  * row holds and hard-deletes only the Release with that title. The refusal
  * test only reads the seeded "E2E Album One".
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const FIXTURE_MP3 = path.join(process.cwd(), 'public/e2e/audio/e2e-track-320.mp3');
 
@@ -64,22 +59,10 @@ const pickMp3Folder = async (page: Page, folder: string): Promise<void> => {
 
 /** Hard-delete a spec-created Release and every format row on it. */
 const deleteReleaseTitled = async (title: string): Promise<void> => {
-  const release = await prisma.release.findFirst({ where: { title }, select: { id: true } });
-  if (!release) {
-    return;
-  }
-  const releaseId = release.id;
-  await prisma.releaseDigitalFormatFile.deleteMany({ where: { format: { releaseId } } });
-  await prisma.releaseDigitalFormat.deleteMany({ where: { releaseId } });
-  await prisma.artistRelease.deleteMany({ where: { releaseId } });
-  await prisma.release.deleteMany({ where: { id: releaseId } });
+  await database.purge('release', { title });
 };
 
 test.describe('Admin digital format upload (create mode)', () => {
-  test.afterAll(async () => {
-    await prisma.$disconnect();
-  });
-
   test('a tagged MP3 creates its release and its MP3 320kbps format', async ({ adminPage }) => {
     const album = `E2E Upload ${randomUUID()}`;
     const folder = await mp3FolderTagged(album);
@@ -94,12 +77,12 @@ test.describe('Admin digital format upload (create mode)', () => {
       });
 
       const releaseId = new URL(adminPage.url()).pathname.split('/').pop();
-      const format = await prisma.releaseDigitalFormat.findFirst({
-        where: { releaseId, formatType: 'MP3_320KBPS' },
-        select: { s3Key: true, release: { select: { title: true } } },
+      const format = await database.findOne('releaseDigitalFormat', {
+        releaseId,
+        formatType: 'MP3_320KBPS',
       });
       const prefix = `releases/${releaseId}/digital-formats/MP3_320KBPS/`;
-      expect(format?.release.title).toBe(album);
+      expect((await database.get('release', { _id: releaseId })).title).toBe(album);
       expect(format?.s3Key?.startsWith(prefix)).toBe(true);
       expect(format?.s3Key?.slice(prefix.length)).toMatch(/^\d+-01-track\.mp3$/);
     } finally {
@@ -132,9 +115,7 @@ test.describe('Admin digital format upload (create mode)', () => {
       await expect(adminPage).toHaveURL(/\/admin\/releases\/new$/);
       expect(uploads).toEqual([]);
       expect(
-        await prisma.release.count({
-          where: { title: { equals: SEEDED_ALBUM, mode: 'insensitive' } },
-        })
+        await database.count('release', { title: { $regex: new RegExp(`^${SEEDED_ALBUM}$`, 'i') } })
       ).toBe(1);
     } finally {
       await rm(folder, { recursive: true, force: true });

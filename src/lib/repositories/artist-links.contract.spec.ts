@@ -128,7 +128,7 @@ describe('Artist.links composite', () => {
   });
 
   // A contact link stored before the description existed has no such key in
-  // its document. Prisma reads it as `null`, so no backfill is needed.
+  // its document. It reads as `null`, so no backfill is needed.
   it('reads a raw contact link with no description key as description null', async () => {
     const id = await createArtist('raw-contact', {
       websites: [],
@@ -161,7 +161,7 @@ describe('Artist.links composite', () => {
   });
 
   // A document written before a section existed has no such list at all.
-  // Prisma reads a missing composite list as an empty one, so the page and
+  // It reads as an empty one, so the page and
   // the form never see `undefined` for a section.
   it('reads a missing section list as an empty list', async () => {
     const id = await createArtist('partial', { websites: [{ url: 'https://example.com' }] });

@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { getPrisma } from '../lib/prisma.js';
+import { markRefunded } from '../data/purchases.js';
 
 import type Stripe from 'stripe';
 
@@ -15,12 +15,7 @@ export const handleChargeRefunded = async (charge: Stripe.Charge): Promise<void>
     return;
   }
 
-  const result = await getPrisma().releasePurchase.updateMany({
-    where: { stripePaymentIntentId: paymentIntentId, refundedAt: null },
-    data: { refundedAt: new Date() },
-  });
-
-  if (result.count > 0) {
+  if (await markRefunded(paymentIntentId)) {
     console.info('charge.refunded: purchase marked as refunded', { paymentIntentId });
   } else {
     console.warn('charge.refunded: no matching un-refunded purchase found', { paymentIntentId });

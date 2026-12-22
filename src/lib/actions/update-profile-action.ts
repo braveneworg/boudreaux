@@ -65,7 +65,7 @@ export const updateProfileAction = async (
       // Combine first and last name into the 'name' field for backward compatibility
       const fullName = `${firstName} ${lastName}`.trim();
 
-      // Update user in database via the repository (keeps Prisma out of the action)
+      // Update user in database via the repository
       await UserRepository.updateProfile(session.user.id, {
         name: fullName,
         firstName,

@@ -1,88 +1,68 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-import { prisma } from '@/lib/prisma';
+import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { VisitorIdentityRepository } from './visitor-identity-repository';
 
-import type { VisitorIdentity } from '@prisma/client';
-
 vi.mock('server-only', () => ({}));
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    visitorIdentity: {
-      findUnique: vi.fn(),
-      findFirst: vi.fn(),
-      upsert: vi.fn(),
-    },
-  },
-}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
+
+const HASH = 'a'.repeat(64);
+const FIRST_SEEN = new Date('2026-01-01T00:00:00Z');
+
+const identities = fakeModel();
+
+const storedVisitor = (overrides: object = {}): { _id: string } => ({
+  _id: 'b'.repeat(24),
+  ...{ visitorId: 'visitor-abc', fingerprintHash: HASH },
+  ...{ firstSeenAt: FIRST_SEEN, lastSeenAt: FIRST_SEEN },
+  ...{ createdAt: FIRST_SEEN, updatedAt: FIRST_SEEN },
+  ...overrides,
+});
+
+const rowOf = ({ _id, ...fields }: { _id: string }): object => ({ id: _id, ...fields });
 
 describe('VisitorIdentityRepository', () => {
-  let repo: VisitorIdentityRepository;
-
-  const createRow = (overrides?: Partial<VisitorIdentity>): VisitorIdentity =>
-    ({
-      id: 'vi-1',
-      visitorId: 'visitor-abc',
-      fingerprintHash: 'a'.repeat(64),
-      firstSeenAt: new Date('2026-01-01T00:00:00Z'),
-      lastSeenAt: new Date('2026-01-01T00:00:00Z'),
-      createdAt: new Date('2026-01-01T00:00:00Z'),
-      updatedAt: new Date('2026-01-01T00:00:00Z'),
-      ...overrides,
-    }) as VisitorIdentity;
+  const repo = new VisitorIdentityRepository();
 
   beforeEach(() => {
-    repo = new VisitorIdentityRepository();
-    vi.mocked(prisma.visitorIdentity.findUnique).mockReset();
-    vi.mocked(prisma.visitorIdentity.findFirst).mockReset();
-    vi.mocked(prisma.visitorIdentity.upsert).mockReset();
+    useFakeModels({ visitorIdentity: identities });
   });
 
   describe('findByVisitorId', () => {
     it('returns the row when one exists', async () => {
-      const row = createRow();
-      vi.mocked(prisma.visitorIdentity.findUnique).mockResolvedValue(row);
+      const stored = storedVisitor();
+      const reading = fakeQuery(stored);
+      identities.findOne.mockReturnValueOnce(reading);
 
-      const result = await repo.findByVisitorId('visitor-abc');
-
-      expect(result).toEqual(row);
-      expect(prisma.visitorIdentity.findUnique).toHaveBeenCalledWith({
-        where: { visitorId: 'visitor-abc' },
-      });
+      expect(await repo.findByVisitorId('visitor-abc')).toEqual(rowOf(stored));
+      expect(identities.findOne.mock.calls).toEqual([[{ visitorId: 'visitor-abc' }]]);
+      expect(reading.chain).toEqual([['lean']]);
     });
 
     it('returns null when no row exists', async () => {
-      vi.mocked(prisma.visitorIdentity.findUnique).mockResolvedValue(null);
+      identities.findOne.mockReturnValueOnce(fakeQuery(null));
 
-      const result = await repo.findByVisitorId('visitor-missing');
-
-      expect(result).toBeNull();
+      expect(await repo.findByVisitorId('visitor-missing')).toBeNull();
     });
   });
 
   describe('findByFingerprintHash', () => {
     it('returns the most recently seen row matching the hash', async () => {
-      const row = createRow();
-      vi.mocked(prisma.visitorIdentity.findFirst).mockResolvedValue(row);
+      const stored = storedVisitor();
+      const reading = fakeQuery(stored);
+      identities.findOne.mockReturnValueOnce(reading);
 
-      const result = await repo.findByFingerprintHash('a'.repeat(64));
-
-      expect(result).toEqual(row);
-      expect(prisma.visitorIdentity.findFirst).toHaveBeenCalledWith({
-        where: { fingerprintHash: 'a'.repeat(64) },
-        orderBy: { lastSeenAt: 'desc' },
-      });
+      expect(await repo.findByFingerprintHash(HASH)).toEqual(rowOf(stored));
+      expect(identities.findOne.mock.calls).toEqual([[{ fingerprintHash: HASH }]]);
+      expect(reading.chain).toEqual([['sort', { lastSeenAt: -1 }], ['lean']]);
     });
 
     it('returns null when no row matches', async () => {
-      vi.mocked(prisma.visitorIdentity.findFirst).mockResolvedValue(null);
+      identities.findOne.mockReturnValueOnce(fakeQuery(null));
 
-      const result = await repo.findByFingerprintHash('b'.repeat(64));
-
-      expect(result).toBeNull();
+      expect(await repo.findByFingerprintHash('b'.repeat(64))).toBeNull();
     });
   });
 
@@ -90,60 +70,47 @@ describe('VisitorIdentityRepository', () => {
     const now = new Date('2026-05-07T12:00:00Z');
 
     it('creates a new row with firstSeenAt = lastSeenAt = now when none exists', async () => {
-      const created = createRow({ firstSeenAt: now, lastSeenAt: now });
-      vi.mocked(prisma.visitorIdentity.upsert).mockResolvedValue(created);
+      const stored = storedVisitor({ firstSeenAt: now, lastSeenAt: now });
+      const writing = fakeQuery(stored);
+      identities.findOneAndUpdate.mockReturnValueOnce(writing);
 
-      const result = await repo.upsert(
-        { visitorId: 'visitor-abc', fingerprintHash: 'a'.repeat(64) },
-        now
-      );
+      const result = await repo.upsert({ visitorId: 'visitor-abc', fingerprintHash: HASH }, now);
 
-      expect(result).toEqual(created);
-      expect(prisma.visitorIdentity.upsert).toHaveBeenCalledWith({
-        where: { visitorId: 'visitor-abc' },
-        create: {
-          visitorId: 'visitor-abc',
-          fingerprintHash: 'a'.repeat(64),
-          firstSeenAt: now,
-          lastSeenAt: now,
-        },
-        update: {
-          fingerprintHash: 'a'.repeat(64),
-          lastSeenAt: now,
-        },
-      });
+      expect(result).toEqual(rowOf(stored));
+      expect(identities.findOneAndUpdate.mock.calls).toEqual([
+        [
+          { visitorId: 'visitor-abc' },
+          { $set: { fingerprintHash: HASH, lastSeenAt: now }, $setOnInsert: { firstSeenAt: now } },
+          { upsert: true, returnDocument: 'after' },
+        ],
+      ]);
+      expect(writing.chain).toEqual([['orFail'], ['lean']]);
     });
 
     it('updates fingerprintHash and lastSeenAt without touching firstSeenAt on collision', async () => {
-      const updated = createRow({
-        fingerprintHash: 'b'.repeat(64),
-        lastSeenAt: now,
-        firstSeenAt: new Date('2026-01-01T00:00:00Z'),
-      });
-      vi.mocked(prisma.visitorIdentity.upsert).mockResolvedValue(updated);
+      const moved = { fingerprintHash: 'b'.repeat(64), lastSeenAt: now };
+      identities.findOneAndUpdate.mockReturnValueOnce(fakeQuery(storedVisitor(moved)));
 
       const result = await repo.upsert(
-        { visitorId: 'visitor-abc', fingerprintHash: 'b'.repeat(64) },
+        { visitorId: 'visitor-abc', fingerprintHash: moved.fingerprintHash },
         now
       );
 
-      expect(result.firstSeenAt).toEqual(new Date('2026-01-01T00:00:00Z'));
-      expect(result.lastSeenAt).toEqual(now);
-      expect(result.fingerprintHash).toBe('b'.repeat(64));
+      expect(result).toMatchObject({ ...moved, firstSeenAt: FIRST_SEEN });
+      expect(identities.findOneAndUpdate.mock.calls[0]?.[1].$set).toEqual(moved);
     });
 
     it('defaults `now` to current time when not provided', async () => {
-      const row = createRow();
-      vi.mocked(prisma.visitorIdentity.upsert).mockResolvedValue(row);
+      identities.findOneAndUpdate.mockReturnValueOnce(fakeQuery(storedVisitor()));
 
-      await repo.upsert({ visitorId: 'visitor-abc', fingerprintHash: 'a'.repeat(64) });
+      await repo.upsert({ visitorId: 'visitor-abc', fingerprintHash: HASH });
 
-      const calls = vi.mocked(prisma.visitorIdentity.upsert).mock.calls;
-      expect(calls).toHaveLength(1);
-      const call = calls[0]?.[0];
-      expect(call?.create.firstSeenAt).toBeInstanceOf(Date);
-      expect(call?.create.lastSeenAt).toBeInstanceOf(Date);
-      expect(call?.update.lastSeenAt).toBeInstanceOf(Date);
+      expect(identities.findOneAndUpdate.mock.calls.map(([, update]) => update)).toEqual([
+        {
+          $set: { fingerprintHash: HASH, lastSeenAt: expect.any(Date) },
+          $setOnInsert: { firstSeenAt: expect.any(Date) },
+        },
+      ]);
     });
   });
 });

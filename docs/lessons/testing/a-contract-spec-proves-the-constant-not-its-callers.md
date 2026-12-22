@@ -10,6 +10,6 @@ never the reads that were supposed to use it.
 
 A convention each call site must remember is not a module. When a rule is
 "every X does Y", give it a seam every X is built from (`orderedCredits(...)`
-here) and a spec that scans for an X built any other way
+then, `creditSort` since the move to Mongoose) and a spec that scans for an X built any other way
 (`credit-order.spec.ts`). Then prove at least one real read through the
 repository on Docker Mongo, not only the fragment in isolation.

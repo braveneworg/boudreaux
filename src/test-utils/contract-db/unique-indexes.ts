@@ -20,6 +20,12 @@ export const UNIQUE_INDEXES: readonly UniqueIndex[] = [
     name: 'Account_providerId_accountId_key',
   },
   { model: 'boardMember', fields: ['userId'], name: 'BoardMember_userId_key' },
+  {
+    model: 'playlist',
+    fields: ['ownerId', 'title'],
+    name: 'Playlist_ownerId_title_key',
+  },
+  { model: 'producer', fields: ['name'], name: 'Producer_name_key' },
   { model: 'release', fields: ['title'], name: 'Release_title_key' },
   {
     model: 'releaseDigitalFormat',
@@ -42,5 +48,11 @@ export const UNIQUE_INDEXES: readonly UniqueIndex[] = [
     name: 'ReleasePurchase_userId_releaseId_key',
   },
   { model: 'session', fields: ['token'], name: 'Session_token_key' },
+  { model: 'siteSettings', fields: ['key'], name: 'SiteSettings_key_key' },
   { model: 'user', fields: ['email'], name: 'User_email_key' },
+  {
+    model: 'videoArtist',
+    fields: ['videoId', 'artistId'],
+    name: 'VideoArtist_videoId_artistId_key',
+  },
 ];

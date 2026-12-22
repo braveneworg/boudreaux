@@ -70,7 +70,7 @@ const auditOwner = (subject: DownloadSubject) =>
     ? { userId: subject.userId, visitorId: null }
     : { userId: null, visitorId: subject.visitorId };
 
-export const prismaCounters: DownloadCounters = {
+export const storedCounters: DownloadCounters = {
   async read(subject, releaseId, now) {
     const windowStart = new Date(now.getTime() - FREE_DOWNLOAD_WINDOW_MS);
     const freeThrottle = events.countFreeDownloadsInWindow({

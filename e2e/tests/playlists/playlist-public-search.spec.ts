@@ -2,7 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { expect, test } from '../../fixtures/base.fixture';
-import { PUBLIC_PLAYLIST_SNAPSHOT_TITLE, PUBLIC_PLAYLIST_TITLE } from '../../helpers/seed-test-db';
+import {
+  PUBLIC_PLAYLIST_SNAPSHOT_TITLE,
+  PUBLIC_PLAYLIST_TITLE,
+} from '../../helpers/seed/seeded-rows';
 import { PlaylistsPage } from '../../pages/playlists-page';
 
 /** Live title of the seeded MP3 file the snapshot re-resolves to. */

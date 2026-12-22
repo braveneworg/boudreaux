@@ -1,9 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { PrismaClient } from '@prisma/client';
 
 import { expect, test } from '../../fixtures/auth.fixture';
+import { database } from '../../helpers/e2e-database';
 import { mockTurnstile, waitForTurnstileVerification } from '../../helpers/turnstile-mock';
 
 /**
@@ -20,30 +20,21 @@ import { mockTurnstile, waitForTurnstileVerification } from '../../helpers/turns
  *   database cannot be kept from a test in another worker any other way.
  * - `test.describe.serial` — the pause tests run one at a time.
  * - `afterEach` — unconditionally restores the flag to `false` (unpaused) even
- *   if an assertion throws, using a direct Prisma write that bypasses the cache
+ *   if an assertion throws, using a direct write that bypasses the cache
  *   (cache TTL = 0 in E2E mode, so a subsequent read sees the reset value
  *   immediately regardless).
- *
- * DB isolation: all Prisma access uses the hardcoded E2E URL (localhost:27018).
- * Never reads from process.env or any .env file.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
 
 const SIGNUPS_PAUSED_KEY = 'signups-paused';
 
 /** Direct-to-DB writer that bypasses the service cache. */
 const setSignupsPausedInDb = async (paused: boolean): Promise<void> => {
-  const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-  try {
-    await prisma.siteSettings.upsert({
-      where: { key: SIGNUPS_PAUSED_KEY },
-      create: { key: SIGNUPS_PAUSED_KEY, value: String(paused) },
-      update: { value: String(paused) },
-    });
-  } finally {
-    await prisma.$disconnect();
+  const setting = { key: SIGNUPS_PAUSED_KEY };
+  const value = String(paused);
+  if ((await database.count('siteSettings', setting)) > 0) {
+    await database.update('siteSettings', setting, { value });
+  } else {
+    await database.create('siteSettings', { ...setting, value });
   }
 };
 

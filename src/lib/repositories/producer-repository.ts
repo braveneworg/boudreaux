@@ -3,18 +3,46 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
-import type { CreateProducerData, ProducerSummary } from '@/lib/types/domain/producer';
+import { dataModel } from '@/lib/mongoose';
+import type {
+  CreateProducerData,
+  Producer,
+  ProducerSummary,
+  VideoProducer,
+} from '@/lib/types/domain/producer';
 
-import { runQuery } from './_internal/map-prisma-error';
-import { containsText, equalsText } from './_internal/where-kit';
+import { containsText, equalsText } from './_internal/filter-kit';
+import { runQuery } from './_internal/map-mongo-error';
+import { projectionOf, toPartialRow, type Row } from './_internal/stored-rows';
+import { runTransaction } from './_internal/transaction';
 
-const producerSummarySelect = { id: true, name: true } as const;
+import type { AssertExact } from './_internal/drift';
+
+// Compile-time drift guards: fail `pnpm run typecheck` if a hand-written
+// domain type diverges from its stored row.
+type _ProducerDrift = AssertExact<Producer, Row<'producer'>>;
+type _VideoProducerDrift = AssertExact<VideoProducer, Row<'videoProducer'>>;
+const _producerDrift: _ProducerDrift = true;
+const _videoProducerDrift: _VideoProducerDrift = true;
+
+const SUMMARY_FIELDS = ['id', 'name'] as const;
+
+const toSummary = (stored: unknown): ProducerSummary =>
+  toPartialRow('producer', stored, SUMMARY_FIELDS);
+
+/** The producer with this whole name, whatever the case: the first stored of several. */
+const findByName = async (name: string): Promise<ProducerSummary | null> =>
+  runQuery(async () => {
+    const stored = await dataModel('producer')
+      .findOne({ name: equalsText(name) }, projectionOf(SUMMARY_FIELDS))
+      .sort({ _id: 1 })
+      .lean();
+    return stored && toSummary(stored);
+  });
 
 /**
- * Data-access layer for the `Producer` model and `VideoProducer` join. The only
- * layer that touches Prisma for producer data; failures surface as
- * vendor-neutral `DataError`s.
+ * Data access for producers and the videos they are credited on. Returns
+ * hand-written domain types; failures surface as a `DataError`.
  */
 export class ProducerRepository {
   /**
@@ -22,11 +50,15 @@ export class ProducerRepository {
    * Results ordered by name ascending, capped at `take`.
    */
   static async search(q: string, take: number): Promise<ProducerSummary[]> {
-    return prisma.producer.findMany({
-      where: { name: containsText(q) },
-      orderBy: { name: 'asc' },
-      take,
-      select: producerSummarySelect,
+    // MongoDB reads a limit of 0 as no limit.
+    if (take === 0) return [];
+    return runQuery(async () => {
+      const stored = await dataModel('producer')
+        .find({ name: containsText(q) }, projectionOf(SUMMARY_FIELDS))
+        .sort({ name: 1 })
+        .limit(take)
+        .lean();
+      return stored.map(toSummary);
     });
   }
 
@@ -36,54 +68,56 @@ export class ProducerRepository {
    */
   static async findOrCreateByName(name: string, createdBy?: string): Promise<ProducerSummary> {
     const trimmed = name.trim();
-    const existing = await prisma.producer.findFirst({
-      where: { name: equalsText(trimmed) },
-      select: producerSummarySelect,
-    });
+    const existing = await findByName(trimmed);
     if (existing) return existing;
 
     const data: CreateProducerData = { name: trimmed, createdBy: createdBy ?? null };
     try {
-      return await prisma.producer.create({ data, select: producerSummarySelect });
-    } catch {
+      return toSummary((await dataModel('producer').create(data)).toObject());
+    } catch (error) {
       // Unique-name race: another request created the same name first — re-find.
-      const recovered = await prisma.producer.findFirst({
-        where: { name: equalsText(trimmed) },
-        select: producerSummarySelect,
-      });
+      const recovered = await findByName(trimmed);
       if (recovered) return recovered;
-      throw new Error(`Failed to create producer "${trimmed}"`);
+      throw new Error(`Failed to create producer "${trimmed}"`, { cause: error });
     }
   }
 
   /**
-   * Replace a video's producer joins in one transaction: delete the existing
-   * rows, then bulk-create the new batch (single `createMany` — never
-   * concurrent `create`s, which race Prisma's read-back on fresh collections).
+   * Replace a video's producers in one transaction: the old rows go, then
+   * the new ones are stored in the order given.
    */
   static async replaceForVideo(videoId: string, producerIds: string[]): Promise<void> {
-    await runQuery(() =>
-      prisma.$transaction(async (tx) => {
-        await tx.videoProducer.deleteMany({ where: { videoId } });
-        if (producerIds.length > 0) {
-          await tx.videoProducer.createMany({
-            data: producerIds.map((producerId, sortOrder) => ({ videoId, producerId, sortOrder })),
-          });
-        }
-      })
-    );
+    await runTransaction(async (session) => {
+      await dataModel('videoProducer').deleteMany({ videoId }).session(session);
+      if (producerIds.length === 0) return;
+      await dataModel('videoProducer').insertMany(
+        producerIds.map((producerId, sortOrder) => ({ videoId, producerId, sortOrder })),
+        { session }
+      );
+    });
   }
 
   /**
    * Producers credited on a video, ordered by `sortOrder` asc.
-   * Returns lightweight `ProducerSummary` objects for display.
+   * Returns lightweight `ProducerSummary` objects for display. A credit whose
+   * producer is not stored is left out.
    */
   static async findByVideoId(videoId: string): Promise<ProducerSummary[]> {
-    const rows = await prisma.videoProducer.findMany({
-      where: { videoId },
-      orderBy: { sortOrder: 'asc' },
-      select: { producer: { select: producerSummarySelect } },
+    return runQuery(async () => {
+      const credits = await dataModel('videoProducer')
+        .find({ videoId }, { producerId: 1 })
+        .sort({ sortOrder: 1 })
+        .lean();
+      const producers = await dataModel('producer')
+        .find(
+          { _id: { $in: credits.map(({ producerId }) => producerId) } },
+          projectionOf(SUMMARY_FIELDS)
+        )
+        .lean();
+      const byId = new Map(
+        producers.map((producer) => [String(producer._id), toSummary(producer)])
+      );
+      return credits.flatMap(({ producerId }) => byId.get(String(producerId)) ?? []);
     });
-    return rows.map(({ producer }) => producer);
   }
 }

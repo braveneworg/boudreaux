@@ -6,8 +6,8 @@ import type { Json } from '@/lib/types/domain/shared';
 import type { VideoCategory } from '@/lib/types/domain/video';
 
 /**
- * Hand-written, Prisma-free mirror of the `VideoEnrichmentSuggestion` model.
- * Drift-checked against its Prisma payload in
+ * Hand-written mirror of the `VideoEnrichmentSuggestion` model.
+ * Drift-checked against its stored row in
  * `video-enrichment-suggestion-repository.ts`.
  */
 export interface VideoEnrichmentSuggestionRecord {

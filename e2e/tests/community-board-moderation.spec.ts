@@ -3,11 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
 import {
-  BOARD_E2E_DATABASE_URL,
   BOARD_LONG_AGO,
   boardMessageRow,
   boardMessages,
@@ -19,6 +16,7 @@ import {
   seedBoardReply,
   seedBoardTopic,
 } from '../helpers/board';
+import { database } from '../helpers/e2e-database';
 import { createStampedUser } from '../helpers/stamped-user';
 
 import type { StampedUser } from '../helpers/stamped-user';
@@ -31,8 +29,6 @@ import type { StampedUser } from '../helpers/stamped-user';
  * Every user is a stamped user of this run: a moderator's role, a removal
  * and a read mark are state no other spec may see on a seeded user.
  */
-
-const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const TOPIC_TITLE = `E2E hand-numbered ${STAMP}`;
@@ -55,13 +51,13 @@ let reader: StampedUser | undefined;
 let topicId = '';
 
 test.beforeAll(async () => {
-  starter = await createStampedUser(prisma, { handle: `e2estart${STAMP}`, name: 'E2E Starter' });
-  member = await createStampedUser(prisma, { handle: `e2emember${STAMP}`, name: 'E2E Member' });
-  moderator = await createStampedUser(prisma, { handle: `e2emod${STAMP}`, name: 'E2E Moderator' });
-  rowdy = await createStampedUser(prisma, { handle: `e2erowdy${STAMP}`, name: 'E2E Rowdy' });
-  reader = await createStampedUser(prisma, { handle: `e2ereader${STAMP}`, name: 'E2E Reader' });
-  await prisma.boardMember.create({ data: { userId: moderator.id, role: 'MODERATOR' } });
-  topicId = await seedBoardTopic(prisma, {
+  starter = await createStampedUser({ handle: `e2estart${STAMP}`, name: 'E2E Starter' });
+  member = await createStampedUser({ handle: `e2emember${STAMP}`, name: 'E2E Member' });
+  moderator = await createStampedUser({ handle: `e2emod${STAMP}`, name: 'E2E Moderator' });
+  rowdy = await createStampedUser({ handle: `e2erowdy${STAMP}`, name: 'E2E Rowdy' });
+  reader = await createStampedUser({ handle: `e2ereader${STAMP}`, name: 'E2E Reader' });
+  await database.create('boardMember', { userId: moderator.id, role: 'MODERATOR' });
+  topicId = await seedBoardTopic({
     creatorId: starter.id,
     title: TOPIC_TITLE,
     messages: [
@@ -69,31 +65,28 @@ test.beforeAll(async () => {
       { authorId: rowdy.id, text: ROWDY_LINE },
     ],
   });
-  await seedBoardReply(prisma, {
+  await seedBoardReply({
     topicId,
     parentText: ROWDY_LINE,
     authorId: starter.id,
     text: ANSWER_TO_ROWDY,
   });
-  await prisma.smsBlast.create({
-    data: {
-      message: SENT_ANNOUNCEMENT,
-      sentById: moderator.id,
-      sentByEmail: `e2emod${STAMP}@example.invalid`,
-      recipientCount: 0,
-      sentCount: 0,
-      failedCount: 0,
-      createdAt: BOARD_LONG_AGO,
-    },
+  await database.create('smsBlast', {
+    message: SENT_ANNOUNCEMENT,
+    sentById: moderator.id,
+    sentByEmail: `e2emod${STAMP}@example.invalid`,
+    recipientCount: 0,
+    sentCount: 0,
+    failedCount: 0,
+    createdAt: BOARD_LONG_AGO,
   });
 });
 
 test.afterAll(async () => {
   if (moderator) {
-    await prisma.smsBlast.deleteMany({ where: { sentById: moderator.id } });
+    await database.purge('smsBlast', { sentById: moderator.id });
   }
-  await deleteBoardUsers(prisma, [starter, member, moderator, rowdy, reader]);
-  await prisma.$disconnect();
+  await deleteBoardUsers([starter, member, moderator, rowdy, reader]);
 });
 
 test('a message with a link waits for a moderator, and is public once approved', async ({
@@ -224,7 +217,7 @@ test('an announcement is new until its reader opens the announcements', async ({
   await test.step('the visit is stored, and it is not new the next time', async () => {
     await expect
       .poll(async () => {
-        const standing = await prisma.boardMember.findUnique({ where: { userId: readerId } });
+        const standing = await database.findOne('boardMember', { userId: readerId });
         return standing?.announcementsReadAt ?? null;
       })
       .not.toBeNull();

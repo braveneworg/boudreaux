@@ -1,82 +1,58 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-import { prisma } from '@/lib/prisma';
-import type { SmsBlastRecord } from '@/lib/types/domain';
+import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { SmsBlastRepository } from './sms-blast-repository';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    smsBlast: {
-      create: vi.fn(),
-      findMany: vi.fn(),
-      count: vi.fn(),
-    },
-  },
-}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
-const mockCreate = vi.mocked(prisma.smsBlast.create);
-const mockFindMany = vi.mocked(prisma.smsBlast.findMany);
-
-const mockBlast: SmsBlastRecord = {
-  id: 'blast-1',
+const DATA = {
   message: 'Test announcement to all subscribers',
-  sentById: 'user-1',
+  sentById: 'a'.repeat(24),
   sentByEmail: 'admin@example.com',
   recipientCount: 10,
   sentCount: 9,
   failedCount: 1,
+};
+const STORED = {
+  _id: 'b'.repeat(24),
+  ...DATA,
   createdAt: new Date('2026-07-01T00:00:00.000Z'),
 };
+const { _id, ...FIELDS } = STORED;
+const BLAST = { id: _id, ...FIELDS };
 
-const mockCreateData = {
-  message: 'Test announcement to all subscribers',
-  sentById: 'user-1',
-  sentByEmail: 'admin@example.com',
-  recipientCount: 10,
-  sentCount: 9,
-  failedCount: 1,
-};
+const blasts = fakeModel();
 
 describe('SmsBlastRepository', () => {
   beforeEach(() => {
-    mockCreate.mockReset();
-    mockFindMany.mockReset();
+    useFakeModels({ smsBlast: blasts });
   });
 
   describe('create', () => {
     it('passes create data through and returns the created row', async () => {
-      mockCreate.mockResolvedValue(mockBlast);
+      blasts.create.mockResolvedValueOnce({ toObject: () => STORED });
 
-      const result = await SmsBlastRepository.create(mockCreateData);
-
-      expect(result).toEqual(mockBlast);
-      expect(mockCreate).toHaveBeenCalledWith({ data: mockCreateData });
+      expect(await SmsBlastRepository.create(DATA)).toEqual(BLAST);
+      expect(blasts.create.mock.calls).toEqual([[DATA]]);
     });
   });
 
   describe('findRecent', () => {
-    it('returns blasts ordered by createdAt descending with the given take', async () => {
-      mockFindMany.mockResolvedValue([mockBlast]);
+    it.each([5, 20])('returns blasts newest first, at most the %i asked for', async (take) => {
+      const reading = fakeQuery([STORED]);
+      blasts.find.mockReturnValueOnce(reading);
 
-      const result = await SmsBlastRepository.findRecent(5);
-
-      expect(result).toEqual([mockBlast]);
-      expect(mockFindMany).toHaveBeenCalledWith({
-        orderBy: { createdAt: 'desc' },
-        take: 5,
-      });
+      expect(await SmsBlastRepository.findRecent(take)).toEqual([BLAST]);
+      expect(blasts.find.mock.calls).toEqual([[]]);
+      expect(reading.chain).toEqual([['sort', { createdAt: -1 }], ['limit', take], ['lean']]);
     });
 
-    it('forwards different take values', async () => {
-      mockFindMany.mockResolvedValue([]);
-
-      await SmsBlastRepository.findRecent(20);
-
-      expect(mockFindMany).toHaveBeenCalledWith(expect.objectContaining({ take: 20 }));
+    it('answers none to a take of 0, which MongoDB would read as no limit', async () => {
+      expect(await SmsBlastRepository.findRecent(0)).toEqual([]);
+      expect(blasts.find).not.toHaveBeenCalled();
     });
   });
 
@@ -84,19 +60,17 @@ describe('SmsBlastRepository', () => {
     const SINCE = new Date('2026-12-01T00:00:00.000Z');
 
     it('counts the blasts sent after a moment', async () => {
-      vi.mocked(prisma.smsBlast.count).mockResolvedValueOnce(2);
+      blasts.countDocuments.mockReturnValueOnce(fakeQuery(2));
 
       await expect(SmsBlastRepository.countSince(SINCE)).resolves.toBe(2);
-      expect(vi.mocked(prisma.smsBlast.count).mock.calls).toEqual([
-        [{ where: { createdAt: { gt: SINCE } } }],
-      ]);
+      expect(blasts.countDocuments.mock.calls).toEqual([[{ createdAt: { $gt: SINCE } }]]);
     });
 
     it('counts every blast when there is no moment to count from', async () => {
-      vi.mocked(prisma.smsBlast.count).mockResolvedValueOnce(7);
+      blasts.countDocuments.mockReturnValueOnce(fakeQuery(7));
 
       await expect(SmsBlastRepository.countSince(null)).resolves.toBe(7);
-      expect(vi.mocked(prisma.smsBlast.count).mock.calls).toEqual([[{ where: {} }]]);
+      expect(blasts.countDocuments.mock.calls).toEqual([[{}]]);
     });
   });
 });

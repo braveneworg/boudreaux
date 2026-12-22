@@ -3,14 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { test, expect } from '../../fixtures/base.fixture';
+import { database } from '../../helpers/e2e-database';
 import { mockTurnstile, waitForTurnstileVerification } from '../../helpers/turnstile-mock';
-
-// Always the local Docker MongoDB: never a URL from `.env*` or `DATABASE_URL`.
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
 
 // better-auth issues magic links with a 5-minute lifetime (MAGIC_LINK_EXPIRES_IN
 // in src/lib/auth.ts). Tokens are single-use and stored server-side, so the
@@ -40,17 +35,17 @@ test.describe('Magic-link verification', () => {
   // purchase. Their first link takes a path no link of a verified user does.
   test('signs in a user whose email was not verified yet', async ({ page }) => {
     const email = `first-link-${randomUUID()}@example.com`;
-    const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
+
     try {
-      await prisma.user.create({ data: { email, emailVerified: false } });
+      await database.create('user', { email, emailVerified: false });
       await mockTurnstile(page);
       await page.goto('/signin');
       await waitForTurnstileVerification(page);
       await page.locator('input#email').fill(email);
       await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
       await expect(page).toHaveURL(/success/, { timeout: 15_000 });
-      const { identifier: token } = await prisma.verification.findFirstOrThrow({
-        where: { value: { contains: `"${email}"` } },
+      const { identifier: token } = await database.get('verification', {
+        value: { $regex: `"${email}"` },
       });
 
       await page.goto(`/api/auth/magic-link/verify?token=${token}&callbackURL=/profile`);
@@ -59,9 +54,7 @@ test.describe('Magic-link verification', () => {
       const session = await page.request.get('/api/auth/get-session');
       expect(await session.json()).toMatchObject({ user: { email, emailVerified: true } });
     } finally {
-      await prisma.session.deleteMany({ where: { user: { email } } });
-      await prisma.user.deleteMany({ where: { email } });
-      await prisma.$disconnect();
+      await database.purge('user', { email });
     }
   });
 });

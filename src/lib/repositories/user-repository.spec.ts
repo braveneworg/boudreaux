@@ -1,282 +1,169 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
-export {};
+import { userFilter } from './_internal/user-filter';
+import { UserRepository } from './user-repository';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
-const findUniqueMock = vi.fn();
-const findManyMock = vi.fn();
-const createMock = vi.fn();
-const updateMock = vi.fn();
-const countMock = vi.fn();
+// The reads; the writes are in `user-repository-writes.spec.ts`.
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: {
-      findUnique: findUniqueMock,
-      findMany: findManyMock,
-      create: createMock,
-      update: updateMock,
-      count: countMock,
-    },
-  },
-}));
+const USER_ID = 'a'.repeat(24);
+const OTHER_ID = 'b'.repeat(24);
+const AT = new Date('2026-01-01T00:00:00.000Z');
+const STORED = { _id: USER_ID, email: 'a@b.co', username: 'alice', createdAt: AT, updatedAt: AT };
 
-const { UserRepository } = await import('./user-repository');
-const { userWhere } = await import('./_internal/user-where');
+const users = fakeModel();
+const accounts = fakeModel();
+const sessions = fakeModel();
 
-/** The full include shape the repository attaches to whole-user reads/writes. */
-const fullInclude = { accounts: true, sessions: true };
-
-describe('UserRepository', () => {
+describe('UserRepository reads', () => {
   beforeEach(() => {
-    findUniqueMock.mockReset();
-    findManyMock.mockReset();
-    createMock.mockReset();
-    updateMock.mockReset();
-    countMock.mockReset();
+    useFakeModels({ user: users, account: accounts, session: sessions });
   });
 
-  describe('findByEmail', () => {
-    it('looks up a user by email with accounts and sessions', async () => {
-      const user = { id: 'u1', email: 'a@b.co' };
-      findUniqueMock.mockResolvedValue(user);
+  describe.each([
+    ['findByEmail', () => UserRepository.findByEmail('a@b.co'), { email: 'a@b.co' }],
+    ['findById', () => UserRepository.findById(USER_ID), { _id: USER_ID }],
+  ])('%s', (_, read, filter) => {
+    it('looks up a user with accounts and sessions', async () => {
+      const reading = fakeQuery(STORED);
+      const readingAccounts = fakeQuery([{ _id: 'c'.repeat(24), userId: USER_ID }]);
+      const readingSessions = fakeQuery([{ _id: 'd'.repeat(24), userId: USER_ID }]);
+      users.findOne.mockReturnValueOnce(reading);
+      accounts.find.mockReturnValueOnce(readingAccounts);
+      sessions.find.mockReturnValueOnce(readingSessions);
 
-      await expect(UserRepository.findByEmail('a@b.co')).resolves.toBe(user);
-      expect(findUniqueMock).toHaveBeenCalledWith({
-        where: { email: 'a@b.co' },
-        include: fullInclude,
+      expect(await read()).toMatchObject({
+        id: USER_ID,
+        email: 'a@b.co',
+        phone: null,
+        accounts: [{ id: 'c'.repeat(24), userId: USER_ID, scope: null }],
+        sessions: [{ id: 'd'.repeat(24), userId: USER_ID, ipAddress: null }],
       });
+      expect(users.findOne.mock.calls).toEqual([[filter]]);
+      expect(reading.chain).toEqual([['lean']]);
+      expect([accounts.find.mock.calls, sessions.find.mock.calls]).toEqual([
+        [[{ userId: USER_ID }]],
+        [[{ userId: USER_ID }]],
+      ]);
+      expect([readingAccounts.chain, readingSessions.chain]).toEqual([
+        [['sort', { _id: 1 }], ['lean']],
+        [['sort', { _id: 1 }], ['lean']],
+      ]);
+    });
+
+    it('answers null for nobody, and reads no accounts or sessions', async () => {
+      users.findOne.mockReturnValueOnce(fakeQuery(null));
+
+      expect(await read()).toBeNull();
+      expect(accounts.find).not.toHaveBeenCalled();
+      expect(sessions.find).not.toHaveBeenCalled();
     });
   });
 
-  describe('findById', () => {
-    it('looks up a user by id with accounts and sessions', async () => {
-      const user = { id: 'u1', email: 'a@b.co' };
-      findUniqueMock.mockResolvedValue(user);
+  describe.each([
+    {
+      method: 'findIdByEmail',
+      read: () => UserRepository.findIdByEmail('a@b.co'),
+      filter: { email: 'a@b.co' },
+      projection: { _id: 1 },
+      stored: { _id: USER_ID },
+      expected: { id: USER_ID },
+    },
+    {
+      method: 'findEmailById',
+      read: () => UserRepository.findEmailById(USER_ID),
+      filter: { _id: USER_ID },
+      projection: { email: 1 },
+      stored: { _id: USER_ID, email: 'a@b.co' },
+      expected: { email: 'a@b.co' },
+    },
+    {
+      method: 'findByUsername',
+      read: () => UserRepository.findByUsername('alice'),
+      filter: { username: 'alice' },
+      projection: { _id: 1, username: 1, email: 1 },
+      stored: { _id: USER_ID, username: 'alice', email: 'a@b.co' },
+      expected: { id: USER_ID, username: 'alice', email: 'a@b.co' },
+    },
+    {
+      method: 'findRoleByUsername',
+      read: () => UserRepository.findRoleByUsername('fan'),
+      filter: { username: 'fan' },
+      projection: { _id: 1, username: 1, role: 1, banned: 1 },
+      stored: { _id: USER_ID, username: 'fan', role: 'user', banned: false },
+      expected: { id: USER_ID, username: 'fan', role: 'user', banned: false },
+    },
+  ])('$method', ({ read, filter, projection, stored, expected }) => {
+    it('reads only its own fields', async () => {
+      const reading = fakeQuery(stored);
+      users.findOne.mockReturnValueOnce(reading);
 
-      await expect(UserRepository.findById('u1')).resolves.toBe(user);
-      expect(findUniqueMock).toHaveBeenCalledWith({
-        where: { id: 'u1' },
-        include: fullInclude,
-      });
+      expect(await read()).toEqual(expected);
+      expect(users.findOne.mock.calls).toEqual([[filter, projection]]);
+      expect(reading.chain).toEqual([['lean']]);
     });
-  });
 
-  describe('findIdByEmail', () => {
-    it('looks up a user by email selecting only the id', async () => {
-      findUniqueMock.mockResolvedValue({ id: 'u1' });
+    it('answers null for nobody', async () => {
+      users.findOne.mockReturnValueOnce(fakeQuery(null));
 
-      await expect(UserRepository.findIdByEmail('a@b.co')).resolves.toEqual({ id: 'u1' });
-      expect(findUniqueMock).toHaveBeenCalledWith({
-        where: { email: 'a@b.co' },
-        select: { id: true },
-      });
-    });
-  });
-
-  describe('findEmailById', () => {
-    it('looks up a user by id selecting only the email', async () => {
-      findUniqueMock.mockResolvedValue({ email: 'a@b.co' });
-
-      await expect(UserRepository.findEmailById('u1')).resolves.toEqual({ email: 'a@b.co' });
-      expect(findUniqueMock).toHaveBeenCalledWith({
-        where: { id: 'u1' },
-        select: { email: true },
-      });
-    });
-  });
-
-  describe('findByUsername', () => {
-    it('looks up a user by username selecting id, username and email', async () => {
-      const row = { id: 'u1', username: 'alice', email: 'a@b.co' };
-      findUniqueMock.mockResolvedValue(row);
-
-      await expect(UserRepository.findByUsername('alice')).resolves.toBe(row);
-      expect(findUniqueMock).toHaveBeenCalledWith({
-        where: { username: 'alice' },
-        select: { id: true, username: true, email: true },
-      });
-    });
-  });
-
-  describe('create', () => {
-    it('creates a user with the supplied data and full include', async () => {
-      const created = { id: 'u1' };
-      createMock.mockResolvedValue(created);
-      const data = { email: 'a@b.co', name: 'Admin', role: 'admin', emailVerified: true };
-
-      await expect(UserRepository.create(data)).resolves.toBe(created);
-      expect(createMock).toHaveBeenCalledWith({ data, include: fullInclude });
-    });
-  });
-
-  describe('createGuest', () => {
-    it('creates a guest user returning only the id', async () => {
-      createMock.mockResolvedValue({ id: 'new-id' });
-      const verified = true;
-      const data = { email: 'g@x.io', emailVerified: verified, username: 'guest-name' };
-
-      await expect(UserRepository.createGuest(data)).resolves.toEqual({ id: 'new-id' });
-      expect(createMock).toHaveBeenCalledWith({ data, select: { id: true } });
-    });
-  });
-
-  describe('updateUsername', () => {
-    it('updates the username for the given id with full include', async () => {
-      updateMock.mockResolvedValue({ id: 'u1' });
-
-      await UserRepository.updateUsername('u1', 'alice');
-      expect(updateMock).toHaveBeenCalledWith({
-        where: { id: 'u1' },
-        data: { username: 'alice' },
-        include: fullInclude,
-      });
-    });
-  });
-
-  describe('updateEmail', () => {
-    it('updates the email and previousEmail for the given id with full include', async () => {
-      updateMock.mockResolvedValue({ id: 'u1' });
-
-      await UserRepository.updateEmail('u1', 'new@x.io', 'old@x.io');
-      expect(updateMock).toHaveBeenCalledWith({
-        where: { id: 'u1' },
-        data: { email: 'new@x.io', previousEmail: 'old@x.io' },
-        include: fullInclude,
-      });
-    });
-  });
-
-  describe('updateProfile', () => {
-    it('updates the profile fields for the given id with full include', async () => {
-      updateMock.mockResolvedValue({ id: 'u1' });
-
-      const data = {
-        name: 'Jane Doe',
-        firstName: 'Jane',
-        lastName: 'Doe',
-        phone: '555-1234',
-        addressLine1: '1 Main St',
-        addressLine2: 'Apt 2',
-        city: 'Townsville',
-        state: 'NY',
-        zipCode: '10001',
-        country: 'US',
-        allowSmsNotifications: true,
-      };
-
-      await UserRepository.updateProfile('u1', data);
-      expect(updateMock).toHaveBeenCalledWith({
-        where: { id: 'u1' },
-        data,
-        include: fullInclude,
-      });
+      expect(await read()).toBeNull();
     });
   });
 
   describe('findUsernamesByIds', () => {
     it('reads only the id and username of the named users', async () => {
-      const rows = [{ id: 'u1', username: 'alice' }];
-      findManyMock.mockResolvedValueOnce(rows);
+      const reading = fakeQuery([{ _id: USER_ID, username: 'alice' }]);
+      users.find.mockReturnValueOnce(reading);
 
-      await expect(UserRepository.findUsernamesByIds(['u1', 'u2'])).resolves.toBe(rows);
-      expect(findManyMock.mock.calls).toEqual([
-        [{ where: { id: { in: ['u1', 'u2'] } }, select: { id: true, username: true } }],
+      expect(await UserRepository.findUsernamesByIds([USER_ID, OTHER_ID])).toEqual([
+        { id: USER_ID, username: 'alice' },
       ]);
+      expect(users.find.mock.calls).toEqual([
+        [{ _id: { $in: [USER_ID, OTHER_ID] } }, { _id: 1, username: 1 }],
+      ]);
+      expect(reading.chain).toEqual([['lean']]);
     });
 
     it('asks the database nothing when no user is named', async () => {
       await expect(UserRepository.findUsernamesByIds([])).resolves.toEqual([]);
-      expect(findManyMock).not.toHaveBeenCalled();
+      expect(users.find).not.toHaveBeenCalled();
     });
   });
 
   describe('findAdmins', () => {
     it('queries all admin users with notification fields', async () => {
-      const rows = [
-        {
-          id: 'a1',
-          email: 'a1@x.com',
-          username: 'admin1',
-          phone: null,
-          allowSmsNotifications: false,
-        },
-      ];
-      findManyMock.mockResolvedValue(rows);
+      const admin = { email: 'a1@x.com', username: 'admin1', allowSmsNotifications: false };
+      users.find.mockReturnValueOnce(fakeQuery([{ _id: USER_ID, ...admin }]));
 
-      await expect(UserRepository.findAdmins()).resolves.toBe(rows);
-      expect(findManyMock).toHaveBeenCalledWith({
-        where: { role: 'admin' },
-        select: {
-          id: true,
-          email: true,
-          username: true,
-          phone: true,
-          allowSmsNotifications: true,
-        },
-      });
+      expect(await UserRepository.findAdmins()).toEqual([{ id: USER_ID, ...admin, phone: null }]);
+      expect(users.find.mock.calls).toEqual([
+        [{ role: 'admin' }, { _id: 1, email: 1, username: 1, phone: 1, allowSmsNotifications: 1 }],
+      ]);
     });
   });
 
   describe('findSmsOptedInUsers', () => {
     it('queries users who opted in and are reachable by phone', async () => {
-      const rows = [{ id: 'u1', phone: '+15550001234' }];
-      findManyMock.mockResolvedValue(rows);
+      users.find.mockReturnValueOnce(fakeQuery([{ _id: USER_ID, phone: '+15550001234' }]));
 
-      await expect(UserRepository.findSmsOptedInUsers()).resolves.toBe(rows);
-      expect(findManyMock).toHaveBeenCalledWith({
-        where: userWhere.smsReachable,
-        select: { id: true, phone: true },
-      });
+      expect(await UserRepository.findSmsOptedInUsers()).toEqual([
+        { id: USER_ID, phone: '+15550001234' },
+      ]);
+      expect(users.find.mock.calls).toEqual([[userFilter.smsReachable, { _id: 1, phone: 1 }]]);
     });
   });
 
   describe('countSmsOptedIn', () => {
-    it('counts users with the shared smsOptedInWhere (same shape as findSmsOptedInUsers)', async () => {
-      countMock.mockResolvedValue(42);
+    it('counts users with the shared filter (same as findSmsOptedInUsers)', async () => {
+      users.countDocuments.mockReturnValueOnce(fakeQuery(42));
 
       await expect(UserRepository.countSmsOptedIn()).resolves.toBe(42);
-      expect(countMock).toHaveBeenCalledWith({
-        where: userWhere.smsReachable,
-      });
-    });
-  });
-
-  describe('findRoleByUsername', () => {
-    it('reads the role and ban flag of the user with that username', async () => {
-      const row = { id: 'u1', username: 'fan', role: 'user', banned: false };
-      findUniqueMock.mockResolvedValue(row);
-
-      await expect(UserRepository.findRoleByUsername('fan')).resolves.toBe(row);
-      expect(findUniqueMock.mock.calls).toEqual([
-        [
-          {
-            where: { username: 'fan' },
-            select: { id: true, username: true, role: true, banned: true },
-          },
-        ],
-      ]);
-    });
-  });
-
-  describe('acceptUploadAgreement', () => {
-    it('records the version accepted and when', async () => {
-      const at = new Date('2026-11-11T12:00:00.000Z');
-      updateMock.mockResolvedValue({ id: 'u1' });
-
-      await expect(UserRepository.acceptUploadAgreement('u1', 1, at)).resolves.toBeUndefined();
-      expect(updateMock.mock.calls).toEqual([
-        [
-          {
-            where: { id: 'u1' },
-            data: { uploadAgreementVersion: 1, uploadAgreementAt: at },
-            select: { id: true },
-          },
-        ],
-      ]);
+      expect(users.countDocuments.mock.calls).toEqual([[userFilter.smsReachable]]);
     });
   });
 });

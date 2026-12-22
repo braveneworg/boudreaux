@@ -11,5 +11,5 @@
     "types": ["node", "vitest/globals"]
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "layers"]
+  "exclude": ["node_modules", "dist"]
 }

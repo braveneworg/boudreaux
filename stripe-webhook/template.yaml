@@ -66,8 +66,6 @@ Resources:
           STRIPE_PRICE_EXTRA: '{{resolve:ssm:/fakefour/stripe/price-extra}}'
           STRIPE_PRICE_EXTRA_EXTRA: '{{resolve:ssm:/fakefour/stripe/price-extra-extra}}'
           AWS_SES_REGION: '{{resolve:ssm:/fakefour/aws-ses-region}}'
-      Layers:
-        - !Ref PrismaEngineLayer
       Events:
         StripeWebhook:
           Type: HttpApi
@@ -80,14 +78,14 @@ Resources:
       BuildProperties:
         Minify: true
         Target: es2024
-        Format: esm
-        OutExtension:
-          - .js=.mjs
+        # Mongoose and the MongoDB driver are CommonJS and `require` Node's own
+        # modules, which an ESM bundle refuses at load. `src/bundle.spec.ts`
+        # loads the bundle made with these options.
+        Format: cjs
         Sourcemap: true
         EntryPoints:
           - handler.ts
         External:
-          - '@prisma/client'
           - '@aws-sdk/*'
 
   StripeWebhookApi:
@@ -180,17 +178,6 @@ Resources:
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
       AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], []]
-
-  PrismaEngineLayer:
-    Type: AWS::Serverless::LayerVersion
-    Properties:
-      LayerName: prisma-engine-arm64
-      Description: Prisma query engine binary for Lambda arm64
-      ContentUri: layers/prisma/
-      CompatibleRuntimes:
-        - nodejs24.x
-      CompatibleArchitectures:
-        - arm64
 
 Outputs:
   WebhookUrl:

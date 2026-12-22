@@ -272,7 +272,7 @@ describe('createVideoAction', () => {
       expect(result.errors).toBeUndefined();
     });
 
-    // Video has no unique title (prisma/schema.prisma): a DUPLICATE on create
+    // Video has no unique title (`packages/data-models`): a DUPLICATE on create
     // is the pre-generated id already saved, never a title clash.
     it('reports a DUPLICATE as an already-saved video, not a title clash', async () => {
       mockParsedSuccess();

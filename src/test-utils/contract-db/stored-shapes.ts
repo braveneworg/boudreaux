@@ -5,10 +5,8 @@ import type { ContractModel, StoredRows } from './stored-rows';
 
 /** How a model's fields are stored, where its row type does not say. */
 interface StoredShape<M extends ContractModel> {
-  /** Fields stored as an ObjectId. An id a model keeps as text is not listed. */
+  /** Fields stored as an ObjectId. */
   objectIds: ReadonlyArray<keyof StoredRows[M]>;
-  /** The field an application-given text id goes by. Every other model's id is an ObjectId. */
-  textId?: keyof StoredRows[M];
   /** Fields stamped with the moment of the write when a row does not name them. */
   timestamps?: ReadonlyArray<keyof StoredRows[M]>;
   /** What is stored for a field a row does not name. Every other one stays absent, lists included. */
@@ -51,7 +49,6 @@ export const STORED_SHAPES = {
   artistMember: { objectIds: ['artistId', 'memberId'] },
   artistRelease: { objectIds: ['artistId', 'releaseId'], defaults: { position: 0 } },
   artistUrl: { objectIds: ['artistId'] },
-  authenticator: { objectIds: ['userId'], textId: 'credentialID' },
   bannedIdentity: { objectIds: ['userId', 'bannedByAdminId'], timestamps: ['bannedAt'] },
   bannerNotification: {
     objectIds: ['repostedFromId', 'addedById'],
@@ -85,7 +82,6 @@ export const STORED_SHAPES = {
     timestamps: CREATED_AND_UPDATED,
     defaults: { sortOrder: 0 },
   },
-  label: { objectIds: [], timestamps: CREATED_AND_UPDATED },
   playlist: {
     objectIds: ['ownerId'],
     timestamps: CREATED_AND_UPDATED,
@@ -117,7 +113,8 @@ export const STORED_SHAPES = {
   },
   releaseUrl: { objectIds: ['releaseId', 'urlId'] },
   session: { objectIds: ['userId'], timestamps: CREATED_AND_UPDATED },
-  tag: { objectIds: [], timestamps: CREATED_AND_UPDATED },
+  siteSettings: { objectIds: [], timestamps: ['updatedAt'] },
+  smsBlast: { objectIds: ['sentById'], timestamps: CREATED },
   tour: { objectIds: AUTHORED_BY, timestamps: CREATED_AND_UPDATED },
   tourDate: { objectIds: ['tourId', 'venueId'], timestamps: CREATED_AND_UPDATED },
   tourDateHeadliner: {
@@ -158,4 +155,8 @@ export const STORED_SHAPES = {
     defaults: { status: 'pending' },
   },
   videoProducer: { objectIds: ['videoId', 'producerId'], defaults: { sortOrder: 0 } },
+  visitorIdentity: {
+    objectIds: [],
+    timestamps: ['firstSeenAt', 'lastSeenAt', ...CREATED_AND_UPDATED],
+  },
 } as const satisfies { [M in ContractModel]: StoredShape<M> };

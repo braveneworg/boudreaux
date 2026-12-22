@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Hand-written, Prisma-free domain types for the Playlists feature (011-playlists).
+ * Hand-written domain types for the Playlists feature (011-playlists).
  *
  * These are the single source of truth consumed by all backend tasks (repository,
  * service, actions, routes). Zod-inferred API payload types live alongside these
@@ -17,8 +17,8 @@ import type { DataErrorCode } from '@/lib/types/domain/errors';
 export type PlaylistItemType = 'track' | 'video';
 
 /**
- * Scalar fields of the Prisma `Playlist` model (no relations).
- * Drift-checked against `Prisma.PlaylistGetPayload` in the repository.
+ * Scalar fields of the `Playlist` model (no relations).
+ * Drift-checked against the stored row in the repository.
  */
 export interface PlaylistRecord {
   id: string;
@@ -33,8 +33,8 @@ export interface PlaylistRecord {
 }
 
 /**
- * Scalar fields of the Prisma `PlaylistItem` model (no relations).
- * Drift-checked against `Prisma.PlaylistItemGetPayload` in the repository.
+ * Scalar fields of the `PlaylistItem` model (no relations).
+ * Drift-checked against the stored row in the repository.
  */
 export interface PlaylistItemRecord {
   id: string;

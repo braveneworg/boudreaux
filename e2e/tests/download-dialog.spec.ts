@@ -2,31 +2,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
+import { database } from '../helpers/e2e-database';
 import { openReleaseDeepLink } from '../helpers/release-deep-link';
-
-/**
- * Use the E2E database directly so we can look up release IDs for navigation.
- */
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 let e2eRelease1Id: string;
 
 test.beforeAll(async () => {
-  const release = await prisma.release.findFirstOrThrow({
-    where: { title: 'E2E Album One' },
-    select: { id: true },
-  });
+  const release = await database.get('release', { title: 'E2E Album One' });
   e2eRelease1Id = release.id;
-});
-
-test.afterAll(async () => {
-  await prisma.$disconnect();
 });
 
 test.describe('Download Dialog — Purchased User', () => {
@@ -85,10 +69,7 @@ test.describe('Download Dialog — Unpurchased User (Free Tier)', () => {
   let e2eRelease2Id: string;
 
   test.beforeAll(async () => {
-    const release = await prisma.release.findFirstOrThrow({
-      where: { title: 'E2E Album Two' },
-      select: { id: true },
-    });
+    const release = await database.get('release', { title: 'E2E Album Two' });
     e2eRelease2Id = release.id;
   });
 
@@ -133,10 +114,7 @@ test.describe('Download Dialog — Multi-format selection', () => {
   let e2eRelease1Id: string;
 
   test.beforeAll(async () => {
-    const release = await prisma.release.findFirstOrThrow({
-      where: { title: 'E2E Album One' },
-      select: { id: true },
-    });
+    const release = await database.get('release', { title: 'E2E Album One' });
     e2eRelease1Id = release.id;
   });
 
@@ -193,10 +171,7 @@ test.describe('Download Dialog — Free download flow', () => {
   let e2eRelease2Id: string;
 
   test.beforeAll(async () => {
-    const release = await prisma.release.findFirstOrThrow({
-      where: { title: 'E2E Album Two' },
-      select: { id: true },
-    });
+    const release = await database.get('release', { title: 'E2E Album Two' });
     e2eRelease2Id = release.id;
   });
 

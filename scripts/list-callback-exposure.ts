@@ -14,8 +14,9 @@
  * for a matching invocation; a callback with no invocation is a forgery signal.
  */
 
-import { PrismaClient } from '@prisma/client';
 import dotenv from 'dotenv';
+
+import { openDatabase, type ToolDatabase } from './database/open-database';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -56,52 +57,37 @@ export const parseWindow = (argv: string[]): ExposureWindow => {
   return { from, to };
 };
 
-/** The Prisma reads the inventory needs — `findMany` only. */
-export type ExposureReader = Pick<PrismaClient, 'artist' | 'artistBioImage'>;
+/** The reads the inventory needs, and no write. */
+export type ExposureReader = Pick<ToolDatabase, 'find'>;
 
 /**
  * List every artist whose bio was generated inside the window, or who gained
- * `linked` image rows inside it, sorted by slug. Both are reads of the
+ * `linked` image rows inside it, sorted by slug. All are reads of the
  * collections the callbacks write to; nothing is modified.
  */
 export const listCallbackExposure = async (
-  prisma: ExposureReader,
+  database: ExposureReader,
   { from, to }: ExposureWindow
 ): Promise<ExposureRow[]> => {
+  const inWindow = { $gte: from, $lt: to };
   const [generated, linked] = await Promise.all([
-    prisma.artist.findMany({
-      where: { bioGeneratedAt: { gte: from, lt: to } },
-      select: { id: true, slug: true, displayName: true, bioGeneratedAt: true },
-    }),
-    prisma.artistBioImage.findMany({
-      where: { origin: 'linked', createdAt: { gte: from, lt: to } },
-      select: { artistId: true, artist: { select: { slug: true, displayName: true } } },
-    }),
+    database.find('artist', { bioGeneratedAt: inWindow }),
+    database.find('artistBioImage', { origin: 'linked', createdAt: inWindow }),
   ]);
+  const linkedArtistIds = linked.map(({ artistId }) => artistId);
+  const linkedArtists = await database.find('artist', { _id: { $in: linkedArtistIds } });
 
-  const rows = new Map<string, ExposureRow>();
-  for (const artist of generated) {
-    rows.set(artist.id, {
-      artistId: artist.id,
-      slug: artist.slug,
-      displayName: artist.displayName,
-      bioGeneratedAt: artist.bioGeneratedAt,
-      linkedImagesInWindow: 0,
-    });
-  }
-  for (const image of linked) {
-    const row = rows.get(image.artistId) ?? {
-      artistId: image.artistId,
-      slug: image.artist.slug,
-      displayName: image.artist.displayName,
-      bioGeneratedAt: null,
-      linkedImagesInWindow: 0,
-    };
-    row.linkedImagesInWindow += 1;
-    rows.set(image.artistId, row);
-  }
-
-  return [...rows.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+  const generatedIds = new Set(generated.map(({ id }) => id));
+  const artists = [...generated, ...linkedArtists.filter(({ id }) => !generatedIds.has(id))];
+  return artists
+    .map(({ id, slug, displayName, bioGeneratedAt }) => ({
+      artistId: id,
+      slug,
+      displayName,
+      bioGeneratedAt: generatedIds.has(id) ? bioGeneratedAt : null,
+      linkedImagesInWindow: linkedArtistIds.filter((artistId) => artistId === id).length,
+    }))
+    .sort((a, b) => a.slug.localeCompare(b.slug));
 };
 
 /** A plain-text report, one artist per line, for the review checklist. */
@@ -116,12 +102,14 @@ export const formatReport = (rows: ExposureRow[], window: ExposureWindow): strin
 
 const main = async (): Promise<void> => {
   const window = parseWindow(process.argv.slice(2));
-  const prisma = new PrismaClient();
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL is not set');
+  const database = openDatabase(url);
   try {
-    const rows = await listCallbackExposure(prisma, window);
+    const rows = await listCallbackExposure(database, window);
     console.info(formatReport(rows, window));
   } finally {
-    await prisma.$disconnect();
+    await database.close();
   }
 };
 

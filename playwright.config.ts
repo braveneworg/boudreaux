@@ -1,13 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
 import { E2E_AUTH_SECRET } from './e2e/helpers/auth-constants';
+import { requireE2eDatabaseUrl } from './scripts/database/e2e-url';
 import { CONSTANTS } from './src/lib/constants';
 
 // Shared with global-setup + the disposable-session helper so the web server
 // signs/verifies session cookies with the exact secret the harness mints with.
 const AUTH_SECRET = E2E_AUTH_SECRET;
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
+// Throws for any database but the Docker one, before anything starts.
+const E2E_DATABASE_URL = requireE2eDatabaseUrl();
 
 const IS_CI = !!process.env.CI;
 const E2E_PORT = IS_CI ? '3000' : '3099';

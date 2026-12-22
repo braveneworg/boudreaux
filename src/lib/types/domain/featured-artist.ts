@@ -4,9 +4,8 @@
 import type { ReleaseDigitalFormatRecord } from './release';
 
 /**
- * Hand-written, Prisma-free mirrors of the narrowly-projected Prisma
- * `FeaturedArtist` graph. The output type is drift-checked against its
- * `Prisma.FeaturedArtistGetPayload` counterpart inside
+ * Hand-written mirrors of the narrowly-projected `FeaturedArtist` graph. The
+ * output type is drift-checked against the stored rows it is read from inside
  * featured-artist-repository, so a schema change that isn't reflected here fails
  * `pnpm run typecheck`.
  */
@@ -16,7 +15,7 @@ import type { ReleaseDigitalFormatRecord } from './release';
 // =============================================================================
 
 /**
- * Scalar fields of the Prisma `FeaturedArtist` model (no relations loaded).
+ * Scalar fields of the `FeaturedArtist` model (no relations loaded).
  * Declared as a `type` (not `interface`) so featured-artist payloads remain
  * assignable to `Record<string, unknown>` — the constraint the generic admin
  * `DataView` uses.
@@ -68,7 +67,7 @@ export type FeaturedArtistRelease = {
 
 /**
  * A single file within a featured artist's digital format, used for playback in
- * the featured artists player. Mirrors the Prisma `ReleaseDigitalFormatFile`
+ * the featured artists player. Mirrors the `ReleaseDigitalFormatFile`
  * scalar shape (re-exported from the release domain so the chains share it).
  */
 export type { ReleaseDigitalFormatFileRecord as FeaturedArtistFormatFile } from './release';
@@ -77,7 +76,8 @@ export type { ReleaseDigitalFormatFileRecord as FeaturedArtistFormatFile } from 
  * Featured artist payload with its narrowly-projected artists, digital format
  * (with files), and release. Declared as a `type` (not `interface`) so it stays
  * assignable to `Record<string, unknown>` for `DataView<FeaturedArtist>`. Mirrors
- * `featuredArtistInclude` in featured-artist-repository (drift-checked there).
+ * the reads in `repositories/_internal/featured-artist-relations.ts` (drift-checked
+ * there).
  */
 export type FeaturedArtist = FeaturedArtistScalars & {
   artists: FeaturedArtistArtist[];
@@ -146,7 +146,7 @@ export interface FeaturedArtistListFilters {
   deleted?: boolean;
 }
 
-/** Count filters for the admin dashboard (Prisma-free at the boundary). */
+/** Count filters for the admin dashboard (as the services name them). */
 export interface FeaturedArtistCountFilters {
   published?: boolean;
 }

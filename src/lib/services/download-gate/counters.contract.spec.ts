@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 
 import { deleteRows, findRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
-import { prismaCounters } from './counters';
+import { storedCounters } from './counters';
 
 import type { Grant } from './types';
 
@@ -99,9 +99,9 @@ afterAll(async () => {
   await deleteRows('release', { title: { startsWith: prefix } });
 });
 
-describe('prismaCounters.read (Docker Mongo contract)', () => {
+describe('storedCounters.read (Docker Mongo contract)', () => {
   it('reads a free user: no entitlement, lifetime set, only free rows in the window', async () => {
-    const facts = await prismaCounters.read(user(), releaseId, NOW);
+    const facts = await storedCounters.read(user(), releaseId, NOW);
 
     expect(facts).toEqual({
       entitled: false,
@@ -112,7 +112,7 @@ describe('prismaCounters.read (Docker Mongo contract)', () => {
   });
 
   it('reads a buyer: entitled, purchase throttle state, no lifetime row needed', async () => {
-    const facts = await prismaCounters.read({ kind: 'user', userId: buyerId }, releaseId, NOW);
+    const facts = await storedCounters.read({ kind: 'user', userId: buyerId }, releaseId, NOW);
 
     expect(facts).toMatchObject({
       entitled: true,
@@ -122,13 +122,13 @@ describe('prismaCounters.read (Docker Mongo contract)', () => {
   });
 
   it('treats a refunded purchase as no entitlement', async () => {
-    const facts = await prismaCounters.read({ kind: 'user', userId: refundedId }, releaseId, NOW);
+    const facts = await storedCounters.read({ kind: 'user', userId: refundedId }, releaseId, NOW);
 
     expect(facts).toMatchObject({ entitled: false, purchaseThrottle: null });
   });
 
   it('reads a guest across its visitor-id union with no lifetime cap', async () => {
-    const facts = await prismaCounters.read(
+    const facts = await storedCounters.read(
       guest(`${prefix}v1`, [`${prefix}v1`, `${prefix}v2`]),
       releaseId,
       NOW
@@ -143,7 +143,7 @@ describe('prismaCounters.read (Docker Mongo contract)', () => {
   });
 });
 
-describe('prismaCounters.commit (Docker Mongo contract)', () => {
+describe('storedCounters.commit (Docker Mongo contract)', () => {
   it('charges a free grant: lifetime set grows, one counted free row is written', async () => {
     const grant: Grant = {
       kind: 'grant',
@@ -154,9 +154,9 @@ describe('prismaCounters.commit (Docker Mongo contract)', () => {
       ],
       charge: { lifetime: true, freeThrottle: true, purchaseThrottle: false },
     };
-    const before = await prismaCounters.read(user(), releaseId, NOW);
+    const before = await storedCounters.read(user(), releaseId, NOW);
 
-    await prismaCounters.commit({
+    await storedCounters.commit({
       subject: user(),
       releaseId,
       grant,
@@ -165,7 +165,7 @@ describe('prismaCounters.commit (Docker Mongo contract)', () => {
       audit,
     });
 
-    const after = await prismaCounters.read(user(), releaseId, NOW);
+    const after = await storedCounters.read(user(), releaseId, NOW);
     expect(after.lifetime).toEqual({ distinctReleases: 2, includesThisRelease: true });
     expect(after.freeThrottle.count).toBe(before.freeThrottle.count + 1);
   });
@@ -181,9 +181,9 @@ describe('prismaCounters.commit (Docker Mongo contract)', () => {
       ],
       charge: { lifetime: false, freeThrottle: false, purchaseThrottle: true },
     };
-    const before = await prismaCounters.read(buyer, releaseId, NOW);
+    const before = await storedCounters.read(buyer, releaseId, NOW);
 
-    await prismaCounters.commit({
+    await storedCounters.commit({
       subject: buyer,
       releaseId,
       grant,
@@ -192,7 +192,7 @@ describe('prismaCounters.commit (Docker Mongo contract)', () => {
       audit,
     });
 
-    const after = await prismaCounters.read(buyer, releaseId, NOW);
+    const after = await storedCounters.read(buyer, releaseId, NOW);
     const rows = await findRows('downloadEvent', { userId: buyerId, releaseId }, [
       'formatType',
       'mode',
@@ -214,9 +214,9 @@ describe('prismaCounters.commit (Docker Mongo contract)', () => {
       formats: [{ formatType: 'AAC', withdrawn: false }],
       charge: { lifetime: false, freeThrottle: false, purchaseThrottle: true },
     };
-    const before = await prismaCounters.read(buyer, releaseId, later);
+    const before = await storedCounters.read(buyer, releaseId, later);
 
-    await prismaCounters.commit({
+    await storedCounters.commit({
       subject: buyer,
       releaseId,
       grant,
@@ -225,14 +225,14 @@ describe('prismaCounters.commit (Docker Mongo contract)', () => {
       audit,
     });
 
-    const after = await prismaCounters.read(buyer, releaseId, later);
+    const after = await storedCounters.read(buyer, releaseId, later);
     expect(after.purchaseThrottle).toEqual({ count: 1, lastDownloadedAt: later });
   });
 
   it('records a failure as an uncounted row with its reason', async () => {
-    const before = await prismaCounters.read(user(), releaseId, NOW);
+    const before = await storedCounters.read(user(), releaseId, NOW);
 
-    await prismaCounters.recordFailure({
+    await storedCounters.recordFailure({
       subject: user(),
       releaseId,
       formats: ['AAC'],
@@ -241,7 +241,7 @@ describe('prismaCounters.commit (Docker Mongo contract)', () => {
       audit,
     });
 
-    const after = await prismaCounters.read(user(), releaseId, NOW);
+    const after = await storedCounters.read(user(), releaseId, NOW);
     const failed = await findRows('downloadEvent', { userId, releaseId, success: false }, [
       'errorCode',
       'mode',

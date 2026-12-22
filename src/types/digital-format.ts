@@ -39,7 +39,7 @@ export interface DownloadAuthorizationResponse {
 }
 
 /**
- * Digital format metadata from Prisma ReleaseDigitalFormat model
+ * Digital format metadata, as the `ReleaseDigitalFormat` schema stores it
  */
 export interface DigitalFormatMetadata {
   id: string;
@@ -47,7 +47,7 @@ export interface DigitalFormatMetadata {
   formatType: DigitalFormatType;
   s3Key: string;
   fileName: string;
-  fileSize: bigint; // BigInt from Prisma
+  fileSize: bigint;
   mimeType: string;
   checksum: string | null;
   deletedAt: Date | null;
@@ -115,7 +115,7 @@ export interface ActionResult<T> {
 }
 
 /**
- * Individual track file metadata from Prisma ReleaseDigitalFormatFile model
+ * Individual track file metadata, as the `ReleaseDigitalFormatFile` schema stores it
  */
 export interface DigitalFormatFileMetadata {
   id: string;

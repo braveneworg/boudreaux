@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { ObjectId } from 'mongodb';
+
 import { CreditDecisionError, DataError } from '@/lib/types/domain/errors';
 import { NO_CREDIT_DECISIONS } from '@/lib/utils/credit-confirmation';
 import {
@@ -36,6 +38,7 @@ const outcome: Record<'saved' | 'refused' | 'created' | 'failedCreate', unknown>
   created: null,
   failedCreate: null,
 };
+const chosenId = new ObjectId().toHexString();
 let createdReleaseId = '';
 
 const createArtist = async (label: string, publishedOn: Date | null): Promise<string> => {
@@ -124,10 +127,10 @@ beforeAll(async () => {
     )
   );
   outcome.created = await errorOf(async () => {
-    const created = await ReleaseRepository.createWithCredits(releaseData('created'), [
-      artist.undecided,
-      artist.kept,
-    ]);
+    const created = await ReleaseRepository.createWithCredits(
+      { ...releaseData('created'), id: chosenId },
+      [artist.undecided, artist.kept]
+    );
     createdReleaseId = created.id;
   });
   outcome.failedCreate = await errorOf(() =>
@@ -197,6 +200,13 @@ describe('a release write (Docker Mongo contract)', () => {
         outcome: null,
         credited: [artist.undecided, artist.kept],
       });
+    });
+
+    // An upload stores its files under the id before the release exists.
+    it('stores it under the id its caller chose', async () => {
+      const stored = await countRows('release', { id: chosenId, title: `${prefix}created` });
+
+      expect([createdReleaseId, stored]).toEqual([chosenId, 1]);
     });
 
     it('creates nothing when storing a credit fails', async () => {

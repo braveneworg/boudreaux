@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import config, { DB_CONTRACT_SPECS, SHELL_SCRIPT_SPECS } from './vitest.config';
 
@@ -31,6 +32,15 @@ const resolveProjects = async (): Promise<ProjectShape[]> => {
 const projectNames = (projects: ProjectShape[]): string[] =>
   projects.map(({ test }) => test?.name ?? '');
 
+/** A spec's text, with that of each sibling module it imports (a harness that runs the script). */
+const withLocalImports = (spec: string): string => {
+  const text = readFileSync(spec, 'utf8');
+  const siblings = [...text.matchAll(/from '\.\/([\w-]+)'/g)]
+    .map(([, name]) => join(dirname(spec), `${name}.ts`))
+    .filter((path) => existsSync(path));
+  return [text, ...siblings.map((path) => readFileSync(path, 'utf8'))].join('\n');
+};
+
 describe('vitest.config — shell-script specs', () => {
   beforeEach(() => {
     vi.stubEnv('CI', '');
@@ -43,7 +53,7 @@ describe('vitest.config — shell-script specs', () => {
   });
 
   it.each(SHELL_SCRIPT_SPECS)('%s drives a shell script through a child process', (spec) => {
-    expect(readFileSync(spec, 'utf8')).toMatch(/spawnSync|execFileSync|execSync/);
+    expect(withLocalImports(spec)).toMatch(/spawnSync|execFileSync|execSync/);
   });
 
   it('leaves them out of every project in a plain local run', async () => {
@@ -106,7 +116,14 @@ describe('vitest.config — db-contract specs', () => {
     expect(db?.test?.include).toEqual([...DB_CONTRACT_SPECS]);
   });
 
-  it('runs the real Prisma engine in the forks pool with the database guard, not the unit mocks', async () => {
+  it('counts a script’s contract spec as one, so it runs only against the database', () => {
+    expect(DB_CONTRACT_SPECS).toEqual([
+      'src/**/*.contract.spec.ts',
+      'scripts/**/*.contract.spec.ts',
+    ]);
+  });
+
+  it('runs the database specs in the forks pool with the database guard, not the unit mocks', async () => {
     vi.stubEnv('VITEST_DB_SPECS', '1');
 
     const projects = await resolveProjects();

@@ -5,10 +5,10 @@ import { lineOf, repositorySources } from '@/test-utils/repository-sources';
 
 import { listedRelease, publicArtist } from './visibility';
 
-// A publication or deletion gate written by hand: a `{ not` or `{ isSet`
-// clause on a field the visibility rules read, or a where-kit call naming one.
+// A publication or deletion gate written by hand: a `{ $ne`, `{ not` or `{ isSet`
+// clause on a field the visibility rules read, or a filter-kit call naming one.
 const HAND_WRITTEN_GATE =
-  /(?:publishedOn|publishedAt|deletedOn)\s*:\s*\{\s*(?:not|isSet)\b|is(?:Present|Unset)(?:Or)?\(\s*'(?:publishedOn|publishedAt|deletedOn)'/g;
+  /(?:publishedOn|publishedAt|deletedOn)\s*:\s*\{\s*(?:\$ne|not|isSet)\b|is(?:Present|Unset)(?:Or)?\(\s*'(?:publishedOn|publishedAt|deletedOn)'/g;
 
 const handWrittenGates = (source: string): number[] =>
   [...source.matchAll(HAND_WRITTEN_GATE)].map((match) => lineOf(source, match.index));
@@ -53,11 +53,6 @@ describe('publicArtist', () => {
 
     expect([visible, deleted].filter(publicArtist.matches)).toEqual([visible]);
   });
-
-  // A `where` has room for one top-level `OR`, and it is the caller's.
-  it('leaves the top-level OR of its where to the caller', () => {
-    expect(publicArtist.where).not.toHaveProperty('OR');
-  });
 });
 
 describe('listedRelease', () => {
@@ -90,9 +85,16 @@ describe('listedRelease', () => {
 
     expect([draft, listed].filter(listedRelease.matches)).toEqual([listed]);
   });
+});
 
-  it('leaves the top-level OR of its where to the caller', () => {
-    expect(listedRelease.where).not.toHaveProperty('OR');
+// The Mongo filter needs no `OR`: MongoDB reads an absent field as null.
+describe('filter', () => {
+  it('asks a public artist for a publishedOn and no deletedOn', () => {
+    expect(publicArtist.filter).toEqual({ publishedOn: { $ne: null }, deletedOn: null });
+  });
+
+  it('asks a listed release for a publishedAt and no deletedOn', () => {
+    expect(listedRelease.filter).toEqual({ publishedAt: { $ne: null }, deletedOn: null });
   });
 });
 
@@ -108,11 +110,12 @@ describe('visibility rules in the repositories', () => {
           "e: { ...isUnsetOr('deletedOn', null) }",
           'f: { select: { publishedOn: true, deletedOn: true } }',
           "g: { ...isUnsetOr('genres', '') }",
-          'h: { where: { slug, ...publicArtist.where } }',
+          'h: { where: { slug, ...publicArtist.filter } }',
           'i: { publishedAt: { lte: now } }',
+          'j: { publishedOn: { $ne: null } }',
         ].join('\n')
       )
-    ).toEqual([1, 2, 4, 5, 6]);
+    ).toEqual([1, 2, 4, 5, 6, 11]);
   });
 
   it('are written by hand nowhere outside the fragment modules', () => {

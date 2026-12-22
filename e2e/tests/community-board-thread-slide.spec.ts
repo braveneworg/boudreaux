@@ -3,11 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
 import {
-  BOARD_E2E_DATABASE_URL,
   boardMessageRow,
   boardTopicPath,
   deleteBoardUsers,
@@ -32,8 +29,6 @@ import type { Browser, Locator, Page } from '@playwright/test';
  * Every test only reads the one seeded topic, so they may share it.
  */
 
-const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
-
 const STAMP = randomUUID().slice(0, 8);
 const TITLE = `E2E sliding thread ${STAMP}`;
 const MESSAGE = `Who has the tape, run ${STAMP}?`;
@@ -53,14 +48,14 @@ let member: StampedUser | undefined;
 let topicId = '';
 
 test.beforeAll(async () => {
-  starter = await createStampedUser(prisma, { handle: `e2eslide${STAMP}`, name: 'E2E Starter' });
-  member = await createStampedUser(prisma, { handle: `e2eslider${STAMP}`, name: 'E2E Member' });
-  topicId = await seedBoardTopic(prisma, {
+  starter = await createStampedUser({ handle: `e2eslide${STAMP}`, name: 'E2E Starter' });
+  member = await createStampedUser({ handle: `e2eslider${STAMP}`, name: 'E2E Member' });
+  topicId = await seedBoardTopic({
     creatorId: starter.id,
     title: TITLE,
     messages: [{ authorId: starter.id, text: MESSAGE }],
   });
-  await seedBoardReply(prisma, {
+  await seedBoardReply({
     topicId,
     parentText: MESSAGE,
     authorId: member.id,
@@ -69,8 +64,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await deleteBoardUsers(prisma, [starter, member]);
-  await prisma.$disconnect();
+  await deleteBoardUsers([starter, member]);
 });
 
 /** The seeded message's thread, as a member's page shows it. */

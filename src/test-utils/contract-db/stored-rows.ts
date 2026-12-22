@@ -29,12 +29,14 @@ import type {
   ReleaseScalars,
   ReleaseUrlRecord,
 } from '@/lib/types/domain/release';
+import type { SmsBlastRecord } from '@/lib/types/domain/sms-blast';
 import type { UrlRecord } from '@/lib/types/domain/url';
 import type { AccountRecord, SessionRecord, UserScalars } from '@/lib/types/domain/user';
 import type { Video } from '@/lib/types/domain/video';
 import type { VideoArtistRecord } from '@/lib/types/domain/video-artist';
 import type { VideoEnrichmentSuggestionRecord } from '@/lib/types/domain/video-enrichment';
-import type { ArtistLabel, ArtistUrl, Label, Tag } from '@/lib/types/media-models';
+import type { VisitorIdentityRecord } from '@/lib/types/domain/visitor-identity';
+import type { ArtistLabel, ArtistUrl } from '@/lib/types/media-models';
 import type {
   TourDateHeadlinerScalars,
   TourDateImageScalars,
@@ -66,19 +68,6 @@ interface ArtistFeaturedArtistRow {
   id: string;
   artistId: string;
   featuredArtistId: string;
-}
-
-/** A passkey. Its id is the credential's own, given by the device that made it. */
-interface AuthenticatorRow {
-  id: string;
-  credentialID: string;
-  userId: string;
-  providerAccountId: string;
-  credentialPublicKey: string;
-  counter: number;
-  credentialDeviceType: string;
-  credentialBackedUp: boolean;
-  transports: string | null;
 }
 
 interface BannedIdentityRow {
@@ -122,6 +111,13 @@ interface ReleaseDownloadRow {
   lastDownloadedAt: Date | null;
 }
 
+interface SiteSettingsRow {
+  id: string;
+  key: string;
+  value: string;
+  updatedAt: Date;
+}
+
 interface UserDownloadQuotaRow {
   id: string;
   userId: string | null;
@@ -139,11 +135,10 @@ export interface StoredRows {
   artistBioImage: ArtistBioImageRecord;
   artistBioLink: ArtistBioLinkRecord;
   artistFeaturedArtist: ArtistFeaturedArtistRow;
-  artistLabel: Omit<ArtistLabel, 'artist' | 'label'>;
+  artistLabel: Omit<ArtistLabel, 'artist'>;
   artistMember: ArtistMemberScalars;
   artistRelease: ArtistReleaseScalars;
   artistUrl: Omit<ArtistUrl, 'artist'>;
-  authenticator: AuthenticatorRow;
   bannedIdentity: BannedIdentityRow;
   bannerNotification: BannerNotificationRecord;
   boardAttachment: BoardAttachmentRecord;
@@ -154,7 +149,6 @@ export interface StoredRows {
   downloadEvent: DownloadEventRow;
   featuredArtist: FeaturedArtistScalars;
   image: ImageRecord;
-  label: Omit<Label, 'signedOn' | 'artistLabels'> & { signedOn: Date | null };
   playlist: PlaylistRecord;
   playlistItem: PlaylistItemRecord;
   producer: Producer;
@@ -165,7 +159,8 @@ export interface StoredRows {
   releasePurchase: PurchaseRecord;
   releaseUrl: Omit<ReleaseUrlRecord, 'url'>;
   session: SessionRecord;
-  tag: Tag;
+  siteSettings: SiteSettingsRow;
+  smsBlast: SmsBlastRecord;
   tour: TourScalars;
   tourDate: TourDateScalars;
   tourDateHeadliner: TourDateHeadlinerScalars;
@@ -179,7 +174,8 @@ export interface StoredRows {
   videoArtist: VideoArtistRecord;
   videoEnrichmentSuggestion: VideoEnrichmentSuggestionRecord;
   videoProducer: VideoProducer;
+  visitorIdentity: VisitorIdentityRecord;
 }
 
-/** A model the contract specs seed or read, by its Prisma client name. */
+/** A model the contract specs seed or read, by the name the application calls it. */
 export type ContractModel = keyof StoredRows;

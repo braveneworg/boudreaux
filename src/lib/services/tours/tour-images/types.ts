@@ -56,7 +56,7 @@ export interface NewTourImageRecord {
 
 /**
  * The persistence port one owner kind's images go through. There is one
- * adapter per Prisma model (`TourImage`, `TourDateImage`); the module never
+ * adapter per model (`TourImage`, `TourDateImage`); the module never
  * sees which model it is writing.
  */
 export interface TourImageRecords<Row> {

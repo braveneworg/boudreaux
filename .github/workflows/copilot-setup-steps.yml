@@ -25,6 +25,6 @@ jobs:
 
       # Reuses the same composite action used by CI to ensure the Copilot
       # agent environment is identical to CI: Node + pnpm from mise.toml,
-      # frozen-lockfile install + Prisma client generation.
+      # and a frozen-lockfile install.
       - name: Setup environment
         uses: ./.github/actions/setup

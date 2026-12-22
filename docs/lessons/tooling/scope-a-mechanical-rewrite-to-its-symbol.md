@@ -38,3 +38,16 @@ failing action specs the other.
   call), or anchor the insert on the builder's own name.
 - Run `tsc` and the touched specs straight after such a script, before any
   other edit, so its mistakes are not mixed with the next change's.
+
+## A syntax-tree rewrite takes the comment above with it
+
+On 2026-12-21 a codemod removed `const prisma = new PrismaClient(…)` from the
+E2E specs. It cut from the TypeScript node's `getFullStart()`, which begins
+at the comment before the node. In some thirty specs that comment was the
+file's own description, standing above its first statement. Typecheck, lint
+and the specs would all have passed without them.
+
+- Cut from `getStart()`, and print each comment found between the two, to
+  decide on it by hand.
+- After a codemod, read the removed lines of the diff, not only the added
+  ones: `git diff | grep '^-'`, for lines that are not what it targets.

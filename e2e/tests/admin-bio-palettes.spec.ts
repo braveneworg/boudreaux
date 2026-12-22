@@ -4,11 +4,8 @@
 import { randomUUID } from 'node:crypto';
 
 import { expect, test } from '../fixtures/auth.fixture';
-import {
-  BIO_PALETTE_ARTIST_ID,
-  createBioPaletteImageRow,
-  createBioPaletteLinkRow,
-} from '../helpers/seed-test-db';
+import { createBioPaletteImageRow, createBioPaletteLinkRow } from '../helpers/seed/bio-artists';
+import { BIO_PALETTE_ARTIST_ID } from '../helpers/seed/seeded-rows';
 
 import type { Page } from '@playwright/test';
 

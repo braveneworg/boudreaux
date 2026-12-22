@@ -19,7 +19,7 @@ this guide is the developer-focused, day-to-day version.
 > ```bash
 > mise install
 > pnpm install
-> pnpm exec prisma db push
+> DATABASE_URL='mongodb://localhost:27018/boudreaux-dev?replicaSet=rs0' pnpm run db:indexes
 > BIO_GENERATOR_FAKE=true pnpm run dev
 > ```
 >
@@ -131,12 +131,11 @@ BIO_GENERATOR_LAMBDA_NAME="fakefour-bio-generator"
 # 1. Toolchain
 mise install                                     # Node + pnpm from mise.toml
 
-# 2. Install (postinstall runs `prisma generate`)
+# 2. Install
 pnpm install
 
-# 3. Push the new Prisma fields/models to MongoDB
-#    (Artist.bio/shortBio/altBio/bioGeneratedAt/bioModel + ArtistBioImage + ArtistBioLink)
-pnpm exec prisma db push
+# 3. Create the indexes the schemas declare, on the Docker Mongo
+DATABASE_URL='mongodb://localhost:27018/boudreaux-dev?replicaSet=rs0' pnpm run db:indexes
 
 # 4. Run the app in fake mode (no AWS, no Gemini, no S3)
 BIO_GENERATOR_FAKE=true pnpm run dev
@@ -241,41 +240,36 @@ Five workflows are relevant:
 
 - Injects `BIO_GENERATOR_LAMBDA_NAME=${{ vars.BIO_GENERATOR_LAMBDA_NAME || 'fakefour-bio-generator' }}`
   into the production environment. Set the repo **variable** if your function name differs.
-- **Runs `prisma db push` when the schema changed** (ADR-0012). The `schema-push` job
-  pushes `prisma/schema.prisma` to production before the container roll, and only when it
-  differs from the last deployed commit. See
-  [Database schema changes](#database-schema-changes-prisma-db-push) below.
+- **Creates the declared indexes when the schemas changed** (ADR-0012). The `schema-push` job
+  runs `pnpm run db:indexes` against production before the container roll, and only when
+  `packages/data-models` differs from the last deployed commit. See
+  [Database schema changes](#database-schema-changes) below.
+- **Refuses to deploy while a collection has its old name** (ADR-0036). Every run checks this
+  first, and so does `deploy-stripe-webhook.yml`, which starts at the merge. Rename the
+  collections, then re-run the failed deploy.
 
-### Database schema changes (`prisma db push`)
+### Database schema changes
 
-The deploy applies schema changes itself; there is no manual post-merge push. MongoDB is
-schemaless, so optional scalar fields need nothing in prod either way, but index changes
-(`@@index`, `@unique`, `@@unique`) and new indexed collections only exist once pushed.
+The deploy creates indexes itself; there is no manual step after a merge. MongoDB is
+schemaless, so a new optional field needs nothing in production, but an index only exists once
+the script has run.
 
 How the `schema-push` job in `deploy.yml` decides
 (`scripts/ci/schema-push-gate.sh`):
 
 - Each release commit (`chore(release): v…`) carries a `Deployed-Sha: <sha>` trailer naming
   the commit that deploy shipped. The gate reads the newest one on `origin/main` and compares
-  `prisma/schema.prisma` there against the commit being deployed. Different → push; same →
-  skip.
+  `packages/data-models/src` there, specs left out, against the commit being deployed.
+  Different → push; same → skip.
 - No release commit has a marker yet (before the first release that writes one) → skip.
 - The marker names a commit the runner can't find → push (an extra push is harmless).
 - The push runs after the images build and before the roll. If it fails, the deploy stops and
   the old containers keep serving.
 
-Destructive changes are still manual. The job never passes `--accept-data-loss`, so a change
-that would lose data fails the deploy. Apply it by hand from a machine that can reach the
-**production** Mongo, with the URL scoped to the command (never committed, never left in your
-shell), then re-run the deploy:
-
-```bash
-# Replace with the production connection string (treat as a secret).
-DATABASE_URL='<prod-mongodb-uri>' pnpm exec prisma db push
-```
-
-> Review the printed plan before confirming. `prisma db push` makes indexes match the schema,
-> so it can drop a production-only index. Never pass `--accept-data-loss` blindly against prod.
+The script only ever adds an index. One in production that the schemas no longer declare, or
+declare another way, would have to be dropped: then it creates nothing, names each such index,
+and fails the deploy. Drop those indexes by hand in the database's own console, after checking
+that the live version does not need them, and re-run the deploy.
 
 The runner connects from a GitHub-hosted IP, so the production database's network access list
 must admit GitHub Actions runners.
@@ -335,8 +329,8 @@ Actions → Rollback → Run workflow. Two inputs, both optional:
 - `force` — roll even though the schema tripwire blocked (see below).
 
 What it does, in about two minutes: resolves the target and its digests from GHCR, finds the
-target's deployed commit (the `Deployed-Sha` trailer on its release commit), diffs the Prisma
-schema between the live and target commits, then rolls the host through `roll-host.yml` with the
+target's deployed commit (the `Deployed-Sha` trailer on its release commit), diffs the
+schema package between the live and target commits, then rolls the host through `roll-host.yml` with the
 target's files and digests, verifies health, and moves `latest` in GHCR to the rolled digests so
 a second rollback steps back one more version. It runs no build, test, lint or type check, never
 pushes the schema, and writes no release commit or tag. The run summary records the operator,
@@ -344,11 +338,12 @@ the live version before, the target, and its deployed commit.
 
 What it refuses:
 
-- **Schema tripwire.** If the live version removed or retyped a field, or dropped an index, that
-  the target still declares, the run fails with the diff in its summary. The rollback never
-  pushes the schema, so the older code would run without something it may need. Read the diff;
+- **Schema tripwire.** If the live version removed or retyped a field, or dropped an index, or renamed a collection, that
+  the target still declares, the run fails with the diff in its summary. The rollback changes
+  nothing in the database, so the older code would run without something it may need. Read the diff;
   if the older code does not depend on it, re-run with `force: true`. If it does, fix forward or
-  apply the index by hand (see the `prisma db push` section above) before rolling.
+  create the index by hand before rolling. A target from before ADR-0036 is always blocked: it
+  reads the collections by their old names, so the renames are reversed first.
 - **A failed start or health check after the roll.** When compose cannot start the containers,
   website or nginx is not running, or the health check fails, the remote script leaves the
   containers as they are and the run goes red (`ROLLBACK_RUN=true` turns off its re-pull of the
@@ -356,7 +351,7 @@ What it refuses:
   another version or fix forward.
 
 What no rollback fixes: a version that already wrote documents the older code cannot read. That
-is a data migration, not a deploy. The rule in `prisma/AGENTS.md` (every version readable by its
+is a data migration, not a deploy. The rule in `packages/data-models/AGENTS.md` (every version readable by its
 predecessor; removals ship one version after the code stops writing the old shape) is what keeps
 a one-step rollback safe.
 

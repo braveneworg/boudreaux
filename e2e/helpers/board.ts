@@ -3,15 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { expect } from '@playwright/test';
 
+import { database } from './e2e-database';
 import { newStampedUserContext } from './stamped-user';
 
 import type { StampedUser } from './stamped-user';
 import type { Browser, Locator, Page } from '@playwright/test';
-import type { PrismaClient } from '@prisma/client';
-
-/** The E2E database: the Docker container, never a URL from the environment files. */
-export const BOARD_E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
 
 /**
  * A fixed day in the past. A row a board spec seeds never sorts ahead of
@@ -88,32 +84,31 @@ interface SeededTopicInput {
  *
  * @returns The topic's id.
  */
-export const seedBoardTopic = async (
-  prisma: PrismaClient,
-  { creatorId, title, messages }: SeededTopicInput
-): Promise<string> => {
-  const { id } = await prisma.boardTopic.create({
-    data: {
-      creatorId,
-      title,
-      description: 'Seeded by an end-to-end spec.',
-      category: 'RECORDS',
-      tags: ['e2e'],
-      accent: 'yellow',
-      replyCount: messages.length,
-      createdAt: BOARD_LONG_AGO,
-    },
-    select: { id: true },
+export const seedBoardTopic = async ({
+  creatorId,
+  title,
+  messages,
+}: SeededTopicInput): Promise<string> => {
+  const { id } = await database.create('boardTopic', {
+    creatorId,
+    title,
+    description: 'Seeded by an end-to-end spec.',
+    category: 'RECORDS',
+    tags: ['e2e'],
+    accent: 'yellow',
+    replyCount: messages.length,
+    createdAt: BOARD_LONG_AGO,
   });
-  await prisma.boardMessage.createMany({
-    data: messages.map(({ authorId, text }, index) => ({
+  await database.createMany(
+    'boardMessage',
+    messages.map(({ authorId, text }, index) => ({
       topicId: id,
       authorId,
       bodyHtml: `<p>${text}</p>`,
       bodyText: text,
       createdAt: new Date(BOARD_LONG_AGO.getTime() + index * MINUTE_MS),
-    })),
-  });
+    }))
+  );
 
   return id;
 };
@@ -127,22 +122,23 @@ interface SeededReplyInput {
 }
 
 /** Store a reply the public sees under a seeded message, which then counts it. */
-export const seedBoardReply = async (
-  prisma: PrismaClient,
-  { topicId, parentText, authorId, text }: SeededReplyInput
-): Promise<void> => {
-  const parent = await prisma.boardMessage.findFirstOrThrow({
-    where: { topicId, bodyText: parentText },
-    select: { id: true },
+export const seedBoardReply = async ({
+  topicId,
+  parentText,
+  authorId,
+  text,
+}: SeededReplyInput): Promise<void> => {
+  const parent = await database.get('boardMessage', { topicId, bodyText: parentText });
+  await database.create('boardMessage', {
+    topicId,
+    authorId,
+    parentId: parent.id,
+    bodyHtml: `<p>${text}</p>`,
+    bodyText: text,
   });
-  await prisma.boardMessage.create({
-    data: { topicId, authorId, parentId: parent.id, bodyHtml: `<p>${text}</p>`, bodyText: text },
-  });
-  await prisma.boardMessage.update({ where: { id: parent.id }, data: { replyCount: 1 } });
-  await prisma.boardTopic.update({
-    where: { id: topicId },
-    data: { replyCount: { increment: 1 } },
-  });
+  await database.update('boardMessage', { _id: parent.id }, { replyCount: 1 });
+  const { replyCount } = await database.get('boardTopic', { _id: topicId });
+  await database.update('boardTopic', { _id: topicId }, { replyCount: replyCount + 1 });
 };
 
 /**
@@ -168,18 +164,10 @@ export const confirmBoardQuestion = async (page: Page, confirmLabel: string): Pr
  * them, their standing on the board, and the users. Only by the ids this
  * worker created.
  */
-export const deleteBoardUsers = async (
-  prisma: PrismaClient,
-  users: Array<StampedUser | undefined>
-): Promise<void> => {
+export const deleteBoardUsers = async (users: Array<StampedUser | undefined>): Promise<void> => {
   const ids = users.map((user) => user?.id).filter((id): id is string => id !== undefined);
   if (ids.length === 0) {
     return;
   }
-  // Deleting a topic through Prisma takes its messages and their votes with it.
-  await prisma.boardTopic.deleteMany({ where: { creatorId: { in: ids } } });
-  await prisma.boardMessage.deleteMany({ where: { authorId: { in: ids } } });
-  await prisma.boardMember.deleteMany({ where: { userId: { in: ids } } });
-  await prisma.session.deleteMany({ where: { userId: { in: ids } } });
-  await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  await database.purge('user', { _id: { $in: ids } });
 };

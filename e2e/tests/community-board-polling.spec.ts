@@ -3,17 +3,15 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
 import {
-  BOARD_E2E_DATABASE_URL,
   boardMessages,
   boardTopicPath,
   deleteBoardUsers,
   gotoBoard,
   seedBoardTopic,
 } from '../helpers/board';
+import { database } from '../helpers/e2e-database';
 import { createStampedUser } from '../helpers/stamped-user';
 
 import type { StampedUser } from '../helpers/stamped-user';
@@ -30,8 +28,6 @@ import type { StampedUser } from '../helpers/stamped-user';
  * `community-board-stream.spec.ts` proves the stream.
  */
 
-const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
-
 const STAMP = randomUUID().slice(0, 8);
 const FIRST_LINE = `Doors at seven, run ${STAMP}.`;
 const LATER_LINE = `Bring earplugs, run ${STAMP}.`;
@@ -42,8 +38,8 @@ let writer: StampedUser | undefined;
 let topicId = '';
 
 test.beforeAll(async () => {
-  writer = await createStampedUser(prisma, { handle: `e2elive${STAMP}`, name: 'E2E Writer' });
-  topicId = await seedBoardTopic(prisma, {
+  writer = await createStampedUser({ handle: `e2elive${STAMP}`, name: 'E2E Writer' });
+  topicId = await seedBoardTopic({
     creatorId: writer.id,
     title: `E2E live ${STAMP}`,
     messages: [{ authorId: writer.id, text: FIRST_LINE }],
@@ -51,8 +47,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await deleteBoardUsers(prisma, [writer]);
-  await prisma.$disconnect();
+  await deleteBoardUsers([writer]);
 });
 
 test('a message someone else writes appears on the next poll, with no event stream', async ({
@@ -64,13 +59,11 @@ test('a message someone else writes appears on the next poll, with no event stre
   await expect(boardMessages(page).getByText(FIRST_LINE)).toBeVisible();
   await expect(boardMessages(page).getByRole('article')).toHaveCount(1);
 
-  await prisma.boardMessage.create({
-    data: {
-      topicId,
-      authorId: writer?.id ?? '',
-      bodyHtml: `<p>${LATER_LINE}</p>`,
-      bodyText: LATER_LINE,
-    },
+  await database.create('boardMessage', {
+    topicId,
+    authorId: writer?.id ?? '',
+    bodyHtml: `<p>${LATER_LINE}</p>`,
+    bodyText: LATER_LINE,
   });
 
   await expect(boardMessages(page).getByText(LATER_LINE)).toBeVisible({ timeout: NEXT_READ_MS });

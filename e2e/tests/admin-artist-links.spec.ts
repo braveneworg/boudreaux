@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 import { edgesOfAll } from '../helpers/layout-edges';
 
 import type { Page } from '@playwright/test';
@@ -19,11 +18,6 @@ import type { Page } from '@playwright/test';
  * Each test seeds its own artist with a fresh stamp and the worker removes
  * the rows it made by id.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 /** Sub-pixel slack for two boxes that share an edge. */
 const EDGE_SLACK = 1;
@@ -48,22 +42,18 @@ const seedArtist = async (
     }[];
   }
 ): Promise<string> => {
-  const { id } = await prisma.artist.create({
-    data: {
-      firstName: 'ZZ',
-      surname: `E2E Links ${label} ${stamp}`,
-      displayName: `ZZ E2E Links ${label} ${stamp}`,
-      slug: `e2e-links-${label.toLowerCase()}-${stamp}`,
-      ...(links ? { links } : {}),
-    },
-    select: { id: true },
+  const { id } = await database.create('artist', {
+    firstName: 'ZZ',
+    surname: `E2E Links ${label} ${stamp}`,
+    displayName: `ZZ E2E Links ${label} ${stamp}`,
+    slug: `e2e-links-${label.toLowerCase()}-${stamp}`,
+    ...(links ? { links } : {}),
   });
   made.push(id);
   return id;
 };
 
-const readLinks = async (id: string) =>
-  (await prisma.artist.findUniqueOrThrow({ where: { id }, select: { links: true } })).links;
+const readLinks = async (id: string) => (await database.get('artist', { _id: id })).links;
 
 const gotoEdit = async (page: Page, id: string): Promise<void> => {
   await page.goto(`/admin/artists/${id}`);
@@ -79,8 +69,7 @@ const save = async (page: Page): Promise<void> => {
 };
 
 test.afterAll(async () => {
-  await prisma.artist.deleteMany({ where: { id: { in: made } } });
-  await prisma.$disconnect();
+  await database.purge('artist', { _id: { $in: made } });
 });
 
 test.describe('Artist links (ADR-0020)', () => {

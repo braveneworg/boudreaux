@@ -118,10 +118,6 @@ jobs:
         working-directory: stripe-webhook
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma client (stripe-webhook)
-        working-directory: stripe-webhook
-        run: pnpm exec prisma generate --schema=../prisma/schema.prisma
-
       - name: Typecheck (stripe-webhook)
         working-directory: stripe-webhook
         run: pnpm run typecheck
@@ -204,9 +200,9 @@ jobs:
   # Combines both blobs into a single coverage report, runs the regression
   # check, posts the PR comment, and updates badges on main.
   # ── Database contract specs ───────────────────────────────────────────────
-  # `*.contract.spec.ts` prove repository `where` fragments against a real
-  # MongoDB (null vs absent fields filter differently on this stack — see
-  # docs/lessons/prisma-mongo/gate-where-shapes-need-a-live-probe.md). They are
+  # `*.contract.spec.ts` prove repository filters against a real
+  # MongoDB (a mocked model cannot say what a filter matches — see
+  # docs/lessons/mongo/gate-where-shapes-need-a-live-probe.md). They are
   # excluded from the unit shards, which have no database, and run here under
   # the `db-contract` vitest project against the same replica set the E2E
   # suite uses. `pnpm run test:db` scopes DATABASE_URL to localhost:27018 and
@@ -226,6 +222,12 @@ jobs:
 
       - name: Start MongoDB replica set
         uses: ./.github/actions/start-mongo
+
+      # `src/lib/stripe-webhook.contract.spec.ts` runs the Lambda's handlers.
+      # Without its own packages they would run on the app's.
+      - name: Install dependencies (stripe-webhook)
+        working-directory: stripe-webhook
+        run: pnpm install --frozen-lockfile
 
       - name: Run contract specs
         run: pnpm run test:db
@@ -511,6 +513,11 @@ jobs:
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           AUTH_URL: "http://localhost:3000"
         run: pnpm exec next build --webpack
+
+      # ADR-0036: the schemas package is server-only. Lint confines its
+      # imports; this reads what the build shipped to the browser.
+      - name: Keep the schemas package out of the browser bundle
+        run: pnpm exec tsx scripts/check-browser-bundle.ts .next/static
 
       - name: Package standalone output
         run: |

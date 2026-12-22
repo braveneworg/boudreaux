@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 import { deleteVideoCascade } from '../helpers/e2e-db';
 import { pickVideoFile } from '../helpers/video-dropzone';
 
@@ -20,11 +19,6 @@ import type { Page } from '@playwright/test';
  * seeded archived videos', so it never pushes one off the admin list's first
  * page. BIO_GENERATOR_FAKE makes the release-date lookup answer 2020-06-01.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const ARCHIVED = new Date('2000-01-01T00:00:00.000Z');
@@ -50,48 +44,32 @@ const seedVideo = async ({
   enriched = false,
   ...rest
 }: VideoSeed): Promise<string> => {
-  const { id } = await prisma.video.create({
-    data: {
-      title,
-      artist,
-      category,
-      s3Key: `media/videos/e2e/e2e-editorial-${label.toLowerCase()}-${STAMP}.mp4`,
-      fileName: `e2e-editorial-${label.toLowerCase()}.mp4`,
-      mimeType: 'video/mp4',
-      fileSize: BigInt(1048576),
-      archivedAt: ARCHIVED,
-      ...(enriched ? { enrichmentStatus: 'succeeded', enrichedAt: ARCHIVED } : {}),
-      ...rest,
-    },
-    select: { id: true },
+  const { id } = await database.create('video', {
+    title,
+    artist,
+    category,
+    s3Key: `media/videos/e2e/e2e-editorial-${label.toLowerCase()}-${STAMP}.mp4`,
+    fileName: `e2e-editorial-${label.toLowerCase()}.mp4`,
+    mimeType: 'video/mp4',
+    fileSize: BigInt(1048576),
+    archivedAt: ARCHIVED,
+    ...(enriched ? { enrichmentStatus: 'succeeded', enrichedAt: ARCHIVED } : {}),
+    ...rest,
   });
   made.push(id);
   return id;
 };
 
 const pendingReleaseDate = (videoId: string) =>
-  prisma.videoEnrichmentSuggestion.create({
-    data: {
-      videoId,
-      field: 'releasedOn',
-      value: '2020-06-01',
-      confidence: 'high',
-      sources: ['https://musicbrainz.org/'],
-    },
+  database.create('videoEnrichmentSuggestion', {
+    videoId,
+    field: 'releasedOn',
+    value: '2020-06-01',
+    confidence: 'high',
+    sources: ['https://musicbrainz.org/'],
   });
 
-const storedVideo = (id: string) =>
-  prisma.video.findUniqueOrThrow({
-    where: { id },
-    select: {
-      title: true,
-      artist: true,
-      releasedOn: true,
-      publishedAt: true,
-      posterUrl: true,
-      posterCandidates: true,
-    },
-  });
+const storedVideo = (id: string) => database.get('video', { _id: id });
 
 const dateInput = (page: Page) => page.getByPlaceholder('mm/dd/yyyy').first();
 
@@ -104,7 +82,6 @@ test.afterAll(async () => {
   for (const id of made) {
     await deleteVideoCascade(id);
   }
-  await prisma.$disconnect();
 });
 
 test.describe('Admin video editorial rules', () => {
@@ -151,15 +128,13 @@ test.describe('Admin video editorial rules', () => {
       description,
       enriched: true,
     });
-    await prisma.videoEnrichmentSuggestion.create({
-      data: {
-        videoId: id,
-        field: 'description',
-        value: 'A dismissed suggestion',
-        confidence: 'high',
-        sources: ['https://musicbrainz.org/'],
-        status: 'dismissed',
-      },
+    await database.create('videoEnrichmentSuggestion', {
+      videoId: id,
+      field: 'description',
+      value: 'A dismissed suggestion',
+      confidence: 'high',
+      sources: ['https://musicbrainz.org/'],
+      status: 'dismissed',
     });
 
     await adminPage.goto(`/admin/videos/${id}`);

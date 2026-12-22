@@ -584,7 +584,6 @@
         "vitest.config.spec.ts",
         "src/test-utils/repository-sources.ts",
         "src/test-utils/app-sources.ts",
-        "prisma/seed.spec.ts",
         // Lint-config specs: one writes fixtures to its own temp dir, the
         // other checks that every path this file allowlists still exists.
         "lint/boudreaux-plugin.spec.ts",
@@ -619,14 +618,12 @@
       }
     },
     {
-      // Confine Prisma to the data-access layer of the app source. Only files under
-      // `src/lib/repositories/**` (and the DB-client infra files, allowlisted in the
-      // override block below) may import `@prisma/client` or the `@/lib/prisma`
-      // client singleton. Every other layer depends on the hand-written, Prisma-free
-      // domain types in `@/lib/types/domain` and catches `DataError`
-      // (`@/lib/types/domain/errors`) instead of Prisma error classes. Scoped to
-      // `src/**` so e2e tests, seed/maintenance scripts, and the standalone
-      // `stripe-webhook` project keep their direct Prisma access.
+      // Confine the database to the data-access layer of the app source
+      // (ADR-0001, ADR-0036). Only files under `src/lib/repositories/**`, and the
+      // connection's own files allowlisted in the block below, may import the
+      // schemas, Mongoose or the connection, so none of it reaches the browser
+      // bundle. Every other layer depends on the hand-written domain types in
+      // `@/lib/types/domain` and catches `DataError` (`@/lib/types/domain/errors`).
       // `allowTypeImports` stays false so even `import type` is blocked.
       "files": ["src/**/*.{ts,tsx}"],
       "rules": {
@@ -635,26 +632,20 @@
           {
             "paths": [
               {
-                "name": "@prisma/client",
-                "message": "Prisma may only be imported in src/lib/repositories/**. Use hand-written domain types from @/lib/types/domain instead."
-              },
-              {
-                "name": "@prisma/client/runtime/library",
-                "message": "Prisma may only be imported in src/lib/repositories/**. Catch DataError from @/lib/types/domain/errors instead."
-              },
-              {
-                "name": "@/lib/prisma",
-                "message": "The Prisma client may only be used in src/lib/repositories/**. Add the query to the owning repository and call that instead."
+                "name": "@/lib/mongoose",
+                "message": "The Mongoose connection may only be used in src/lib/repositories/**. Add the query to the owning repository and call that instead."
               }
             ],
-            // Defense-in-depth: also catch any current/future Prisma submodule
-            // (e.g. @prisma/client/edge, @prisma/client/extension). `paths` above
-            // give the precise messages; this glob closes the gap.
             "patterns": [
               {
-                "group": ["@prisma/client", "@prisma/client/*"],
+                "group": [
+                  "mongoose",
+                  "mongoose/*",
+                  "@fakefour/data-models",
+                  "@fakefour/data-models/*"
+                ],
                 "allowTypeImports": false,
-                "message": "Prisma may only be imported in src/lib/repositories/**. Use @/lib/types/domain types and DataError instead."
+                "message": "Mongoose and the schemas package may only be imported in src/lib/repositories/** and src/lib/mongoose.ts. Use @/lib/types/domain types and DataError instead."
               },
               // One spelling for shared components (ADR-0031): the long path and
               // the old `@/ui` shortcut are banned in favour of `@/components/…`.
@@ -668,35 +659,45 @@
       }
     },
     {
-      // Allowlist: the data-access layer and the DB-client infra files (the only
-      // places Prisma is permitted) are exempt from the no-prisma-import ban above.
+      // Allowlist: the data-access layer and the connection's own files are exempt
+      // from the ban above.
       "files": [
         "src/lib/repositories/**",
-        "src/lib/prisma.ts",
-        "src/lib/prisma.spec.ts",
-        "src/lib/utils/slow-query-extension.ts",
-        "src/lib/utils/slow-query-extension.spec.ts",
-        // Reads the generated data model (schema metadata, no data access) to pin
-        // better-auth's fail-closed startup schema check to the real Prisma schema.
+        "src/lib/mongoose.ts",
+        "src/lib/mongoose.spec.ts",
+        // Reads the schemas, no data access, to hold better-auth's tables to them.
         "src/lib/auth-schema-validation.spec.ts",
-        // Client-singleton consumers with no query of their own: better-auth's
-        // adapter takes the client, and the health check pings it.
-        "src/lib/auth.ts",
-        "src/lib/utils/database-utils.ts",
-        // What the contract specs (`pnpm run test:db`) need of the library and no
-        // repository offers; the specs themselves are banned from it below.
-        "src/test-utils/contract-db/data-library.ts",
-        "src/test-utils/contract-db/library-deletes.ts",
-        "src/test-utils/contract-db/library-transactions.ts"
+        // Connection consumers with no query of their own: better-auth's adapter
+        // takes the database, and the health check pings it.
+        "src/lib/auth/auth-database.ts",
+        "src/lib/auth/auth-database.spec.ts",
+        "src/lib/utils/database-health.ts",
+        "src/lib/utils/database-health.spec.ts",
+        // Names the type of what Mongoose reports about a call; no data access.
+        "src/lib/utils/slow-operation-log.ts",
+        // Stands in for the connection in repository unit specs.
+        "src/test-utils/fake-data-model.ts",
+        // Lean bio link documents for the bio link repository specs.
+        "src/test-utils/bio-link-rows.ts",
+        // Lean featured rows for the featured artist repository specs.
+        "src/test-utils/featured-artist-rows.ts",
+        // Lean bio image documents for the bio image repository specs.
+        "src/test-utils/bio-image-rows.ts",
+        // The fake models the artist job methods read and write.
+        "src/test-utils/artist-job-rows.ts",
+        // The fake models the artist admin reads use.
+        "src/test-utils/artist-admin-rows.ts",
+        "src/test-utils/artist-public-rows.ts",
+        // Fails a step of a write's transaction, for the rollback specs.
+        "src/test-utils/contract-db/failing-step.ts"
       ],
       "rules": {
         "no-restricted-imports": "off"
       }
     },
     {
-      // Contract specs judge the library the repositories use, and the one that
-      // replaces it (ADR-0036), so they seed and check through the MongoDB
-      // driver and reach the library through a repository. Must stay after the
+      // Contract specs judge the library the repositories use, so they seed and
+      // check through the MongoDB driver and reach it through a repository. Must stay after the
       // allowlist above, which would free the specs beside a repository.
       "files": ["src/**/*.contract.spec.ts"],
       "rules": {
@@ -705,15 +706,20 @@
           {
             "paths": [
               {
-                "name": "@/lib/prisma",
-                "message": "Contract specs seed and read rows with src/test-utils/contract-db/contract-database.ts."
+                "name": "@/lib/mongoose",
+                "message": "Contract specs seed and read rows with src/test-utils/contract-db/contract-database.ts, and reach the library through a repository."
               }
             ],
             "patterns": [
               {
-                "group": ["@prisma/client", "@prisma/client/*"],
+                "group": [
+                  "mongoose",
+                  "mongoose/*",
+                  "@fakefour/data-models",
+                  "@fakefour/data-models/*"
+                ],
                 "allowTypeImports": false,
-                "message": "Contract specs take their types from src/test-utils/contract-db."
+                "message": "Contract specs take their types from src/test-utils/contract-db, and reach the library through a repository."
               },
               // This block replaces the rule above for these files, so the one
               // spelling for shared components is repeated (ADR-0031).
@@ -724,6 +730,21 @@
             ]
           }
         ]
+      }
+    },
+    {
+      // The specs of the data layer's own parts (the connection and what
+      // watches it, the delete function, the transaction helper, …) have no
+      // repository to go through, so they may reach Mongoose. Must stay after
+      // the block above, which it replaces for these files.
+      "files": [
+        "src/lib/mongoose.contract.spec.ts",
+        "src/lib/repositories/_internal/*.contract.spec.ts",
+        "src/lib/utils/database-observability.contract.spec.ts",
+        "src/test-utils/contract-db/stored-shape.contract.spec.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
       }
     }
   ]

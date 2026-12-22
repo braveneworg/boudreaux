@@ -4,7 +4,6 @@
 import { Double, Long, ObjectId } from 'mongodb';
 
 import { toDocument, toFilter, toRow } from './documents';
-import { sampleRow } from './sample-rows';
 
 const ARTIST_ID = '507f1f77bcf86cd799439011';
 const RELEASE_ID = '507f1f77bcf86cd799439012';
@@ -19,14 +18,6 @@ describe('toDocument', () => {
       releaseId: new ObjectId(RELEASE_ID),
       position: Long.fromNumber(2),
     });
-  });
-
-  it('stores a text id under _id, as the text it is', () => {
-    const row = sampleRow('authenticator', 'credential');
-    const document = toDocument('authenticator', row, NOW);
-
-    expect([document._id, 'credentialID' in document]).toEqual(['credential', false]);
-    expect(toFilter('authenticator', { id: 'credential' })).toEqual({ _id: 'credential' });
   });
 
   it('stores the defaults and the timestamps a row does not name', () => {

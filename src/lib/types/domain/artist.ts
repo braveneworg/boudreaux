@@ -6,8 +6,8 @@ import type { Json } from './shared';
 import type { UrlRecord } from './url';
 
 /**
- * Hand-written, Prisma-free mirrors of the Prisma `Artist` graph. Each output
- * type is drift-checked against its `Prisma.ArtistGetPayload` counterpart inside
+ * Hand-written mirrors of the `Artist` graph. Each output type is
+ * drift-checked against the stored rows it is read from inside
  * artist-repository, so a schema change that isn't reflected here fails
  * `pnpm run typecheck`.
  */
@@ -17,7 +17,7 @@ import type { UrlRecord } from './url';
 // =============================================================================
 
 /**
- * Scalar fields of the Prisma `Artist` model (no relations loaded). Declared as
+ * Scalar fields of the `Artist` model (no relations loaded). Declared as
  * a `type` (not `interface`) so artist payloads remain assignable to
  * `Record<string, unknown>` — the constraint the generic admin `DataView` uses.
  */
@@ -200,21 +200,21 @@ export const ARTIST_OWN_PAGE_FIELDS = Object.keys(
  */
 export type ArtistCreditScalars = Omit<ArtistPublicScalars, ArtistOwnPageField>;
 
-/** Scalar fields of the Prisma `ArtistLabel` join model (`labels: true`). */
+/** Scalar fields of the `ArtistLabel` join model (`labels: true`). */
 export interface ArtistLabelRecord {
   id: string;
   artistId: string;
   labelId: string;
 }
 
-/** Scalar fields of the Prisma `ArtistMember` join model. */
+/** Scalar fields of the `ArtistMember` join model. */
 export interface ArtistMemberScalars {
   id: string;
   artistId: string;
   memberId: string;
 }
 
-/** Scalar fields of the Prisma `ArtistBioImage` model. */
+/** Scalar fields of the `ArtistBioImage` model. */
 export interface ArtistBioImageRecord {
   id: string;
   artistId: string;
@@ -291,7 +291,7 @@ export interface BioImageFingerprint {
   perceptualHash: string | null;
 }
 
-/** Scalar fields of the Prisma `ArtistBioLink` model. */
+/** Scalar fields of the `ArtistBioLink` model. */
 export interface ArtistBioLinkRecord {
   id: string;
   artistId: string;

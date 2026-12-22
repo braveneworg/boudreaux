@@ -31,7 +31,7 @@ import {
 } from './video-action-helpers';
 
 /**
- * A video has no unique field besides its id (prisma/schema.prisma), so a
+ * A video has no unique field besides its id (`packages/data-models`), so a
  * DUPLICATE on create is the pre-generated id already saved, never a title
  * clash.
  */

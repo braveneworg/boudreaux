@@ -60,7 +60,7 @@ export const formatVocabularyTerm = (value: string): string => {
  *
  * @param value - The stored comma-joined list, if any.
  * @returns A comma-joined list of normalised terms, or `null` when empty —
- *   `null` rather than `''` so Prisma clears the column instead of storing a
+ *   `null` rather than `''` so the field is cleared instead of storing a
  *   blank string.
  */
 export const normalizeVocabularyList = (value: string | null | undefined): string | null => {

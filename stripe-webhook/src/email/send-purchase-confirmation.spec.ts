@@ -3,18 +3,15 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { sendPurchaseConfirmationEmail } from './send-purchase-confirmation.js';
+import { claimConfirmationEmail, releaseConfirmationEmail } from '../data/purchases.js';
 import { buildPurchaseConfirmationEmailHtml } from './templates/purchase-confirmation-html.js';
 import { buildPurchaseConfirmationEmailText } from './templates/purchase-confirmation-text.js';
 
-const mockUpdateMany = vi.fn();
 const mockSend = vi.fn();
 
-vi.mock('../lib/prisma.js', () => ({
-  getPrisma: () => ({
-    releasePurchase: {
-      updateMany: (...args: unknown[]) => mockUpdateMany(...args),
-    },
-  }),
+vi.mock('../data/purchases.js', () => ({
+  claimConfirmationEmail: vi.fn(),
+  releaseConfirmationEmail: vi.fn(),
 }));
 
 vi.mock('./ses-client.js', () => ({
@@ -41,7 +38,7 @@ describe('sendPurchaseConfirmationEmail', () => {
   beforeEach(() => {
     vi.stubEnv('EMAIL_FROM', 'shop@example.com');
     vi.stubEnv('BASE_URL', 'https://example.com');
-    mockUpdateMany.mockResolvedValue({ count: 1 });
+    vi.mocked(claimConfirmationEmail).mockResolvedValue(true);
     mockSend.mockResolvedValue({});
   });
 
@@ -76,7 +73,7 @@ describe('sendPurchaseConfirmationEmail', () => {
   });
 
   it('skips the email when it was already sent', async () => {
-    mockUpdateMany.mockResolvedValueOnce({ count: 0 });
+    vi.mocked(claimConfirmationEmail).mockResolvedValueOnce(false);
 
     await expect(sendPurchaseConfirmationEmail(input)).resolves.toBe(false);
     expect(mockSend).not.toHaveBeenCalled();
@@ -86,16 +83,13 @@ describe('sendPurchaseConfirmationEmail', () => {
     vi.stubEnv('EMAIL_FROM', '');
 
     await expect(sendPurchaseConfirmationEmail(input)).resolves.toBe(false);
-    expect(mockUpdateMany).not.toHaveBeenCalled();
+    expect(claimConfirmationEmail).not.toHaveBeenCalled();
   });
 
   it('clears the sent flag when SES fails, so a retry can send it', async () => {
     mockSend.mockRejectedValueOnce(new Error('SES down'));
 
     await expect(sendPurchaseConfirmationEmail(input)).resolves.toBe(false);
-    expect(mockUpdateMany).toHaveBeenLastCalledWith({
-      where: { id: 'purchase-1' },
-      data: { confirmationEmailSentAt: null },
-    });
+    expect(releaseConfirmationEmail).toHaveBeenCalledWith('purchase-1');
   });
 });

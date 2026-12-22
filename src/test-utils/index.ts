@@ -32,7 +32,6 @@ export {
   createMockRouter,
   createMockSession,
   createMockToast,
-  createMockPrismaResponse,
   createMockFormData,
   createMockFetchResponse,
   createMockAdminAuth,

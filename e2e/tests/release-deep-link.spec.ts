@@ -2,9 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
+import { database } from '../helpers/e2e-database';
 import {
   accentOf,
   expectSharesDeepLink,
@@ -25,11 +24,6 @@ import { isAnyMediaPlaying } from '../helpers/strict-autoplay';
  * E2E Band (E2E Artist is a member), which has no MP3 to play.
  */
 
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-
 let albumOneId: string;
 let albumTwoId: string;
 let albumThreeId: string;
@@ -37,14 +31,10 @@ let bandSingleId: string;
 
 test.beforeAll(async () => {
   const idOf = async (title: string): Promise<string> =>
-    (await prisma.release.findFirstOrThrow({ where: { title }, select: { id: true } })).id;
+    (await database.get('release', { title })).id;
   [albumOneId, albumTwoId, albumThreeId, bandSingleId] = await Promise.all(
     ['E2E Album One', 'E2E Album Two', 'E2E Album Three', 'E2E Band Single'].map(idOf)
   );
-});
-
-test.afterAll(async () => {
-  await prisma.$disconnect();
 });
 
 const RELEASES_GRID_HEADING = { level: 2, name: 'Releases by E2E Artist' } as const;

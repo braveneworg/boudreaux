@@ -3,11 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
 import {
-  BOARD_E2E_DATABASE_URL,
   boardMessageRow,
   boardMessages,
   boardTopicPath,
@@ -18,6 +15,7 @@ import {
   seedBoardTopic,
   writeInBoardEditor,
 } from '../helpers/board';
+import { database } from '../helpers/e2e-database';
 import { createStampedUser } from '../helpers/stamped-user';
 
 import type { StampedUser } from '../helpers/stamped-user';
@@ -35,8 +33,6 @@ import type { Page } from '@playwright/test';
  * agreement and a leave to attach are state no other spec may see on a
  * seeded user.
  */
-
-const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const TOPIC_TITLE = `E2E tape trades ${STAMP}`;
@@ -84,18 +80,20 @@ const send = async (page: Page, text: string): Promise<void> => {
 };
 
 test.beforeAll(async () => {
-  starter = await createStampedUser(prisma, {
+  starter = await createStampedUser({
     handle: `e2efilestart${STAMP}`,
     name: 'E2E Starter',
   });
-  member = await createStampedUser(prisma, { handle: `e2efilefan${STAMP}`, name: 'E2E Fan' });
-  moderator = await createStampedUser(prisma, { handle: `e2efilemod${STAMP}`, name: 'E2E Mod' });
-  await prisma.boardMember.create({ data: { userId: moderator.id, role: 'MODERATOR' } });
+  member = await createStampedUser({ handle: `e2efilefan${STAMP}`, name: 'E2E Fan' });
+  moderator = await createStampedUser({ handle: `e2efilemod${STAMP}`, name: 'E2E Mod' });
+  await database.create('boardMember', { userId: moderator.id, role: 'MODERATOR' });
   // As a moderator's "Let attach" leaves a member: what they attach is held.
-  await prisma.boardMember.create({
-    data: { userId: member.id, attachAllowedAt: new Date(), attachAllowedBy: moderator.id },
+  await database.create('boardMember', {
+    userId: member.id,
+    attachAllowedAt: new Date(),
+    attachAllowedBy: moderator.id,
   });
-  topicId = await seedBoardTopic(prisma, {
+  topicId = await seedBoardTopic({
     creatorId: starter.id,
     title: TOPIC_TITLE,
     messages: [{ authorId: starter.id, text: OPENING_LINE }],
@@ -103,9 +101,8 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  // Deleting a user through Prisma takes their attachments with it.
-  await deleteBoardUsers(prisma, [starter, member, moderator]);
-  await prisma.$disconnect();
+  // Deleting a user takes their attachments with it.
+  await deleteBoardUsers([starter, member, moderator]);
 });
 
 test('a member’s audio waits for a moderator, and plays for everyone once approved', async ({
@@ -175,10 +172,7 @@ test('a member’s audio waits for a moderator, and plays for everyone once appr
       boardMessageRow(page, AUDIO_LINE).getByLabel(`Audio from ${name}`)
     ).toHaveAttribute('src', PUBLISHED_AUDIO);
     // The stored row, not only what the page rendered.
-    const stored = await prisma.boardAttachment.findFirst({
-      where: { authorId: member?.id ?? '' },
-      select: { kind: true, reencodeStatus: true, messageId: true, reencodeJobToken: true },
-    });
+    const stored = await database.findOne('boardAttachment', { authorId: member?.id ?? '' });
     expect(stored).toMatchObject({ kind: 'AUDIO', reencodeStatus: 'succeeded' });
     expect(stored?.messageId).toMatch(/^[a-f0-9]{24}$/);
     // The single-use token was claimed by the callback.

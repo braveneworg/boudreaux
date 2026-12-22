@@ -1,40 +1,18 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-import { prisma } from '@/lib/prisma';
 import type { CreateSuggestionRow } from '@/lib/types/domain/video-enrichment';
+import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { VideoEnrichmentSuggestionRepository } from './video-enrichment-suggestion-repository';
 
 vi.mock('server-only', () => ({}));
-
-vi.mock('@/lib/prisma', () => {
-  const videoEnrichmentSuggestion = {
-    deleteMany: vi.fn(),
-    create: vi.fn(),
-    createMany: vi.fn(),
-    findMany: vi.fn(),
-    findUnique: vi.fn(),
-    updateMany: vi.fn(),
-  };
-  return {
-    prisma: {
-      videoEnrichmentSuggestion,
-      $transaction: vi.fn(
-        async (
-          fn: (tx: {
-            videoEnrichmentSuggestion: typeof videoEnrichmentSuggestion;
-          }) => Promise<unknown>
-        ) => fn({ videoEnrichmentSuggestion })
-      ),
-    },
-  };
-});
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
 const VIDEO_ID = 'f'.repeat(24);
 const ARTIST_ID = 'a'.repeat(24);
 const SUGGESTION_ID = 'c'.repeat(24);
+const ADMIN_ID = 'e'.repeat(24);
 
 const row: CreateSuggestionRow = {
   artistId: ARTIST_ID,
@@ -44,173 +22,173 @@ const row: CreateSuggestionRow = {
   sources: [{ url: 'https://musicbrainz.org/artist/x' }],
   note: null,
 };
+const { note: _note, ...withoutNote } = row;
+const stored = { ...withoutNote, _id: SUGGESTION_ID, videoId: VIDEO_ID, status: 'pending' };
+const { _id, ...storedFields } = stored;
+/** The stored row as it is read: unset fields are null. */
+const read = {
+  ...storedFields,
+  id: SUGGESTION_ID,
+  note: null,
+  appliedAt: null,
+  appliedBy: null,
+  createdAt: null,
+};
+
+const suggestions = fakeModel();
 
 describe('VideoEnrichmentSuggestionRepository', () => {
+  beforeEach(() => {
+    useFakeModels({ videoEnrichmentSuggestion: suggestions });
+  });
+
   describe('replacePending', () => {
-    it('deletes only the pending rows then bulk-creates the batch as pending', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.deleteMany).mockResolvedValue({ count: 1 });
-      vi.mocked(prisma.videoEnrichmentSuggestion.createMany).mockResolvedValue({ count: 1 });
+    it('deletes only the pending rows then stores the batch as pending, in one transaction', async () => {
+      const deleting = fakeQuery({ deletedCount: 1 });
+      suggestions.deleteMany.mockReturnValueOnce(deleting);
 
       await VideoEnrichmentSuggestionRepository.replacePending(VIDEO_ID, [row]);
 
-      expect(prisma.videoEnrichmentSuggestion.deleteMany).toHaveBeenCalledWith({
-        where: { videoId: VIDEO_ID, status: 'pending' },
-      });
-      expect(prisma.videoEnrichmentSuggestion.createMany).toHaveBeenCalledWith({
-        data: [{ ...row, videoId: VIDEO_ID, status: 'pending' }],
-      });
+      expect(suggestions.deleteMany.mock.calls).toEqual([
+        [{ videoId: VIDEO_ID, status: 'pending' }],
+      ]);
+      expect(deleting.chain).toEqual([['session', FAKE_SESSION]]);
+      expect(suggestions.insertMany.mock.calls).toEqual([
+        [[{ ...row, videoId: VIDEO_ID, status: 'pending' }], { session: FAKE_SESSION }],
+      ]);
+      expect(suggestions.deleteMany).toHaveBeenCalledBefore(suggestions.insertMany);
     });
 
-    it('skips createMany for an empty batch', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.deleteMany).mockResolvedValue({ count: 0 });
+    it('stores nothing for an empty batch', async () => {
+      suggestions.deleteMany.mockReturnValueOnce(fakeQuery({ deletedCount: 0 }));
 
       await VideoEnrichmentSuggestionRepository.replacePending(VIDEO_ID, []);
 
-      expect(prisma.videoEnrichmentSuggestion.createMany).not.toHaveBeenCalled();
-    });
-
-    it('runs the delete-then-create inside a single transaction', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.deleteMany).mockResolvedValue({ count: 0 });
-      vi.mocked(prisma.videoEnrichmentSuggestion.createMany).mockResolvedValue({ count: 1 });
-
-      await VideoEnrichmentSuggestionRepository.replacePending(VIDEO_ID, [row]);
-
-      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(suggestions.deleteMany).toHaveBeenCalledTimes(1);
+      expect(suggestions.insertMany).not.toHaveBeenCalled();
     });
   });
 
   describe('findByVideoId', () => {
     it('lists the video rows ordered by createdAt asc', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.findMany).mockResolvedValue([] as never);
+      const reading = fakeQuery([stored]);
+      suggestions.find.mockReturnValueOnce(reading);
 
-      await VideoEnrichmentSuggestionRepository.findByVideoId(VIDEO_ID);
-
-      expect(prisma.videoEnrichmentSuggestion.findMany).toHaveBeenCalledWith({
-        where: { videoId: VIDEO_ID },
-        orderBy: { createdAt: 'asc' },
-      });
+      expect(await VideoEnrichmentSuggestionRepository.findByVideoId(VIDEO_ID)).toEqual([read]);
+      expect(suggestions.find.mock.calls).toEqual([[{ videoId: VIDEO_ID }]]);
+      expect(reading.chain).toEqual([['sort', { createdAt: 1, _id: 1 }], ['lean']]);
     });
   });
 
   describe('findById', () => {
     it('returns the row when found', async () => {
-      const stored = { id: SUGGESTION_ID, status: 'pending' };
-      vi.mocked(prisma.videoEnrichmentSuggestion.findUnique).mockResolvedValue(stored as never);
+      suggestions.findById.mockReturnValueOnce(fakeQuery(stored));
 
-      const result = await VideoEnrichmentSuggestionRepository.findById(SUGGESTION_ID);
-
-      expect(result).toEqual(stored);
+      expect(await VideoEnrichmentSuggestionRepository.findById(SUGGESTION_ID)).toEqual(read);
+      expect(suggestions.findById.mock.calls).toEqual([[SUGGESTION_ID]]);
     });
 
     it('returns null when missing', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.findUnique).mockResolvedValue(null);
+      suggestions.findById.mockReturnValueOnce(fakeQuery(null));
 
-      const result = await VideoEnrichmentSuggestionRepository.findById(SUGGESTION_ID);
-
-      expect(result).toBeNull();
+      expect(await VideoEnrichmentSuggestionRepository.findById(SUGGESTION_ID)).toBeNull();
     });
   });
 
   describe('createApplied', () => {
     it('inserts the row already applied with a system audit stamp (no user)', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.create).mockResolvedValue({} as never);
+      const fact = { ...row, artistId: null, field: 'description', value: 'Prose.' };
 
-      await VideoEnrichmentSuggestionRepository.createApplied(VIDEO_ID, {
-        ...row,
-        artistId: null,
-        field: 'description',
-        value: 'Prose naming the artist.',
-      });
+      await VideoEnrichmentSuggestionRepository.createApplied(VIDEO_ID, fact);
 
-      expect(prisma.videoEnrichmentSuggestion.create).toHaveBeenCalledWith({
-        data: {
-          artistId: null,
-          field: 'description',
-          value: 'Prose naming the artist.',
-          confidence: 'high',
-          sources: [{ url: 'https://musicbrainz.org/artist/x' }],
-          note: null,
-          videoId: VIDEO_ID,
-          status: 'applied',
-          appliedAt: expect.any(Date),
-          appliedBy: null,
-        },
-      });
+      expect(suggestions.create.mock.calls).toEqual([
+        [
+          {
+            ...fact,
+            videoId: VIDEO_ID,
+            status: 'applied',
+            appliedAt: expect.any(Date),
+            appliedBy: null,
+          },
+        ],
+      ]);
     });
   });
 
   describe('markApplied', () => {
     it('conditionally flips a pending row to applied with the audit fields', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.updateMany).mockResolvedValue({ count: 1 });
+      suggestions.updateOne.mockResolvedValueOnce({ matchedCount: 1 });
 
-      const result = await VideoEnrichmentSuggestionRepository.markApplied(SUGGESTION_ID, 'user-1');
-
-      expect(result).toBe(true);
-      expect(prisma.videoEnrichmentSuggestion.updateMany).toHaveBeenCalledWith({
-        where: { id: SUGGESTION_ID, status: 'pending' },
-        data: { status: 'applied', appliedAt: expect.any(Date), appliedBy: 'user-1' },
-      });
+      expect(await VideoEnrichmentSuggestionRepository.markApplied(SUGGESTION_ID, ADMIN_ID)).toBe(
+        true
+      );
+      expect(suggestions.updateOne.mock.calls).toEqual([
+        [
+          { _id: SUGGESTION_ID, status: 'pending' },
+          { $set: { status: 'applied', appliedAt: expect.any(Date), appliedBy: ADMIN_ID } },
+        ],
+      ]);
     });
 
     it('returns false when the row was already resolved', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.updateMany).mockResolvedValue({ count: 0 });
+      suggestions.updateOne.mockResolvedValueOnce({ matchedCount: 0 });
 
-      const result = await VideoEnrichmentSuggestionRepository.markApplied(SUGGESTION_ID, 'user-1');
-
-      expect(result).toBe(false);
+      expect(await VideoEnrichmentSuggestionRepository.markApplied(SUGGESTION_ID, ADMIN_ID)).toBe(
+        false
+      );
     });
   });
 
   describe('markDismissed', () => {
     it('conditionally flips a pending row to dismissed', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.updateMany).mockResolvedValue({ count: 1 });
+      suggestions.updateOne.mockResolvedValueOnce({ matchedCount: 1 });
 
-      const result = await VideoEnrichmentSuggestionRepository.markDismissed(SUGGESTION_ID);
-
-      expect(result).toBe(true);
-      expect(prisma.videoEnrichmentSuggestion.updateMany).toHaveBeenCalledWith({
-        where: { id: SUGGESTION_ID, status: 'pending' },
-        data: { status: 'dismissed' },
-      });
+      expect(await VideoEnrichmentSuggestionRepository.markDismissed(SUGGESTION_ID)).toBe(true);
+      expect(suggestions.updateOne.mock.calls).toEqual([
+        [{ _id: SUGGESTION_ID, status: 'pending' }, { $set: { status: 'dismissed' } }],
+      ]);
     });
 
     it('returns false when the row was already resolved', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.updateMany).mockResolvedValue({ count: 0 });
+      suggestions.updateOne.mockResolvedValueOnce({ matchedCount: 0 });
 
-      const result = await VideoEnrichmentSuggestionRepository.markDismissed(SUGGESTION_ID);
-
-      expect(result).toBe(false);
+      expect(await VideoEnrichmentSuggestionRepository.markDismissed(SUGGESTION_ID)).toBe(false);
     });
   });
 
   describe('findExistingFacts', () => {
     it('projects applied and dismissed facts only', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.findMany).mockResolvedValue([] as never);
+      suggestions.find.mockReturnValueOnce(
+        fakeQuery([{ _id: SUGGESTION_ID, field: 'releasedOn', value: '2026-01-01' }])
+      );
 
-      await VideoEnrichmentSuggestionRepository.findExistingFacts(VIDEO_ID);
-
-      expect(prisma.videoEnrichmentSuggestion.findMany).toHaveBeenCalledWith({
-        where: { videoId: VIDEO_ID, status: { in: ['applied', 'dismissed'] } },
-        select: { artistId: true, field: true, value: true },
-      });
+      expect(await VideoEnrichmentSuggestionRepository.findExistingFacts(VIDEO_ID)).toEqual([
+        { artistId: null, field: 'releasedOn', value: '2026-01-01' },
+      ]);
+      expect(suggestions.find.mock.calls).toEqual([
+        [
+          { videoId: VIDEO_ID, status: { $in: ['applied', 'dismissed'] } },
+          { artistId: 1, field: 1, value: 1 },
+        ],
+      ]);
     });
   });
 
   describe('deletePendingForArtists', () => {
     it('deletes pending rows scoped to the detached artist ids', async () => {
-      vi.mocked(prisma.videoEnrichmentSuggestion.deleteMany).mockResolvedValue({ count: 1 });
+      suggestions.deleteMany.mockReturnValueOnce(fakeQuery({ deletedCount: 1 }));
 
       await VideoEnrichmentSuggestionRepository.deletePendingForArtists(VIDEO_ID, [ARTIST_ID]);
 
-      expect(prisma.videoEnrichmentSuggestion.deleteMany).toHaveBeenCalledWith({
-        where: { videoId: VIDEO_ID, status: 'pending', artistId: { in: [ARTIST_ID] } },
-      });
+      expect(suggestions.deleteMany.mock.calls).toEqual([
+        [{ videoId: VIDEO_ID, status: 'pending', artistId: { $in: [ARTIST_ID] } }],
+      ]);
     });
 
     it('is a no-op for an empty artist list', async () => {
       await VideoEnrichmentSuggestionRepository.deletePendingForArtists(VIDEO_ID, []);
 
-      expect(prisma.videoEnrichmentSuggestion.deleteMany).not.toHaveBeenCalled();
+      expect(suggestions.deleteMany).not.toHaveBeenCalled();
     });
   });
 });

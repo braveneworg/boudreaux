@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 
 import { HEALTH_LIMIT, healthLimiter } from '@/lib/config/rate-limit-tiers';
 import { withRateLimit } from '@/lib/decorators/with-rate-limit';
-import { checkDatabaseHealth } from '@/lib/utils/database-utils';
+import { checkDatabaseHealth } from '@/lib/utils/database-health';
 import { loggers } from '@/lib/utils/logger';
 import { checkRedisHealth, type RedisHealthResult } from '@/lib/utils/redis-health';
 

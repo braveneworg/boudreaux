@@ -103,7 +103,7 @@ export interface TourImagesDeps {
  * order, the check that an image belongs to the owner named, and a delete
  * that removes the object and then the row even when the object delete
  * fails. Objects go through a {@link TourImageStore}; rows go through one
- * {@link TourImageRecords} adapter per Prisma model.
+ * {@link TourImageRecords} adapter per model.
  *
  * Every failure is a `ServiceResponse` with a code and fixed copy; a thrown
  * error's own text never reaches the caller.

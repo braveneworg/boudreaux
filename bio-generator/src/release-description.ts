@@ -38,7 +38,7 @@ export interface ReleaseDescriptionArgs {
   artistDisplay: string;
   releasedOn?: string;
   catalogNumber?: string;
-  /** Prisma `Format` enum values; humanized before they reach the prompt. */
+  /** The schema's `Format` words; humanized before they reach the prompt. */
   formats?: string[];
   /**
    * The label's own release notes — authoritative context the blurb is built

@@ -45,6 +45,7 @@ export const SHELL_SCRIPT_SPECS = [
   'scripts/ci/redis-keepalive.spec.ts',
   'scripts/ci/release-deployed-sha.spec.ts',
   'scripts/ci/rollback-resolve.spec.ts',
+  'scripts/ci/schema-push-gate.output.spec.ts',
   'scripts/ci/schema-push-gate.spec.ts',
   'scripts/ci/schema-rollback-tripwire.spec.ts',
   'scripts/ci/send-alert-email.spec.ts',
@@ -54,13 +55,12 @@ export const SHELL_SCRIPT_SPECS = [
   'scripts/factory-guard.spec.ts',
 ];
 
-// Database contract specs: prove a repository `where` fragment against a real
-// MongoDB, not a mocked client (`{ field: null }` misses absent fields on this
-// stack — see docs/lessons/prisma-mongo/gate-where-shapes-need-a-live-probe.md).
-// They need the Docker Mongo on localhost:27018 and the real Prisma engine, so
-// they run only under `pnpm run test:db` (`VITEST_DB_SPECS=1`) and the CI
+// Database contract specs: prove what a repository reads and writes against a
+// real MongoDB, not a mocked model (see
+// docs/lessons/mongo/gate-where-shapes-need-a-live-probe.md). They need the
+// Docker Mongo on localhost:27018, so they run only under `pnpm run test:db` (`VITEST_DB_SPECS=1`) and the CI
 // `db-contract` job — never in the unit shards, which have no database.
-export const DB_CONTRACT_SPECS = ['src/**/*.contract.spec.ts'];
+export const DB_CONTRACT_SPECS = ['src/**/*.contract.spec.ts', 'scripts/**/*.contract.spec.ts'];
 
 // https://vitejs.dev/config/
 export default defineConfig((): ViteUserConfig => {
@@ -195,10 +195,9 @@ export default defineConfig((): ViteUserConfig => {
               },
             ]
           : []),
-        // Database contract specs: only `VITEST_DB_SPECS=1`. Forks pool because
-        // the real Prisma engine's native addon aborts under vmThreads, and its
-        // own setup file so the global `@/lib/prisma` mock never applies and the
-        // DATABASE_URL guard runs before any spec. See DB_CONTRACT_SPECS.
+        // Database contract specs: only `VITEST_DB_SPECS=1`. Forks pool, so
+        // each file has a process and a connection to itself, and a setup file
+        // of their own, so the DATABASE_URL guard runs before any spec. See DB_CONTRACT_SPECS.
         ...(withDbSpecs
           ? [
               {
@@ -336,10 +335,6 @@ export default defineConfig((): ViteUserConfig => {
           '**/*.d.ts',
           '**/types/**',
 
-          // Prisma
-          '**/prisma/**',
-          '**/*.prisma',
-
           // Setup and tooling
           '**/setupTests.ts',
           '**/auth.ts',
@@ -420,9 +415,6 @@ export default defineConfig((): ViteUserConfig => {
           '**/lib/actions/create-featured-artist-action.ts',
           '**/lib/actions/create-group-action.ts',
           '**/lib/actions/update-group-action.ts',
-
-          // Prisma client singleton - initialization code with environment branching
-          '**/lib/prisma.ts',
 
           // CSS files
           '**/*.css',

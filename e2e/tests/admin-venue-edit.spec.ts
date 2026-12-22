@@ -4,16 +4,10 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { test, expect } from '../fixtures/base.fixture';
+import { database } from '../helpers/e2e-database';
 
 import type { Page } from '@playwright/test';
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 /**
  * A name suffix no other test can share. A timestamp is not enough: several
@@ -56,14 +50,12 @@ const createTourViaUi = async (adminPage: Page, title: string): Promise<string> 
  * Helper to create a venue directly in the DB for test use.
  */
 const createTestVenue = async (overrides?: Record<string, string>) => {
-  return prisma.venue.create({
-    data: {
-      name: `E2E Venue ${uniqueSuffix()}`,
-      city: 'New Orleans',
-      state: 'LA',
-      country: 'US',
-      ...overrides,
-    },
+  return database.create('venue', {
+    name: `E2E Venue ${uniqueSuffix()}`,
+    city: 'New Orleans',
+    state: 'LA',
+    country: 'US',
+    ...overrides,
   });
 };
 
@@ -94,16 +86,14 @@ test.describe('Admin Venue Edit', () => {
   });
 
   test.afterEach(async () => {
-    // Remove THIS test's tour only, by id. Prisma drops a filter whose value
-    // is undefined, so an unguarded `{ tourId }` after a failed setup deletes
-    // every tour date in the database. A title prefix would remove the tours
-    // of the other tests of this file running in other workers.
+    // Remove THIS test's tour only, by id. A title prefix would
+    // remove the tours of the other tests of this file running in other
+    // workers. After a failed setup there is no id, and nothing to remove.
     if (tourId) {
-      await prisma.tourDate.deleteMany({ where: { tourId } });
-      await prisma.tour.deleteMany({ where: { id: tourId } });
+      await database.purge('tour', { _id: tourId });
     }
     if (venueId) {
-      await prisma.venue.deleteMany({ where: { id: venueId } });
+      await database.purge('venue', { _id: venueId });
     }
   });
 
@@ -197,7 +187,7 @@ test.describe('Admin Venue Edit', () => {
     await expect(editDialog).not.toBeVisible({ timeout: 10000 });
 
     // Verify the venue was updated in the database
-    const updatedVenue = await prisma.venue.findUnique({ where: { id: venueId } });
+    const updatedVenue = await database.findOne('venue', { _id: venueId });
     expect(updatedVenue?.address).toBe('123 Bourbon Street');
     expect(updatedVenue?.postalCode).toBe('70116');
     // Original fields should be preserved
@@ -239,7 +229,7 @@ test.describe('Admin Venue Edit', () => {
     await expect(editDialog).not.toBeVisible();
 
     // Verify the venue was NOT updated in the database
-    const venue = await prisma.venue.findUnique({ where: { id: venueId } });
+    const venue = await database.findOne('venue', { _id: venueId });
     expect(venue?.address).toBeNull();
   });
 });

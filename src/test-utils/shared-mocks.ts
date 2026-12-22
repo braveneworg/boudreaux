@@ -59,19 +59,6 @@ export const createMockToast = () =>
   });
 
 /**
- * Factory for creating mock Prisma responses
- */
-export const createMockPrismaResponse = <T>(data: T) => ({
-  findMany: vi.fn().mockResolvedValue(Array.isArray(data) ? data : [data]),
-  findUnique: vi.fn().mockResolvedValue(data),
-  findFirst: vi.fn().mockResolvedValue(data),
-  create: vi.fn().mockResolvedValue(data),
-  update: vi.fn().mockResolvedValue(data),
-  delete: vi.fn().mockResolvedValue(data),
-  count: vi.fn().mockResolvedValue(Array.isArray(data) ? data.length : 1),
-});
-
-/**
  * Mock FormData factory for testing server actions
  */
 export const createMockFormData = (entries: Record<string, string | Blob>) => {

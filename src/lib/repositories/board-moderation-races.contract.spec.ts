@@ -17,7 +17,7 @@ import { BoardModerationRepository } from './board-moderation-repository';
 // without the `status: 'HELD'` in `BoardModerationRepository.decide`, the
 // others without the transaction. The numbers that make the race were tuned on
 // this write path: 1 or 3 ms apart, the second case passed some runs without
-// the transaction. No more than `BOARD_WRITE_ATTEMPTS` writers may race.
+// the transaction. A writer that loses runs again until it is through.
 //
 // A member removed while others post in the same topic has no case: at no
 // timing tried (1 to 6 ms apart) did one fail without the transaction, so it

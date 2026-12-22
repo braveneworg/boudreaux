@@ -3,14 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 import type { Page } from '@playwright/test';
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
 
 /**
  * E2E coverage for the admin AI Bio Generation flow. The web server runs with
@@ -172,20 +168,16 @@ test.describe('Admin AI bio generation', () => {
 // its own artist, stamped per worker, named to file after every seeded artist
 // and removed by id, so no two tests generate for the same artist.
 test.describe('Admin AI bio generation, per artist', () => {
-  const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
   const stamp = randomUUID().slice(0, 8);
   const made: string[] = [];
 
   const createArtist = async (label: string): Promise<string> => {
-    const { id } = await prisma.artist.create({
-      data: {
-        firstName: 'ZZ',
-        surname: `E2E Bio ${label} ${stamp}`,
-        displayName: `ZZ E2E Bio ${label} ${stamp}`,
-        slug: `e2e-bio-${label.toLowerCase()}-${stamp}`,
-        publishedOn: new Date('2000-01-01T00:00:00.000Z'),
-      },
-      select: { id: true },
+    const { id } = await database.create('artist', {
+      firstName: 'ZZ',
+      surname: `E2E Bio ${label} ${stamp}`,
+      displayName: `ZZ E2E Bio ${label} ${stamp}`,
+      slug: `e2e-bio-${label.toLowerCase()}-${stamp}`,
+      publishedOn: new Date('2000-01-01T00:00:00.000Z'),
     });
     made.push(id);
     return id;
@@ -197,10 +189,7 @@ test.describe('Admin AI bio generation, per artist', () => {
   };
 
   test.afterAll(async () => {
-    await prisma.artistBioImage.deleteMany({ where: { artistId: { in: made } } });
-    await prisma.artistBioLink.deleteMany({ where: { artistId: { in: made } } });
-    await prisma.artist.deleteMany({ where: { id: { in: made } } });
-    await prisma.$disconnect();
+    await database.purge('artist', { _id: { $in: made } });
   });
 
   // #753: generation saves only what it generated; an edit the admin was

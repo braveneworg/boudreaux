@@ -4,12 +4,7 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { readDocuments } from './contract-database';
-import {
-  readRowsThroughLibrary,
-  withFailingTransactionStep,
-  type ReadRows,
-  type StepOperation,
-} from './library-transactions';
+import { withFailingTransactionStep, type ReadRows, type StepOperation } from './failing-step';
 
 import type { RowMatch } from './documents';
 import type { ContractModel } from './stored-rows';
@@ -62,7 +57,6 @@ const rootOf = (error: unknown): unknown =>
 const runFailingWrite = async ({ step, places, write }: FailingWrite): Promise<FailedWrite> => {
   const injected = new Error('the step fails');
   const before = await documentsIn(places);
-  const committed = await rowsIn(places, readRowsThroughLibrary);
   let wroteBeforeStep = false;
   let failure: unknown = null;
 
@@ -70,8 +64,12 @@ const runFailingWrite = async ({ step, places, write }: FailingWrite): Promise<F
     {
       ...step,
       error: injected,
-      beforeFailing: async ({ readRows }) => {
-        wroteBeforeStep = !isDeepStrictEqual(await rowsIn(places, readRows), committed);
+      // Both are read at the step: nothing else may write to these places.
+      beforeFailing: async ({ readRows, readCommittedRows }) => {
+        wroteBeforeStep = !isDeepStrictEqual(
+          await rowsIn(places, readRows),
+          await rowsIn(places, readCommittedRows)
+        );
       },
     },
     write

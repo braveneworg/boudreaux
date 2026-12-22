@@ -77,7 +77,7 @@ describe('ImageService.registerForRelease', () => {
     ]);
   });
 
-  it('falls back to empty src and the seed sortOrder when prisma returns nullish values', async () => {
+  it('falls back to empty src and the seed sortOrder when the database returns nullish values', async () => {
     vi.mocked(ImageRepository.findManyByOwner).mockResolvedValue([] as never);
     vi.mocked(ImageRepository.create).mockResolvedValue({
       id: 'img-1',

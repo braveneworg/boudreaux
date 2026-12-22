@@ -200,7 +200,7 @@ describe('roll-host.yml — one host roll for deploy and rollback', () => {
 
     expect(text).not.toMatch(/actions\/setup\b/);
     expect(text).not.toMatch(/pnpm/);
-    expect(text).not.toMatch(/prisma/);
+    expect(text).not.toMatch(/db:indexes/);
   });
 });
 
@@ -272,6 +272,8 @@ describe('rollback.yml — manual, two inputs, nothing rebuilt', () => {
     expect(tripwire).toMatch(/FORCE: \$\{\{ inputs\.force \}\}/);
     expect(tripwire).toMatch(/blocked/);
     expect(tripwire).toMatch(/exit 1/);
+    // An unknown live version is the script's to judge, not a reason to skip it.
+    expect(tripwire).not.toMatch(/exit 0/);
   });
 
   it('never installs the toolchain, runs a gate, builds, or touches the schema', () => {
@@ -279,7 +281,7 @@ describe('rollback.yml — manual, two inputs, nothing rebuilt', () => {
 
     expect(text).not.toMatch(/actions\/setup\b/);
     expect(text).not.toMatch(/pnpm/);
-    expect(text).not.toMatch(/prisma db/);
+    expect(text).not.toMatch(/db:indexes/);
     expect(text).not.toMatch(/docker buildx build/);
     expect(text).not.toMatch(/vitest|oxlint|eslint|tsc\b/);
   });

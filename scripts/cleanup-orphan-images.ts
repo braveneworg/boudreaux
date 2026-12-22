@@ -36,36 +36,16 @@
  * Optional env: AWS_REGION (default us-east-1), CLOUDFRONT_DISTRIBUTION_ID
  */
 
-import { CloudFrontClient, CreateInvalidationCommand } from '@aws-sdk/client-cloudfront';
-import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
-import { PrismaClient } from '@prisma/client';
+import { S3Client } from '@aws-sdk/client-s3';
 import dotenv from 'dotenv';
+
+import { openDatabase } from './database/open-database';
+import { deleteOrphansInBatches, invalidateCloudFront, listAllKeys } from './orphan-images/bucket';
+import { colors, log } from './orphan-images/log';
+import { collectReferencedDirs, parentPrefix } from './orphan-images/references';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
-
-const colors = {
-  red: '\x1b[31m',
-  green: '\x1b[32m',
-  yellow: '\x1b[33m',
-  blue: '\x1b[34m',
-  cyan: '\x1b[36m',
-  dim: '\x1b[2m',
-  reset: '\x1b[0m',
-};
-
-const log = (message: string, type: 'info' | 'success' | 'warning' | 'error' = 'info'): void => {
-  const tag = new Map([
-    ['info', colors.blue],
-    ['success', colors.green],
-    ['warning', colors.yellow],
-    ['error', colors.red],
-  ]).get(type);
-  const line = `${tag}[CLEANUP-ORPHANS]${colors.reset} ${message}`;
-  if (type === 'error') console.error(line);
-  else if (type === 'warning') console.warn(line);
-  else console.info(line);
-};
 
 interface CliOptions {
   prefix: string;
@@ -94,77 +74,6 @@ export const parseArgs = (argv: string[]): CliOptions => {
   return opts;
 };
 
-/** Extract the S3 key from a CDN/HTTPS URL. Returns null for non-URL inputs. */
-export const extractS3KeyFromUrl = (url: string | null | undefined): string | null => {
-  if (!url || typeof url !== 'string') return null;
-  if (!/^https?:\/\//.test(url)) return null;
-  try {
-    return decodeURIComponent(new URL(url).pathname).replace(/^\//, '');
-  } catch {
-    return null;
-  }
-};
-
-/** Parent prefix of an S3 key, including the trailing slash. */
-export const parentPrefix = (key: string): string => {
-  const lastSlash = key.lastIndexOf('/');
-  return lastSlash === -1 ? '' : key.substring(0, lastSlash + 1);
-};
-
-const listAllKeys = async (s3: S3Client, bucket: string, prefix: string): Promise<string[]> => {
-  const keys: string[] = [];
-  let token: string | undefined;
-  do {
-    const response = await s3.send(
-      new ListObjectsV2Command({
-        Bucket: bucket,
-        Prefix: prefix,
-        ContinuationToken: token,
-      })
-    );
-    for (const obj of response.Contents ?? []) {
-      if (obj.Key) keys.push(obj.Key);
-    }
-    token = response.IsTruncated ? response.NextContinuationToken : undefined;
-  } while (token);
-  return keys;
-};
-
-/**
- * Collect every DB-referenced cover-art URL (Release.coverArt,
- * FeaturedArtist.coverArt, Image.src), reduce each to an S3 key, then to its
- * parent directory. The returned set is every "referenced directory".
- */
-const collectReferencedDirs = async (
-  prisma: PrismaClient
-): Promise<{ referencedKeys: Set<string>; referencedDirs: Set<string> }> => {
-  const [releases, featuredArtists, images] = await Promise.all([
-    prisma.release.findMany({ select: { coverArt: true } }),
-    prisma.featuredArtist.findMany({ select: { coverArt: true } }),
-    prisma.image.findMany({ select: { src: true } }),
-  ]);
-
-  const urls = [
-    ...releases.map((r) => r.coverArt),
-    ...featuredArtists.map((fa) => fa.coverArt),
-    ...images.map((img) => img.src),
-  ];
-
-  const referencedKeys = new Set<string>();
-  for (const url of urls) {
-    const key = extractS3KeyFromUrl(url);
-    if (key) referencedKeys.add(key);
-  }
-
-  const referencedDirs = new Set<string>();
-  for (const key of referencedKeys) {
-    const dir = parentPrefix(key);
-    if (dir) referencedDirs.add(dir);
-  }
-
-  return { referencedKeys, referencedDirs };
-};
-
 /** Log up to 20 orphan keys for visibility, plus an "and N more" summary line. */
 const logOrphanSample = (orphans: string[]): void => {
   const sample = orphans.slice(0, 20);
@@ -173,62 +82,6 @@ const logOrphanSample = (orphans: string[]): void => {
   }
   if (orphans.length > sample.length) {
     log(`  ${colors.dim}... and ${orphans.length - sample.length} more${colors.reset}`, 'info');
-  }
-};
-
-/** Delete orphans in batches of 1000 (the S3 DeleteObjects limit). */
-const deleteOrphansInBatches = async (
-  s3: S3Client,
-  bucket: string,
-  orphans: string[]
-): Promise<number> => {
-  let totalDeleted = 0;
-  for (let i = 0; i < orphans.length; i += 1000) {
-    const batch = orphans.slice(i, i + 1000);
-    await s3.send(
-      new DeleteObjectsCommand({
-        Bucket: bucket,
-        Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
-      })
-    );
-    totalDeleted += batch.length;
-    log(`Deleted batch ${i / 1000 + 1} (${batch.length} key(s))`, 'info');
-  }
-  return totalDeleted;
-};
-
-/**
- * CloudFront invalidation — single wildcard for the entire prefix. Honors the
- * --no-invalidate flag and a missing distribution id (logging a skip in the
- * latter case). Failures are non-fatal.
- */
-const invalidateCloudFront = async (
-  invalidate: boolean,
-  region: string,
-  prefix: string
-): Promise<void> => {
-  const distributionId = process.env.CLOUDFRONT_DISTRIBUTION_ID;
-  if (!distributionId) {
-    log('CLOUDFRONT_DISTRIBUTION_ID not set — skipping invalidation', 'info');
-    return;
-  }
-  if (!invalidate) return;
-
-  try {
-    const cf = new CloudFrontClient({ region });
-    await cf.send(
-      new CreateInvalidationCommand({
-        DistributionId: distributionId,
-        InvalidationBatch: {
-          CallerReference: `cleanup-orphans-${Date.now()}`,
-          Paths: { Quantity: 1, Items: [`/${prefix}*`] },
-        },
-      })
-    );
-    log(`CloudFront invalidation initiated for /${prefix}*`, 'success');
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Unknown';
-    log(`CloudFront invalidation failed (non-fatal): ${msg}`, 'warning');
   }
 };
 
@@ -256,21 +109,22 @@ ${colors.yellow}Optional env:${colors.reset} AWS_REGION (default us-east-1), CLO
 `;
 
 /**
- * Validate required env and resolve the bucket + region. Exits the process with
+ * Validate required env and resolve the bucket, region and database. Exits the process with
  * code 1 if S3_BUCKET or DATABASE_URL is missing.
  */
-const resolveRequiredEnv = (): { bucket: string; region: string } => {
+const resolveRequiredEnv = (): { bucket: string; region: string; databaseUrl: string } => {
   const bucket = process.env.S3_BUCKET;
   const region = process.env.AWS_REGION ?? 'us-east-1';
   if (!bucket) {
     log('S3_BUCKET env var is required', 'error');
     process.exit(1);
   }
-  if (!process.env.DATABASE_URL) {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
     log('DATABASE_URL env var is required', 'error');
     process.exit(1);
   }
-  return { bucket, region };
+  return { bucket, region, databaseUrl };
 };
 
 const main = async (): Promise<void> => {
@@ -280,17 +134,17 @@ const main = async (): Promise<void> => {
     return;
   }
 
-  const { bucket, region } = resolveRequiredEnv();
+  const { bucket, region, databaseUrl } = resolveRequiredEnv();
 
   const s3 = new S3Client({ region });
-  const prisma = new PrismaClient();
+  const database = openDatabase(databaseUrl);
 
   log(opts.execute ? 'LIVE RUN — files will be deleted' : 'DRY RUN — no deletions', 'warning');
   log(`Scanning s3://${bucket}/${opts.prefix}...`, 'info');
 
   try {
     // 1 & 2. Collect DB-referenced cover-art keys and their parent directories.
-    const { referencedKeys, referencedDirs } = await collectReferencedDirs(prisma);
+    const { referencedKeys, referencedDirs } = await collectReferencedDirs(database);
     log(
       `DB references ${referencedKeys.size} cover-art key(s) across ${referencedDirs.size} directory(ies)`,
       'info'
@@ -302,7 +156,7 @@ const main = async (): Promise<void> => {
 
     if (allKeys.length === 0) {
       log('Nothing to scan. Done.', 'success');
-      await prisma.$disconnect();
+      await database.close();
       process.exit(0);
     }
 
@@ -315,7 +169,7 @@ const main = async (): Promise<void> => {
 
     if (orphans.length === 0) {
       log('Nothing to do.', 'success');
-      await prisma.$disconnect();
+      await database.close();
       process.exit(0);
     }
 
@@ -324,7 +178,7 @@ const main = async (): Promise<void> => {
 
     if (!opts.execute) {
       log('DRY RUN — re-run with --execute to delete.', 'warning');
-      await prisma.$disconnect();
+      await database.close();
       process.exit(0);
     }
 
@@ -336,7 +190,7 @@ const main = async (): Promise<void> => {
 
     log(`Done. Deleted ${totalDeleted} orphan(s).`, 'success');
   } finally {
-    await prisma.$disconnect();
+    await database.close();
   }
 };
 

@@ -1,9 +1,10 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { POSTER_CANDIDATE_FRAMES } from '../../scripts/seed/video-rows';
 import { expect, test } from '../fixtures/auth.fixture';
 import { resetVideoPosterUrl } from '../helpers/e2e-db';
-import { POSTER_CANDIDATE_FRAMES, POSTER_CANDIDATES_VIDEO_ID } from '../helpers/seed-test-db';
+import { POSTER_CANDIDATES_VIDEO_ID } from '../helpers/seed/seeded-rows';
 
 /**
  * E2E coverage for picking a STORED poster candidate on an existing video.

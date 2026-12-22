@@ -1,70 +1,62 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { prisma } from '@/lib/prisma';
-import { DataError } from '@/lib/types/domain/errors';
+import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { SiteSettingsRepository } from './site-settings-repository';
 
-import type { SiteSettings } from '@prisma/client';
-
 vi.mock('server-only', () => ({}));
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    siteSettings: {
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
-      updateMany: vi.fn(),
-      create: vi.fn(),
-    },
-  },
-}));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
-const mockFindUnique = vi.mocked(prisma.siteSettings.findUnique);
-const mockUpsert = vi.mocked(prisma.siteSettings.upsert);
-
-const mockSetting: SiteSettings = {
-  id: 'setting-1',
+const STORED = {
+  _id: 'a'.repeat(24),
   key: 'carousel-rotation-interval',
   value: '8',
   updatedAt: new Date('2026-04-01T00:00:00.000Z'),
 };
+const { _id, ...FIELDS } = STORED;
+const SETTING = { id: _id, ...FIELDS };
+
+const settings = fakeModel();
 
 describe('SiteSettingsRepository', () => {
+  beforeEach(() => {
+    useFakeModels({ siteSettings: settings });
+  });
+
   describe('findByKey', () => {
     it('reads a setting by its unique key', async () => {
-      mockFindUnique.mockResolvedValue(mockSetting);
+      const reading = fakeQuery(STORED);
+      settings.findOne.mockReturnValueOnce(reading);
 
-      const result = await SiteSettingsRepository.findByKey('carousel-rotation-interval');
-
-      expect(result).toEqual(mockSetting);
-      expect(mockFindUnique).toHaveBeenCalledWith({
-        where: { key: 'carousel-rotation-interval' },
-      });
+      expect(await SiteSettingsRepository.findByKey('carousel-rotation-interval')).toEqual(SETTING);
+      expect(settings.findOne.mock.calls).toEqual([[{ key: 'carousel-rotation-interval' }]]);
+      expect(reading.chain).toEqual([['lean']]);
     });
 
     it('returns null when no setting exists', async () => {
-      mockFindUnique.mockResolvedValue(null);
+      settings.findOne.mockReturnValueOnce(fakeQuery(null));
 
-      const result = await SiteSettingsRepository.findByKey('missing-key');
-
-      expect(result).toBeNull();
+      expect(await SiteSettingsRepository.findByKey('missing-key')).toBeNull();
     });
   });
 
   describe('upsertByKey', () => {
     it('upserts the value keyed by the unique key', async () => {
-      const upserted = { ...mockSetting, value: '10' };
-      mockUpsert.mockResolvedValue(upserted);
+      const writing = fakeQuery({ ...STORED, value: '10' });
+      settings.findOneAndUpdate.mockReturnValueOnce(writing);
 
       const result = await SiteSettingsRepository.upsertByKey('carousel-rotation-interval', '10');
 
-      expect(result).toEqual(upserted);
-      expect(mockUpsert).toHaveBeenCalledWith({
-        where: { key: 'carousel-rotation-interval' },
-        update: { value: '10' },
-        create: { key: 'carousel-rotation-interval', value: '10' },
-      });
+      expect(result).toEqual({ ...SETTING, value: '10' });
+      expect(settings.findOneAndUpdate.mock.calls).toEqual([
+        [
+          { key: 'carousel-rotation-interval' },
+          { $set: { value: '10' } },
+          { upsert: true, returnDocument: 'after' },
+        ],
+      ]);
+      expect(writing.chain).toEqual([['orFail'], ['lean']]);
     });
   });
 
@@ -72,41 +64,46 @@ describe('SiteSettingsRepository', () => {
     const KEY = 'submission-overdue-reminder-day';
     const TODAY = '2026-11-11';
 
+    /** Have the conditional write move this many settings. */
+    const writeMoves = (matchedCount: number): void => {
+      settings.updateOne.mockReturnValueOnce(fakeQuery({ matchedCount }));
+    };
+
     it('claims a key that holds another value, by writing the new one', async () => {
-      vi.mocked(prisma.siteSettings.updateMany).mockResolvedValueOnce({ count: 1 });
+      writeMoves(1);
 
       await expect(SiteSettingsRepository.claimValue(KEY, TODAY)).resolves.toBe(true);
-      expect(vi.mocked(prisma.siteSettings.updateMany).mock.calls).toEqual([
-        [{ where: { key: KEY, value: { not: TODAY } }, data: { value: TODAY } }],
+      expect(settings.updateOne.mock.calls).toEqual([
+        [{ key: KEY, value: { $ne: TODAY } }, { $set: { value: TODAY } }],
       ]);
-      expect(prisma.siteSettings.create).not.toHaveBeenCalled();
+      expect(settings.create).not.toHaveBeenCalled();
     });
 
     it('claims a key nobody has written yet, by creating it', async () => {
-      vi.mocked(prisma.siteSettings.updateMany).mockResolvedValueOnce({ count: 0 });
-      vi.mocked(prisma.siteSettings.create).mockResolvedValueOnce(mockSetting);
+      writeMoves(0);
+      settings.create.mockResolvedValueOnce({});
 
       await expect(SiteSettingsRepository.claimValue(KEY, TODAY)).resolves.toBe(true);
-      expect(vi.mocked(prisma.siteSettings.create).mock.calls).toEqual([
-        [{ data: { key: KEY, value: TODAY } }],
-      ]);
+      expect(settings.create.mock.calls).toEqual([[{ key: KEY, value: TODAY }]]);
     });
 
     it('does not claim a key that already holds the value', async () => {
-      vi.mocked(prisma.siteSettings.updateMany).mockResolvedValueOnce({ count: 0 });
-      vi.mocked(prisma.siteSettings.create).mockRejectedValueOnce(
-        new DataError('DUPLICATE', 'Unique constraint failed on the fields: (`key`)')
-      );
+      writeMoves(0);
+      settings.create.mockRejectedValueOnce(Object.assign(new Error('E11000'), { code: 11000 }));
 
       await expect(SiteSettingsRepository.claimValue(KEY, TODAY)).resolves.toBe(false);
     });
 
     it('rejects with any other failure of the create', async () => {
-      const outage = new DataError('UNAVAILABLE', 'Database unavailable');
-      vi.mocked(prisma.siteSettings.updateMany).mockResolvedValueOnce({ count: 0 });
-      vi.mocked(prisma.siteSettings.create).mockRejectedValueOnce(outage);
+      const outage = Object.assign(new Error('down'), { name: 'MongoNetworkError' });
+      writeMoves(0);
+      settings.create.mockRejectedValueOnce(outage);
 
-      await expect(SiteSettingsRepository.claimValue(KEY, TODAY)).rejects.toBe(outage);
+      await expect(SiteSettingsRepository.claimValue(KEY, TODAY)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+        cause: outage,
+      });
     });
   });
 });

@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 import type { Page } from '@playwright/test';
 
@@ -19,11 +18,6 @@ import type { Page } from '@playwright/test';
  *
  * Each tier has its own artist, stamped per worker and removed by id.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const PAST = new Date('2000-01-01T00:00:00.000Z');
@@ -43,19 +37,22 @@ const seedArtist = async (
   images: ImageSeed[]
 ): Promise<{ id: string; slug: string }> => {
   const slug = `e2e-tiers-${tier}-${STAMP}`;
-  const { id } = await prisma.artist.create({
-    data: { firstName: 'ZZ', surname: `E2E Tiers ${tier} ${STAMP}`, slug, publishedOn: PAST },
-    select: { id: true },
+  const { id } = await database.create('artist', {
+    firstName: 'ZZ',
+    surname: `E2E Tiers ${tier} ${STAMP}`,
+    slug,
+    publishedOn: PAST,
   });
   made.push(id);
-  await prisma.artistBioImage.createMany({
-    data: images.map(({ title, ...rest }) => ({
+  await database.createMany(
+    'artistBioImage',
+    images.map(({ title, ...rest }) => ({
       artistId: id,
       url: `https://example.com/e2e-tiers-${tier}-${title.toLowerCase()}-${STAMP}.jpg`,
       title: `${title} ${STAMP}`,
       ...rest,
-    })),
-  });
+    }))
+  );
   return { id, slug };
 };
 
@@ -81,9 +78,7 @@ const shownOnPage = async (page: Page, slug: string): Promise<string[]> => {
 };
 
 test.afterAll(async () => {
-  await prisma.artistBioImage.deleteMany({ where: { artistId: { in: made } } });
-  await prisma.artist.deleteMany({ where: { id: { in: made } } });
-  await prisma.$disconnect();
+  await database.purge('artist', { _id: { $in: made } });
 });
 
 test.describe('Display image tiers', () => {

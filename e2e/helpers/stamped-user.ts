@@ -4,9 +4,9 @@
 import { E2E_AUTH_SECRET } from './auth-constants';
 import { createStorageState } from './auth-helpers';
 import { routeCdn } from './cdn-mock';
+import { database } from './e2e-database';
 
 import type { Browser, BrowserContext } from '@playwright/test';
-import type { PrismaClient } from '@prisma/client';
 
 const SESSION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
@@ -30,26 +30,22 @@ interface StampedUser {
  * instead of the shared seeded users, whose state every worker sees. The caller
  * deletes the rows it created, by id, in `afterAll`.
  */
-const createStampedUser = async (
-  prisma: PrismaClient,
-  { handle, name }: StampedUserInput
-): Promise<StampedUser> => {
-  const { id } = await prisma.user.create({
-    data: {
-      email: `${handle}@example.invalid`,
-      name,
-      username: handle,
-      role: 'user',
-      emailVerified: true,
-      banned: false,
-      termsAndConditions: true,
-      termsAcceptedAt: new Date(),
-    },
-    select: { id: true },
+const createStampedUser = async ({ handle, name }: StampedUserInput): Promise<StampedUser> => {
+  const { id } = await database.create('user', {
+    email: `${handle}@example.invalid`,
+    name,
+    username: handle,
+    role: 'user',
+    emailVerified: true,
+    banned: false,
+    termsAndConditions: true,
+    termsAcceptedAt: new Date(),
   });
   const token = `e2e-stamped-${handle}`;
-  await prisma.session.create({
-    data: { token, userId: id, expiresAt: new Date(Date.now() + SESSION_LIFETIME_MS) },
+  await database.create('session', {
+    token,
+    userId: id,
+    expiresAt: new Date(Date.now() + SESSION_LIFETIME_MS),
   });
   return { id, username: handle, storageState: await createStorageState(token, E2E_AUTH_SECRET) };
 };

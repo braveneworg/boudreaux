@@ -2,39 +2,14 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
-import { generateUsername } from 'unique-username-generator';
-import { z } from 'zod';
-
-import { offerToHeldPurchase } from './held-purchase.js';
+import { readCheckout, type CheckoutDetails } from './checkout-details.js';
+import { storePurchase } from './store-purchase.js';
+import { emailOfUser, findOrCreateBuyer } from '../data/buyers.js';
+import { releaseTitleOf } from '../data/purchases.js';
 import { sendPurchaseConfirmationEmail } from '../email/send-purchase-confirmation.js';
-import { getPrisma } from '../lib/prisma.js';
 import { getStripe } from '../lib/stripe.js';
 
-import type { ReleasePayment } from './held-purchase.js';
 import type Stripe from 'stripe';
-
-/** Zod schema for validating webhook metadata on release purchases. */
-const releaseMetadataSchema = z.object({
-  releaseId: z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid releaseId format'),
-  userId: z
-    .string()
-    .regex(/^[a-f0-9]{24}$/i, 'Invalid userId format')
-    .optional(),
-  type: z.literal('release_purchase'),
-});
-
-/** A persisted release purchase record, as returned by the Prisma client. */
-type ReleasePurchaseRecord = NonNullable<
-  Awaited<ReturnType<ReturnType<typeof getPrisma>['releasePurchase']['findUnique']>>
->;
-
-interface ResolveUserIdArgs {
-  metadataUserId: string | undefined;
-  customerEmail: string | null;
-  sessionId: string;
-  releaseId: string;
-}
 
 export const handleCheckoutSessionCompleted = async (
   session: Stripe.Checkout.Session
@@ -43,341 +18,75 @@ export const handleCheckoutSessionCompleted = async (
   if (session.mode !== 'payment' || session.metadata?.type !== 'release_purchase') {
     return;
   }
-  await handleReleasePurchaseCompleted(session);
+  // Always retrieve the full session — webhook payload may have payment_intent: null.
+  const retrieved = await getStripe().checkout.sessions.retrieve(session.id);
+  const checkout = readCheckout(retrieved, session);
+  if (checkout) await recordPurchase(checkout);
 };
 
 /**
- * Validate webhook metadata with Zod before using it in queries. Returns the
- * parsed metadata, or `null` (after logging) when validation fails.
+ * The buyer's user id: the member who was signed in, else the user with the
+ * email of the checkout, made for a first-time guest.
  */
-const parseReleaseMetadata = (
-  retrievedSession: Stripe.Checkout.Session
-): { releaseId: string; metadataUserId: string | undefined } | null => {
-  const metadataResult = releaseMetadataSchema.safeParse(retrievedSession.metadata);
-  if (!metadataResult.success) {
-    console.error('release_purchase webhook has invalid metadata', {
-      sessionId: retrievedSession.id,
-      metadata: retrievedSession.metadata,
-      errors: metadataResult.error.issues,
-    });
-    return null;
-  }
-  return { releaseId: metadataResult.data.releaseId, metadataUserId: metadataResult.data.userId };
-};
-
-/**
- * Derive customerEmail — check both the raw event session and the retrieved
- * session because embedded checkout (ui_mode: 'elements') may not populate
- * customer_details on the retrieved session.
- */
-const deriveCustomerEmail = (
-  retrievedSession: Stripe.Checkout.Session,
-  session: Stripe.Checkout.Session
-): string | null =>
-  retrievedSession.customer_details?.email ??
-  retrievedSession.customer_email ??
-  session.customer_details?.email ??
-  session.customer_email ??
-  null;
-
-const extractPaymentIntentId = (retrievedSession: Stripe.Checkout.Session): string | undefined =>
-  typeof retrievedSession.payment_intent === 'string'
-    ? retrievedSession.payment_intent
-    : retrievedSession.payment_intent?.id;
-
-/**
- * Create a new user for a first-time guest purchaser. Guards against concurrent
- * webhook deliveries racing on the unique email index (P2002) by re-fetching
- * the user if creation fails. Returns the resolved userId, or `undefined` when
- * the user can neither be created nor found.
- */
-const createGuestUser = async (
-  customerEmail: string,
-  sessionId: string
-): Promise<string | undefined> => {
-  const placeholderUsername = generateUsername('', 0, 15);
-  try {
-    const newUser = await getPrisma().user.create({
-      data: {
-        email: customerEmail,
-        // better-auth models emailVerified as a Boolean; the payment email is
-        // Stripe-confirmed, matching the old Auth.js `new Date()` semantics.
-        emailVerified: true,
-        username: placeholderUsername,
-      },
-    });
-    return newUser.id;
-  } catch (createError) {
-    if (!(createError instanceof PrismaClientKnownRequestError) || createError.code !== 'P2002') {
-      throw createError;
-    }
-    const racedUser = await getPrisma().user.findUnique({
-      where: { email: customerEmail },
-      select: { id: true },
-    });
-    if (racedUser) {
-      return racedUser.id;
-    }
-    console.error('release_purchase webhook: P2002 race — user not found on re-fetch', {
-      sessionId,
-      email: customerEmail,
-    });
-    return undefined;
-  }
-};
-
-/**
- * Resolve userId: prefer metadata, fall back to email lookup for guest
- * purchases (creating a user when none exists). Returns the resolved userId, or
- * `undefined` (after logging) when it cannot be determined.
- */
-const resolveUserId = async ({
+const buyerOf = async ({
   metadataUserId,
   customerEmail,
-  sessionId,
-  releaseId,
-}: ResolveUserIdArgs): Promise<string | undefined> => {
-  if (metadataUserId) {
-    return metadataUserId;
-  }
+}: CheckoutDetails): Promise<string | undefined> => {
+  if (metadataUserId) return metadataUserId;
+  return customerEmail ? findOrCreateBuyer(customerEmail) : undefined;
+};
 
-  let userId: string | undefined;
-  if (customerEmail) {
-    const existingUser = await getPrisma().user.findUnique({
-      where: { email: customerEmail },
-      select: { id: true },
-    });
-    userId = existingUser ? existingUser.id : await createGuestUser(customerEmail, sessionId);
-  }
+/** Store the purchase and email the buyer. Every step is safe to repeat. */
+const recordPurchase = async (checkout: CheckoutDetails): Promise<void> => {
+  const { sessionId, releaseId, customerEmail, paymentIntentId, amountTotal, currency } = checkout;
 
+  const userId = await buyerOf(checkout);
   if (!userId) {
     console.error('release_purchase webhook: could not resolve userId (no email available)', {
       sessionId,
       releaseId,
     });
-  }
-  return userId;
-};
-
-/**
- * Recover from a P2002 race where a concurrent webhook delivery created the
- * record between our pre-check and the insert. Returns the raced-in purchase
- * (with its session ID refreshed), or `null` when none is found.
- */
-const recoverRacedPurchase = async ({
-  userId,
-  releaseId,
-  paymentIntentId,
-  sessionId,
-}: Pick<
-  ReleasePayment,
-  'userId' | 'releaseId' | 'paymentIntentId' | 'sessionId'
->): Promise<ReleasePurchaseRecord | null> => {
-  const purchase =
-    (await getPrisma().releasePurchase.findUnique({
-      where: { stripePaymentIntentId: paymentIntentId },
-    })) ??
-    (await getPrisma().releasePurchase.findFirst({
-      where: { userId, releaseId, refundedAt: null },
-    }));
-
-  if (purchase) {
-    await getPrisma().releasePurchase.update({
-      where: { id: purchase.id },
-      data: { stripeSessionId: sessionId },
-    });
-  }
-  return purchase;
-};
-
-/**
- * Create the purchase record, recovering from a concurrent-delivery P2002 race.
- * Re-throws any other creation error, and re-throws P2002 when no record can be
- * found on recovery.
- */
-const createPurchase = async (args: ReleasePayment): Promise<ReleasePurchaseRecord> => {
-  const { userId, releaseId, amountTotal, currency, paymentIntentId, sessionId } = args;
-  try {
-    return await getPrisma().releasePurchase.create({
-      data: {
-        userId,
-        releaseId,
-        amountPaid: amountTotal,
-        currency,
-        stripePaymentIntentId: paymentIntentId,
-        stripeSessionId: sessionId,
-        confirmationEmailSentAt: null,
-        refundedAt: null,
-      },
-    });
-  } catch (createError) {
-    if (!(createError instanceof PrismaClientKnownRequestError) || createError.code !== 'P2002') {
-      throw createError;
-    }
-    const purchase = await recoverRacedPurchase({ userId, releaseId, paymentIntentId, sessionId });
-    if (!purchase) {
-      throw createError;
-    }
-    return purchase;
-  }
-};
-
-/**
- * The id of the purchase that answers for a payment: the one stored for it
- * before (duplicate webhook), else the one the buyer has of the release, else
- * a new one. `null` when the payment was refunded before it was stored, and
- * buys nothing.
- */
-const resolvePurchaseId = async (payment: ReleasePayment): Promise<string | null> => {
-  const stored = await getPrisma().releasePurchase.findUnique({
-    where: { stripePaymentIntentId: payment.paymentIntentId },
-    select: { id: true },
-  });
-  if (stored) {
-    return stored.id;
-  }
-
-  const outcome = await offerToHeldPurchase(payment);
-  switch (outcome.kind) {
-    case 'stored':
-      return outcome.purchaseId;
-    case 'payment-refunded':
-      return null;
-    case 'none-held':
-      return (await createPurchase(payment)).id;
-    default: {
-      const unhandled: never = outcome;
-      throw new Error(`Unhandled outcome: ${JSON.stringify(unhandled)}`);
-    }
-  }
-};
-
-/**
- * Resolve the email address for the confirmation, falling back to the user
- * record when the session carried no email. Returns the email or `null`.
- */
-const resolveConfirmationEmail = async (
-  customerEmail: string | null,
-  userId: string
-): Promise<string | null> => {
-  if (customerEmail) {
-    return customerEmail;
-  }
-  const user = await getPrisma().user.findUnique({
-    where: { id: userId },
-    select: { email: true },
-  });
-  return user?.email ?? null;
-};
-
-/** Fetch the release title for the confirmation email, defaulting when absent. */
-const fetchReleaseTitle = async (releaseId: string): Promise<string> => {
-  const release = await getPrisma().release.findFirst({
-    where: { id: releaseId },
-    select: { title: true },
-  });
-  return release?.title ?? 'Unknown Release';
-};
-
-interface DispatchConfirmationEmailArgs {
-  purchaseId: string;
-  customerEmail: string;
-  releaseTitle: string;
-  amountPaidCents: number;
-  releaseId: string;
-}
-
-/** Send the purchase confirmation email, warning when delivery reports failure. */
-const dispatchConfirmationEmail = async ({
-  purchaseId,
-  customerEmail,
-  releaseTitle,
-  amountPaidCents,
-  releaseId,
-}: DispatchConfirmationEmailArgs): Promise<void> => {
-  const emailSent = await sendPurchaseConfirmationEmail({
-    purchaseId,
-    customerEmail,
-    releaseTitle,
-    amountPaidCents,
-    releaseId,
-  });
-  if (!emailSent) {
-    console.warn('release_purchase webhook: sendPurchaseConfirmationEmail returned false', {
-      purchaseId,
-      customerEmail,
-    });
-  }
-};
-
-const handleReleasePurchaseCompleted = async (session: Stripe.Checkout.Session): Promise<void> => {
-  // Always retrieve the full session — webhook payload may have payment_intent: null.
-  const retrievedSession = await getStripe().checkout.sessions.retrieve(session.id);
-
-  // Security: validate webhook metadata with Zod before using in queries
-  const metadata = parseReleaseMetadata(retrievedSession);
-  if (!metadata) {
-    return;
-  }
-  const { releaseId, metadataUserId } = metadata;
-
-  const customerEmail = deriveCustomerEmail(retrievedSession, session);
-  const paymentIntentId = extractPaymentIntentId(retrievedSession);
-
-  if (!releaseId || !paymentIntentId) {
-    console.error('release_purchase webhook missing required metadata', {
-      sessionId: retrievedSession.id,
-      releaseId,
-      paymentIntentId,
-    });
     return;
   }
 
-  const userId = await resolveUserId({
-    metadataUserId,
-    customerEmail,
-    sessionId: retrievedSession.id,
-    releaseId,
-  });
-  if (!userId) {
-    return;
-  }
-
-  const amountTotal = retrievedSession.amount_total ?? 0;
-
-  const purchaseId = await resolvePurchaseId({
+  const purchaseId = await storePurchase({
     userId,
     releaseId,
     amountTotal,
-    currency: retrievedSession.currency ?? 'usd',
+    currency,
     paymentIntentId,
-    sessionId: retrievedSession.id,
+    sessionId,
   });
   if (!purchaseId) {
     console.warn('release_purchase webhook: the payment was refunded, nothing stored', {
-      sessionId: retrievedSession.id,
+      sessionId,
       paymentIntentId,
     });
     return;
   }
 
-  const releaseTitle = await fetchReleaseTitle(releaseId);
-
-  const emailForConfirmation = await resolveConfirmationEmail(customerEmail, userId);
-  if (!emailForConfirmation) {
+  const releaseTitle = await releaseTitleOf(releaseId);
+  const recipient = customerEmail ?? (await emailOfUser(userId));
+  if (!recipient) {
     console.error('release_purchase webhook: no email available for confirmation', {
-      sessionId: retrievedSession.id,
+      sessionId,
       purchaseId,
       userId,
     });
     return;
   }
 
-  await dispatchConfirmationEmail({
+  const emailSent = await sendPurchaseConfirmationEmail({
     purchaseId,
-    customerEmail: emailForConfirmation,
+    customerEmail: recipient,
     releaseTitle,
     amountPaidCents: amountTotal,
     releaseId,
   });
+  if (!emailSent) {
+    console.warn('release_purchase webhook: sendPurchaseConfirmationEmail returned false', {
+      purchaseId,
+      customerEmail: recipient,
+    });
+  }
 };

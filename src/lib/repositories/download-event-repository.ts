@@ -5,13 +5,38 @@
 import 'server-only';
 
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type { DownloadMode } from '@/lib/services/download-gate/types';
 
-import type { DownloadEvent, Prisma } from '@prisma/client';
+import {
+  formatDownloadsOf,
+  releaseDownloadCountOf,
+  releaseUserCountOf,
+  userDownloadCountOf,
+  type DownloadDateRange,
+  type FormatDownloads,
+} from './_internal/download-analytics';
+import { runQuery } from './_internal/map-mongo-error';
+import { toPartialRow, toRow, type Row } from './_internal/stored-rows';
+
+/** A logged download: who, what, under which rules, and how it went. */
+export type DownloadEvent = Row<'downloadEvent'>;
+
+/** The identity a free window is counted for: one visitor, a visitor's ids, or a user. */
+type WindowIdentity = { visitorId: string } | { visitorIds: string[] } | { userId: string };
+
+/** The filter clause that keys a free window to its identity. */
+const identityFilter = (identity: WindowIdentity): object =>
+  'userId' in identity
+    ? { userId: identity.userId }
+    : 'visitorIds' in identity
+      ? { visitorId: { $in: identity.visitorIds } }
+      : { visitorId: identity.visitorId };
 
 /**
- * Repository for managing download event records and analytics
+ * Data access for download events: the audit log of every download, the
+ * free throttle's window, and the admin analytics. Failures surface as a
+ * `DataError`.
  */
 export class DownloadEventRepository {
   /**
@@ -32,8 +57,8 @@ export class DownloadEventRepository {
     ipAddress: string;
     userAgent: string;
   }): Promise<DownloadEvent> {
-    return prisma.downloadEvent.create({
-      data: {
+    return runQuery(async () => {
+      const created = await dataModel('downloadEvent').create({
         userId: data.userId,
         visitorId: data.visitorId ?? null,
         releaseId: data.releaseId,
@@ -43,152 +68,35 @@ export class DownloadEventRepository {
         mode: data.mode ?? null,
         ipAddress: data.ipAddress,
         userAgent: data.userAgent,
-      },
+      });
+      return toRow('downloadEvent', created.toObject());
     });
   }
 
-  /**
-   * Get download analytics grouped by format for a specific release
-   *
-   * @param releaseId - Release ID to get analytics for
-   * @param options - Optional date range filter
-   * @returns Array of format counts
-   */
+  /** A release's successful downloads per format, within the optional bounds. */
   async getAnalyticsByRelease(
     releaseId: string,
-    options?: {
-      startDate?: Date;
-      endDate?: Date;
-    }
-  ): Promise<Array<{ formatType: DigitalFormatType; count: number }>> {
-    const where: Prisma.DownloadEventWhereInput = {
-      releaseId,
-      success: true,
-      ...(options?.startDate || options?.endDate
-        ? {
-            downloadedAt: {
-              ...(options.startDate && { gte: options.startDate }),
-              ...(options.endDate && { lte: options.endDate }),
-            },
-          }
-        : {}),
-    };
-
-    const aggregations = await prisma.downloadEvent.groupBy({
-      by: ['formatType'],
-      where,
-      _count: {
-        id: true,
-      },
-    });
-
-    return aggregations.map((agg) => ({
-      formatType: agg.formatType as DigitalFormatType,
-      count: agg._count.id,
-    }));
+    options?: DownloadDateRange
+  ): Promise<FormatDownloads[]> {
+    return formatDownloadsOf(releaseId, options);
   }
 
-  /**
-   * Get download analytics for a specific user
-   *
-   * @param userId - User ID to get analytics for
-   * @param options - Optional date range filter
-   * @returns Total downloads count
-   */
+  /** A user's successful downloads, within the optional bounds. */
   async getAnalyticsByUser(
     userId: string,
-    options?: {
-      startDate?: Date;
-      endDate?: Date;
-    }
+    options?: DownloadDateRange
   ): Promise<{ totalDownloads: number }> {
-    const where: Prisma.DownloadEventWhereInput = {
-      userId,
-      success: true,
-      ...(options?.startDate || options?.endDate
-        ? {
-            downloadedAt: {
-              ...(options.startDate && { gte: options.startDate }),
-              ...(options.endDate && { lte: options.endDate }),
-            },
-          }
-        : {}),
-    };
-
-    const count = await prisma.downloadEvent.count({ where });
-
-    return {
-      totalDownloads: count,
-    };
+    return { totalDownloads: await userDownloadCountOf(userId, options) };
   }
 
-  /**
-   * Get count of unique users who downloaded a release
-   *
-   * @param releaseId - Release ID to get unique users for
-   * @param options - Optional date range filter
-   * @returns Count of unique users (excludes anonymous downloads)
-   */
-  async getUniqueUsers(
-    releaseId: string,
-    options?: {
-      startDate?: Date;
-      endDate?: Date;
-    }
-  ): Promise<number> {
-    const where: Prisma.DownloadEventWhereInput = {
-      releaseId,
-      success: true,
-      userId: { not: null },
-      ...(options?.startDate || options?.endDate
-        ? {
-            downloadedAt: {
-              ...(options.startDate && { gte: options.startDate }),
-              ...(options.endDate && { lte: options.endDate }),
-            },
-          }
-        : {}),
-    };
-
-    const uniqueUsers = await prisma.downloadEvent.findMany({
-      where,
-      select: {
-        userId: true,
-      },
-      distinct: ['userId'],
-    });
-
-    return uniqueUsers.length;
+  /** How many users made a successful download of a release; anonymous ones are left out. */
+  async getUniqueUsers(releaseId: string, options?: DownloadDateRange): Promise<number> {
+    return releaseUserCountOf(releaseId, options);
   }
 
-  /**
-   * Get total successful download count for a release
-   *
-   * @param releaseId - Release ID to get total downloads for
-   * @param options - Optional date range filter
-   * @returns Total download count
-   */
-  async getTotalDownloads(
-    releaseId: string,
-    options?: {
-      startDate?: Date;
-      endDate?: Date;
-    }
-  ): Promise<number> {
-    const where: Prisma.DownloadEventWhereInput = {
-      releaseId,
-      success: true,
-      ...(options?.startDate || options?.endDate
-        ? {
-            downloadedAt: {
-              ...(options.startDate && { gte: options.startDate }),
-              ...(options.endDate && { lte: options.endDate }),
-            },
-          }
-        : {}),
-    };
-
-    return prisma.downloadEvent.count({ where });
+  /** A release's successful downloads, within the optional bounds. */
+  async getTotalDownloads(releaseId: string, options?: DownloadDateRange): Promise<number> {
+    return releaseDownloadCountOf(releaseId, options);
   }
 
   /**
@@ -203,49 +111,40 @@ export class DownloadEventRepository {
    * 3. `userId: string` — authenticated user (identity resolution skipped).
    *
    * Boundary semantics: events at exactly `windowStart` are **included**
-   * (`gte`). Returns `{ count, oldestInWindow }` where `oldestInWindow` is
+   * (`$gte`). Returns `{ count, oldestInWindow }` where `oldestInWindow` is
    * the earliest `downloadedAt` of the matched events (used to compute
    * `resetsAt = oldestInWindow + windowDuration`), or `null` when no events
    * match.
    */
   async countFreeDownloadsInWindow(
-    params: {
-      releaseId: string;
-      windowStart: Date;
-    } & ({ visitorId: string } | { visitorIds: string[] } | { userId: string })
+    params: { releaseId: string; windowStart: Date } & WindowIdentity
   ): Promise<{ count: number; oldestInWindow: Date | null }> {
-    const identityClause: Prisma.DownloadEventWhereInput =
-      'userId' in params
-        ? { userId: params.userId }
-        : 'visitorIds' in params
-          ? { visitorId: { in: params.visitorIds } }
-          : { visitorId: params.visitorId };
-
     // Treat empty visitorIds[] as "no events" without hitting the DB.
     if ('visitorIds' in params && params.visitorIds.length === 0) {
       return { count: 0, oldestInWindow: null };
     }
-
-    const where: Prisma.DownloadEventWhereInput = {
-      ...identityClause,
+    const filter = {
+      ...identityFilter(params),
       releaseId: params.releaseId,
       success: true,
       // Only free-mode rows tick the free throttle (ADR-0018). Rows written
       // before `mode` existed have no mode and stop counting as the 24h
       // window passes them; a paid download never counts.
       mode: 'free',
-      downloadedAt: { gte: params.windowStart },
+      downloadedAt: { $gte: params.windowStart },
     };
-
-    const aggregate = await prisma.downloadEvent.aggregate({
-      where,
-      _count: { _all: true },
-      _min: { downloadedAt: true },
+    return runQuery(async () => {
+      const events = dataModel('downloadEvent');
+      const [count, oldest] = await Promise.all([
+        events.countDocuments(filter).exec(),
+        events.findOne(filter, { downloadedAt: 1 }).sort({ downloadedAt: 1 }).lean(),
+      ]);
+      return {
+        count,
+        oldestInWindow: oldest
+          ? toPartialRow('downloadEvent', oldest, ['downloadedAt']).downloadedAt
+          : null,
+      };
     });
-
-    return {
-      count: aggregate._count._all,
-      oldestInWindow: aggregate._min.downloadedAt ?? null,
-    };
   }
 }

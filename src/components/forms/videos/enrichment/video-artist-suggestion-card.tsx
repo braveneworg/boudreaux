@@ -15,7 +15,7 @@ type EnrichmentSuggestion = VideoEnrichmentStatusResult['suggestions'][number];
 
 /**
  * Current stored value for a suggested artist field. An explicit switch —
- * never a dynamic Prisma-style key — mirroring the server's field whitelist.
+ * never a dynamic key — mirroring the server's field whitelist.
  */
 export const currentArtistFieldValue = (
   current: EnrichmentArtist['current'],

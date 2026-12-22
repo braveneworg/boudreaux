@@ -5,9 +5,9 @@
 import { randomUUID } from 'node:crypto';
 
 import { devices } from '@playwright/test';
-import { PrismaClient } from '@prisma/client';
 
 import { expect, test } from '../fixtures/base.fixture';
+import { database } from '../helpers/e2e-database';
 import { openReleaseDeepLink } from '../helpers/release-deep-link';
 
 /**
@@ -35,29 +35,14 @@ import { openReleaseDeepLink } from '../helpers/release-deep-link';
 
 test.use({ ...devices['Pixel 7'] });
 
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-
 let cappedReleaseId: string; // E2E Album One — has BOTH MP3_320KBPS and AAC
 let openReleaseId: string; // E2E Album Two — has MP3_320KBPS only
 
 test.beforeAll(async () => {
-  const capped = await prisma.release.findFirstOrThrow({
-    where: { title: 'E2E Album One' },
-    select: { id: true },
-  });
-  const open = await prisma.release.findFirstOrThrow({
-    where: { title: 'E2E Album Two' },
-    select: { id: true },
-  });
+  const capped = await database.get('release', { title: 'E2E Album One' });
+  const open = await database.get('release', { title: 'E2E Album Two' });
   cappedReleaseId = capped.id;
   openReleaseId = open.id;
-});
-
-test.afterAll(async () => {
-  await prisma.$disconnect();
 });
 
 interface SeededIdentity {
@@ -66,34 +51,30 @@ interface SeededIdentity {
 
 const seedCapReached = async (releaseId: string): Promise<SeededIdentity> => {
   const visitorId = randomUUID();
-  await prisma.visitorIdentity.create({
-    data: {
-      visitorId,
-      fingerprintHash: `e2e-fingerprint-${visitorId}`,
-    },
+  await database.create('visitorIdentity', {
+    visitorId,
+    fingerprintHash: `e2e-fingerprint-${visitorId}`,
   });
   // Three successful free-mode DownloadEvents push the (visitorId, releaseId)
   // pair to the FREE_DOWNLOAD_CAP (3) and force the cap-reached state. Only
   // `mode: 'free'` rows tick the free throttle (ADR-0018).
   const now = Date.now();
   for (let i = 0; i < 3; i += 1) {
-    await prisma.downloadEvent.create({
-      data: {
-        visitorId,
-        releaseId,
-        formatType: i === 0 ? 'AAC' : 'MP3_320KBPS',
-        success: true,
-        mode: 'free',
-        downloadedAt: new Date(now - (i + 1) * 60_000),
-      },
+    await database.create('downloadEvent', {
+      visitorId,
+      releaseId,
+      formatType: i === 0 ? 'AAC' : 'MP3_320KBPS',
+      success: true,
+      mode: 'free',
+      downloadedAt: new Date(now - (i + 1) * 60_000),
     });
   }
   return { visitorId };
 };
 
 const clearSeededIdentity = async ({ visitorId }: SeededIdentity): Promise<void> => {
-  await prisma.downloadEvent.deleteMany({ where: { visitorId } });
-  await prisma.visitorIdentity.deleteMany({ where: { visitorId } });
+  await database.purge('downloadEvent', { visitorId });
+  await database.purge('visitorIdentity', { visitorId });
 };
 
 const visitorCookie = (visitorId: string, baseURL: string | undefined) => {

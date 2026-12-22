@@ -1,23 +1,22 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
+import { DataError } from '@/lib/types/domain/errors';
 import type { TourDateScalars, TourDateWithTourAndRelations } from '@/lib/types/tours';
 import { OBJECT_ID_REGEX } from '@/utils/validation/object-id';
 
-import { artistCreditSelect } from '../_internal/artist-public-select';
-import { runQuery } from '../_internal/map-prisma-error';
+import { deleteRecord } from '../_internal/delete-records';
+import { givenFields } from '../_internal/given-fields';
+import { runQuery } from '../_internal/map-mongo-error';
+import { requireStored } from '../_internal/require-stored';
+import { toRow } from '../_internal/stored-rows';
+import { withVenueAndHeadliners } from '../_internal/tour-graph';
+import { runTransaction } from '../_internal/transaction';
 
-import type { AssertExact } from '../_internal/drift';
-import type { Prisma } from '@prisma/client';
-
-export interface HeadlinerInput {
-  artistId: string;
-  setTime?: Date | null;
-}
+import type { ClientSession } from 'mongoose';
 
 export interface TourDateCreateData {
   tourId: string;
@@ -52,301 +51,197 @@ export interface TourDateUpdateData {
   utcOffset?: number | null;
 }
 
-// =============================================================================
-// Query shapes (single source of truth for both the query and the drift check)
-// =============================================================================
+/**
+ * Stored dates, each with its venue, its tour and its headliners in order,
+ * whatever an artist's state: these reads feed the admin screens. The public
+ * reads a tour's dates through `TourRepository`. A date whose tour is not
+ * stored is left out, as one whose venue is not.
+ */
+const withRelations = async (
+  stored: readonly unknown[]
+): Promise<TourDateWithTourAndRelations[]> => {
+  const dates = await withVenueAndHeadliners(stored.map((date) => toRow('tourDate', date)));
+  const tours = await dataModel('tour')
+    .find({ _id: { $in: dates.map(({ tourId }) => tourId) } })
+    .lean();
+  const tourById = new Map(tours.map((tour) => [String(tour._id), toRow('tour', tour)]));
+  return dates.flatMap((date) => {
+    const tour = tourById.get(date.tourId);
+    return tour ? [{ ...date, tour }] : [];
+  });
+};
 
-/** Tour-date include — venue, parent tour, and ordered headliners. */
-const tourDateInclude = {
-  venue: true,
-  tour: true,
-  headliners: {
-    // Headliners carry public scalars only (#765) and no bio. Every headliner
-    // is returned whatever its artist's state: these reads feed the admin
-    // screens. The public reads a tour's dates through `TourRepository`.
-    include: {
-      artist: { select: artistCreditSelect },
-    },
-    orderBy: { sortOrder: 'asc' as const },
-  },
-} satisfies Prisma.TourDateInclude;
-
-// Compile-time drift guard: fail `pnpm run typecheck` if the hand-written
-// payload type diverges from the Prisma payload this include returns.
-type _TourDateDrift = AssertExact<
-  TourDateWithTourAndRelations,
-  Prisma.TourDateGetPayload<{ include: typeof tourDateInclude }>
->;
-const _tourDateDrift: _TourDateDrift = true;
-
-type TourDateUpdateFields = Omit<TourDateUpdateData, 'headlinerIds'>;
+/** Dates that start now or later. */
+const upcoming = (): object => ({ startDate: { $gte: new Date() } });
 
 /**
- * Coerce a date/string update value to the Prisma "leave-unchanged" form: a
- * null or empty value becomes `undefined` so the field is not written. Mirrors
- * the original `field || undefined` expression.
+ * The fields an update writes. An empty or null date, text or venue leaves
+ * the field as it was; the time zone and offset are cleared by null. The
+ * ticket icon is not updated.
  */
-const coalesceUpdateValue = <T extends Date | string | null | undefined>(
-  value: T
-): NonNullable<T> | undefined => value || undefined;
-
-/** Build the schedule (date/time) portion of the update payload. */
-const toScheduleUpdate = (fields: TourDateUpdateFields): Prisma.TourDateUpdateInput => ({
-  ...(fields.startDate !== undefined && { startDate: coalesceUpdateValue(fields.startDate) }),
-  ...(fields.endDate !== undefined && { endDate: coalesceUpdateValue(fields.endDate) }),
-  ...(fields.showStartTime !== undefined && {
-    showStartTime: coalesceUpdateValue(fields.showStartTime),
-  }),
-  ...(fields.showEndTime !== undefined && {
-    showEndTime: coalesceUpdateValue(fields.showEndTime),
-  }),
-  ...(fields.doorsOpenAt !== undefined && {
-    doorsOpenAt: coalesceUpdateValue(fields.doorsOpenAt),
-  }),
+const updateOf = ({
+  timeZone,
+  utcOffset,
+  headlinerIds: _headlinerIds,
+  ticketIconUrl: _ticketIconUrl,
+  ...rest
+}: TourDateUpdateData): object => ({
+  ...Object.fromEntries(Object.entries(rest).filter(([, value]) => Boolean(value))),
+  ...givenFields({ timeZone, utcOffset }),
 });
 
-/** Build the ticket/notes portion of the update payload. */
-const toDetailsUpdate = (fields: TourDateUpdateFields): Prisma.TourDateUpdateInput => ({
-  ...(fields.ticketsUrl !== undefined && { ticketsUrl: coalesceUpdateValue(fields.ticketsUrl) }),
-  ...(fields.ticketPrices !== undefined && {
-    ticketPrices: coalesceUpdateValue(fields.ticketPrices),
-  }),
-  ...(fields.notes !== undefined && { notes: coalesceUpdateValue(fields.notes) }),
-});
-
-/**
- * Build the Prisma update payload from domain update data. Converts null values
- * to `undefined` (leave-unchanged) for the date/string fields, and translates a
- * `venueId` into a `connect`. Headliner replacement is handled separately.
- */
-const toPrismaUpdate = (data: TourDateUpdateFields): Prisma.TourDateUpdateInput => {
-  const { venueId, timeZone, utcOffset } = data;
-  return {
-    ...toScheduleUpdate(data),
-    ...toDetailsUpdate(data),
-    ...(timeZone !== undefined && { timeZone }),
-    ...(utcOffset !== undefined && { utcOffset }),
-    ...(venueId && {
-      venue: {
-        connect: { id: venueId },
-      },
-    }),
-  };
+/** Bill these artists on a date, in the order given. */
+const createHeadliners = async (
+  tourDateId: string,
+  artistIds: readonly string[],
+  session: ClientSession
+): Promise<void> => {
+  if (artistIds.length === 0) return;
+  await dataModel('tourDateHeadliner').insertMany(
+    artistIds.map((artistId, sortOrder) => ({ tourDateId, artistId, sortOrder })),
+    { session }
+  );
 };
 
 /**
- * Repository for TourDate data access operations. The only layer that touches
- * Prisma for tour dates: it owns the include/update DSL and returns
- * hand-written, Prisma-free domain types.
+ * Data access for tour dates and their headliners. A headliner is no delete
+ * rule's parent, so it is deleted directly, and never its artist. Failures
+ * surface as a `DataError`.
  */
 export class TourDateRepository {
-  /**
-   * Find all tour dates for a specific tour.
-   */
+  /** Every date of a tour, soonest first; none for an id that is not one. */
   static async findByTourId(tourId: string): Promise<TourDateWithTourAndRelations[]> {
-    if (!OBJECT_ID_REGEX.test(tourId)) {
-      return [];
-    }
-
-    return prisma.tourDate.findMany({
-      where: { tourId },
-      orderBy: { startDate: 'asc' },
-      include: tourDateInclude,
-    });
+    if (!OBJECT_ID_REGEX.test(tourId)) return [];
+    return runQuery(async () =>
+      withRelations(
+        await dataModel('tourDate').find({ tourId }).sort({ startDate: 1, _id: 1 }).lean()
+      )
+    );
   }
 
-  /**
-   * Find a single tour date by ID with all relations.
-   */
+  /** One date with all relations, or null. */
   static async findById(id: string): Promise<TourDateWithTourAndRelations | null> {
-    if (!OBJECT_ID_REGEX.test(id)) {
-      return null;
-    }
-
-    return prisma.tourDate.findUnique({
-      where: { id },
-      include: tourDateInclude,
+    if (!OBJECT_ID_REGEX.test(id)) return null;
+    return runQuery(async () => {
+      const [date] = await withRelations(await dataModel('tourDate').find({ _id: id }).lean());
+      return date ?? null;
     });
   }
 
   /**
-   * Create a new tour date with headliners. Headliners are linked via the
-   * TourDateHeadliner junction table. Returns the created tour date scalars;
-   * callers should refetch if full relations are needed.
+   * Create a date on a stored tour at a stored venue, billing its headliners
+   * in the order given, in one transaction; NOT_FOUND when either is not
+   * stored. Answers the date alone: refetch it for its relations.
    */
   static async create(data: TourDateCreateData): Promise<TourDateScalars> {
-    const { headlinerIds, venueId, tourId, ...tourDateData } = data;
-
-    const tourDate = await prisma.tourDate.create({
-      data: {
-        ...tourDateData,
-        tour: {
-          connect: { id: tourId },
-        },
-        venue: {
-          connect: { id: venueId },
-        },
-      },
+    const { headlinerIds, ...fields } = data;
+    return runTransaction(async (session) => {
+      await requireStored('tour', [fields.tourId], session);
+      await requireStored('venue', [fields.venueId], session);
+      const [created] = await dataModel('tourDate').create([fields], { session });
+      await createHeadliners(String(created._id), headlinerIds, session);
+      return toRow('tourDate', created.toObject());
     });
-
-    // Create TourDateHeadliner records with sortOrder
-    if (headlinerIds && headlinerIds.length > 0) {
-      await prisma.tourDateHeadliner.createMany({
-        data: headlinerIds.map((artistId, index) => ({
-          tourDateId: tourDate.id,
-          artistId,
-          sortOrder: index,
-        })),
-      });
-    }
-
-    return tourDate;
   }
 
   /**
-   * Update an existing tour date. If headlinerIds are provided, replaces all
-   * existing headliner associations.
+   * Update a date, and replace its whole bill when `headlinerIds` is given, in
+   * one transaction: NOT_FOUND, with nothing written, when the date or its new
+   * venue is not stored. A date whose tour or old venue is gone is updated,
+   * but cannot be answered whole, and is NOT_FOUND too. See {@link updateOf}
+   * for what null leaves alone.
    */
   static async update(id: string, data: TourDateUpdateData): Promise<TourDateWithTourAndRelations> {
-    const { headlinerIds, ...rest } = data;
-    const updateData = toPrismaUpdate(rest);
-
-    // If headlinerIds are provided, replace all existing headliner associations
-    if (headlinerIds !== undefined) {
-      await prisma.tourDateHeadliner.deleteMany({
-        where: { tourDateId: id },
-      });
-
-      if (headlinerIds.length > 0) {
-        await prisma.tourDateHeadliner.createMany({
-          data: headlinerIds.map((artistId, index) => ({
-            tourDateId: id,
-            artistId,
-            sortOrder: index,
-          })),
-        });
-      }
-    }
-
-    return prisma.tourDate.update({
-      where: { id },
-      data: updateData,
-      include: tourDateInclude,
+    const { headlinerIds, venueId } = data;
+    await runTransaction(async (session) => {
+      if (venueId) await requireStored('venue', [venueId], session);
+      await dataModel('tourDate')
+        .updateOne({ _id: id }, { $set: updateOf(data) })
+        .session(session)
+        .orFail();
+      if (headlinerIds === undefined) return;
+      await dataModel('tourDateHeadliner').deleteMany({ tourDateId: id }).session(session);
+      await createHeadliners(id, headlinerIds, session);
     });
+    const updated = await TourDateRepository.findById(id);
+    if (!updated) throw new DataError('NOT_FOUND', 'The tour date has no stored tour or venue');
+    return updated;
   }
 
-  /**
-   * Delete a tour date. Cascades to related records (headliners) per schema.
-   */
+  /** Delete a date with its headliners and images, answering it; NOT_FOUND when none has the id. */
   static async delete(id: string): Promise<TourDateScalars> {
-    return prisma.tourDate.delete({
-      where: { id },
-    });
+    return toRow('tourDate', await deleteRecord('tourDate', id));
   }
 
-  /**
-   * Count total tour dates for a specific tour.
-   */
+  /** Count the dates of a tour; 0 for an id that is not one. */
   static async countByTourId(tourId: string): Promise<number> {
-    if (!OBJECT_ID_REGEX.test(tourId)) {
-      return 0;
-    }
-
-    return prisma.tourDate.count({
-      where: { tourId },
-    });
+    if (!OBJECT_ID_REGEX.test(tourId)) return 0;
+    return runQuery(async () => dataModel('tourDate').countDocuments({ tourId }));
   }
 
-  /**
-   * Find all upcoming tour dates across all tours. Useful for public display of
-   * upcoming shows.
-   */
+  /** The upcoming dates of every tour, soonest first, at most `limit` when given. */
   static async findUpcoming(limit?: number): Promise<TourDateWithTourAndRelations[]> {
-    const now = new Date();
-    return prisma.tourDate.findMany({
-      where: {
-        startDate: {
-          gte: now,
-        },
-      },
-      orderBy: { startDate: 'asc' },
-      take: limit,
-      include: tourDateInclude,
+    return runQuery(async () => {
+      const dates = dataModel('tourDate').find(upcoming()).sort({ startDate: 1, _id: 1 });
+      if (limit !== undefined) dates.limit(limit);
+      return withRelations(await dates.lean());
     });
   }
 
-  /** Count tour dates scheduled on or after now (used by the admin dashboard). */
+  /** Count the dates from now on (used by the admin dashboard). */
   static async countUpcoming(): Promise<number> {
-    return prisma.tourDate.count({
-      where: { startDate: { gte: new Date() } },
-    });
+    return runQuery(async () => dataModel('tourDate').countDocuments(upcoming()));
   }
 
-  /**
-   * Update the setTime for a specific headliner on a tour date.
-   */
+  /** Set or clear a headliner's set time; NOT_FOUND when no headliner has the id. */
   static async updateHeadlinerSetTime(headlinerId: string, setTime: Date | null): Promise<void> {
-    await prisma.tourDateHeadliner.update({
-      where: { id: headlinerId },
-      data: { setTime },
-    });
+    await runQuery(async () =>
+      dataModel('tourDateHeadliner').updateOne({ _id: headlinerId }, { $set: { setTime } }).orFail()
+    );
   }
 
-  /**
-   * Update setTime for a headliner identified by the (tourDateId, artistId) pair.
-   * Returns true when at least one row is updated.
-   */
+  /** Set or clear the set time of an artist on a date, answering whether the date bills them. */
   static async updateHeadlinerSetTimeByTourDateAndArtist(
     tourDateId: string,
     artistId: string,
     setTime: Date | null
   ): Promise<boolean> {
-    const result = await prisma.tourDateHeadliner.updateMany({
-      where: { tourDateId, artistId },
-      data: { setTime },
-    });
-
-    return result.count > 0;
+    const { matchedCount } = await runQuery(async () =>
+      dataModel('tourDateHeadliner').updateMany({ tourDateId, artistId }, { $set: { setTime } })
+    );
+    return matchedCount > 0;
   }
 
-  /**
-   * Remove a specific headliner from a tour date. Only deletes the
-   * TourDateHeadliner junction record — does NOT delete the artist.
-   */
+  /** Take a headliner off a date; NOT_FOUND when no headliner has the id. */
   static async removeHeadliner(headlinerId: string): Promise<void> {
-    await prisma.tourDateHeadliner.delete({
-      where: { id: headlinerId },
-    });
+    await runQuery(async () =>
+      dataModel('tourDateHeadliner').findOneAndDelete({ _id: headlinerId }).orFail().lean()
+    );
   }
 
-  /**
-   * Remove a headliner identified by the (tourDateId, artistId) pair.
-   * Returns true when at least one row is deleted.
-   */
+  /** Take an artist off a date, answering whether the date billed them. */
   static async removeHeadlinerByTourDateAndArtist(
     tourDateId: string,
     artistId: string
   ): Promise<boolean> {
-    const result = await prisma.tourDateHeadliner.deleteMany({
-      where: { tourDateId, artistId },
-    });
-
-    return result.count > 0;
+    const { deletedCount } = await runQuery(async () =>
+      dataModel('tourDateHeadliner').deleteMany({ tourDateId, artistId })
+    );
+    return deletedCount > 0;
   }
 
   /**
-   * Reorder headliners for a tour date by updating sortOrder in batch.
+   * Order headliners as given, in one transaction; NOT_FOUND when one is not
+   * stored. The date's id is not read: the headliners' own ids name the rows.
    */
   static async reorderHeadliners(_tourDateId: string, headlinerIds: string[]): Promise<void> {
-    await runQuery(() =>
-      prisma.$transaction(
-        headlinerIds.map((id, index) =>
-          prisma.tourDateHeadliner.update({
-            where: { id },
-            data: { sortOrder: index },
-          })
-        )
-      )
-    );
+    await runTransaction(async (session) => {
+      for (const [sortOrder, id] of headlinerIds.entries()) {
+        await dataModel('tourDateHeadliner')
+          .updateOne({ _id: id }, { $set: { sortOrder } })
+          .session(session)
+          .orFail();
+      }
+    });
   }
 }

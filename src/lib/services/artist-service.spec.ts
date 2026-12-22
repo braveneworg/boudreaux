@@ -309,8 +309,8 @@ describe('ArtistService', () => {
     });
 
     it('should return error when slug already exists', async () => {
-      const prismaError = new DataError('DUPLICATE', 'Unique constraint failed');
-      vi.mocked(ArtistRepository.create).mockRejectedValue(prismaError);
+      const duplicateError = new DataError('DUPLICATE', 'Unique constraint failed');
+      vi.mocked(ArtistRepository.create).mockRejectedValue(duplicateError);
 
       const result = await ArtistService.createArtist(createInput);
 

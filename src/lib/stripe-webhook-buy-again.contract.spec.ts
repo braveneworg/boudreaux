@@ -25,6 +25,9 @@ vi.mock('../../stripe-webhook/src/lib/stripe.js', () => ({
     paymentIntents: { retrieve: retrievePayment },
   }),
 }));
+vi.mock('../../stripe-webhook/src/lib/secrets.js', () => ({
+  getSecrets: () => ({ databaseUrl: process.env.DATABASE_URL }),
+}));
 vi.mock('../../stripe-webhook/src/email/ses-client.js', () => ({ sesClient: { send } }));
 
 /** The Lambda's two handlers. It has its own packages, so its types are not in reach here. */

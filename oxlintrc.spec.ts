@@ -123,20 +123,51 @@ describe('.oxlintrc.json', () => {
 
   // A contract spec judges the library the repositories use, so it cannot
   // seed or check through that library. The last override that matches a file
-  // decides, so the ban has to follow the one that frees the repositories.
-  it('keeps Prisma out of contract specs, those beside a repository included', () => {
+  // decides, so the ban has to follow the one that frees the repositories,
+  // and the specs of the data layer's own parts are freed after it.
+  it('keeps Mongoose out of contract specs but those of the data layer itself', () => {
     const overrides = config.overrides.map(({ files, rules }) => ({
       files,
       imports: JSON.stringify(rules?.['no-restricted-imports'] ?? null),
     }));
-    const freed = overrides.findIndex(({ files }) => files.includes('src/lib/repositories/**'));
-    const banned = overrides.findLastIndex(({ files }) =>
-      files.includes('src/**/*.contract.spec.ts')
-    );
+    const lastNaming = (glob: string): number =>
+      overrides.findLastIndex(({ files }) => files.includes(glob));
+    const freed = lastNaming('src/lib/repositories/**');
+    const contract = lastNaming('src/**/*.contract.spec.ts');
+    const internal = lastNaming('src/lib/repositories/_internal/*.contract.spec.ts');
+    const mongooseNames = ['@/lib/mongoose', 'mongoose', '@fakefour/data-models'];
 
-    expect(banned).toBeGreaterThan(freed);
-    expect(overrides.at(banned)?.imports).toContain('"@/lib/prisma"');
-    expect(overrides.at(banned)?.imports).toContain('"@prisma/client"');
+    expect({
+      order: freed < contract && contract < internal,
+      banned: mongooseNames.filter((name) => overrides.at(contract)?.imports.includes(`"${name}"`)),
+      freedFiles: overrides.at(internal)?.files,
+    }).toEqual({
+      order: true,
+      banned: mongooseNames,
+      freedFiles: [
+        'src/lib/mongoose.contract.spec.ts',
+        'src/lib/repositories/_internal/*.contract.spec.ts',
+        'src/lib/utils/database-observability.contract.spec.ts',
+        'src/test-utils/contract-db/stored-shape.contract.spec.ts',
+      ],
+    });
+  });
+
+  // ADR-0036: inside the app only the repositories and `src/lib/mongoose.ts`
+  // may reach the schemas package, Mongoose or the connection.
+  it('keeps Mongoose and the schemas package to the repositories and the connection', () => {
+    const appRule = config.overrides.find(({ files }) => files.includes('src/**/*.{ts,tsx}'));
+    const banned = JSON.stringify(appRule?.rules?.['no-restricted-imports'] ?? null);
+    const freed = config.overrides.find(({ files }) => files.includes('src/lib/repositories/**'));
+
+    expect(
+      ['@fakefour/data-models', 'mongoose', '@/lib/mongoose'].filter(
+        (name) => !banned.includes(`"${name}"`)
+      )
+    ).toEqual([]);
+    expect(freed?.files).toEqual(
+      expect.arrayContaining(['src/lib/mongoose.ts', 'src/lib/mongoose.spec.ts'])
+    );
   });
 });
 

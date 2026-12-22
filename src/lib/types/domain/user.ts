@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Hand-written, Prisma-free mirrors of the Prisma `User` graph (plus its
+ * Hand-written mirrors of the `User` graph (plus its
  * `accounts` and `sessions` relations). The full-include `User` output type is
- * drift-checked against `Prisma.UserGetPayload` inside user-repository, so a
+ * drift-checked against the stored rows inside user-repository, so a
  * schema change that isn't reflected here fails `pnpm run typecheck`.
  */
 
@@ -14,7 +14,7 @@
 // =============================================================================
 
 /**
- * Scalar fields of the Prisma `User` model (no relations loaded). Declared as a
+ * Scalar fields of the `User` model (no relations loaded). Declared as a
  * `type` (not `interface`) so user payloads remain assignable to
  * `Record<string, unknown>`.
  */
@@ -53,7 +53,7 @@ export type UserScalars = {
   updatedAt: Date;
 };
 
-/** Scalar fields of the Prisma `Account` model (`accounts: true`). better-auth shape. */
+/** Scalar fields of the `Account` model (`accounts: true`). better-auth shape. */
 export type AccountRecord = {
   id: string;
   userId: string;
@@ -70,7 +70,7 @@ export type AccountRecord = {
   updatedAt: Date;
 };
 
-/** Scalar fields of the Prisma `Session` model (`sessions: true`). better-auth shape. */
+/** Scalar fields of the `Session` model (`sessions: true`). better-auth shape. */
 export type SessionRecord = {
   id: string;
   token: string;
@@ -84,8 +84,7 @@ export type SessionRecord = {
 };
 
 /**
- * Full user payload: scalars plus loaded `accounts` and `sessions`. Mirrors
- * `Prisma.UserGetPayload<{ include: { accounts: true; sessions: true } }>`.
+ * Full user payload: scalars plus loaded `accounts` and `sessions`.
  */
 export type User = UserScalars & {
   accounts: AccountRecord[];
@@ -144,7 +143,7 @@ export interface UserSmsRecipientRecord {
 
 /**
  * Writable user scalar fields accepted by the repository create method. Mirrors
- * the subset of Prisma's `UserCreateInput` the service layer actually writes.
+ * the subset of the user's fields the service layer actually writes.
  */
 export interface CreateUserData {
   email: string;
@@ -163,7 +162,7 @@ export interface CreateUserData {
 
 /**
  * Writable user profile fields accepted by the repository's `updateProfile`
- * method. Mirrors the subset of Prisma's `UserUpdateInput` the profile form
+ * method. Mirrors the subset of the user's fields the profile form
  * writes.
  */
 export interface UpdateUserProfileData {

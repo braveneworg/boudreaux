@@ -5,16 +5,16 @@
 /**
  * Vendor-neutral data-access error model.
  *
- * The repository layer is the only place that touches Prisma; it translates
- * Prisma's error taxonomy (`PrismaClientKnownRequestError` codes,
- * `PrismaClientInitializationError`, …) into a {@link DataError} carrying a
- * stable, Prisma-free {@link DataErrorCode}. Services catch `DataError` and map
- * the code to a user-facing message — they never see a Prisma type. Services
- * also raise `DataError`s of their own for business-rule failures
+ * The repository layer is the only place that touches the database; it
+ * translates what Mongoose and the MongoDB driver throw into a
+ * {@link DataError} carrying a stable {@link DataErrorCode}
+ * (`repositories/_internal/map-mongo-error.ts`). Services catch `DataError` and
+ * map the code to a user-facing message — they never see a database library's
+ * own error. Services also raise `DataError`s of their own for business-rule failures
  * (`INVALID_INPUT`, `LIMIT_EXCEEDED`, ownership `NOT_FOUND`), sharing the same
  * vendor-neutral taxonomy.
  *
- * This module imports nothing from Prisma so every layer above the repository
+ * This module imports no database library, so every layer above the repository
  * can depend on it.
  */
 export type DataErrorCode =
@@ -44,12 +44,11 @@ export class DataError extends Error {
  * name and code and not by `instanceof`.
  *
  * A caught data error is not always an instance of the class the catching
- * module holds. On the dev server the Prisma client is kept on `globalThis`
- * and built once, by whichever route loaded first, so the errors its
- * extension raises come from that route's copy of this module. To a
- * repository compiled into another route they are a `DataError` in every
- * field and still fail `instanceof`
- * (`docs/lessons/prisma-mongo/a-data-error-is-told-by-its-name.md`). A catch
+ * module holds. The dev server compiles a copy of this module into each
+ * route, so an error raised in one copy, by something that is built once and
+ * shared, is a `DataError` in every field to another and still fails
+ * `instanceof`
+ * (`docs/lessons/mongo/a-data-error-is-told-by-its-name.md`). A catch
  * that decides something on a code, such as "a duplicate is not a failure",
  * asks here.
  */

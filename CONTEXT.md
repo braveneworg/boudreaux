@@ -15,8 +15,8 @@ live in [`AGENTS.md`](AGENTS.md).
 
 **DataError** — a data-access or business-rule failure carrying a stable,
 vendor-neutral **DataErrorCode**. The repository layer is the only place that
-sees Prisma's error taxonomy; it translates that into a `DataError` so nothing
-above the repository depends on Prisma. Services also raise `DataError`s of
+sees the database library's own errors; it translates them into a `DataError` so
+nothing above the repository depends on that library. Services also raise `DataError`s of
 their own for business-rule failures.
 _Defined in_ `src/lib/types/domain/errors.ts`.
 
@@ -46,20 +46,18 @@ _Defined in_ `src/lib/actions/form-state-helpers.ts`.
 
 **Repository** — the only layer permitted to reach the database library,
 enforced by `no-restricted-imports` in `.oxlintrc.json` with a small infra
-allowlist. That library is Prisma until the switch
-[ADR-0036](docs/adr/0036-mongoose-replaces-prisma.md) describes, and Mongoose
-after it. Owns query construction, compare-and-swap claims, and race guards.
+allowlist. That library is Mongoose
+([ADR-0036](docs/adr/0036-mongoose-replaces-prisma.md)). Owns query construction, compare-and-swap claims, and race guards.
 _In_ `src/lib/repositories/`.
 
 **delete rule** — what happens to the rows that point at a record when that
 record is deleted: **cascade** (they are deleted too), **restrict** (the delete
 is refused while any exist), or **set null** (they are kept, without the
-link). Every relation has one, written down or not: a required relation
-without one restricts, an optional one sets null.
+link). MongoDB has no relations, so nothing happens to them without one.
 _Avoid_: foreign key constraint, referential action.
-_Defined in_ `prisma/schema.prisma`.
+_Defined in_ `packages/data-models/src/delete-rules.ts`.
 
-**read model** — the named, Prisma-free shape a **Repository** read returns
+**read model** — the named shape a **Repository** read returns
 (`ArtistNameRecord`, `ArtistSearchMatch`, …). Each is declared once: a
 narrower read model is a `Pick` or `Omit` of its base record, never a re-typed
 copy. An `AssertExact` drift guard binds it to the `select` that loads it, so a
@@ -271,9 +269,9 @@ alumni, roster (whether an Artist is still on the label decides nothing).
 
 **visibility rule** — a rule for whether the public may see a record,
 declared once as the state each field it reads must be in (set, or unset:
-null or absent) and read two ways: as a null-safe `where` fragment a query
-composes, and as a predicate over a row already loaded. A query with clauses
-of its own puts the fragment in as an `AND` member. There are two: the
+null or absent) and read two ways: as a Mongo `filter` a query spreads in
+beside its own clauses, and as a predicate over a row already loaded. There
+are two: the
 **public artist** rule (`publicArtist`) and the listed Release rule
 (`listedRelease`: published and not deleted).
 _Defined in_ `src/lib/repositories/_internal/visibility.ts`
@@ -465,7 +463,7 @@ succeeded/failed`, an atomic token claim, progress checkpoints, and client
 polling. Its decisions live in one pure, client-safe module, and its two
 gates are deliberately different: **blocksNewTrigger** (a fresh `pending`
 blocks a new trigger — a queued job is a job) and the **runner gate**, the
-begin write (`mayBeginRunWhere`: only a fresh `processing` stops a run from
+begin write (`mayBeginRunFilter`: only a fresh `processing` stops a run from
 beginning — `pending` is the handoff it consumes; collapsing the two
 deadlocks). An in-flight job older than the **stale window** (`STALE_JOB_MS`,
 above the Lambda's ceiling) is **stale-coerced** to `failed` on read, without

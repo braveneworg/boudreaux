@@ -19,7 +19,8 @@ export type DeleteRule = {
 /**
  * What the contract specs expect of every relation, written out rather than
  * read from the schema: a rule that changes there has to change here too.
- * `delete-rules.contract.spec.ts` holds it to the schema and to the database.
+ * `delete-rule-parity.spec.ts` holds it to the schemas package, and
+ * `delete-records.contract.spec.ts` holds the delete function to it.
  */
 export const DELETE_RULES: readonly DeleteRule[] = [
   { parent: 'artist', child: 'tourDateHeadliner', field: 'artistId', rule: 'cascade' },
@@ -43,7 +44,6 @@ export const DELETE_RULES: readonly DeleteRule[] = [
     rule: 'restrict',
   },
   { parent: 'featuredArtist', child: 'artist', field: 'featuredArtistId', rule: 'set null' },
-  { parent: 'label', child: 'artistLabel', field: 'labelId', rule: 'restrict' },
   { parent: 'playlist', child: 'playlistItem', field: 'playlistId', rule: 'cascade' },
   { parent: 'producer', child: 'videoProducer', field: 'producerId', rule: 'restrict' },
   { parent: 'release', child: 'releaseDigitalFormat', field: 'releaseId', rule: 'cascade' },
@@ -66,7 +66,6 @@ export const DELETE_RULES: readonly DeleteRule[] = [
     field: 'digitalFormatId',
     rule: 'set null',
   },
-  { parent: 'tag', child: 'release', field: 'tagId', rule: 'set null' },
   { parent: 'tour', child: 'tourDate', field: 'tourId', rule: 'cascade' },
   { parent: 'tour', child: 'tourImage', field: 'tourId', rule: 'cascade' },
   { parent: 'tourDate', child: 'tourDateHeadliner', field: 'tourDateId', rule: 'cascade' },
@@ -76,7 +75,6 @@ export const DELETE_RULES: readonly DeleteRule[] = [
   { parent: 'user', child: 'abuseReport', field: 'reportedUserId', rule: 'cascade' },
   { parent: 'user', child: 'abuseReport', field: 'reporterId', rule: 'cascade' },
   { parent: 'user', child: 'account', field: 'userId', rule: 'cascade' },
-  { parent: 'user', child: 'authenticator', field: 'userId', rule: 'cascade' },
   { parent: 'user', child: 'bannerNotification', field: 'addedById', rule: 'cascade' },
   { parent: 'user', child: 'boardAttachment', field: 'authorId', rule: 'cascade' },
   { parent: 'user', child: 'boardMember', field: 'userId', rule: 'cascade' },

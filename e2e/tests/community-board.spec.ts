@@ -3,11 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
 import {
-  BOARD_E2E_DATABASE_URL,
   boardMessageRow,
   boardMessages,
   boardTopicLink,
@@ -32,8 +29,6 @@ import type { StampedUser } from '../helpers/stamped-user';
  * run's stamp: the board is one list every worker shares.
  */
 
-const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
-
 const STAMP = randomUUID().slice(0, 8);
 const TOPIC_TITLE = `E2E first record ${STAMP}`;
 // More messages than a phone shows at once: the list has to scroll.
@@ -49,10 +44,10 @@ let member: StampedUser | undefined;
 let topicId = '';
 
 test.beforeAll(async () => {
-  starter = await createStampedUser(prisma, { handle: `e2estart${STAMP}`, name: 'E2E Starter' });
-  member = await createStampedUser(prisma, { handle: `e2emember${STAMP}`, name: 'E2E Member' });
+  starter = await createStampedUser({ handle: `e2estart${STAMP}`, name: 'E2E Starter' });
+  member = await createStampedUser({ handle: `e2emember${STAMP}`, name: 'E2E Member' });
   const authorId = starter.id;
-  topicId = await seedBoardTopic(prisma, {
+  topicId = await seedBoardTopic({
     creatorId: authorId,
     title: TOPIC_TITLE,
     messages: [...OLDER_LINES, NEWEST_LINE].map((text) => ({ authorId, text })),
@@ -60,8 +55,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await deleteBoardUsers(prisma, [starter, member]);
-  await prisma.$disconnect();
+  await deleteBoardUsers([starter, member]);
 });
 
 test('a signed-out visitor reads a topic, and is shown the way to sign in', async ({ page }) => {

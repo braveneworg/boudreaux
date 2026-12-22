@@ -5,9 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 import { deleteUnlinkedArtistByDisplayName, deleteVideoCascade } from '../helpers/e2e-db';
 import { pickVideoFile } from '../helpers/video-dropzone';
 
@@ -20,11 +19,6 @@ import type { Page } from '@playwright/test';
  * sampler's 3–10 s window. Uploads land in the E2E upload sink, which serves
  * them back (upload-local-adapter.ts).
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const ARTIST = `ZZ E2E Capture Artist ${STAMP}`;
@@ -70,11 +64,7 @@ const saveAndLeave = async (page: Page): Promise<void> => {
   await page.waitForURL(/\/admin\/videos$/, { timeout: 30_000 });
 };
 
-const storedPoster = (id: string) =>
-  prisma.video.findUniqueOrThrow({
-    where: { id },
-    select: { posterUrl: true, posterCandidates: true },
-  });
+const storedPoster = (id: string) => database.get('video', { _id: id });
 
 // Each upload is a real, unarchived draft that the admin list counts, so it
 // goes as soon as its test ends: the count-pinning specs tolerate a transient
@@ -84,15 +74,11 @@ const storedPoster = (id: string) =>
 test.afterEach(async () => {
   for (const id of made.splice(0)) {
     await expect
-      .poll(() => prisma.videoArtist.count({ where: { videoId: id } }), { timeout: 15_000 })
+      .poll(() => database.count('videoArtist', { videoId: id }), { timeout: 15_000 })
       .toBeGreaterThan(0);
     await deleteVideoCascade(id);
   }
   await deleteUnlinkedArtistByDisplayName(ARTIST);
-});
-
-test.afterAll(async () => {
-  await prisma.$disconnect();
 });
 
 test.describe('Admin video poster capture', () => {

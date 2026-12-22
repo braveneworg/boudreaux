@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { expect, test } from '../fixtures/auth.fixture';
-import { ENRICH_INFO_VIDEO_ID, ENRICH_MUSIC_VIDEO_ID } from '../helpers/seed-test-db';
+import { ENRICH_INFO_VIDEO_ID, ENRICH_MUSIC_VIDEO_ID } from '../helpers/seed/seeded-rows';
 
 /**
  * E2E coverage for the video web-enrichment flow. The web server runs with

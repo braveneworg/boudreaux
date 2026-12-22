@@ -76,7 +76,6 @@ The following are excluded from coverage as per project guidelines:
 
 - Configuration files
 - Types and interfaces (`.d.ts` files)
-- Prisma schema files
 
 ---
 

@@ -1,0 +1,159 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import {
+  BOARD_ATTACHMENT_KINDS,
+  BOARD_CATEGORIES,
+  BOARD_MEMBER_ROLES,
+  BOARD_MESSAGE_STATUSES,
+} from '../enums';
+import {
+  list,
+  oneOf,
+  oneOfWithDefault,
+  optional,
+  required,
+  stampedNow,
+  withDefault,
+} from '../fields';
+import {
+  CREATED,
+  CREATED_AND_UPDATED,
+  Int64,
+  Mixed,
+  ObjectId,
+  defineModel,
+  index,
+  unique,
+} from '../kit';
+
+/** The message board (ADR-0032): a user's standing, topics, messages, attachments and votes. */
+
+export const boardMember = defineModel(
+  'BoardMember',
+  'boardMembers',
+  {
+    userId: required(ObjectId),
+    role: oneOfWithDefault(BOARD_MEMBER_ROLES, 'MEMBER'),
+    removedAt: optional(Date),
+    removedBy: optional(ObjectId),
+    announcementsReadAt: optional(Date),
+    attachAllowedAt: optional(Date),
+    attachAllowedBy: optional(ObjectId),
+    attachExemptAt: optional(Date),
+    attachExemptBy: optional(ObjectId),
+    createdAt: stampedNow,
+    updatedAt: stampedNow,
+  },
+  {
+    timestamps: CREATED_AND_UPDATED,
+    indexes: [
+      unique({ userId: 1 }),
+      index({ role: 1 }),
+      index({ removedAt: 1 }),
+      index({ attachAllowedAt: 1 }),
+    ],
+  }
+);
+
+export const boardTopic = defineModel(
+  'BoardTopic',
+  'boardTopics',
+  {
+    creatorId: required(ObjectId),
+    title: required(String),
+    description: required(String),
+    category: oneOfWithDefault(BOARD_CATEGORIES, 'GENERAL'),
+    tags: list(String),
+    accent: required(String),
+    replyCount: withDefault(Int64, 0),
+    creatorRemovedAt: optional(Date),
+    createdAt: stampedNow,
+    updatedAt: stampedNow,
+  },
+  { timestamps: CREATED_AND_UPDATED, indexes: [index({ createdAt: 1 }), index({ creatorId: 1 })] }
+);
+
+export const boardMessage = defineModel(
+  'BoardMessage',
+  'boardMessages',
+  {
+    topicId: required(ObjectId),
+    authorId: required(ObjectId),
+    parentId: optional(ObjectId),
+    bodyHtml: required(String),
+    bodyText: required(String),
+    hasLink: withDefault(Boolean, false),
+    status: oneOfWithDefault(BOARD_MESSAGE_STATUSES, 'APPROVED'),
+    decidedAt: optional(Date),
+    decidedBy: optional(ObjectId),
+    hiddenAt: optional(Date),
+    upCount: withDefault(Int64, 0),
+    downCount: withDefault(Int64, 0),
+    replyCount: withDefault(Int64, 0),
+    createdAt: stampedNow,
+    updatedAt: stampedNow,
+  },
+  {
+    timestamps: CREATED_AND_UPDATED,
+    indexes: [
+      index({ topicId: 1, parentId: 1, createdAt: 1 }),
+      index({ parentId: 1, createdAt: 1 }),
+      index({ authorId: 1, createdAt: 1 }),
+      index({ status: 1, createdAt: 1 }),
+    ],
+  }
+);
+
+/** A video or audio file attached to a message, and the re-encode job that copies it (ADR-0034). */
+export const boardAttachment = defineModel(
+  'BoardAttachment',
+  'boardAttachments',
+  {
+    authorId: required(ObjectId),
+    messageId: optional(ObjectId),
+    kind: oneOf(BOARD_ATTACHMENT_KINDS),
+    fileName: required(String),
+    uploadKey: required(String),
+    uploadBytes: required(Int64),
+    uploadType: required(String),
+    copyKey: optional(String),
+    cardKey: optional(String),
+    posterKey: optional(String),
+    copyBytes: optional(Int64),
+    width: optional(Int64),
+    height: optional(Int64),
+    durationSeconds: optional(Int64),
+    reencodeStatus: optional(String),
+    reencodeError: optional(String),
+    reencodeStartedAt: optional(Date),
+    reencodeJobToken: optional(String),
+    reencodeProgress: optional(Mixed),
+    createdAt: stampedNow,
+  },
+  {
+    timestamps: CREATED,
+    indexes: [
+      unique({ uploadKey: 1 }),
+      index({ authorId: 1, messageId: 1 }),
+      index({ messageId: 1 }),
+    ],
+  }
+);
+
+/** One user's thumbs up (1) or down (-1) on one message; `topicId` kept for Trending. */
+export const boardVote = defineModel(
+  'BoardVote',
+  'boardVotes',
+  {
+    messageId: required(ObjectId),
+    topicId: required(ObjectId),
+    userId: required(ObjectId),
+    value: required(Int64),
+    createdAt: stampedNow,
+  },
+  {
+    timestamps: CREATED,
+    indexes: [unique({ messageId: 1, userId: 1 }), index({ topicId: 1, createdAt: 1 })],
+  }
+);

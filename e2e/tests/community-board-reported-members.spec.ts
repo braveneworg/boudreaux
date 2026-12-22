@@ -3,11 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
 import {
-  BOARD_E2E_DATABASE_URL,
   BOARD_LONG_AGO,
   boardTopicPath,
   confirmBoardQuestion,
@@ -16,6 +13,7 @@ import {
   openBoardPageAs,
   seedBoardTopic,
 } from '../helpers/board';
+import { database } from '../helpers/e2e-database';
 import { createStampedUser } from '../helpers/stamped-user';
 
 import type { StampedUser } from '../helpers/stamped-user';
@@ -30,8 +28,6 @@ import type { StampedUser } from '../helpers/stamped-user';
  * admin. The admin is the seeded one: nothing here changes their own state.
  */
 
-const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
-
 const STAMP = randomUUID().slice(0, 8);
 const TOPIC_TITLE = `E2E tape trade ${STAMP}`;
 const REPORTED_MEMBERS_PATH = '/admin/community/reported-members';
@@ -42,19 +38,21 @@ let reported: StampedUser | undefined;
 let topicId = '';
 
 test.beforeAll(async () => {
-  reporter = await createStampedUser(prisma, {
+  reporter = await createStampedUser({
     handle: `e2ereporter${STAMP}`,
     name: 'E2E Reporter',
   });
-  reported = await createStampedUser(prisma, {
+  reported = await createStampedUser({
     handle: `e2ereported${STAMP}`,
     name: 'E2E Reported',
   });
   // Long ago, so the row never tops the list another worker reads.
-  await prisma.abuseReport.create({
-    data: { reporterId: reporter.id, reportedUserId: reported.id, createdAt: BOARD_LONG_AGO },
+  await database.create('abuseReport', {
+    reporterId: reporter.id,
+    reportedUserId: reported.id,
+    createdAt: BOARD_LONG_AGO,
   });
-  topicId = await seedBoardTopic(prisma, {
+  topicId = await seedBoardTopic({
     creatorId: reporter.id,
     title: TOPIC_TITLE,
     messages: [{ authorId: reporter.id, text: `Dubs for dubs, run ${STAMP}.` }],
@@ -63,8 +61,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   // Deleting the users takes the report with them.
-  await deleteBoardUsers(prisma, [reporter, reported]);
-  await prisma.$disconnect();
+  await deleteBoardUsers([reporter, reported]);
 });
 
 test('an admin removes a reported member from the board, and lets them back', async ({

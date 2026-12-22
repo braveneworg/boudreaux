@@ -12,18 +12,17 @@ import type { ArtistCreditScalars, ArtistScalars } from '@/lib/types/domain/arti
 export type { ArtistCreditScalars, ArtistScalars };
 
 // ============================================================================
-// Scalar mirrors of the Prisma tour models (Prisma-free)
+// Scalars of the tour models
 //
-// Hand-written mirrors of the Prisma `Tour`/`Venue`/`TourDate`/
-// `TourDateHeadliner`/`TourImage`/`TourDateImage` model scalars. These are
-// drift-checked against their `Prisma.*GetPayload` counterparts inside the tour
-// repositories, so a schema change that isn't reflected here fails
-// `pnpm run typecheck`. Declared as `type` (not `interface`) so payloads remain
-// assignable to `Record<string, unknown>` — the constraint the admin `DataView`
-// uses.
+// Hand-written types for the rows of the `Tour`/`Venue`/`TourDate`/
+// `TourDateHeadliner`/`TourImage`/`TourDateImage` models. Each is drift-checked
+// against its schema's row, in its repository or in `_internal/tour-graph.ts`,
+// so a schema change that isn't reflected here fails `pnpm run typecheck`.
+// Declared as `type` (not `interface`) so payloads remain assignable to
+// `Record<string, unknown>` — the constraint the admin `DataView` uses.
 // ============================================================================
 
-/** Scalar fields of the Prisma `Tour` model (no relations loaded). */
+/** Scalar fields of the `Tour` model (no relations loaded). */
 export type TourScalars = {
   id: string;
   title: string;
@@ -37,7 +36,7 @@ export type TourScalars = {
   updatedBy: string | null;
 };
 
-/** Scalar fields of the Prisma `Venue` model (no relations loaded). */
+/** Scalar fields of the `Venue` model (no relations loaded). */
 export type VenueScalars = {
   id: string;
   name: string;
@@ -55,7 +54,7 @@ export type VenueScalars = {
   updatedBy: string | null;
 };
 
-/** Scalar fields of the Prisma `TourDate` model (no relations loaded). */
+/** Scalar fields of the `TourDate` model (no relations loaded). */
 export type TourDateScalars = {
   id: string;
   tourId: string;
@@ -75,7 +74,7 @@ export type TourDateScalars = {
   updatedAt: Date;
 };
 
-/** Scalar fields of the Prisma `TourDateHeadliner` join model. */
+/** Scalar fields of the `TourDateHeadliner` join model. */
 export type TourDateHeadlinerScalars = {
   id: string;
   tourDateId: string;
@@ -85,7 +84,7 @@ export type TourDateHeadlinerScalars = {
   createdAt: Date;
 };
 
-/** Scalar fields of the Prisma `TourImage` model. */
+/** Scalar fields of the `TourImage` model. */
 export type TourImageScalars = {
   id: string;
   tourId: string;
@@ -101,7 +100,7 @@ export type TourImageScalars = {
   uploadedBy: string | null;
 };
 
-/** Scalar fields of the Prisma `TourDateImage` model. */
+/** Scalar fields of the `TourDateImage` model. */
 export type TourDateImageScalars = {
   id: string;
   tourDateId: string;
@@ -153,8 +152,7 @@ export type TourDateWithRelations = TourDateScalars & {
 /**
  * The full tour payload used by the public tours pages, the detail/card
  * components, and the tour query hooks: a tour with its ordered images and its
- * tour dates (each with venue + headliners). Drift-checked against
- * `Prisma.TourGetPayload` inside `tour-repository`.
+ * tour dates (each with venue + headliners).
  */
 export type TourWithRelations = TourScalars & {
   images: TourImageScalars[];
@@ -163,8 +161,7 @@ export type TourWithRelations = TourScalars & {
 
 /**
  * The full tour-date payload returned by `tour-date-repository`: a tour date
- * with its venue, parent tour, and ordered headliners. Drift-checked against
- * `Prisma.TourDateGetPayload` inside `tour-date-repository`.
+ * with its venue, parent tour, and ordered headliners.
  */
 export type TourDateWithTourAndRelations = TourDateScalars & {
   venue: VenueScalars;

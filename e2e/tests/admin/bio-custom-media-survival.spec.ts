@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { expect, test } from '../../fixtures/auth.fixture';
-import { BIO_CUSTOM_MEDIA_ARTIST_ID } from '../../helpers/seed-test-db';
+import { BIO_CUSTOM_MEDIA_ARTIST_ID } from '../../helpers/seed/seeded-rows';
 
 import type { Locator, Page } from '@playwright/test';
 

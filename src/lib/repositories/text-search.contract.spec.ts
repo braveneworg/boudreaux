@@ -16,7 +16,7 @@ import { VenueRepository } from './tours/venue-repository';
 import { VideoRepository } from './video-repository';
 
 // Contract: on a real MongoDB, the site's searches read what was typed as
-// text. `where-kit.contract.spec.ts` proves the helpers; this proves the
+// text. `filter-kit.contract.spec.ts` proves the helpers; this proves the
 // reads built from them, through the repositories a visitor's request
 // reaches. Before the helpers, a term holding `(` failed each of these with
 // "Invalid Regex" (error 51111), and a dot matched any character. Runs only

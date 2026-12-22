@@ -11,7 +11,7 @@ import type { auth as AuthInstance } from './auth';
 vi.unmock('./auth');
 vi.mock('server-only', () => ({}));
 // Every request here is answered before it would read the database.
-vi.mock('@/lib/prisma', () => ({ prisma: {} }));
+vi.mock('@/lib/mongoose', () => ({ dataConnection: vi.fn() }));
 vi.mock('@/lib/auth/ban-evasion-hook', () => ({ assertNotBanEvading: vi.fn() }));
 vi.mock('@/lib/auth/social-providers-config', () => ({
   buildSocialProvidersConfig: vi.fn(() => ({})),

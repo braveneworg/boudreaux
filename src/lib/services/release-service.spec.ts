@@ -282,8 +282,8 @@ describe('ReleaseService', () => {
     });
 
     it('should return error when title already exists', async () => {
-      const prismaError = new DataError('DUPLICATE', 'Unique constraint failed');
-      vi.mocked(ReleaseRepository.createWithCredits).mockRejectedValue(prismaError);
+      const duplicateError = new DataError('DUPLICATE', 'Unique constraint failed');
+      vi.mocked(ReleaseRepository.createWithCredits).mockRejectedValue(duplicateError);
 
       const result = await ReleaseService.createRelease(createInput);
 

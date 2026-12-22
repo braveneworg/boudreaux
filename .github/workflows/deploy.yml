@@ -355,13 +355,14 @@ jobs:
 
           echo "✓ CloudFront invalidation created successfully"
 
-  # Applies prisma/schema.prisma to the production database when it changed
-  # since the last deployed commit (ADR-0012). Runs after the images and
-  # assets are built, so a failed build never touches the database, and
+  # Checks the production database's collection names, then creates the
+  # indexes the schema package (packages/data-models) declares when it
+  # changed since the last deployed commit (ADR-0012). Runs after the images
+  # and assets are built, so a failed build never touches the database, and
   # before the container roll (`deploy` needs this job), so new code never
-  # runs against a stale index set. A failed push fails the deploy.
+  # runs against a stale index set. A failure here fails the deploy.
   schema-push:
-    name: Apply Prisma schema (gated)
+    name: Prepare the database
     runs-on: ubuntu-latest
     needs: [build-images, build-nginx, sync-to-s3]
     permissions:
@@ -386,16 +387,24 @@ jobs:
           echo "Schema push decision: $decision"
 
       - name: Setup environment
-        if: steps.gate.outputs.decision == 'push'
         uses: ./.github/actions/setup
 
-      # No --accept-data-loss: a destructive change errors out here and
-      # stops the deploy, to be applied by hand (see the deploy runbook).
-      - name: Push Prisma schema
+      # On every deploy, and before the indexes: creating one would make a
+      # collection under its new name, and the rename onto it would then fail
+      # (ADR-0036).
+      - name: Refuse the old collection names
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm exec tsx scripts/check-collection-names.ts
+
+      # Only ever adds an index. One that would have to be dropped fails the
+      # step and stops the deploy, to be dropped by hand (see the deploy
+      # runbook).
+      - name: Create the declared indexes
         if: steps.gate.outputs.decision == 'push'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: pnpm exec prisma db push --skip-generate
+        run: pnpm run db:indexes
 
   # The host roll is shared with rollback.yml (ADR-0021): one workflow writes
   # the remote env file, uploads the compose files and the deploy script,

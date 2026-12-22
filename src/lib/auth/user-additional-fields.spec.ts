@@ -34,7 +34,7 @@ describe('userAdditionalFields', () => {
   });
 
   it.each(['allowSmsNotifications', 'allowEmailNotifications'] as const)(
-    'shows %s on the session, which the profile form saves back',
+    'shows %s on the session',
     (name) => {
       const shown = fields.filter(([, field]) => !('returned' in field)).map(([field]) => field);
 

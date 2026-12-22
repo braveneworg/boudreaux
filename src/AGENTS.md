@@ -4,12 +4,12 @@ Deeper rules: [`src/app/AGENTS.md`](app/AGENTS.md) (UI, forms, styling; it
 also governs `src/components/`),
 [`src/lib/AGENTS.md`](lib/AGENTS.md) (server layer). Lessons: load
 `docs/lessons/react-nextjs/` before UI/bundling work and
-`docs/lessons/prisma-mongo/` before data work.
+`docs/lessons/mongo/` before data work.
 
 ## Architecture
 
 - Server Components by default; `'use client'` only for interactive
-  components. Client Components never call services, Prisma, or repositories —
+  components. Client Components never call services, repositories, or Mongoose —
   Server Actions for mutations, API routes for queries. Mark server-only
   modules with `'server-only'`.
 - Mutations → Server Actions (`src/lib/actions/`). Queries → API routes
@@ -79,16 +79,17 @@ also governs `src/components/`),
 - Spec files `.spec.ts(x)` adjacent to source. `describe`/`it`/`expect`/`vi`
   are globals — never import them from `vitest`. In server-only specs,
   `vi.mock('server-only', () => ({}))`.
-- Mock external deps (Stripe, SES, Prisma) at the service-layer boundary. Test
+- Mock external deps (Stripe, SES) at the service-layer boundary; a repository's
+  unit spec mocks Mongoose with `src/test-utils/fake-data-model.ts`. Test
   behavior and output, never implementation details. One condition per test —
   never `expect` inside a conditional.
 - Deterministic and independent of network, time, and ordering. Remove
   orphaned tests when code is deleted, and orphaned code when tests are
   removed.
 - Contract specs (`*.contract.spec.ts`, Docker Mongo) seed and check rows
-  through `src/test-utils/contract-db`, never Prisma; see
+  through `src/test-utils/contract-db`, never the repositories; see
   `docs/lessons/testing/contract-specs-seed-through-the-driver.md`.
-- Target 90–95% coverage (exclude config, types, interfaces, Prisma schema);
+- Target 90–95% coverage (exclude config, types, interfaces);
   don't regress the `COVERAGE_METRICS.md` baseline.
 
 ## Naming

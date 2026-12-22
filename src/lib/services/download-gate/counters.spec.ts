@@ -4,7 +4,7 @@
 import { PurchaseRepository } from '@/lib/repositories/purchase-repository';
 import type { DownloadSubject } from '@/types/download-subject';
 
-import { prismaCounters } from './counters';
+import { storedCounters } from './counters';
 
 import type { AuditContext, CounterFacts } from './counters';
 import type { Grant } from './types';
@@ -67,7 +67,7 @@ const grant = (overrides: Partial<Grant> = {}): Grant => ({
   ...overrides,
 });
 
-describe('prismaCounters', () => {
+describe('storedCounters', () => {
   beforeEach(() => {
     mockCountFree.mockResolvedValue({ count: 0, oldestInWindow: null });
     mockLogEvent.mockResolvedValue(undefined);
@@ -82,7 +82,7 @@ describe('prismaCounters', () => {
     it('reads a guest as free tier: no entitlement, no lifetime, throttle over every visitor id', async () => {
       mockCountFree.mockResolvedValue({ count: 2, oldestInWindow: NOW });
 
-      const result = await prismaCounters.read(GUEST, RELEASE, NOW);
+      const result = await storedCounters.read(GUEST, RELEASE, NOW);
 
       expect(result).toEqual({
         entitled: false,
@@ -101,7 +101,7 @@ describe('prismaCounters', () => {
     it('reads an unentitled user with their lifetime slots and no purchase throttle', async () => {
       mockFindReleaseIds.mockResolvedValue(['release-9', RELEASE]);
 
-      const result = await prismaCounters.read(USER, RELEASE, NOW);
+      const result = await storedCounters.read(USER, RELEASE, NOW);
 
       expect(result).toEqual({
         entitled: false,
@@ -122,7 +122,7 @@ describe('prismaCounters', () => {
         lastDownloadedAt: NOW,
       } as never);
 
-      const result = await prismaCounters.read(USER, RELEASE, NOW);
+      const result = await storedCounters.read(USER, RELEASE, NOW);
 
       expect(result).toMatchObject({
         entitled: true,
@@ -136,7 +136,7 @@ describe('prismaCounters', () => {
         id: 'purchase-1',
       } as never);
 
-      const result = await prismaCounters.read(USER, RELEASE, NOW);
+      const result = await storedCounters.read(USER, RELEASE, NOW);
 
       expect(result.purchaseThrottle).toEqual({ count: 0, lastDownloadedAt: null });
     });
@@ -144,7 +144,7 @@ describe('prismaCounters', () => {
 
   describe('commit', () => {
     it('charges nothing when the grant charges nothing', async () => {
-      await prismaCounters.commit({
+      await storedCounters.commit({
         subject: USER,
         releaseId: RELEASE,
         grant: grant(),
@@ -159,7 +159,7 @@ describe('prismaCounters', () => {
     });
 
     it('charges a free user download: one lifetime slot and one free-mode row named by the first format', async () => {
-      await prismaCounters.commit({
+      await storedCounters.commit({
         subject: USER,
         releaseId: RELEASE,
         grant: grant({ charge: { lifetime: true, freeThrottle: true, purchaseThrottle: false } }),
@@ -185,7 +185,7 @@ describe('prismaCounters', () => {
     });
 
     it('charges a free guest download without a lifetime slot, audited under the visitor id', async () => {
-      await prismaCounters.commit({
+      await storedCounters.commit({
         subject: GUEST,
         releaseId: RELEASE,
         grant: grant({ charge: { lifetime: true, freeThrottle: true, purchaseThrottle: false } }),
@@ -199,7 +199,7 @@ describe('prismaCounters', () => {
     });
 
     it('charges a purchased download: throttle tick plus one purchased-mode row per format', async () => {
-      await prismaCounters.commit({
+      await storedCounters.commit({
         subject: USER,
         releaseId: RELEASE,
         grant: grant({
@@ -223,7 +223,7 @@ describe('prismaCounters', () => {
     it('restarts the purchase throttle when the count was full and the idle window had passed', async () => {
       const idle = new Date(NOW.getTime() - 7 * 60 * 60 * 1000);
 
-      await prismaCounters.commit({
+      await storedCounters.commit({
         subject: USER,
         releaseId: RELEASE,
         grant: grant({
@@ -242,7 +242,7 @@ describe('prismaCounters', () => {
     });
 
     it('does not restart a full throttle that is still inside its idle window', async () => {
-      await prismaCounters.commit({
+      await storedCounters.commit({
         subject: USER,
         releaseId: RELEASE,
         grant: grant({
@@ -261,7 +261,7 @@ describe('prismaCounters', () => {
     });
 
     it('does not restart when the facts carry no throttle record at all', async () => {
-      await prismaCounters.commit({
+      await storedCounters.commit({
         subject: USER,
         releaseId: RELEASE,
         grant: grant({
@@ -280,7 +280,7 @@ describe('prismaCounters', () => {
     });
 
     it('never ticks the purchase throttle for a guest, whatever the grant says', async () => {
-      await prismaCounters.commit({
+      await storedCounters.commit({
         subject: GUEST,
         releaseId: RELEASE,
         grant: grant({
@@ -299,7 +299,7 @@ describe('prismaCounters', () => {
 
   describe('recordFailure', () => {
     it('writes one uncounted audit row named by the first format, in the decided mode', async () => {
-      await prismaCounters.recordFailure({
+      await storedCounters.recordFailure({
         subject: USER,
         releaseId: RELEASE,
         formats: ['FLAC', 'WAV'],
@@ -325,7 +325,7 @@ describe('prismaCounters', () => {
     });
 
     it('records a guest failure under the visitor id with a null mode when none was decided', async () => {
-      await prismaCounters.recordFailure({
+      await storedCounters.recordFailure({
         subject: GUEST,
         releaseId: RELEASE,
         formats: ['AAC'],

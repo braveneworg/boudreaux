@@ -7,11 +7,13 @@ Utility scripts for managing data, infrastructure, and deployment for the Fake F
 | Script                         | pnpm command                                                  | Description                                                |
 | ------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------- |
 | `mongo-backup.ts`              | `pnpm run mongo:dump` / `mongo:restore`                       | Backup and restore MongoDB databases                       |
+| `ensure-indexes.ts`            | `pnpm run db:indexes`                                         | Create the schemas' missing indexes; never drop one        |
 | `s3-backup.ts`                 | `pnpm run s3:backup` / `s3:restore` / `s3:list` / `s3:upload` | Backup and restore S3 bucket contents                      |
 | `s3-apply-cache-headers.ts`    | `pnpm run s3:cache-headers`                                   | Apply Cache-Control headers to existing S3 media files     |
 | `upload-images.ts`             | `pnpm run images:upload`                                      | Upload images to S3 with content-type detection            |
 | `sync-cdn.ts`                  | `pnpm exec tsx scripts/sync-cdn.ts`                           | Sync Next.js static assets to S3 and invalidate CloudFront |
 | `check-coverage-regression.ts` | `pnpm run test:coverage:check`                                | Compare test coverage against baseline thresholds          |
+| `check-browser-bundle.ts`      | `pnpm exec tsx scripts/check-browser-bundle.ts`               | Fail when the schemas package reaches the browser bundle   |
 | `create-stardust-svg.ts`       | `pnpm exec tsx scripts/create-stardust-svg.ts`                | Generate parameterized stardust texture SVGs               |
 | `generate-stardust-svg.tsx`    | `pnpm exec tsx scripts/generate-stardust-svg.tsx`             | Generate stardust SVGs (TSX variant)                       |
 
@@ -24,18 +26,14 @@ Utility scripts for managing data, infrastructure, and deployment for the Fake F
 | `diagnose-cdn.sh`                  | Diagnose CloudFront and S3 configuration issues                |
 | `fix-cloudfront-origin-path.sh`    | Update CloudFront origin path to resolve 403 errors            |
 | `fix-cloudfront-s3-access.sh`      | Fix CloudFront OAC and S3 bucket policy for CDN access         |
-| `force-container-refresh.sh`       | Force-refresh Docker containers on EC2 from GHCR               |
-| `manual-deploy.sh`                 | Manual deployment to EC2 via SSH                               |
 | `manually-attach-oac.sh`           | Create and attach an OAC to a CloudFront distribution          |
-| `restart-containers.sh`            | Restart Docker containers on EC2 to pick up latest assets      |
 | `revert-cloudfront-origin-path.sh` | Revert CloudFront origin path back to root                     |
 | `verify-deployment-consistency.sh` | Verify S3 webpack chunks match what is live                    |
 
 ### Other
 
-| Script            | Description                                                                               |
-| ----------------- | ----------------------------------------------------------------------------------------- |
-| `fix-releases.js` | MongoDB shell commands to fix releases with wrong field names and accidental soft-deletes |
+| Script | Description |
+| ------ | ----------- |
 
 ---
 
@@ -369,19 +367,16 @@ pnpm exec tsx scripts/generate-stardust-svg.tsx
 
 These scripts manage AWS infrastructure and EC2 deployments. Most require AWS CLI and appropriate IAM credentials.
 
-| Script                             | Usage                                        | What it does                                                        |
-| ---------------------------------- | -------------------------------------------- | ------------------------------------------------------------------- |
-| `check-cloudfront-status.sh`       | `./scripts/check-cloudfront-status.sh`       | Checks CloudFront distribution status                               |
-| `detailed-deployment-check.sh`     | `./scripts/detailed-deployment-check.sh`     | Verifies S3 webpack chunks and timestamps match the build           |
-| `diagnose-cdn.sh`                  | `./scripts/diagnose-cdn.sh`                  | Diagnoses CloudFront and S3 configuration issues                    |
-| `fix-cloudfront-origin-path.sh`    | `./scripts/fix-cloudfront-origin-path.sh`    | Updates CloudFront origin path to fix 403 errors                    |
-| `fix-cloudfront-s3-access.sh`      | `./scripts/fix-cloudfront-s3-access.sh`      | Fixes CloudFront OAC and S3 bucket policy                           |
-| `force-container-refresh.sh`       | `./scripts/force-container-refresh.sh`       | Pulls latest Docker images from GHCR and restarts containers on EC2 |
-| `manual-deploy.sh`                 | `./scripts/manual-deploy.sh`                 | Manual deployment to EC2 via SSH                                    |
-| `manually-attach-oac.sh`           | `./scripts/manually-attach-oac.sh`           | Creates and attaches an OAC to a CloudFront distribution            |
-| `restart-containers.sh`            | `./scripts/restart-containers.sh`            | Restarts Docker containers on EC2                                   |
-| `revert-cloudfront-origin-path.sh` | `./scripts/revert-cloudfront-origin-path.sh` | Reverts CloudFront origin path to root                              |
-| `verify-deployment-consistency.sh` | `./scripts/verify-deployment-consistency.sh` | Verifies S3 chunks match live deployment                            |
+| Script                             | Usage                                        | What it does                                              |
+| ---------------------------------- | -------------------------------------------- | --------------------------------------------------------- |
+| `check-cloudfront-status.sh`       | `./scripts/check-cloudfront-status.sh`       | Checks CloudFront distribution status                     |
+| `detailed-deployment-check.sh`     | `./scripts/detailed-deployment-check.sh`     | Verifies S3 webpack chunks and timestamps match the build |
+| `diagnose-cdn.sh`                  | `./scripts/diagnose-cdn.sh`                  | Diagnoses CloudFront and S3 configuration issues          |
+| `fix-cloudfront-origin-path.sh`    | `./scripts/fix-cloudfront-origin-path.sh`    | Updates CloudFront origin path to fix 403 errors          |
+| `fix-cloudfront-s3-access.sh`      | `./scripts/fix-cloudfront-s3-access.sh`      | Fixes CloudFront OAC and S3 bucket policy                 |
+| `manually-attach-oac.sh`           | `./scripts/manually-attach-oac.sh`           | Creates and attaches an OAC to a CloudFront distribution  |
+| `revert-cloudfront-origin-path.sh` | `./scripts/revert-cloudfront-origin-path.sh` | Reverts CloudFront origin path to root                    |
+| `verify-deployment-consistency.sh` | `./scripts/verify-deployment-consistency.sh` | Verifies S3 chunks match live deployment                  |
 
 ---
 

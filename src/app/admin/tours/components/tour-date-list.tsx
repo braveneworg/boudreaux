@@ -33,8 +33,7 @@ import { useTourDatesQuery } from '../_hooks/use-tour-dates-query';
 import type { HeadlinerWithRelations } from './artist-pill';
 
 /**
- * Local interfaces matching Prisma model shapes.
- * Client components do not import the generated Prisma client types directly.
+ * Local interfaces matching the stored shapes this component reads.
  */
 interface VenueFields {
   id: string;

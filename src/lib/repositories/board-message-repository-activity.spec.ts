@@ -1,14 +1,15 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { prisma } from '@/lib/prisma';
+import { Types } from 'mongoose';
 
-import { boardMessageWhere } from './_internal/board-where';
+import { fakeModel, useFakeModels } from '@/test-utils/fake-data-model';
+
+import { boardMessageFilter } from './_internal/board-message-filter';
 import { BoardMessageRepository } from './board-message-repository';
 
 vi.mock('server-only', () => ({}));
-
-vi.mock('@/lib/prisma', () => ({ prisma: { boardMessage: { groupBy: vi.fn() } } }));
+vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));
 
 // The same repository as `board-message-repository.spec.ts`, for the two
 // reads that group a topic's messages: how busy it was, and who wrote in it.
@@ -18,23 +19,26 @@ const AUTHOR_ID = 'b'.repeat(24);
 const OTHER_AUTHOR_ID = 'd'.repeat(24);
 const SINCE = new Date('2026-12-10T00:00:00.000Z');
 
+const messages = fakeModel();
+
 describe('BoardMessageRepository', () => {
+  beforeEach(() => {
+    useFakeModels({ boardMessage: messages });
+  });
+
   describe('countPublicByTopicSince', () => {
     it('counts the public messages written in each topic since a moment', async () => {
-      vi.mocked(prisma.boardMessage.groupBy).mockResolvedValueOnce([
-        { topicId: TOPIC_ID, _count: { _all: 6 } },
-      ] as never);
+      messages.aggregate.mockResolvedValueOnce([{ _id: new Types.ObjectId(TOPIC_ID), count: 6 }]);
 
       await expect(BoardMessageRepository.countPublicByTopicSince(SINCE)).resolves.toEqual([
         { topicId: TOPIC_ID, count: 6 },
       ]);
-      expect(vi.mocked(prisma.boardMessage.groupBy).mock.calls).toEqual([
+      expect(messages.aggregate.mock.calls).toEqual([
         [
-          {
-            by: ['topicId'],
-            where: { createdAt: { gte: SINCE }, AND: [boardMessageWhere.public] },
-            _count: { _all: true },
-          },
+          [
+            { $match: { createdAt: { $gte: SINCE }, ...boardMessageFilter.public } },
+            { $group: { _id: '$topicId', count: { $sum: 1 } } },
+          ],
         ],
       ]);
     });
@@ -42,23 +46,22 @@ describe('BoardMessageRepository', () => {
 
   describe('findParticipantIds', () => {
     it('lists who wrote the topic’s public messages, earliest first, the id breaking a tie', async () => {
-      vi.mocked(prisma.boardMessage.groupBy).mockResolvedValueOnce([
-        { authorId: AUTHOR_ID },
-        { authorId: OTHER_AUTHOR_ID },
-      ] as never);
+      messages.aggregate.mockResolvedValueOnce([
+        { _id: new Types.ObjectId(AUTHOR_ID) },
+        { _id: new Types.ObjectId(OTHER_AUTHOR_ID) },
+      ]);
 
       await expect(BoardMessageRepository.findParticipantIds(TOPIC_ID)).resolves.toEqual([
         AUTHOR_ID,
         OTHER_AUTHOR_ID,
       ]);
-      expect(vi.mocked(prisma.boardMessage.groupBy).mock.calls).toEqual([
+      expect(messages.aggregate.mock.calls).toEqual([
         [
-          {
-            by: ['authorId'],
-            where: { topicId: TOPIC_ID, AND: [boardMessageWhere.public] },
-            _min: { createdAt: true },
-            orderBy: [{ _min: { createdAt: 'asc' } }, { authorId: 'asc' }],
-          },
+          [
+            { $match: { topicId: new Types.ObjectId(TOPIC_ID), ...boardMessageFilter.public } },
+            { $group: { _id: '$authorId', firstAt: { $min: '$createdAt' } } },
+            { $sort: { firstAt: 1, _id: 1 } },
+          ],
         ],
       ]);
     });

@@ -40,7 +40,6 @@ ignore:
   - "**/next.config.ts"
   - "**/*.d.ts"
   - "**/types/**"
-  - "**/prisma/**"
   - "**/setupTests.ts"
   - "**/auth.ts"
   - "**/node_modules/**"

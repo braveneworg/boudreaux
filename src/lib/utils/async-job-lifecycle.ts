@@ -18,7 +18,7 @@
  *
  * - {@link blocksNewTrigger} — a fresh `pending` blocks a new trigger.
  *   A queued job is a job; triggering again would double-run it.
- * - The runner gate is the begin write (`mayBeginRunWhere`): only a fresh
+ * - The runner gate is the begin write (`mayBeginRunFilter`): only a fresh
  *   `processing` stops a run from beginning. `pending` must NOT block there:
  *   it is the handoff the runner exists to consume. Collapsing the two gates
  *   into one predicate deadlocks every run on its own trigger write.

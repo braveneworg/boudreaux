@@ -1,6 +1,7 @@
 # ADR-0021: A rollback is code only and targets a version tag
 
-- **Status**: Accepted
+- **Status**: Accepted; amended 2026-12-21 (the tripwire reads the schema
+  package, and stops a rollback across the renames, see the end)
 - **Date**: 2026-10-15
 
 ## Context
@@ -106,3 +107,31 @@ or type check, and never pushes the Prisma schema.**
   script.
 - The resolve job needs the workflow token to list package versions
   (`packages: read`); the roll needs `packages: write` to move `latest`.
+
+## Amendment (2026-12-21): the tripwire reads the schema package
+
+[ADR-0036](0036-mongoose-replaces-prisma.md) replaced `prisma/schema.prisma`
+with the Mongoose schemas in `packages/data-models`, and renamed the
+collections. A rollback still changes nothing in the database. The tripwire
+changed with it:
+
+- **It diffs `packages/data-models/src`** between the live and target
+  commits, without specs, comments and imports. A renamed collection shows
+  up like a removed field: the target names one the live version does not.
+- **It can block an addition.** The schemas are code, so a list on one line
+  that gained a word reads as a changed line. Read the diff in the summary,
+  and use `force` when the live version only added to it.
+- **It always blocks a target from before the schema package.** That
+  version reads the collections by their old names, and would start on an
+  empty database and pass its health check. That holds when the live version
+  is unknown too, as after a deploy that failed half-way: the check used to
+  be skipped there. The renames have to be reversed
+  first; then the run is forced. The webhook goes back with it, from a
+  commit of the same age: it deploys on its own, and a rollback does not
+  touch it.
+- The rule that a version must be readable by the one before it moved to
+  `packages/data-models/AGENTS.md`.
+- **The remote script's own reflex knows nothing of this.** A forward deploy
+  whose health check fails puts back the images it found on the host. On the
+  switch deploy those are Prisma's, on a renamed database. The switch runbook
+  (#984) has to rule that out, and until it does the switch must not run.

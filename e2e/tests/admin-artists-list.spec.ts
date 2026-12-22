@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 /**
  * E2E coverage for the /admin/artists list and the rule that artists can only be
@@ -15,11 +14,6 @@ import { expect, test } from '../fixtures/auth.fixture';
  * The badge test seeds two artists of its own, dated in the past so they file
  * after the seeded rows in the newest-first list, and removes them by id.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const PAST = new Date('2000-01-01T00:00:00.000Z');
 const made: string[] = [];
@@ -31,36 +25,28 @@ const seedArtist = async (
 ): Promise<{ id: string; displayName: string }> => {
   const stamp = randomUUID().slice(0, 8);
   const displayName = `ZZ E2E List ${label} ${stamp}`;
-  const { id } = await prisma.artist.create({
-    data: {
-      firstName: 'ZZ',
-      surname: `E2E List ${label} ${stamp}`,
-      displayName,
-      slug: `e2e-list-${label.toLowerCase()}-${stamp}`,
-      createdAt: PAST,
-      ...(withDisplayImage
-        ? {
-            bioImages: {
-              create: {
-                url: `https://example.com/e2e-list-${stamp}.jpg`,
-                alt: displayName,
-                origin: 'custom',
-                displayOrder: 0,
-              },
-            },
-          }
-        : {}),
-    },
-    select: { id: true },
+  const { id } = await database.create('artist', {
+    firstName: 'ZZ',
+    surname: `E2E List ${label} ${stamp}`,
+    displayName,
+    slug: `e2e-list-${label.toLowerCase()}-${stamp}`,
+    createdAt: PAST,
   });
+  if (withDisplayImage) {
+    await database.create('artistBioImage', {
+      artistId: id,
+      url: `https://example.com/e2e-list-${stamp}.jpg`,
+      alt: displayName,
+      origin: 'custom',
+      displayOrder: 0,
+    });
+  }
   made.push(id);
   return { id, displayName };
 };
 
 test.afterAll(async () => {
-  await prisma.artistBioImage.deleteMany({ where: { artistId: { in: made } } });
-  await prisma.artist.deleteMany({ where: { id: { in: made } } });
-  await prisma.$disconnect();
+  await database.purge('artist', { _id: { $in: made } });
 });
 
 test.describe('Admin artists list', () => {

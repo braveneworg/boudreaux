@@ -11,7 +11,7 @@ import type {
 
 /**
  * What the message board stores and is asked to store (ADR-0032): the
- * repositories' read models, each bound to its Prisma `select` by a drift
+ * repositories' read models, each held to the stored row by a drift
  * guard, and what the repositories are handed. What a browser is sent is in
  * `board.ts`.
  */

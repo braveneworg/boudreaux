@@ -4,7 +4,7 @@
 import 'server-only';
 
 import type { BoardOwnVote } from '@/lib/constants/board';
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type { BoardVoteOutcome } from '@/lib/types/domain/board';
 import type {
   BoardTopicActivity,
@@ -12,20 +12,22 @@ import type {
   CastBoardVoteData,
 } from '@/lib/types/domain/board-records';
 
-import { BOARD_WRITE_ATTEMPTS, recountVotes } from './_internal/board-counts';
-import { runQuery } from './_internal/map-prisma-error';
-import { retryOnWriteConflict } from './_internal/write-conflict';
+import { countByTopic } from './_internal/board-activity';
+import { recountVotes } from './_internal/board-counts';
+import { claimRow } from './_internal/claim-row';
+import { runQuery } from './_internal/map-mongo-error';
+import { projectionOf, toPartialRow, type Row } from './_internal/stored-rows';
+import { runTransaction } from './_internal/transaction';
 
-import type { BoardCountClient } from './_internal/board-counts';
 import type { AssertExact } from './_internal/drift';
-import type { Prisma } from '@prisma/client';
+import type { ClientSession } from 'mongoose';
 
-const voteSelect = { messageId: true, value: true } as const satisfies Prisma.BoardVoteSelect;
+const VOTE_FIELDS = ['messageId', 'value'] as const;
 
-// Fail `pnpm run typecheck` if the hand-written record drifts from its payload.
+// Fail `pnpm run typecheck` if the hand-written record drifts from the stored row.
 type _VoteDrift = AssertExact<
   BoardVoteRecord,
-  Prisma.BoardVoteGetPayload<{ select: typeof voteSelect }>
+  Pick<Row<'boardVote'>, (typeof VOTE_FIELDS)[number]>
 >;
 const _voteDrift: _VoteDrift = true;
 
@@ -33,29 +35,35 @@ const _voteDrift: _VoteDrift = true;
  * Write one vote, and answer the vote its caster then holds: the value cast,
  * or 0 when it took back the same vote. A switched vote counts as cast now.
  */
-const writeVote = async (tx: BoardCountClient, vote: CastBoardVoteData): Promise<BoardOwnVote> => {
+const writeVote = async (
+  vote: CastBoardVoteData,
+  session: ClientSession
+): Promise<BoardOwnVote> => {
   const { messageId, userId, value } = vote;
-  const where = { messageId_userId: { messageId, userId } };
-  const held = await tx.boardVote.findUnique({ where, select: { value: true } });
+  const key = { messageId, userId };
+  const stored = await dataModel('boardVote').findOne(key, { value: 1 }).session(session).lean();
 
-  if (held === null) {
-    await tx.boardVote.create({ data: vote });
+  if (!stored) {
+    await dataModel('boardVote').create([vote], { session });
     return value;
   }
 
-  if (held.value === value) {
-    await tx.boardVote.delete({ where });
+  if (toPartialRow('boardVote', stored, ['value']).value === value) {
+    await dataModel('boardVote').deleteOne(key).session(session);
     return 0;
   }
 
-  await tx.boardVote.update({ where, data: { value, createdAt: new Date() } });
+  // Mongoose drops a `createdAt` from an update unless its stamps are off.
+  await dataModel('boardVote')
+    .updateOne(key, { $set: { value, createdAt: new Date() } }, { timestamps: false })
+    .session(session);
   return value;
 };
 
 /**
  * Data-access layer for the votes on board messages (ADR-0032). A member
- * holds at most one vote on a message (`@@unique([messageId, userId])`), and
- * the message carries the count each way.
+ * holds at most one vote on a message (a unique index on the message and the
+ * member), and the message carries the count each way.
  */
 export class BoardVoteRepository {
   /**
@@ -67,22 +75,13 @@ export class BoardVoteRepository {
    * exist fails with `NOT_FOUND`.
    */
   static async cast(vote: CastBoardVoteData): Promise<BoardVoteOutcome> {
-    return retryOnWriteConflict(
-      () =>
-        runQuery(() =>
-          prisma.$transaction(async (tx) => {
-            await tx.boardMessage.update({
-              where: { id: vote.messageId },
-              data: { updatedAt: new Date() },
-            });
-            const myVote = await writeVote(tx, vote);
-            const counts = await recountVotes(tx, vote.messageId);
+    return runTransaction(async (session) => {
+      await claimRow('boardMessage', { _id: vote.messageId }, new Date(), session).orFail();
+      const myVote = await writeVote(vote, session);
+      const counts = await recountVotes(vote.messageId, session);
 
-            return { ...counts, myVote };
-          })
-        ),
-      BOARD_WRITE_ATTEMPTS
-    );
+      return { ...counts, myVote };
+    });
   }
 
   /** One member's votes on the named messages. */
@@ -91,20 +90,16 @@ export class BoardVoteRepository {
       return [];
     }
 
-    return prisma.boardVote.findMany({
-      where: { userId, messageId: { in: messageIds } },
-      select: voteSelect,
+    return runQuery(async () => {
+      const stored = await dataModel('boardVote')
+        .find({ userId, messageId: { $in: messageIds } }, projectionOf(VOTE_FIELDS))
+        .lean();
+      return stored.map((vote) => toPartialRow('boardVote', vote, VOTE_FIELDS));
     });
   }
 
   /** How many votes were cast in each topic since a moment. */
   static async countByTopicSince(since: Date): Promise<BoardTopicActivity[]> {
-    const groups = await prisma.boardVote.groupBy({
-      by: ['topicId'],
-      where: { createdAt: { gte: since } },
-      _count: { _all: true },
-    });
-
-    return groups.map(({ topicId, _count }) => ({ topicId, count: _count._all }));
+    return runQuery(async () => countByTopic('boardVote', { createdAt: { $gte: since } }));
   }
 }

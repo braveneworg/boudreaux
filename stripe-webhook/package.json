@@ -14,8 +14,10 @@
   "dependencies": {
     "@aws-sdk/client-ses": "^3.1053.0",
     "@aws-sdk/client-ssm": "^3.1053.0",
-    "@prisma/client": "^6.19.3",
+    "@fakefour/data-models": "file:../packages/data-models",
     "ipaddr.js": "^2.2.0",
+    "mongodb": "~7.9.1",
+    "mongoose": "^9.13.6",
     "stripe": "^21.0.1",
     "unique-username-generator": "^1.5.1",
     "zod": "^4.1.13"
@@ -24,7 +26,6 @@
     "@types/aws-lambda": "^8.10.0",
     "@types/node": "^24.12.0",
     "esbuild": "^0.28.1",
-    "prisma": "^6.19.3",
     "typescript": "^5.0.0",
     "vitest": "^4.1.11"
   }

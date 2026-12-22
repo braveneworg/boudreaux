@@ -50,7 +50,7 @@ tagged with a derived release credit, and ordered own-releases-first.**
 - The published/non-deleted filter is applied in the service, not the query.
   The reason first recorded here, that Prisma MongoDB cannot put a `where` on
   a junction-table include, was wrong: a probe on 2026-09-28 showed it can
-  (`docs/lessons/prisma-mongo/junction-include-where-works.md`). The filter
+  (`docs/lessons/mongo/probe-a-cannot-before-designing-around-it.md`). The filter
   stays in the service for a different reason: a release's credit is derived
   from its full credit order, so hidden artists must be read before they are
   dropped ([ADR-0015](0015-a-release-publishes-its-credited-artists-only-by-confirmation.md)).
@@ -77,9 +77,9 @@ band's release counts without leading it.
   **Closed 2026-10-03:** credit order is a stored fact. `ArtistRelease.position`
   (dense from 0; position 0 is the album artist) is written whole by
   `syncCredits` from the form's list order (inside the release save's own
-  transaction since 2026-10-04, `_internal/release-credits.ts`), so moving
+  transaction since 2026-10-04, `_internal/credit-writes.ts`), so moving
   an artist to the front makes it the album artist, and every credit read
-  orders by `creditOrderBy` (`position`, then `id` for rows that predate the
+  orders by `creditSort` (`position`, then `_id` for rows that predate the
   field — their insertion order). `scripts/backfill-credit-positions.ts`
   stamps the rows written before the field existed; until it runs, those
   rows read in the order they always did. (The script was deleted on

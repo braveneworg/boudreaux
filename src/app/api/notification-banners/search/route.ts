@@ -12,7 +12,7 @@ const DEFAULT_TAKE = 20;
 const MAX_TAKE = 100;
 
 /**
- * Parses and normalizes the `take` query parameter into a safe Prisma limit.
+ * Parses and normalizes the `take` query parameter into a safe query limit.
  * Falls back to the default when the input is missing, non-numeric, non-finite,
  * non-integer, or non-positive, and clamps large values to the configured max.
  */

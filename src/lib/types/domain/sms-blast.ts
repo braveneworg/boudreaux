@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Hand-written, Prisma-free mirror of the Prisma `SmsBlast` model. The output
- * record is drift-checked against `Prisma.SmsBlastGetPayload` inside
+ * Hand-written mirror of the `SmsBlast` model. The output record is
+ * drift-checked against the stored row inside
  * sms-blast-repository, so a schema change that isn't reflected here fails
  * `pnpm run typecheck`.
  */
@@ -14,7 +14,7 @@
 // =============================================================================
 
 /**
- * Scalar fields of the Prisma `SmsBlast` model. Backs the admin announcements
+ * Scalar fields of the `SmsBlast` model. Backs the admin announcements
  * history view. Sender identity is denormalized so rows survive sender deletion.
  */
 export interface SmsBlastRecord {

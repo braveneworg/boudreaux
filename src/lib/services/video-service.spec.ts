@@ -102,7 +102,7 @@ describe('VideoService', () => {
       expect(VideoRepository.create).toHaveBeenCalledWith(createInput);
     });
 
-    // A video's only unique field is its id (prisma/schema.prisma), so a
+    // A video's only unique field is its id (`packages/data-models`), so a
     // DUPLICATE is the pre-generated id already saved, never a title clash.
     it('reports a DUPLICATE as the video id already saved', async () => {
       vi.mocked(VideoRepository.create).mockRejectedValue(

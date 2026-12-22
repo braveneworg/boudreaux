@@ -15,8 +15,7 @@ import { useUpdateFeaturedArtistMutation } from './use-featured-artist-mutations
 // The edit page's save, end to end below the form: the real mutation hook,
 // action and service run, and only the repository, the auth gate and the
 // framework are mocked (the repository's update spreads its input straight
-// into `prisma.featuredArtist.update`, so what it receives is what Prisma
-// writes). `use-featured-artist-mutations.spec.tsx` mocks the
+// into the stored row, so what it receives is what is written). `use-featured-artist-mutations.spec.tsx` mocks the
 // action and `update-featured-artist-action.spec.ts` mocks the service, so
 // neither can see what a cleared field turns into by the time it is written.
 

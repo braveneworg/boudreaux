@@ -5,267 +5,204 @@
 import 'server-only';
 
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 
-import { digitalFormatWhere } from './_internal/digital-format-where';
-import { runQuery } from './_internal/map-prisma-error';
+import { deleteRecords } from './_internal/delete-records';
+import { digitalFormatFilter } from './_internal/digital-format-filter';
+import {
+  recountTracks,
+  replaceFormatTracks,
+  withFiles,
+  type ReleaseDigitalFormatWithFiles,
+  type TrackFileInput,
+  type TrackReplacement,
+} from './_internal/format-tracks';
+import { runQuery } from './_internal/map-mongo-error';
+import { requireStored } from './_internal/require-stored';
+import { toRow, type Row } from './_internal/stored-rows';
+import { runTransaction } from './_internal/transaction';
 
-import type { Prisma, ReleaseDigitalFormat, ReleaseDigitalFormatFile } from '@prisma/client';
+export type { ReleaseDigitalFormatWithFiles, TrackFileInput, TrackReplacement };
 
-/** ReleaseDigitalFormat with its child track files included */
-export type ReleaseDigitalFormatWithFiles = ReleaseDigitalFormat & {
-  files: ReleaseDigitalFormatFile[];
-};
+/** One digital format of a release. */
+export type ReleaseDigitalFormat = Row<'releaseDigitalFormat'>;
 
-/** One track file a replacement writes. */
-export interface TrackFileInput {
-  trackNumber: number;
-  s3Key: string;
-  fileName: string;
-  fileSize: bigint;
-  mimeType: string;
-  title?: string;
-  duration?: number;
+/** The fields a new format is stored with; its release is named in `connect`. */
+export interface CreateDigitalFormatData {
+  release: { connect: { id: string } };
+  formatType: string;
+  s3Key?: string | null;
+  fileName?: string | null;
+  fileSize?: bigint | null;
+  mimeType?: string | null;
+  trackCount?: number;
+  totalFileSize?: bigint | null;
+  checksum?: string | null;
+  deletedAt?: Date | null;
+  uploadedAt?: Date;
 }
 
-/** What a track replacement wrote, and the keys of the tracks it replaced. */
-export interface TrackReplacement {
-  formatId: string;
-  fileCount: number;
-  replacedKeys: string[];
-}
+/** Set `fields` on the release's format of the type, answering it; NOT_FOUND when there is none. */
+const updateFormat = (
+  releaseId: string,
+  formatType: DigitalFormatType,
+  fields: Partial<Pick<ReleaseDigitalFormat, 'deletedAt' | 's3Key'>>
+): Promise<ReleaseDigitalFormat> =>
+  runQuery(async () =>
+    toRow(
+      'releaseDigitalFormat',
+      await dataModel('releaseDigitalFormat')
+        .findOneAndUpdate({ releaseId, formatType }, { $set: fields }, { returnDocument: 'after' })
+        .orFail()
+        .lean()
+    )
+  );
 
 /**
- * Repository for ReleaseDigitalFormat data access
- * Handles CRUD operations, soft delete, and unique constraint enforcement
+ * Data access for the digital formats of releases, as the format admin, the
+ * upload service and the download gate use them. A hard delete goes through
+ * the delete rules, taking the tracks with it; failures surface as a
+ * `DataError`.
  */
 export class ReleaseDigitalFormatRepository {
   /**
-   * Create a new digital format record
-   * @throws {Error} If unique constraint (releaseId + formatType) is violated (Prisma P2002)
+   * Create a format on a stored release; NOT_FOUND when the release is not
+   * stored, DUPLICATE when it already has a format of the type.
    */
-  async create(data: Prisma.ReleaseDigitalFormatCreateInput): Promise<ReleaseDigitalFormat> {
-    return await prisma.releaseDigitalFormat.create({
-      data,
+  async create({ release, ...fields }: CreateDigitalFormatData): Promise<ReleaseDigitalFormat> {
+    const releaseId = release.connect.id;
+    return runTransaction(async (session) => {
+      await requireStored('release', [releaseId], session);
+      const [created] = await dataModel('releaseDigitalFormat').create([{ releaseId, ...fields }], {
+        session,
+      });
+      return toRow('releaseDigitalFormat', created.toObject());
     });
   }
 
-  /**
-   * Find a digital format by releaseId and formatType
-   * Returns null if not found or soft-deleted
-   * Includes child track files ordered by trackNumber
-   */
+  /** The active format of the type, with its track files in track order; null when there is none. */
   async findByReleaseAndFormat(
     releaseId: string,
     formatType: DigitalFormatType
   ): Promise<ReleaseDigitalFormatWithFiles | null> {
-    const format = await prisma.releaseDigitalFormat.findUnique({
-      where: {
-        releaseId_formatType: {
-          releaseId,
-          formatType,
-        },
-      },
-      include: { files: { orderBy: { trackNumber: 'asc' } } },
+    return runQuery(async () => {
+      const stored = await dataModel('releaseDigitalFormat')
+        .findOne({ releaseId, formatType, ...digitalFormatFilter.active })
+        .lean();
+      if (!stored) return null;
+      const [format] = await withFiles([stored]);
+      return format;
     });
-
-    // Filter out soft-deleted formats
-    if (format && format.deletedAt !== null) {
-      return null;
-    }
-
-    return format;
   }
 
   /**
-   * Find the first active (non-deleted) format for a release + formatType.
-   * Used by the download-authorization flow. Returns the bare format (no
-   * child files) or null.
+   * The active format of the type, without its files, for the download
+   * authorization flow; null when there is none.
    */
   async findActiveByReleaseAndFormat(
     releaseId: string,
     formatType: DigitalFormatType
   ): Promise<ReleaseDigitalFormat | null> {
-    return await prisma.releaseDigitalFormat.findFirst({
-      where: { releaseId, formatType, ...digitalFormatWhere.active },
+    return runQuery(async () => {
+      const stored = await dataModel('releaseDigitalFormat')
+        .findOne({ releaseId, formatType, ...digitalFormatFilter.active })
+        .lean();
+      return stored ? toRow('releaseDigitalFormat', stored) : null;
     });
   }
 
-  /**
-   * Find all active (non-deleted) digital formats for a release
-   * Includes child track files ordered by trackNumber
-   */
+  /** The release's active formats in stored order, each with its track files in track order. */
   async findAllByRelease(releaseId: string): Promise<ReleaseDigitalFormatWithFiles[]> {
-    return await prisma.releaseDigitalFormat.findMany({
-      where: { releaseId, ...digitalFormatWhere.active },
-      include: { files: { orderBy: { trackNumber: 'asc' } } },
-    });
+    return runQuery(async () =>
+      withFiles(
+        await dataModel('releaseDigitalFormat')
+          .find({ releaseId, ...digitalFormatFilter.active })
+          .sort({ _id: 1 })
+          .lean()
+      )
+    );
   }
 
   /**
-   * Every digital format of a release, withdrawn (soft-deleted) ones
-   * included, with child track files. The download gate reads this: whether
-   * a withdrawn format may still be delivered is the gate's decision, not the
-   * query's (ADR-0018).
+   * Every digital format of a release, withdrawn ones included, with their
+   * track files. The download gate reads this: whether a withdrawn format may
+   * still be delivered is the gate's decision, not the query's (ADR-0018).
    */
   async findAllByReleaseIncludingWithdrawn(
     releaseId: string
   ): Promise<ReleaseDigitalFormatWithFiles[]> {
-    return await prisma.releaseDigitalFormat.findMany({
-      where: { releaseId },
-      include: { files: { orderBy: { trackNumber: 'asc' } } },
-    });
+    return runQuery(async () =>
+      withFiles(await dataModel('releaseDigitalFormat').find({ releaseId }).sort({ _id: 1 }).lean())
+    );
   }
 
-  /**
-   * Soft delete a format by setting deletedAt timestamp
-   * S3 key is preserved for grace period restoration
-   */
+  /** Withdraw a format by stamping `deletedAt`; its key is kept for restoration within the grace period. */
   async softDelete(
     releaseId: string,
     formatType: DigitalFormatType
   ): Promise<ReleaseDigitalFormat> {
-    return await prisma.releaseDigitalFormat.update({
-      where: {
-        releaseId_formatType: {
-          releaseId,
-          formatType,
-        },
-      },
-      data: {
-        deletedAt: new Date(),
-      },
-    });
+    return updateFormat(releaseId, formatType, { deletedAt: new Date() });
   }
 
-  /**
-   * Update S3 key for an existing format
-   * Used when re-uploading files
-   * @throws {Error} If format does not exist (Prisma P2025)
-   */
+  /** Move a format's key, when its file is uploaded again; NOT_FOUND when there is no such format. */
   async updateS3Key(
     releaseId: string,
     formatType: DigitalFormatType,
     s3Key: string
   ): Promise<ReleaseDigitalFormat> {
-    return await prisma.releaseDigitalFormat.update({
-      where: {
-        releaseId_formatType: {
-          releaseId,
-          formatType,
-        },
-      },
-      data: {
-        s3Key,
-      },
-    });
+    return updateFormat(releaseId, formatType, { s3Key });
   }
 
-  /**
-   * Restore a soft-deleted format within grace period
-   * Sets deletedAt back to null
-   */
+  /** Restore a withdrawn format within the grace period. */
   async restore(releaseId: string, formatType: DigitalFormatType): Promise<ReleaseDigitalFormat> {
-    return await prisma.releaseDigitalFormat.update({
-      where: {
-        releaseId_formatType: {
-          releaseId,
-          formatType,
-        },
-      },
-      data: {
-        deletedAt: null,
-      },
-    });
+    return updateFormat(releaseId, formatType, { deletedAt: null });
   }
 
   /**
-   * Hard delete a format (permanent removal from database)
-   * Used after grace period expires
+   * Delete a format for good, after the grace period, with its track files
+   * and any spotlight's link to it, by the delete rules; answers the format.
    */
   async hardDelete(
     releaseId: string,
     formatType: DigitalFormatType
   ): Promise<ReleaseDigitalFormat> {
-    return await prisma.releaseDigitalFormat.delete({
-      where: {
-        releaseId_formatType: {
-          releaseId,
-          formatType,
-        },
-      },
+    return runTransaction(async (session) => {
+      const stored = await dataModel('releaseDigitalFormat')
+        .findOne({ releaseId, formatType })
+        .session(session)
+        .orFail()
+        .lean();
+      await deleteRecords('releaseDigitalFormat', { _id: stored._id }, session);
+      return toRow('releaseDigitalFormat', stored);
     });
   }
 
   /**
-   * Find formats deleted before a given date (for cleanup jobs)
+   * The formats withdrawn before `expiryDate`, for the cleanup job, in stored
+   * order. `$lt` compares dates only, so an active format never matches.
    */
   async findExpiredDeleted(expiryDate: Date): Promise<ReleaseDigitalFormat[]> {
-    return await prisma.releaseDigitalFormat.findMany({
-      where: {
-        deletedAt: {
-          not: null,
-          lt: expiryDate,
-        },
-      },
-    });
+    return runQuery(async () =>
+      (
+        await dataModel('releaseDigitalFormat')
+          .find({ deletedAt: { $lt: expiryDate } })
+          .sort({ _id: 1 })
+          .lean()
+      ).map((format) => toRow('releaseDigitalFormat', format))
+    );
   }
 
   /**
-   * Replace a format's track files in one transaction: upsert the parent (or
-   * restore it when soft-deleted), delete its old tracks, create the new ones
-   * and recount. A failure part-way leaves the previous tracks and counts.
-   * Bulk-creates with one `createMany` — never concurrent `create`s, which
-   * race Prisma's read-back on fresh collections.
+   * Replace a format's track files in one transaction: restore or create the
+   * parent, delete its old tracks, create the new ones and recount. A failure
+   * part-way leaves the previous tracks and counts.
    */
   async replaceTracks(
     releaseId: string,
     formatType: DigitalFormatType,
     files: ReadonlyArray<TrackFileInput>
   ): Promise<TrackReplacement> {
-    return runQuery(() =>
-      prisma.$transaction(async (tx) => {
-        const parent = await tx.releaseDigitalFormat.upsert({
-          where: { releaseId_formatType: { releaseId, formatType } },
-          create: { release: { connect: { id: releaseId } }, formatType, trackCount: 0 },
-          update: { deletedAt: null },
-        });
-        const replaced = await tx.releaseDigitalFormatFile.findMany({
-          where: { formatId: parent.id },
-          select: { s3Key: true },
-        });
-        await tx.releaseDigitalFormatFile.deleteMany({ where: { formatId: parent.id } });
-        const created = await tx.releaseDigitalFormatFile.createMany({
-          data: files.map((file) => ({
-            formatId: parent.id,
-            trackNumber: file.trackNumber,
-            s3Key: file.s3Key,
-            fileName: file.fileName,
-            fileSize: file.fileSize,
-            mimeType: file.mimeType,
-            ...(file.title && { title: file.title }),
-            ...(file.duration && { duration: file.duration }),
-          })),
-        });
-        const aggregation = await tx.releaseDigitalFormatFile.aggregate({
-          where: { formatId: parent.id },
-          _count: true,
-          _sum: { fileSize: true },
-        });
-        await tx.releaseDigitalFormat.update({
-          where: { id: parent.id },
-          data: {
-            trackCount: aggregation._count,
-            totalFileSize: aggregation._sum.fileSize ?? BigInt(0),
-          },
-        });
-        return {
-          formatId: parent.id,
-          fileCount: created.count,
-          replacedKeys: replaced.map(({ s3Key }) => s3Key),
-        };
-      })
-    );
+    return replaceFormatTracks(releaseId, formatType, files);
   }
 
   /**
@@ -274,38 +211,19 @@ export class ReleaseDigitalFormatRepository {
    * until the format is hard-deleted.
    */
   async findReferencedS3Keys(keys: ReadonlyArray<string>): Promise<string[]> {
-    if (keys.length === 0) {
-      return [];
-    }
-
-    const where = { s3Key: { in: [...keys] } };
-    const [formats, files] = await Promise.all([
-      prisma.releaseDigitalFormat.findMany({ where, select: { s3Key: true } }),
-      prisma.releaseDigitalFormatFile.findMany({ where, select: { s3Key: true } }),
-    ]);
-    const referenced = [...formats, ...files]
-      .map(({ s3Key }) => s3Key)
-      .filter((s3Key): s3Key is string => s3Key !== null);
-
-    return [...new Set(referenced)];
+    if (keys.length === 0) return [];
+    const filter = { s3Key: { $in: [...keys] } };
+    return runQuery(async () => {
+      const [formatKeys, trackKeys]: unknown[][] = await Promise.all([
+        dataModel('releaseDigitalFormat').distinct('s3Key', filter),
+        dataModel('releaseDigitalFormatFile').distinct('s3Key', filter),
+      ]);
+      return [...new Set([...formatKeys, ...trackKeys].map(String))];
+    });
   }
 
-  /**
-   * Recalculate trackCount and totalFileSize from child files
-   */
+  /** Recalculate a format's trackCount and totalFileSize from its track files. */
   async updateTrackCounts(formatId: string): Promise<ReleaseDigitalFormat> {
-    const aggregation = await prisma.releaseDigitalFormatFile.aggregate({
-      where: { formatId },
-      _count: true,
-      _sum: { fileSize: true },
-    });
-
-    return await prisma.releaseDigitalFormat.update({
-      where: { id: formatId },
-      data: {
-        trackCount: aggregation._count,
-        totalFileSize: aggregation._sum.fileSize ?? BigInt(0),
-      },
-    });
+    return runQuery(() => recountTracks(formatId));
   }
 }

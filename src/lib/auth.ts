@@ -4,27 +4,23 @@
 import 'server-only';
 
 import { betterAuth } from 'better-auth';
-import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
 import { admin, magicLink } from 'better-auth/plugins';
 
 import { startAppleSecretExpiryMonitor } from '@/lib/auth/apple-secret-expiry-monitor';
+import { buildAuthBaseURL } from '@/lib/auth/auth-base-url';
+import { AUTH_COLLECTIONS, authDatabase } from '@/lib/auth/auth-database';
 import { assertNotBanEvading } from '@/lib/auth/ban-evasion-hook';
 import {
   accountLinkingConfig,
   buildSocialProvidersConfig,
   resolveAppleClientSecret,
 } from '@/lib/auth/social-providers-config';
-import { withStorableVerificationIds } from '@/lib/auth/storable-verification-ids';
 import { turnstileGateBeforeHook } from '@/lib/auth/turnstile-gate-hook';
 import { userAdditionalFields } from '@/lib/auth/user-additional-fields';
 import { userCreateBeforeHook } from '@/lib/auth/user-create-before-hook';
-import { getAuthUrl } from '@/lib/config/runtime-config';
 import { sendMagicLinkEmail } from '@/lib/email/send-magic-link-email';
-import { prisma } from '@/lib/prisma';
 import { UserRepository } from '@/lib/repositories/user-repository';
-
-import type { BetterAuthOptions } from 'better-auth';
 
 // Magic-link lifetime — adopt better-auth's 5-minute default (the old Auth.js
 // flow used 24h). Kept as a named constant so the email copy stays in sync.
@@ -71,43 +67,6 @@ if (process.env.SKIP_ENV_VALIDATION !== 'true') {
 }
 
 /**
- * Resolve better-auth's base URL as a dynamic, per-request config so auth works
- * same-origin whether the app is served from the apex or the `www` subdomain
- * (host-only session cookies — no `crossSubDomainCookies` — require auth to stay
- * first-party). better-auth resolves the base URL from the request's `Host`
- * header — NGINX forwards the public host (`proxy_set_header Host $host`), and
- * better-auth ≥1.7 ignores `x-forwarded-host` unless
- * `advanced.trustedProxyHeaders` is set — when it matches `allowedHosts`, and
- * trusts those origins for CSRF. The allowlist —
- * the apex and any subdomain of it, derived from `AUTH_URL` — is what keeps an
- * injected host header from impersonating another origin; any other host
- * (localhost in dev/E2E, an unlisted preview) falls back to `AUTH_URL`,
- * preserving the previous static behavior there. Mirrors `auth-client.ts`,
- * which targets the served origin on the client.
- */
-const buildAuthBaseURL = (): BetterAuthOptions['baseURL'] => {
-  const authUrl = getAuthUrl();
-  if (!authUrl) {
-    return undefined;
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(authUrl);
-  } catch {
-    // Malformed AUTH_URL — hand it back unchanged (static string baseURL).
-    return authUrl;
-  }
-
-  const apexHost = parsed.host.replace(/^www\./, '');
-  return {
-    allowedHosts: [apexHost, `*.${apexHost}`],
-    protocol: parsed.protocol === 'http:' ? 'http' : 'https',
-    fallback: authUrl,
-  };
-};
-
-/**
  * Resolve the email for a userId so the ban-evasion gate can match on both
  * signals (the better-auth `session.create.before` hook only carries `userId`).
  * Failures are non-fatal — the gate still checks the userId.
@@ -126,12 +85,12 @@ const resolveEmailForUser = async (userId: string): Promise<string | null> => {
  * owning `role` + native ban, and the ban-evasion gate moved here from the old
  * Auth.js `signIn` callback.
  *
- * Adapter note: the Prisma adapter is used on MongoDB with
- * `advanced.database.generateId: false` so Mongo auto-generates `_id`
- * ObjectIds (better-auth's own string ids are not valid ObjectIds).
+ * It stores through its MongoDB adapter, on the application's own connection.
+ * That adapter writes past the Mongoose schemas, so
+ * `auth-schema-validation.spec.ts` holds better-auth's tables to them.
  */
 export const auth = betterAuth({
-  database: withStorableVerificationIds(prismaAdapter(prisma, { provider: 'mongodb' })),
+  database: authDatabase,
   secret: process.env.AUTH_SECRET,
   // Per-request base URL (apex + subdomains) so auth stays same-origin behind
   // the NGINX proxy; see `buildAuthBaseURL`. The dynamic config also derives the
@@ -139,9 +98,9 @@ export const auth = betterAuth({
   // separate `trustedOrigins` is needed.
   baseURL: buildAuthBaseURL(),
   // Paths that answer 404 over HTTP. The admin plugin would let any admin
-  // session delete a user through remove-user, and nothing here uses it. Once
-  // better-auth writes through its MongoDB adapter (#970), that delete would
-  // leave the user's other records behind: purchases, playlists, board messages.
+  // session delete a user through remove-user, and nothing here uses it. The
+  // MongoDB adapter would delete the user alone, and leave their other records
+  // behind: purchases, playlists, board messages.
   disabledPaths: ['/admin/remove-user'],
   emailAndPassword: {
     // Passwordless: no username/password login, now or ever.
@@ -153,15 +112,19 @@ export const auth = betterAuth({
   //   <AUTH_URL>/api/auth/callback/<provider>
   socialProviders: buildSocialProvidersConfig(),
   user: {
+    ...AUTH_COLLECTIONS.user,
     additionalFields: userAdditionalFields,
   },
   session: {
+    ...AUTH_COLLECTIONS.session,
     cookieCache: {
       enabled: true,
       maxAge: SESSION_COOKIE_CACHE_MAX_AGE_SECONDS,
     },
   },
+  verification: AUTH_COLLECTIONS.verification,
   account: {
+    ...AUTH_COLLECTIONS.account,
     // Auto-link existing accounts by verified email when a trusted OAuth
     // provider is used. Twitter is excluded from trustedProviders because
     // X/Twitter does not reliably return an email without elevated permissions
@@ -198,8 +161,7 @@ export const auth = betterAuth({
   advanced: {
     useSecureCookies: isProductionRuntime,
     cookiePrefix: 'boudreaux',
-    // Let MongoDB generate `_id` ObjectIds (better-auth string ids are invalid
-    // ObjectIds on the Prisma+Mongo adapter).
+    // Ids are ObjectIds, made as a row is stored; better-auth's own are not.
     database: { generateId: false },
   },
   databaseHooks: {

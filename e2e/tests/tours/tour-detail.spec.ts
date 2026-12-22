@@ -2,9 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../../fixtures/base.fixture';
+import { database } from '../../helpers/e2e-database';
 
 /**
  * Public tour detail page (`/tours/[tourId]`). Only tour *search* is covered
@@ -14,23 +13,12 @@ import { expect, test } from '../../fixtures/base.fixture';
  * Seed reference (e2e/helpers/seed-test-db.ts): "E2E Summer Tour 2026" plays
  * The Fillmore (San Francisco, CA) on 2026-07-15 with The Beatles headlining.
  */
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 let summerTourId: string;
 
 test.beforeAll(async () => {
-  const tour = await prisma.tour.findFirstOrThrow({
-    where: { title: 'E2E Summer Tour 2026' },
-    select: { id: true },
-  });
+  const tour = await database.get('tour', { title: 'E2E Summer Tour 2026' });
   summerTourId = tour.id;
-});
-
-test.afterAll(async () => {
-  await prisma.$disconnect();
 });
 
 test.describe('Public Tour Detail Page', () => {

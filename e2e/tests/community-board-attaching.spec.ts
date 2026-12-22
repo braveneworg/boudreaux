@@ -3,16 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/base.fixture';
 import {
-  BOARD_E2E_DATABASE_URL,
   confirmBoardQuestion,
   deleteBoardUsers,
   gotoBoard,
   openBoardPageAs,
 } from '../helpers/board';
+import { database } from '../helpers/e2e-database';
 import { createStampedUser } from '../helpers/stamped-user';
 
 import type { StampedUser } from '../helpers/stamped-user';
@@ -26,8 +24,6 @@ import type { Locator, Page } from '@playwright/test';
  * The moderator and the member are stamped users of this run. The admin is
  * the seeded one: nothing here changes their own state.
  */
-
-const prisma = new PrismaClient({ datasourceUrl: BOARD_E2E_DATABASE_URL });
 
 const STAMP = randomUUID().slice(0, 8);
 const ATTACHING_PATH = '/community?view=attaching';
@@ -51,14 +47,13 @@ const rowOf = (page: Page, username: string): Locator =>
     .filter({ hasText: username });
 
 test.beforeAll(async () => {
-  moderator = await createStampedUser(prisma, { handle: `e2eattmod${STAMP}`, name: 'E2E Mod' });
-  member = await createStampedUser(prisma, { handle: `e2eattfan${STAMP}`, name: 'E2E Fan' });
-  await prisma.boardMember.create({ data: { userId: moderator.id, role: 'MODERATOR' } });
+  moderator = await createStampedUser({ handle: `e2eattmod${STAMP}`, name: 'E2E Mod' });
+  member = await createStampedUser({ handle: `e2eattfan${STAMP}`, name: 'E2E Fan' });
+  await database.create('boardMember', { userId: moderator.id, role: 'MODERATOR' });
 });
 
 test.afterAll(async () => {
-  await deleteBoardUsers(prisma, [moderator, member]);
-  await prisma.$disconnect();
+  await deleteBoardUsers([moderator, member]);
 });
 
 test('a moderator lets a member attach, an admin exempts them, and it is taken back', async ({

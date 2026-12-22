@@ -30,7 +30,7 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
 // The route delegates the write to the service, which owns the data-access
 // (duplicate detection, error translation). Mock at the service boundary so the
 // route spec exercises only route-level behavior (status codes, enumeration
-// defense, logging) without reaching Prisma.
+// defense, logging) without reaching the database.
 vi.mock('@/lib/services/user-service', () => ({
   UserService: {
     updateUsername: vi.fn(),

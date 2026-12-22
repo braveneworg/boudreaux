@@ -155,7 +155,6 @@ describe('magic-link sign-in (Docker Mongo contract)', () => {
       allowSmsNotifications: true,
       allowEmailNotifications: true,
     });
-    // The profile form fills its toggles from the session, and saves them back.
     expect(await browser.session()).toMatchObject({
       user: { allowSmsNotifications: true, allowEmailNotifications: true },
     });

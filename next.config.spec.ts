@@ -94,6 +94,12 @@ describe('next.config agent upgrades', () => {
   });
 });
 
+describe('next.config local packages', () => {
+  it('transpiles the packages that ship raw TypeScript', () => {
+    expect(config.transpilePackages).toEqual(['@fakefour/job-contract', '@fakefour/data-models']);
+  });
+});
+
 interface RedirectRule {
   source: string;
   destination: string;

@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../../fixtures/base.fixture';
+import { database } from '../../helpers/e2e-database';
 
 import type { Locator, Page } from '@playwright/test';
 
@@ -20,11 +19,6 @@ import type { Locator, Page } from '@playwright/test';
  * it files after every seeded artist and dated in 2000 so it never leads a
  * newest-first listing. Rows are removed by id.
  */
-
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
 const PAST = new Date('2000-01-01T00:00:00.000Z');
 /** The space between two rows of a link list, in CSS pixels. */
@@ -67,40 +61,37 @@ const seedArtist = async (description: string = DESCRIPTION): Promise<SeededLink
   const stamp = randomUUID().slice(0, 8);
   const slug = `e2e-link-sections-${stamp}`;
   const address = `agent-${stamp}@example.com`;
-  const { id } = await prisma.artist.create({
-    data: {
-      firstName: 'ZZ',
-      surname: `E2E Link Sections ${stamp}`,
-      displayName: `ZZ E2E Link Sections ${stamp}`,
-      slug,
-      publishedOn: PAST,
-      bio:
-        '<p>Spacing paragraph one.</p><p>Spacing paragraph two.</p>' +
-        '<ul><li>Spacing item one</li><li>Spacing item two</li></ul>',
-      links: {
-        websites: [
-          { label: 'Official site', url: `https://www.example.com/${stamp}` },
-          { label: 'Shop', url: `https://shop.example.com/${stamp}` },
-        ],
-        social: [{ label: null, url: `https://www.instagram.com/${stamp}/` }],
-        contact: [
-          {
-            heading: 'Booking',
-            links: [
-              { label: 'Agent', description, url: `mailto:${address}` },
-              { label: 'Office', description: null, url: 'tel:+18605550134' },
-            ],
-          },
-          {
-            heading: 'Press',
-            links: [
-              { label: 'Publicist', description: null, url: `mailto:press-${stamp}@example.com` },
-            ],
-          },
-        ],
-      },
+  const { id } = await database.create('artist', {
+    firstName: 'ZZ',
+    surname: `E2E Link Sections ${stamp}`,
+    displayName: `ZZ E2E Link Sections ${stamp}`,
+    slug,
+    publishedOn: PAST,
+    bio:
+      '<p>Spacing paragraph one.</p><p>Spacing paragraph two.</p>' +
+      '<ul><li>Spacing item one</li><li>Spacing item two</li></ul>',
+    links: {
+      websites: [
+        { label: 'Official site', url: `https://www.example.com/${stamp}` },
+        { label: 'Shop', url: `https://shop.example.com/${stamp}` },
+      ],
+      social: [{ label: null, url: `https://www.instagram.com/${stamp}/` }],
+      contact: [
+        {
+          heading: 'Booking',
+          links: [
+            { label: 'Agent', description, url: `mailto:${address}` },
+            { label: 'Office', description: null, url: 'tel:+18605550134' },
+          ],
+        },
+        {
+          heading: 'Press',
+          links: [
+            { label: 'Publicist', description: null, url: `mailto:press-${stamp}@example.com` },
+          ],
+        },
+      ],
     },
-    select: { id: true },
   });
   made.push(id);
   return {
@@ -136,8 +127,7 @@ const boxOf = async (locator: Locator): Promise<Box> => {
 const bottomOf = ({ y, height }: Box): number => y + height;
 
 test.afterAll(async () => {
-  await prisma.artist.deleteMany({ where: { id: { in: made } } });
-  await prisma.$disconnect();
+  await database.purge('artist', { _id: { $in: made } });
 });
 
 test.describe('Artist page link sections (ADR-0020)', () => {

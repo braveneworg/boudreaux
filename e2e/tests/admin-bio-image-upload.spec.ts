@@ -5,9 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { PrismaClient } from '@prisma/client';
-
 import { expect, test } from '../fixtures/auth.fixture';
+import { database } from '../helpers/e2e-database';
 
 import type { Page } from '@playwright/test';
 
@@ -19,42 +18,28 @@ import type { Page } from '@playwright/test';
  * (upload-local-adapter.ts). Each test edits its own stamped artist.
  */
 
-const E2E_DATABASE_URL =
-  process.env.E2E_DATABASE_URL || 'mongodb://localhost:27018/boudreaux-e2e?replicaSet=rs0';
-
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-
 const STAMP = randomUUID().slice(0, 8);
 const IMAGE = resolve('public/icons/icon-192.png');
 const artistIds: string[] = [];
 
 const seedArtist = async (label: string): Promise<{ id: string; name: string }> => {
   const name = `ZZ E2E Upload ${label} ${STAMP}`;
-  const { id } = await prisma.artist.create({
-    data: {
-      firstName: 'ZZ',
-      surname: `E2E Upload ${label} ${STAMP}`,
-      displayName: name,
-      slug: `e2e-upload-${label.toLowerCase()}-${STAMP}`,
-    },
-    select: { id: true },
+  const { id } = await database.create('artist', {
+    firstName: 'ZZ',
+    surname: `E2E Upload ${label} ${STAMP}`,
+    displayName: name,
+    slug: `e2e-upload-${label.toLowerCase()}-${STAMP}`,
   });
   artistIds.push(id);
   return { id, name };
 };
 
-const storedImages = (artistId: string) =>
-  prisma.artistBioImage.findMany({
-    where: { artistId },
-    select: { alt: true, url: true, displayOrder: true },
-  });
+const storedImages = (artistId: string) => database.find('artistBioImage', { artistId });
 
 const displayStrip = (page: Page) => page.getByRole('list', { name: 'Display images' });
 
 test.afterAll(async () => {
-  await prisma.artistBioImage.deleteMany({ where: { artistId: { in: artistIds } } });
-  await prisma.artist.deleteMany({ where: { id: { in: artistIds } } });
-  await prisma.$disconnect();
+  await database.purge('artist', { _id: { $in: artistIds } });
 });
 
 test.describe('Admin bio image upload', () => {

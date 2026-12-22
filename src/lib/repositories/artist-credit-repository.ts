@@ -4,34 +4,97 @@
 
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { dataModel } from '@/lib/mongoose';
 import type { ArtistReleaseScalars } from '@/lib/types/domain/release';
-import {
-  toCreditThatStaysHidden,
-  type CreditAwaitingConfirmation,
-  type CreditThatStaysHidden,
-  type PublishedWorkCreditedTo,
+import type {
+  CreditAwaitingConfirmation,
+  CreditThatStaysHidden,
+  PublishedWorkCreditedTo,
 } from '@/lib/utils/credit-confirmation';
 
 import {
-  awaitingConfirmationAmongWhere,
-  creditAwaitingConfirmationWhere,
-  creditThatStaysHiddenWhere,
-  hiddenCreditSelect,
-  staysHiddenAmongWhere,
-} from './_internal/artist-where';
-import { orderedCredits } from './_internal/credit-order';
-import { runQuery } from './_internal/map-prisma-error';
-import { byDisplayedName, readAwaitingConfirmation } from './_internal/release-credits';
+  albumArtistsOf,
+  creditedArtistIds,
+  readAwaitingConfirmationAmong,
+  readThatStayHiddenAmong,
+} from './_internal/credit-reads';
+import { runQuery } from './_internal/map-mongo-error';
+import { projectionOf, toPartialRow } from './_internal/stored-rows';
 import { listedRelease } from './_internal/visibility';
 
-import type { Prisma } from '@prisma/client';
+/** A release the artist is credited on, with the artist of its first credit. */
+interface CreditedRelease {
+  id: string;
+  title: string;
+  albumArtistId: string | undefined;
+}
 
-const readThatStayHidden = async (
-  where: Prisma.ArtistWhereInput
-): Promise<CreditThatStaysHidden[]> => {
-  const rows = await prisma.artist.findMany({ where, select: hiddenCreditSelect });
-  return rows.map(toCreditThatStaysHidden).sort(byDisplayedName);
+/**
+ * The releases the artist is credited on that `releaseFilter` matches, in
+ * stored credit order, each with its album artist.
+ */
+const creditedReleases = async (
+  artistId: string,
+  releaseFilter: object
+): Promise<CreditedRelease[]> => {
+  const credits = await dataModel('artistRelease')
+    .find({ artistId }, projectionOf(['id', 'releaseId']))
+    .lean();
+  const releaseIds = credits.map(
+    (credit) => toPartialRow('artistRelease', credit, ['releaseId']).releaseId
+  );
+  const [releases, albumArtists] = await Promise.all([
+    dataModel('release')
+      .find({ _id: { $in: releaseIds }, ...releaseFilter }, projectionOf(['id', 'title']))
+      .lean(),
+    albumArtistsOf(releaseIds),
+  ]);
+  const titles = new Map(
+    releases.map((release) => {
+      const { id, title } = toPartialRow('release', release, ['id', 'title']);
+      return [id, title];
+    })
+  );
+  return releaseIds.flatMap((id) => {
+    const title = titles.get(id);
+    return title === undefined ? [] : [{ id, title, albumArtistId: albumArtists.get(id) }];
+  });
+};
+
+const TOUR_DATE_FIELDS = ['id', 'startDate', 'tourId'] as const;
+
+/** The tour dates the artist headlines, in stored order, each with its tour's title. */
+const headlinedTourDates = async (
+  artistId: string
+): Promise<PublishedWorkCreditedTo['tourDates']> => {
+  const headliners = await dataModel('tourDateHeadliner')
+    .find({ artistId }, projectionOf(['id', 'tourDateId']))
+    .lean();
+  const tourDateIds = headliners.map(
+    (headliner) => toPartialRow('tourDateHeadliner', headliner, ['tourDateId']).tourDateId
+  );
+  const dates = (
+    await dataModel('tourDate')
+      .find({ _id: { $in: tourDateIds } }, projectionOf(TOUR_DATE_FIELDS))
+      .lean()
+  ).map((date) => toPartialRow('tourDate', date, TOUR_DATE_FIELDS));
+  const tours = await dataModel('tour')
+    .find({ _id: { $in: dates.map(({ tourId }) => tourId) } }, projectionOf(['id', 'title']))
+    .lean();
+  const tourTitles = new Map(
+    tours.map((tour) => {
+      const { id, title } = toPartialRow('tour', tour, ['id', 'title']);
+      return [id, title];
+    })
+  );
+  const datesById = new Map(dates.map((date) => [date.id, date]));
+  return tourDateIds.flatMap((id) => {
+    const date = datesById.get(id);
+    const tourTitle = date && tourTitles.get(date.tourId);
+    return date && tourTitle !== undefined
+      ? [{ id, startDate: date.startDate, tourId: date.tourId, tourTitle }]
+      : [];
+  });
 };
 
 /**
@@ -48,14 +111,12 @@ export class ArtistCreditRepository {
   static async findAwaitingConfirmationAmong(
     artistIds: string[]
   ): Promise<CreditAwaitingConfirmation[]> {
-    return artistIds.length === 0
-      ? []
-      : readAwaitingConfirmation(prisma, awaitingConfirmationAmongWhere(artistIds));
+    return runQuery(() => readAwaitingConfirmationAmong(artistIds));
   }
 
   /** Of the given artists, those that stay hidden even when published. */
   static async findThatStayHiddenAmong(artistIds: string[]): Promise<CreditThatStaysHidden[]> {
-    return artistIds.length === 0 ? [] : readThatStayHidden(staysHiddenAmongWhere(artistIds));
+    return runQuery(() => readThatStayHiddenAmong(artistIds));
   }
 
   /**
@@ -64,7 +125,7 @@ export class ArtistCreditRepository {
    * classify it and never leaves the repository.
    */
   static async findAwaitingConfirmation(releaseId: string): Promise<CreditAwaitingConfirmation[]> {
-    return readAwaitingConfirmation(prisma, creditAwaitingConfirmationWhere({ releaseId }));
+    return runQuery(async () => readAwaitingConfirmationAmong(await creditedArtistIds(releaseId)));
   }
 
   /**
@@ -72,7 +133,7 @@ export class ArtistCreditRepository {
    * soft-deleted.
    */
   static async findThatStayHidden(releaseId: string): Promise<CreditThatStaysHidden[]> {
-    return readThatStayHidden(creditThatStaysHiddenWhere({ releaseId }));
+    return runQuery(async () => readThatStayHiddenAmong(await creditedArtistIds(releaseId)));
   }
 
   /**
@@ -81,22 +142,11 @@ export class ArtistCreditRepository {
    * published, since a draft's byline goes public with it.
    */
   static async findReleasesLedBy(artistId: string): Promise<Array<{ id: string; title: string }>> {
-    const credits = await prisma.artistRelease.findMany({
-      where: { artistId },
-      select: {
-        release: {
-          select: {
-            id: true,
-            title: true,
-            artistReleases: orderedCredits({ take: 1, select: { artistId: true } }),
-          },
-        },
-      },
-    });
-    return credits
-      .map(({ release }) => release)
-      .filter((release) => release.artistReleases.at(0)?.artistId === artistId)
-      .map(({ id, title }) => ({ id, title }));
+    return runQuery(async () =>
+      (await creditedReleases(artistId, {}))
+        .filter(({ albumArtistId }) => albumArtistId === artistId)
+        .map(({ id, title }) => ({ id, title }))
+    );
   }
 
   /**
@@ -110,15 +160,14 @@ export class ArtistCreditRepository {
     artistId,
     releaseId,
   }: Pick<ArtistReleaseScalars, 'artistId' | 'releaseId'>): Promise<void> {
-    const existing = await prisma.artistRelease.findUnique({
-      where: { artistId_releaseId: { artistId, releaseId } },
-      select: { id: true },
+    await runQuery(async () => {
+      const credits = dataModel('artistRelease');
+      if (await credits.exists({ artistId, releaseId })) {
+        return;
+      }
+      const position = await credits.countDocuments({ releaseId });
+      await credits.create({ artistId, releaseId, position });
     });
-    if (existing) {
-      return;
-    }
-    const position = await prisma.artistRelease.count({ where: { releaseId } });
-    await runQuery(() => prisma.artistRelease.create({ data: { artistId, releaseId, position } }));
   }
 
   /**
@@ -128,40 +177,19 @@ export class ArtistCreditRepository {
    * first credit it is (its album artist) with no byline.
    */
   static async findPublishedWorkCreditedTo(artistId: string): Promise<PublishedWorkCreditedTo> {
-    const [credits, headliners] = await Promise.all([
-      prisma.artistRelease.findMany({
-        where: { artistId, release: listedRelease.where },
-        select: {
-          release: {
-            select: {
-              id: true,
-              title: true,
-              artistReleases: orderedCredits({ take: 1, select: { artistId: true } }),
-            },
-          },
-        },
-      }),
-      prisma.tourDateHeadliner.findMany({
-        where: { artistId },
-        select: {
-          tourDate: {
-            select: { id: true, startDate: true, tour: { select: { id: true, title: true } } },
-          },
-        },
-      }),
-    ]);
-    return {
-      releases: credits.map(({ release: { id, title, artistReleases } }) => ({
-        id,
-        title,
-        leavesNoByline: artistReleases.at(0)?.artistId === artistId,
-      })),
-      tourDates: headliners.map(({ tourDate: { id, startDate, tour } }) => ({
-        id,
-        startDate,
-        tourId: tour.id,
-        tourTitle: tour.title,
-      })),
-    };
+    return runQuery(async () => {
+      const [releases, tourDates] = await Promise.all([
+        creditedReleases(artistId, listedRelease.filter),
+        headlinedTourDates(artistId),
+      ]);
+      return {
+        releases: releases.map(({ id, title, albumArtistId }) => ({
+          id,
+          title,
+          leavesNoByline: albumArtistId === artistId,
+        })),
+        tourDates,
+      };
+    });
   }
 }
