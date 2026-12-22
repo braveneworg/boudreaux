@@ -63,6 +63,22 @@ describe('maintenance.yml', () => {
     expect(made).toBeLessThan(deployRemote.indexOf('compose up -d'));
   });
 
+  it('lets through only the address the owner names, by the file nginx looks for', () => {
+    expect(workflow).toContain('touch "$HOME/boudreaux/maintenance/allow-$ALLOW_IP"');
+    expect(switchConf).toContain('if (-f /etc/nginx/maintenance/allow-$remote_addr)');
+  });
+
+  it('forgets every address let through when the site opens or closes again', () => {
+    expect(workflow.match(/rm -f ~\/boudreaux\/maintenance\/allow-\*/g)).toHaveLength(2);
+  });
+
+  // A name that is not an address would be a path on the host.
+  it('refuses an allow_ip that is not an IP address before it changes anything', () => {
+    const checked = workflow.indexOf('ipaddress.ip_address(');
+    expect(checked).toBeGreaterThan(-1);
+    expect(checked).toBeLessThan(workflow.indexOf('aws ssm put-parameter'));
+  });
+
   it('pauses the webhook before it closes the site', () => {
     expect(workflow.indexOf('aws ssm put-parameter')).toBeLessThan(
       workflow.indexOf('touch ~/boudreaux/maintenance/on')

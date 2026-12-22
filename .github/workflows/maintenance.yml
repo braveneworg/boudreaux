@@ -25,6 +25,14 @@ on:
         options:
           - 'on'
           - 'off'
+      allow_ip:
+        description: >-
+          With on, your public IP address (v4 or v6): nginx lets it past the
+          maintenance page, so you can smoke-test the site. Shown in this
+          run's log. Ignored with off, which forgets every address.
+        required: false
+        type: string
+        default: ''
 
 concurrency:
   group: maintenance
@@ -43,6 +51,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      # Before anything changes: the address becomes a file name on the host.
+      - name: Check the address to let through
+        id: allow
+        env:
+          ALLOW_IP: ${{ inputs.allow_ip }}
+        run: |
+          set -euo pipefail
+          ip=''
+          if [ "$STATE" = 'on' ] && [ -n "$ALLOW_IP" ]; then
+            # nginx compares the written form it uses, so write that form.
+            ip=$(python3 -c 'import ipaddress, sys; print(ipaddress.ip_address(sys.argv[1].strip()))' "$ALLOW_IP") \
+              || { echo "::error::allow_ip is not an IP address"; exit 1; }
+          fi
+          echo "ip=$ip" >> "$GITHUB_OUTPUT"
 
       - name: Configure AWS credentials for the webhook (OIDC)
         uses: aws-actions/configure-aws-credentials@v6
@@ -77,19 +100,26 @@ jobs:
 
       - name: Set or clear the maintenance flag on the host
         uses: appleboy/ssh-action@v1.2.5
+        env:
+          ALLOW_IP: ${{ steps.allow.outputs.ip }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           timeout: 60s
-          envs: STATE
+          envs: STATE,ALLOW_IP
           script: |
             set -eu
             mkdir -p ~/boudreaux/maintenance
             if [ "$STATE" = 'on' ]; then
+              rm -f ~/boudreaux/maintenance/allow-*
+              if [ -n "$ALLOW_IP" ]; then
+                touch "$HOME/boudreaux/maintenance/allow-$ALLOW_IP"
+              fi
               touch ~/boudreaux/maintenance/on
             else
               rm -f ~/boudreaux/maintenance/on
+              rm -f ~/boudreaux/maintenance/allow-*
             fi
             echo "maintenance flag: $(ls ~/boudreaux/maintenance)"
 

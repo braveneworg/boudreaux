@@ -312,6 +312,11 @@ Actions → Maintenance → Run workflow, with `state` `on` or `off`. One run do
   Stripe delivers each event again later, for up to three days. The Lambda reads the parameter
   at most once a minute, so the run waits a minute before it ends.
 
+**Smoke tests during the window.** Give your public IP address (v4 or v6) as `allow_ip` with
+`on`: nginx lets that one address past the page (it writes `~/boudreaux/maintenance/allow-<ip>`),
+so you test the real site at its own address. The address shows in the run's log. Run `on`
+again with another address to change it; `off` forgets it.
+
 The webhook is paused first. If the host cannot be reached, the run fails with the webhook
 paused and the site open, and Stripe delivers anything bought meanwhile later.
 

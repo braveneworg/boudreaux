@@ -6,8 +6,8 @@
 # Proves the maintenance switch (nginx/maintenance.conf) works in the real nginx
 # image: while `/etc/nginx/maintenance/on` exists, the site answers 503 with
 # the maintenance page, but the health check, Let's Encrypt's challenge and
-# Grafana still pass through. Removing the file reopens the site without a
-# reload. `.github/workflows/maintenance.yml` sets and clears the file.
+# Grafana still pass through, and so does an address with an `allow-<ip>`
+# file. Removing the file reopens the site without a reload. `.github/workflows/maintenance.yml` sets and clears the file.
 #
 # No app runs behind nginx here, so a request that is passed through gets
 # 502 from nginx, and that is how the test tells "passed" from "held".
@@ -103,6 +103,16 @@ expect GET /api/health '502 -'
 expect GET /health '200 -'
 expect GET /.well-known/acme-challenge/token '404 -'
 expect GET /grafana/ '502 -'
+
+echo "Maintenance on, this address let through:"
+# Requests here come from inside the container, so nginx sees 127.0.0.1.
+touch "$work/maintenance/allow-127.0.0.1"
+expect GET / '502 -'
+expect POST /api/stripe/webhook '502 -'
+rm "$work/maintenance/allow-127.0.0.1"
+touch "$work/maintenance/allow-10.0.0.9"
+expect GET / '503 maintenance'
+rm "$work/maintenance/allow-10.0.0.9"
 
 echo "Maintenance off:"
 rm "$work/maintenance/on"
