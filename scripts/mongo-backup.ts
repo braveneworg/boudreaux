@@ -201,7 +201,7 @@ if (isMainModule) {
         showUsage();
         process.exit(1);
       }
-      restoreDatabase(args[1], DATABASE_URL ?? '');
+      await restoreDatabase(args[1], DATABASE_URL ?? '');
       break;
 
     default:
