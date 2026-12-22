@@ -85,10 +85,13 @@ JSON-lines file: one line per document or field, with its collection and its
 full content. Only then does it remove anything. It removes:
 
 - orphaned rows, child first, following the delete rules. Orphaned purchases
-  are never removed. They are listed in the file as "kept";
+  and bans are never removed (removing a ban would lift it). They are listed
+  in the file as "kept";
 - fields no schema names, with `$unset`, on the documents that hold them;
-- the collections of the seven unused models, once `count` shows nothing
-  links to them.
+- the collections of the seven unused models, even while rows link to them:
+  nothing reads them. An optional link to one (`release.tagId`) is set to
+  null, as its delete rule did; a required one (`artistLabel.labelId`) is
+  left as it is.
 
 It does not touch the chat and submission collections. A second run finds
 nothing to remove and writes an empty file. A **`restore-removed`** mode puts
@@ -320,3 +323,8 @@ webhook paused that is nothing.
 4. **Purchases**: none are expected during the switch, so none is made as a
    smoke test.
 5. **When**: any time; the owner starts it.
+6. **Orphaned bans** (2026-12-21): kept and listed, as purchases are.
+7. **Retired collections rows still link to** (2026-12-21): dropped all the
+   same, into the removed file.
+8. **`scripts/restart-containers.sh`** (2026-12-21): deleted too; it also
+   pulls `latest`.
