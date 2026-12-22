@@ -196,10 +196,19 @@ database of its own, `boudreaux-rehearsal`:
 
 ```bash
 # On the owner's machine; the production URL is typed by the owner, never shared.
-DATABASE_URL='<production URL>' pnpm run mongo:dump backups/rehearsal.archive
-DATABASE_URL='mongodb://localhost:27018/boudreaux-rehearsal?replicaSet=rs0' \
-  pnpm run mongo:restore backups/rehearsal.archive
+DATABASE_URL='<production URL>' pnpm run mongo:dump ~/boudreaux-rehearsal/rehearsal.archive
+mongorestore --uri='mongodb://localhost:27018/?replicaSet=rs0' \
+  --archive="$HOME/boudreaux-rehearsal/rehearsal.archive" --gzip --drop \
+  --nsFrom='<production database name>.*' --nsTo='boudreaux-rehearsal.*'
 ```
+
+The archive keeps production's database name, so the restore maps it onto
+`boudreaux-rehearsal`. `pnpm run mongo:restore` with the rehearsal URL does
+not: it restores nothing and still exits 0
+(`docs/lessons/mongo/a-restore-under-another-name-needs-the-names-mapped.md`).
+The restore's last line must report the documents restored, not 0. The
+folder is a new one outside the repository, since the dump deletes all but
+the five newest archives in the folder it writes to.
 
 The archive holds members' personal data. It stays on the owner's machine,
 outside the repository, and it and the database are deleted when the
@@ -252,9 +261,10 @@ The owner starts every step. Steps 4.1 and 4.2 can happen days before.
 1. `maintenance.yml` with `on`: the maintenance page and the webhook pause.
 2. Wait one minute. Check the site shows the page and a test delivery from
    the Stripe dashboard gets 503.
-3. `mongodump` of production. Restore it into a scratch Docker database and
-   run `count` there to prove the archive is whole. Keep the archive until
-   the switch is a week old.
+3. `mongodump` of production. Restore it into a scratch Docker database,
+   mapping the names as in 3.1, check the restore reports the documents
+   restored, not 0, and run `count` there to prove the archive is whole.
+   Keep the archive until the switch is a week old.
 
 ### 4.3 Change the data
 
