@@ -87,6 +87,10 @@ pnpm run mongo:restore backups/2026-02-07T10-00-00-mongo-backup.archive
 - Full database backup including data, structure, indexes, and constraints
 - Gzip compression (built into MongoDB archive format)
 - Complete restore with `--drop` flag for clean state
+- Restore fails with exit 1 when any document fails to restore, or when none
+  was restored: an archive restored under another database's name restores
+  nothing (see the root README for mapping the names)
+- Restore streams mongorestore's log and never prints `DATABASE_URL`
 - Auto-generated ISO 8601 timestamped filenames
 - Automatic cleanup — keeps only the 5 most recent backups
 - Connection string parsing from `DATABASE_URL` environment variable

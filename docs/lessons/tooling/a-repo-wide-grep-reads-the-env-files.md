@@ -20,6 +20,13 @@ own `git grep -n -i -E 'pusher' -- . ':!CHANGELOG.md' …`, left the env files
 in, and printed eight lines of `.env.example`. A prohibition is not a
 pathspec: an agent adds the exclusions it was handed and no others.
 
+On 2026-12-22 it happened twice more in one session, each time to find a
+file's callers before changing it: `grep -rn NAME --exclude-dir=node_modules
+--exclude-dir=.git --exclude-dir=.next .`. The excluded folders made the
+command look careful; the env files are files and were read. Neither name was
+in them. Reaching for "every reference" is when the bare `.` slips in: search
+`git grep -n NAME -- . ':!.env*' ':!**/.env*'` instead.
+
 Rules:
 
 - Search named directories (`src scripts e2e .github stripe-webhook`) or
