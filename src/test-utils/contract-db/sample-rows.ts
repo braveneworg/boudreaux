@@ -57,7 +57,6 @@ const samplesNamed = (label: string): { [M in ContractModel]: SeedRow<M> } => ({
   artistMember: { artistId: id(), memberId: id() },
   artistRelease: { artistId: id(), releaseId: id() },
   artistUrl: { artistId: id(), platform: 'BANDCAMP', url: label },
-
   bannedIdentity: { userId: id(), email: label, bannedByAdminId: id() },
   bannerNotification: { slotNumber: 1, addedById: id(), repostedFromId: id(), content: label },
   boardAttachment: {
