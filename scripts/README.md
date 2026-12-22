@@ -26,8 +26,6 @@ Utility scripts for managing data, infrastructure, and deployment for the Fake F
 | `diagnose-cdn.sh`                  | Diagnose CloudFront and S3 configuration issues                |
 | `fix-cloudfront-origin-path.sh`    | Update CloudFront origin path to resolve 403 errors            |
 | `fix-cloudfront-s3-access.sh`      | Fix CloudFront OAC and S3 bucket policy for CDN access         |
-| `force-container-refresh.sh`       | Force-refresh Docker containers on EC2 from GHCR               |
-| `manual-deploy.sh`                 | Manual deployment to EC2 via SSH                               |
 | `manually-attach-oac.sh`           | Create and attach an OAC to a CloudFront distribution          |
 | `restart-containers.sh`            | Restart Docker containers on EC2 to pick up latest assets      |
 | `revert-cloudfront-origin-path.sh` | Revert CloudFront origin path back to root                     |
@@ -364,19 +362,17 @@ pnpm exec tsx scripts/generate-stardust-svg.tsx
 
 These scripts manage AWS infrastructure and EC2 deployments. Most require AWS CLI and appropriate IAM credentials.
 
-| Script                             | Usage                                        | What it does                                                        |
-| ---------------------------------- | -------------------------------------------- | ------------------------------------------------------------------- |
-| `check-cloudfront-status.sh`       | `./scripts/check-cloudfront-status.sh`       | Checks CloudFront distribution status                               |
-| `detailed-deployment-check.sh`     | `./scripts/detailed-deployment-check.sh`     | Verifies S3 webpack chunks and timestamps match the build           |
-| `diagnose-cdn.sh`                  | `./scripts/diagnose-cdn.sh`                  | Diagnoses CloudFront and S3 configuration issues                    |
-| `fix-cloudfront-origin-path.sh`    | `./scripts/fix-cloudfront-origin-path.sh`    | Updates CloudFront origin path to fix 403 errors                    |
-| `fix-cloudfront-s3-access.sh`      | `./scripts/fix-cloudfront-s3-access.sh`      | Fixes CloudFront OAC and S3 bucket policy                           |
-| `force-container-refresh.sh`       | `./scripts/force-container-refresh.sh`       | Pulls latest Docker images from GHCR and restarts containers on EC2 |
-| `manual-deploy.sh`                 | `./scripts/manual-deploy.sh`                 | Manual deployment to EC2 via SSH                                    |
-| `manually-attach-oac.sh`           | `./scripts/manually-attach-oac.sh`           | Creates and attaches an OAC to a CloudFront distribution            |
-| `restart-containers.sh`            | `./scripts/restart-containers.sh`            | Restarts Docker containers on EC2                                   |
-| `revert-cloudfront-origin-path.sh` | `./scripts/revert-cloudfront-origin-path.sh` | Reverts CloudFront origin path to root                              |
-| `verify-deployment-consistency.sh` | `./scripts/verify-deployment-consistency.sh` | Verifies S3 chunks match live deployment                            |
+| Script                             | Usage                                        | What it does                                              |
+| ---------------------------------- | -------------------------------------------- | --------------------------------------------------------- |
+| `check-cloudfront-status.sh`       | `./scripts/check-cloudfront-status.sh`       | Checks CloudFront distribution status                     |
+| `detailed-deployment-check.sh`     | `./scripts/detailed-deployment-check.sh`     | Verifies S3 webpack chunks and timestamps match the build |
+| `diagnose-cdn.sh`                  | `./scripts/diagnose-cdn.sh`                  | Diagnoses CloudFront and S3 configuration issues          |
+| `fix-cloudfront-origin-path.sh`    | `./scripts/fix-cloudfront-origin-path.sh`    | Updates CloudFront origin path to fix 403 errors          |
+| `fix-cloudfront-s3-access.sh`      | `./scripts/fix-cloudfront-s3-access.sh`      | Fixes CloudFront OAC and S3 bucket policy                 |
+| `manually-attach-oac.sh`           | `./scripts/manually-attach-oac.sh`           | Creates and attaches an OAC to a CloudFront distribution  |
+| `restart-containers.sh`            | `./scripts/restart-containers.sh`            | Restarts Docker containers on EC2                         |
+| `revert-cloudfront-origin-path.sh` | `./scripts/revert-cloudfront-origin-path.sh` | Reverts CloudFront origin path to root                    |
+| `verify-deployment-consistency.sh` | `./scripts/verify-deployment-consistency.sh` | Verifies S3 chunks match live deployment                  |
 
 ---
 
