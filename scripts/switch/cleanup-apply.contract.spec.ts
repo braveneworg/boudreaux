@@ -78,6 +78,24 @@ describe('applyRemovals (Docker Mongo contract)', () => {
     }).toEqual({ sessions: 1, url: null, legacy: false, genre: false, purchases: 1 });
   });
 
+  it('counts what it changed, the rows of a dropped collection with the collection', async () => {
+    await seedLeftovers();
+
+    const counts = await applyRemovals(db, (await planCleanup(db)).entries);
+
+    expect(counts).toEqual({ rows: 1, fields: 1, links: 1, collections: 1 });
+  });
+
+  it('changes nothing, and says so, when run a second time on the same entries', async () => {
+    await seedLeftovers();
+    const { entries } = await planCleanup(db);
+    await applyRemovals(db, entries);
+
+    const counts = await applyRemovals(db, entries);
+
+    expect(counts).toEqual({ rows: 0, fields: 0, links: 0, collections: 0 });
+  });
+
   it('finds nothing left to remove afterwards', async () => {
     await seedLeftovers();
     await applyRemovals(db, (await planCleanup(db)).entries);

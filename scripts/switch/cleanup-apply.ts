@@ -1,9 +1,11 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { isPresent } from '@/lib/repositories/_internal/filter-kit';
+
 import { collectionNames } from './stored-reads';
 
-import type { RemovedEntry, StoredDocument } from './removed-file';
+import type { RemovedEntry, StoredDocument, StoredId } from './removed-file';
 import type { Collection, Db, Document } from 'mongodb';
 
 /** How many of each kind a run changed. */
@@ -35,39 +37,68 @@ const byCollection = <T extends { collection: string }>(
   return grouped;
 };
 
+/** One delete: rows of one collection, by id. */
+interface RemovalBatch {
+  collection: string;
+  ids: StoredId[];
+}
+
+/**
+ * The rows to delete, children first: the planner records a row only after
+ * the row it hangs from, so the list read backwards puts every child before
+ * its parent. Consecutive rows of one collection go in one delete. A crash
+ * part way then leaves parents whose children are gone, never orphans.
+ */
+export const removalBatches = (entries: readonly RemovedEntry[]): RemovalBatch[] =>
+  [...entriesOf(entries, 'row')]
+    .reverse()
+    .reduce<RemovalBatch[]>((batches, { collection, document }) => {
+      const last = batches.at(-1);
+      return last?.collection === collection
+        ? [...batches.slice(0, -1), { collection, ids: [...last.ids, document._id] }]
+        : [...batches, { collection, ids: [document._id] }];
+    }, []);
+
 /**
  * Remove what a clean-up plan lists: rows deleted, unknown fields unset,
  * links set to null, retired collections dropped. Purchases listed as kept
- * are left alone. Written to the removed file first, by the caller. Running
- * it again on the same entries changes nothing more.
+ * are left alone. Written to the removed file first, by the caller. Answers
+ * what it changed, the rows of a dropped collection counted with the
+ * collection; run again on the same entries, it changes nothing and says so.
  */
 export const applyRemovals = async (
   db: Db,
   entries: readonly RemovedEntry[]
 ): Promise<CleanupCounts> => {
   const dropped = new Set(entriesOf(entries, 'dropped').map(({ collection }) => collection));
-  const rows = entriesOf(entries, 'row').filter(({ collection }) => !dropped.has(collection));
-  for (const [collection, removed] of byCollection(rows)) {
-    await collectionOf(db, collection).deleteMany({
-      _id: { $in: removed.map(({ document }) => document._id) },
-    });
+  const counts: CleanupCounts = { rows: 0, fields: 0, links: 0, collections: 0 };
+  for (const { collection, ids } of removalBatches(entries)) {
+    if (dropped.has(collection)) continue;
+    const { deletedCount } = await collectionOf(db, collection).deleteMany({ _id: { $in: ids } });
+    counts.rows += deletedCount;
   }
   for (const { collection, id, field } of entriesOf(entries, 'field')) {
-    await collectionOf(db, collection).updateOne({ _id: id }, { $unset: { [field]: '' } });
+    const { modifiedCount } = await collectionOf(db, collection).updateOne(
+      // Stored at all, null included: a field no schema names is removed whatever it holds.
+      { _id: id, [field]: { $exists: true } },
+      { $unset: { [field]: '' } }
+    );
+    counts.fields += modifiedCount;
   }
   for (const { collection, id, field } of entriesOf(entries, 'link')) {
-    await collectionOf(db, collection).updateOne({ _id: id }, { $set: { [field]: null } });
+    const { modifiedCount } = await collectionOf(db, collection).updateOne(
+      { _id: id, ...isPresent(field) },
+      { $set: { [field]: null } }
+    );
+    counts.links += modifiedCount;
   }
   const existing = await collectionNames(db);
   for (const collection of dropped) {
-    if (existing.has(collection)) await collectionOf(db, collection).drop();
+    if (!existing.has(collection)) continue;
+    await collectionOf(db, collection).drop();
+    counts.collections += 1;
   }
-  return {
-    rows: entriesOf(entries, 'row').length,
-    fields: entriesOf(entries, 'field').length,
-    links: entriesOf(entries, 'link').length,
-    collections: dropped.size,
-  };
+  return counts;
 };
 
 const restoreCollections = async (db: Db, entries: readonly RemovedEntry[]): Promise<number> => {
