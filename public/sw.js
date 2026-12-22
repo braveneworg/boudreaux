@@ -8,7 +8,9 @@
  * Caching strategy (deliberately conservative — only static, immutable assets
  * are cached so dynamic data is never served stale):
  *   - Navigations: network-first, falling back to the last cached HTML for the
- *     route, then to the precached /offline page.
+ *     route, then to the precached /offline page. Only a successful page is
+ *     kept: an error page (the maintenance page's 503 among them) would
+ *     otherwise replace the good copy an offline visit falls back to.
  *   - Hashed build assets (/_next/static, brand icons, manifest) and the same
  *     assets served from the production CDN: cache-first. These URLs are
  *     content-addressed, so a cache hit is always fresh.
@@ -18,7 +20,7 @@
  * Bump CACHE_VERSION to invalidate all caches on the next activation.
  */
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const PRECACHE = `ffi-precache-${CACHE_VERSION}`;
 const RUNTIME = `ffi-runtime-${CACHE_VERSION}`;
 
@@ -67,7 +69,9 @@ async function networkFirstNavigation(request) {
   const cache = await caches.open(RUNTIME);
   try {
     const response = await fetch(request);
-    cache.put(request, response.clone());
+    if (response.ok) {
+      cache.put(request, response.clone());
+    }
     return response;
   } catch {
     const cached = await cache.match(request);
