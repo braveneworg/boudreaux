@@ -3,7 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #
-# Proves the maintenance switch in nginx/nginx.conf works in the real nginx
+# Proves the maintenance switch (nginx/maintenance.conf) works in the real nginx
 # image: while `/etc/nginx/maintenance/on` exists, the site answers 503 with
 # the maintenance page, but the health check, Let's Encrypt's challenge and
 # Grafana still pass through. Removing the file reopens the site without a
@@ -44,7 +44,8 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=ci \
   -keyout "$work/ssl_key" -out "$work/ssl_cert" >/dev/null 2>&1 \
   || fail "openssl could not generate a throwaway certificate pair."
 chmod 644 "$work/ssl_cert" "$work/ssl_key"
-chmod 777 "$work/maintenance"
+# nginx's workers, not root, look for the flag.
+chmod 755 "$work/maintenance"
 
 docker run -d --name "$container" \
   --add-host website:127.0.0.1 \
@@ -53,15 +54,20 @@ docker run -d --name "$container" \
   -v "$work/maintenance:/etc/nginx/maintenance:ro" \
   "$image" >/dev/null
 
-# `<status> <first line of the body that names the page, or ->`
+# `<status> maintenance` when the body is the maintenance page, else `<status> -`.
+# A path starting `http:` is asked of the port 80 server, any other of 443.
 probe() {
-  local method="$1" path="$2" body
-  body=$(docker exec "$container" curl -sk -X "$method" -o /tmp/body -w '%{http_code}' \
-    --resolve "$host:443:127.0.0.1" "https://$host$path" && echo)
+  local method="$1" path="$2" url status
+  case "$path" in
+    http:*) url="http://$host${path#http:}" ;;
+    *) url="https://$host$path" ;;
+  esac
+  status=$(docker exec "$container" curl -sk -X "$method" -o /tmp/body -w '%{http_code}' \
+    --resolve "$host:443:127.0.0.1" --resolve "$host:80:127.0.0.1" "$url")
   if docker exec "$container" grep -q "$page_marker" /tmp/body; then
-    echo "$body maintenance"
+    echo "$status maintenance"
   else
-    echo "$body -"
+    echo "$status -"
   fi
 }
 
@@ -87,6 +93,12 @@ touch "$work/maintenance/on"
 expect GET / '503 maintenance'
 expect GET /releases/some-release '503 maintenance'
 expect POST /api/board/topics '503 maintenance'
+expect POST /api/stripe/webhook '503 maintenance'
+expect GET /api/auth/get-session '503 maintenance'
+expect PUT /api/releases/r1/upload/MP3_320KBPS '503 maintenance'
+expect GET /api/releases/r1/download/bundle '503 maintenance'
+expect GET /maintenance.html '404 -'
+expect GET http:/ '301 -'
 expect GET /api/health '502 -'
 expect GET /health '200 -'
 expect GET /.well-known/acme-challenge/token '404 -'
