@@ -11,9 +11,12 @@ Rules:
 - Anything that ships code with new collection names first runs
   `scripts/check-collection-names.ts`, before the index step and whether or
   not the schemas changed (ADR-0036).
-- List every path to production, not only the main one. The webhook deploys
-  by itself at the merge, before CI has finished. A failed deploy puts the
-  host's previous images back, and two manual scripts start whatever
-  `latest` names: neither runs the check.
+- List every path to production, not only the main one, and close each one
+  that skips the check. The webhook deploys by itself at the merge, before
+  CI has finished. A failed deploy puts the host's previous images back,
+  except while the site is in maintenance (`deploy-remote.sh`), which is
+  how the switch deploy runs. The two manual scripts that started whatever
+  `latest` names were deleted for this; `scripts/restart-containers.sh`
+  still pulls `latest`.
 - An older version reads the old names. A rollback across a rename needs the
   rename reversed first, and `schema-rollback-tripwire.sh` stops it.
