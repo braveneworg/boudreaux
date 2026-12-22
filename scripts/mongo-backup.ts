@@ -29,8 +29,8 @@ import { fileURLToPath } from 'url';
 
 import dotenv from 'dotenv';
 
-import { parseMongoUri } from './mongo-backup-uri';
 import { restoreDatabase } from './mongo-restore';
+import { parseMongoUri } from './mongo-uri';
 import {
   execSync,
   existsSync,

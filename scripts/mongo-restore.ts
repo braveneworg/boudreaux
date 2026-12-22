@@ -9,7 +9,7 @@
 
 import { resolve } from 'path';
 
-import { parseMongoUri } from './mongo-backup-uri';
+import { parseMongoUri } from './mongo-uri';
 import { execSync, existsSync } from '../src/lib/system-utils';
 
 const RESTORED = /(\d+) document\(s\) restored successfully/;
