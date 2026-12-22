@@ -42,7 +42,8 @@ export interface CountReport {
 const PAIRS = new Map(COLLECTION_PAIRS.map((pair) => [pair.model, pair]));
 const RETIRED_MODELS = new Set(RETIRED.map(({ model }) => model));
 
-const readDocuments = async (db: Db): Promise<Map<string, number>> => {
+/** Every collection's name and its document count. */
+export const readDocuments = async (db: Db): Promise<Map<string, number>> => {
   const collections = await db.listCollections({}, { nameOnly: true }).toArray();
   const counted = await Promise.all(
     collections.map(async ({ name }) => [name, await db.collection(name).countDocuments()] as const)
