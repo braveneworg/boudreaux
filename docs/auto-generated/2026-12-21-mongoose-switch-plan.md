@@ -162,10 +162,12 @@ database. #984 closes them.
 1. **Automatic step back on a failed deploy.** `scripts/ci/deploy-remote.sh`
    puts back the images it found on the host when the new ones fail their
    health check. On the switch deploy those are Prisma's, on a renamed
-   database. `roll-host.yml` gets an input that turns the step back off. The
-   switch deploy sets it, and a failure then leaves the site in maintenance
-   with the run red. The plain rule: after the renames, only the way back in
-   section 5 may start the old code.
+   database. So the script never steps back while the site is in maintenance
+   (the host's flag file): the switch deploy runs in maintenance, and a
+   failure then leaves the site there with the run red. Nothing has to be
+   remembered, and the step back returns once the page comes down. The plain
+   rule: after the renames, only the way back in section 5 may start the old
+   code.
 2. **`scripts/manual-deploy.sh` and `scripts/force-container-refresh.sh`**
    start whatever `latest` names, and a refused deploy has already moved
    `latest`. Both are deleted (the owner's decision): the Rollback workflow
@@ -261,8 +263,9 @@ The owner starts every step. Steps 4.1 and 4.2 can happen days before.
 
 ### 4.4 Deploy and check
 
-1. Merge #995. CI runs, then the app deploys with the step back turned off
-   (2.5), and the webhook deploys. Both pass the name guard now.
+1. Merge #995. CI runs, then the app deploys, with no step back since the
+   site is in maintenance (2.5), and the webhook deploys. Both pass the name
+   guard now.
 2. Smoke tests through the maintenance page's health exception, then by the
    owner's own browser on a host-file entry or the server's address:
    a social sign-in, a magic link, a release page and its player, a free
