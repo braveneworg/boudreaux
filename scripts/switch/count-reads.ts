@@ -1,9 +1,10 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { COLLECTION_PAIRS, COUNTED_ONLY, KEPT_RULES, RETIRED, storedNameOf } from './switch-names';
+import { DELETE_RULES, type DeleteRuleKind } from '@fakefour/data-models';
 
-import type { DeleteRuleKind } from '@fakefour/data-models';
+import { COLLECTION_PAIRS, COUNTED_ONLY, RETIRED, storedNameOf } from './switch-names';
+
 import type { Db } from 'mongodb';
 
 /** A collection's documents under a name, or null when it does not exist. */
@@ -102,7 +103,7 @@ export const readCountReport = async (db: Db): Promise<CountReport> => {
   };
 
   const orphans = await Promise.all(
-    KEPT_RULES.map(async ({ parent, child, field, rule }) => {
+    DELETE_RULES.map(async ({ parent, child, field, rule }) => {
       const childName = storedName(child);
       const rows = childName ? await countOrphans(db, childName, field, storedName(parent)) : 0;
       return { parent, child, field, rule, rows };

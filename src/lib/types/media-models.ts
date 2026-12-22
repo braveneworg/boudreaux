@@ -59,28 +59,6 @@ export interface Image {
 }
 
 /**
- * Genre model - matches the Genre schema
- */
-export interface Genre {
-  id: string;
-  name: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-/**
- * Label model - matches the Label schema
- */
-export interface Label {
-  id: string;
-  name: string;
-  signedOn?: Date;
-  createdAt: Date;
-  updatedAt: Date;
-  artistLabels: ArtistLabel[];
-}
-
-/**
  * ArtistMember model - matches the ArtistMember schema
  */
 export interface ArtistMember {
@@ -98,7 +76,6 @@ export interface ArtistLabel {
   id: string;
   artist: Artist;
   artistId: string;
-  label: Label;
   labelId: string;
 }
 
@@ -122,36 +99,6 @@ export interface ArtistUrl {
   artistId: string;
   platform: Platform;
   url: string;
-}
-
-/**
- * Tag model - matches the Tag schema
- */
-export interface Tag {
-  id: string;
-  name: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-/**
- * Variants model - matches the Variants schema
- */
-export interface Variants {
-  id: string;
-  description: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-/**
- * Instrument model - matches the Instrument schema
- */
-export interface Instrument {
-  id: string;
-  name: string;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
 // `Artist` is re-exported from the domain layer at the top of this file.

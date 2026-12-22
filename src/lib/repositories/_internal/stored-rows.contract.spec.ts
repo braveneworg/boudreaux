@@ -23,10 +23,9 @@ import type { Schema } from 'mongoose';
 const prefix = `__contract:${randomUUID()}:`;
 const { seed, removeSeeded } = sampleSeeder(prefix);
 
-/** Every model with a sample, but the one keyed by text, which has a case of its own. */
+/** Every model with a sample. */
 const MODELS = Object.keys(STORED_SHAPES).filter(
-  (key): key is ModelKey & keyof typeof STORED_SHAPES =>
-    key in MODEL_DEFINITIONS && key !== 'authenticator'
+  (key): key is ModelKey & keyof typeof STORED_SHAPES => key in MODEL_DEFINITIONS
 );
 
 afterAll(async () => {
@@ -85,16 +84,5 @@ describe('a stored row (Docker Mongo contract)', () => {
         ])
       )
     );
-  });
-
-  it('has its text id as the id: authenticator', async () => {
-    const { credentialID, ...given } = sampleRow('authenticator', `${prefix}${randomUUID()}`);
-    const id = await seed('authenticator', { ...given, credentialID });
-
-    expect(await readThroughSchema('authenticator', id)).toEqual({
-      ...absentRow('authenticator'),
-      ...given,
-      id: credentialID,
-    });
   });
 });

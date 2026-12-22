@@ -107,20 +107,3 @@ export const verification = defineModel(
   },
   { timestamps: CREATED_AND_UPDATED, indexes: [index({ identifier: 1 })] }
 );
-
-/** Its id is the credential's own, given by the application: `credentialID`, stored as `_id`. */
-export const authenticator = defineModel(
-  'Authenticator',
-  'authenticators',
-  {
-    _id: required(String),
-    userId: required(ObjectId),
-    providerAccountId: required(String),
-    credentialPublicKey: required(String),
-    counter: required(Int64),
-    credentialDeviceType: required(String),
-    credentialBackedUp: required(Boolean),
-    transports: optional(String),
-  },
-  { indexes: [unique({ userId: 1, _id: 1 })] }
-);

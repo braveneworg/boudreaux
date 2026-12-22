@@ -46,7 +46,6 @@ export type ReadableField<M extends ContractModel> = Exclude<
 /** A shape with its field names widened, to look a name up in. */
 interface FieldLists {
   objectIds: readonly string[];
-  textId?: string;
   timestamps?: readonly string[];
   defaults?: object;
   doubles?: readonly string[];
@@ -58,14 +57,13 @@ export const shapeOf = (model: ContractModel): FieldLists => Reflect.get(STORED_
 
 const REGEX_SYNTAX = /[.*+?^${}()|[\]\\]/g;
 
-/** The name a field is stored under: an id is `_id`, by either of its names. */
-const storedNameOf = (model: ContractModel, field: string): string =>
-  field === 'id' || field === shapeOf(model).textId ? '_id' : field;
+/** The name a field is stored under: an id is `_id`. */
+const storedNameOf = (field: string): string => (field === 'id' ? '_id' : field);
 
 /** A field's value as the database holds it. */
 const encode = (model: ContractModel, field: string, value: unknown): unknown => {
-  const { objectIds, textId, doubles } = shapeOf(model);
-  const isObjectId = field === 'id' ? !textId : objectIds.includes(field);
+  const { objectIds, doubles } = shapeOf(model);
+  const isObjectId = field === 'id' || objectIds.includes(field);
   if (typeof value === 'string' && isObjectId) {
     return new ObjectId(value);
   }
@@ -99,7 +97,7 @@ export const toDocument = <M extends ContractModel>(
   return Object.fromEntries(
     Object.entries(named)
       .filter(([, value]) => value !== undefined)
-      .map(([field, value]) => [storedNameOf(model, field), encode(model, field, value)])
+      .map(([field, value]) => [storedNameOf(field), encode(model, field, value)])
   );
 };
 
@@ -114,7 +112,7 @@ export const toRow = <M extends ContractModel, F extends ReadableField<M>>(
   return Object.fromEntries(
     fields.map((field) => [
       field,
-      decode(model, String(field), stored.get(storedNameOf(model, String(field)))),
+      decode(model, String(field), stored.get(storedNameOf(String(field)))),
     ])
   ) as Pick<StoredRows[M], F>;
 };
@@ -154,7 +152,7 @@ const toCondition = (model: ContractModel, field: string, value: unknown): unkno
 export const toFilter = <M extends ContractModel>(model: M, match: RowMatch<M>): Filter<Document> =>
   Object.fromEntries(
     namedFields(model, match).map(([field, value]) => [
-      storedNameOf(model, field),
+      storedNameOf(field),
       toCondition(model, field, value),
     ])
   );

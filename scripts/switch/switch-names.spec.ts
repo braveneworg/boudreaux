@@ -32,8 +32,8 @@ describe('COLLECTION_PAIRS', () => {
     expect(COLLECTION_PAIRS.filter(({ oldName }) => retired.has(oldName))).toEqual([]);
   });
 
-  it('pairs every model that is not retired', () => {
-    expect(COLLECTION_PAIRS).toHaveLength(Object.keys(MODEL_DEFINITIONS).length - RETIRED.length);
+  it('pairs every model the registry defines', () => {
+    expect(COLLECTION_PAIRS).toHaveLength(Object.keys(MODEL_DEFINITIONS).length);
   });
 });
 

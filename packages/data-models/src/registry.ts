@@ -10,13 +10,11 @@ import {
   artistRelease,
   artistUrl,
   featuredArtist,
-  label,
 } from './models/artists';
-import { account, authenticator, session, user, verification } from './models/auth';
+import { account, session, user, verification } from './models/auth';
 import { boardAttachment, boardMember, boardMessage, boardTopic, boardVote } from './models/board';
 import {
   downloadEvent,
-  guestDownloadCount,
   releaseDigitalFormat,
   releaseDigitalFormatFile,
   releaseDownload,
@@ -24,16 +22,7 @@ import {
   userDownloadQuota,
   visitorIdentity,
 } from './models/downloads';
-import {
-  genre,
-  image,
-  instrument,
-  release,
-  releaseUrl,
-  tag,
-  url,
-  variants,
-} from './models/releases';
+import { image, release, releaseUrl, url } from './models/releases';
 import {
   abuseReport,
   bannedIdentity,
@@ -58,11 +47,8 @@ export const MODEL_DEFINITIONS = {
   account,
   session,
   verification,
-  authenticator,
   image,
   url,
-  genre,
-  label,
   artist,
   featuredArtist,
   artistMember,
@@ -72,11 +58,8 @@ export const MODEL_DEFINITIONS = {
   artistUrl,
   artistBioImage,
   artistBioLink,
-  tag,
-  variants,
   releaseUrl,
   release,
-  instrument,
   tour,
   tourDate,
   venue,
@@ -88,7 +71,6 @@ export const MODEL_DEFINITIONS = {
   releaseDigitalFormat,
   releaseDigitalFormatFile,
   userDownloadQuota,
-  guestDownloadCount,
   downloadEvent,
   visitorIdentity,
   bannerNotification,

@@ -103,19 +103,6 @@ describe('toRow', () => {
     });
   });
 
-  it('keeps a model keyed by text keyed by its text', () => {
-    const row = toRow('authenticator', {
-      _id: 'credential-1',
-      userId: RELEASE_ID,
-      credentialPublicKey: 'key',
-      counter: 0,
-      credentialDeviceType: 'singleDevice',
-      credentialBackedUp: false,
-    });
-
-    expect(row.id).toBe('credential-1');
-  });
-
   it('passes a JSON value through as it is stored', () => {
     const progress = { step: 'research', done: 2, of: [1, 2] };
 

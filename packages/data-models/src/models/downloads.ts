@@ -124,29 +124,6 @@ export const userDownloadQuota = defineModel(
   { timestamps: CREATED_AND_UPDATED, indexes: [unique({ userId: 1 }), unique({ visitorId: 1 })] }
 );
 
-/** A visitor's downloads of one release, counted within the reset window. */
-export const guestDownloadCount = defineModel(
-  'GuestDownloadCount',
-  'guestDownloadCounts',
-  {
-    visitorId: required(String),
-    releaseId: required(ObjectId),
-    downloadCount: withDefault(Int64, 0),
-    lastDownloadAt: stampedNow,
-    createdAt: stampedNow,
-    updatedAt: stampedNow,
-  },
-  {
-    timestamps: CREATED_AND_UPDATED,
-    indexes: [
-      unique({ visitorId: 1, releaseId: 1 }),
-      index({ visitorId: 1 }),
-      index({ releaseId: 1 }),
-      index({ lastDownloadAt: 1 }),
-    ],
-  }
-);
-
 /** One download attempt, with the rules it ran under (`mode`, absent on old rows). */
 export const downloadEvent = defineModel(
   'DownloadEvent',

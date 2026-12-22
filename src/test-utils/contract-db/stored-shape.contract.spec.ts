@@ -74,11 +74,7 @@ const createThroughSchema = async <M extends ContractModel>(
   model: M,
   row: SeedRow<M>
 ): Promise<string> => {
-  const { textId } = shapeOf(model);
-  const document = Object.fromEntries(
-    Object.entries(row).map(([field, value]) => [field === textId ? '_id' : field, value])
-  );
-  const [created] = await dataConnection().model(modelNameOf(model)).create([document]);
+  const [created] = await dataConnection().model(modelNameOf(model)).create([row]);
   return String(created?._id);
 };
 

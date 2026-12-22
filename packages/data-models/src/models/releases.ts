@@ -91,31 +91,3 @@ export const releaseUrl = defineModel(
   { releaseId: required(ObjectId), urlId: required(ObjectId) },
   { indexes: [index({ releaseId: 1 })] }
 );
-
-export const tag = defineModel(
-  'Tag',
-  'tags',
-  { name: required(String), createdAt: stampedNow, updatedAt: stampedNow },
-  { timestamps: CREATED_AND_UPDATED, indexes: [unique({ name: 1 })] }
-);
-
-export const genre = defineModel(
-  'Genre',
-  'genres',
-  { name: required(String), createdAt: stampedNow, updatedAt: stampedNow },
-  { timestamps: CREATED_AND_UPDATED, indexes: [unique({ name: 1 })] }
-);
-
-export const instrument = defineModel(
-  'Instrument',
-  'instruments',
-  { name: required(String), createdAt: stampedNow, updatedAt: stampedNow },
-  { timestamps: CREATED_AND_UPDATED, indexes: [unique({ name: 1 })] }
-);
-
-export const variants = defineModel(
-  'Variants',
-  'variants',
-  { description: required(String), createdAt: stampedNow, updatedAt: stampedNow },
-  { timestamps: CREATED_AND_UPDATED, indexes: [unique({ description: 1 })] }
-);

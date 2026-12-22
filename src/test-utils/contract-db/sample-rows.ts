@@ -57,15 +57,7 @@ const samplesNamed = (label: string): { [M in ContractModel]: SeedRow<M> } => ({
   artistMember: { artistId: id(), memberId: id() },
   artistRelease: { artistId: id(), releaseId: id() },
   artistUrl: { artistId: id(), platform: 'BANDCAMP', url: label },
-  authenticator: {
-    credentialID: label,
-    userId: id(),
-    providerAccountId: label,
-    credentialPublicKey: 'key',
-    counter: 1,
-    credentialDeviceType: 'singleDevice',
-    credentialBackedUp: false,
-  },
+
   bannedIdentity: { userId: id(), email: label, bannedByAdminId: id() },
   bannerNotification: { slotNumber: 1, addedById: id(), repostedFromId: id(), content: label },
   boardAttachment: {
@@ -97,7 +89,6 @@ const samplesNamed = (label: string): { [M in ContractModel]: SeedRow<M> } => ({
   downloadEvent: { userId: id(), releaseId: id(), formatType: 'FLAC', success: true },
   featuredArtist: { displayName: label, digitalFormatId: id(), releaseId: id() },
   image: { releaseId: id(), urlId: id(), src: label },
-  label: { name: label },
   playlist: { ownerId: id(), title: label, coverImages: [label] },
   playlistItem: {
     playlistId: id(),
@@ -149,7 +140,6 @@ const samplesNamed = (label: string): { [M in ContractModel]: SeedRow<M> } => ({
     sentCount: 1,
     failedCount: 1,
   },
-  tag: { name: label },
   tour: { title: label, createdBy: id(), updatedBy: id() },
   tourDate: { tourId: id(), venueId: id(), startDate: AT, showStartTime: AT, utcOffset: -420 },
   tourDateHeadliner: { tourDateId: id(), artistId: id() },

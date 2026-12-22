@@ -65,16 +65,16 @@ describe('ensureIndexes (Docker Mongo contract)', () => {
   });
 
   it('changes nothing, and says why, when an index would be dropped', async () => {
-    await db.collection('tags').createIndex({ name: 1 }, { name: 'Tag_name_key' });
+    await db.collection('users').createIndex({ email: 1 }, { name: 'User_email_key' });
 
     const { created, conflicts } = await ensureIndexes(db);
 
     expect({ created, conflicts, stored: await indexNames() }).toEqual({
       created: [],
       conflicts: [
-        'tags.Tag_name_key differs from the schema, so it would be dropped and made again',
+        'users.User_email_key differs from the schema, so it would be dropped and made again',
       ],
-      stored: ['tags.Tag_name_key'],
+      stored: ['users.User_email_key'],
     });
   });
 });

@@ -8,7 +8,7 @@
  * left alone. The retired models are written out, not read from the package,
  * because #984 removes them from it.
  */
-import { DELETE_RULES, MODEL_DEFINITIONS, type DeleteRule } from '@fakefour/data-models';
+import { MODEL_DEFINITIONS } from '@fakefour/data-models';
 
 /** A kept model's collection under Prisma's name and under its own. */
 export interface CollectionPair {
@@ -65,16 +65,15 @@ export const COUNTED_ONLY: readonly string[] = [
   'SubmissionAttachment',
 ];
 
-const RETIRED_NAMES = new Set(RETIRED.map(({ oldName }) => oldName));
-
-export const COLLECTION_PAIRS: readonly CollectionPair[] = Object.entries(MODEL_DEFINITIONS)
-  .filter(([, { name }]) => !RETIRED_NAMES.has(name))
-  .map(([model, { name, collection, schema }]) => ({
+/** Every model the registry defines; the retired ones are no longer in it. */
+export const COLLECTION_PAIRS: readonly CollectionPair[] = Object.entries(MODEL_DEFINITIONS).map(
+  ([model, { name, collection, schema }]) => ({
     model,
     oldName: name,
     newName: collection,
     fields: [...new Set(Object.keys(schema.paths).map((path) => path.split('.')[0] ?? path))],
-  }));
+  })
+);
 
 /** The name a model's rows are read under, or null when it is stored under neither. */
 export type StoredName = (model: string) => string | null;
@@ -93,10 +92,3 @@ export const storedNameOf = (
   if (documents.has(oldName)) return oldName;
   return documents.has(newName) ? newName : null;
 };
-
-const RETIRED_MODELS = new Set(RETIRED.map(({ model }) => model));
-
-/** The delete rules between kept models: the relations whose orphans are counted and cleaned. */
-export const KEPT_RULES: readonly DeleteRule[] = DELETE_RULES.filter(
-  ({ parent, child }) => !RETIRED_MODELS.has(parent) && !RETIRED_MODELS.has(child)
-);

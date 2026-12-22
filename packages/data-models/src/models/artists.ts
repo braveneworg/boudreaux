@@ -122,18 +122,6 @@ export const featuredArtist = defineModel(
   }
 );
 
-export const label = defineModel(
-  'Label',
-  'labels',
-  {
-    name: required(String),
-    signedOn: optional(Date),
-    createdAt: stampedNow,
-    updatedAt: stampedNow,
-  },
-  { timestamps: CREATED_AND_UPDATED, indexes: [unique({ name: 1 })] }
-);
-
 export const artistMember = defineModel(
   'ArtistMember',
   'artistMembers',

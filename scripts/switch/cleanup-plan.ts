@@ -1,12 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { DELETE_RULES, type DeleteRule } from '@fakefour/data-models';
+
 import { planRetired } from './cleanup-retired';
 import { countUnknownFields, readDocuments } from './count-reads';
-import { COLLECTION_PAIRS, KEPT_RULES, storedNameOf, type StoredName } from './switch-names';
+import { COLLECTION_PAIRS, storedNameOf, type StoredName } from './switch-names';
 
 import type { RemovedEntry, StoredDocument } from './removed-file';
-import type { DeleteRule } from '@fakefour/data-models';
 import type { Db } from 'mongodb';
 
 export interface CleanupPlan {
@@ -98,7 +99,7 @@ const record = (
 /** One pass over the delete rules; true when it found a row to remove that was not known. */
 const walkOnce = async (db: Db, walk: Walk, storedName: StoredName): Promise<boolean> => {
   let grew = false;
-  for (const deleteRule of KEPT_RULES) {
+  for (const deleteRule of DELETE_RULES) {
     const child = storedName(deleteRule.child);
     if (!child) continue;
     const removedIds = [...(walk.removed.get(deleteRule.parent)?.values() ?? [])].map(
