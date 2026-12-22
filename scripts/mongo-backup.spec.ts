@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { join } from 'path';
+import { join, resolve } from 'path';
 
 import { cleanupOldBackups, dumpDatabase, showUsage } from './mongo-backup';
 
@@ -36,9 +36,9 @@ describe('mongo-backup', () => {
   const mockConsoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const mockProcessExit = vi
     .spyOn(process, 'exit')
-    .mockImplementation((code: number | string | null | undefined) => {
+    .mockImplementation((code?: number | string | null): never => {
       throw new Error(`Process exited with code ${code}`);
-    }) as unknown as typeof process.exit;
+    });
   describe('cleanupOldBackups', () => {
     beforeEach(() => {
       existsSyncMock.mockReturnValue(true);
@@ -202,17 +202,12 @@ describe('mongo-backup', () => {
       expect(mockProcessExit).toHaveBeenCalledWith(1);
     });
 
-    it('should call cleanupOldBackups after successful backup', () => {
-      const cleanupSpy = vi.fn();
-      vi.doMock('./mongo-backup', async () => ({
-        ...(await vi.importActual('./mongo-backup')),
-        cleanupOldBackups: cleanupSpy,
-      }));
+    it('should clean up old backups in the archive’s folder after a backup', () => {
+      readdirSyncMock.mockReturnValueOnce([]);
 
-      dumpDatabase('backup.archive', testUri);
+      dumpDatabase('backups/backup.archive', testUri);
 
-      // Verify execSync was called (backup successful)
-      expect(execSyncMock).toHaveBeenCalled();
+      expect(readdirSyncMock).toHaveBeenCalledWith(resolve('backups'));
     });
 
     it('should include database URI in mongodump command', () => {

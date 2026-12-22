@@ -114,7 +114,7 @@ describe('restoreDatabase', () => {
   });
 
   it('should exit if backup file does not exist', async () => {
-    existsSyncMock.mockReturnValue(false);
+    existsSyncMock.mockReturnValueOnce(false);
 
     await restoreFails();
 
