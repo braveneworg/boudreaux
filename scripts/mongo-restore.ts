@@ -9,61 +9,16 @@
 
 import { resolve } from 'path';
 
+import { runMongoTool, startFailureOf, TOOLS_HELP, type MongoToolRun } from './mongo-tool';
 import { parseMongoUri } from './mongo-uri';
-import { existsSync, spawn } from '../src/lib/system-utils';
+import { existsSync } from '../src/lib/system-utils';
 
 const SUMMARY = /(\d+) document\(s\) restored successfully\. (\d+) document\(s\) failed to restore/;
-
-// The summary is mongorestore's last line; keeping only the log's end lets a
-// long restore stream through without holding its whole log.
-const LOG_TAIL = 4096;
 
 interface RestoreCounts {
   restored: number;
   failed: number;
 }
-
-interface MongorestoreRun {
-  code: number | null;
-  logTail: string;
-}
-
-/** Hides the URI's password, in either spelling, wherever a log line shows it. */
-const redactorOf = (uri: string): ((line: string) => string) => {
-  const { password } = new URL(uri);
-  const spellings = [...new Set([password, decodeURIComponent(password)])].filter(Boolean);
-  return (line) => spellings.reduce((shown, secret) => shown.split(secret).join('***'), line);
-};
-
-/**
- * Runs mongorestore with no shell, showing its log (stderr) a line at a
- * time as it comes, with the URI's password hidden: mongorestore prints the
- * whole URI when it cannot connect.
- */
-const runMongorestore = (uri: string, args: readonly string[]): Promise<MongorestoreRun> =>
-  new Promise((done, fail) => {
-    const child = spawn('mongorestore', [`--uri=${uri}`, ...args], {
-      stdio: ['inherit', 'inherit', 'pipe'],
-    });
-    const redact = redactorOf(uri);
-    let logTail = '';
-    let partLine = '';
-    const show = (text: string): void => {
-      const shown = redact(text);
-      process.stderr.write(shown);
-      logTail = (logTail + shown).slice(-LOG_TAIL);
-    };
-    child.stderr.on('data', (chunk: Buffer) => {
-      const lines = (partLine + chunk.toString()).split('\n');
-      partLine = lines.pop() ?? '';
-      lines.forEach((line) => show(`${line}\n`));
-    });
-    child.on('error', fail);
-    child.on('close', (code) => {
-      if (partLine) show(partLine);
-      done({ code, logTail });
-    });
-  });
 
 /** mongorestore's closing counts; none restored when its log names none. */
 const countsOf = (logTail: string): RestoreCounts => {
@@ -78,7 +33,7 @@ const failRestore = (...lines: string[]): never => {
 };
 
 /** Why a finished mongorestore run is not a restore, or nothing when it is one. */
-const problemsOf = ({ code, logTail }: MongorestoreRun, database: string): string[] => {
+const problemsOf = ({ code, logTail }: MongoToolRun, database: string): string[] => {
   if (code !== 0) return [`❌ Restore failed: mongorestore exited with code ${code}.`];
   const { restored, failed } = countsOf(logTail);
   if (failed > 0) {
@@ -116,15 +71,15 @@ export const restoreDatabase = async (inputFile: string, dbUrl: string): Promise
   console.info('Running mongorestore...');
 
   // --drop drops each collection before restoring it
-  const run = await runMongorestore(uri, [`--archive=${backupPath}`, '--gzip', '--drop']).catch(
-    (error: unknown) =>
-      failRestore(
-        `❌ Restore failed: mongorestore could not be started (${error instanceof Error ? error.message : String(error)}).`,
-        'Make sure MongoDB Database Tools are installed:',
-        '  macOS: brew install mongodb/brew/mongodb-database-tools',
-        '  Ubuntu/Debian: sudo apt-get install mongodb-database-tools',
-        '  Windows: Download from https://www.mongodb.com/try/download/database-tools'
-      )
+  const run = await runMongoTool('mongorestore', uri, [
+    `--archive=${backupPath}`,
+    '--gzip',
+    '--drop',
+  ]).catch((error: unknown) =>
+    failRestore(
+      `❌ Restore failed: mongorestore could not be started (${startFailureOf(error)}).`,
+      ...TOOLS_HELP
+    )
   );
 
   const problems = problemsOf(run, database);
