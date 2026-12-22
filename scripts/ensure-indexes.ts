@@ -73,7 +73,8 @@ export const planIndexes = (
   return { create, conflicts };
 };
 
-const storedIndexes = async (db: Db, collection: string): Promise<StoredIndex[]> => {
+/** The indexes stored on `collection`; none when it does not exist. */
+export const storedIndexes = async (db: Db, collection: string): Promise<StoredIndex[]> => {
   try {
     return await db.collection(collection).indexes();
   } catch (error) {

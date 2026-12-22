@@ -8,8 +8,11 @@
  * retired and the left-alone collections. Counts and names only, never a
  * value. It only reads. The owner approves its output before the switch.
  *
- * Usage: DATABASE_URL='mongodb://…/<database>' pnpm run switch:count
+ * Usage: DATABASE_URL='mongodb://…/<database>' pnpm run switch:count [--save <path>]
+ *
+ * --save writes the report as JSON (names and counts only) for switch:verify.
  */
+import { writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 import { readCountReport } from './count-reads';
@@ -17,13 +20,25 @@ import { formatCountReport } from './count-report';
 import { withDatabase } from '../database/with-database';
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  withDatabase(async (db) => {
-    console.info(formatCountReport(await readCountReport(db)).join('\n'));
-  }).catch((error: unknown) => {
-    console.error(
-      'The database could not be counted:',
-      error instanceof Error ? error.message : error
-    );
+  const args = process.argv.slice(2);
+  const saveTo = args.at(0) === '--save' && args.length === 2 ? args.at(1) : undefined;
+  if (args.length > 0 && saveTo === undefined) {
+    console.error(`Unknown arguments: ${args.join(' ')} (expected nothing, or --save <path>)`);
     process.exitCode = 1;
-  });
+  } else {
+    withDatabase(async (db) => {
+      const report = await readCountReport(db);
+      console.info(formatCountReport(report).join('\n'));
+      if (saveTo !== undefined) {
+        await writeFile(saveTo, JSON.stringify(report, null, 2), { flag: 'wx' });
+        console.info(`Saved to ${saveTo}, for switch:verify --before.`);
+      }
+    }).catch((error: unknown) => {
+      console.error(
+        'The database could not be counted:',
+        error instanceof Error ? error.message : error
+      );
+      process.exitCode = 1;
+    });
+  }
 }
