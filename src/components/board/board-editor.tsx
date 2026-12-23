@@ -71,12 +71,14 @@ const selectIsEmpty = ({ editor }: { editor: Editor | null }): boolean => editor
 
 /** How each size of the editor is set. */
 const COMPOSER = {
-  wrap: 'flex flex-wrap items-stretch gap-x-4.5 gap-y-2',
-  box: 'shadow-zine-md flex-[1_1_26rem]',
+  // Where one column fits, a grid: the field across it, then Send in the
+  // second column, beside whatever `below` puts in the first.
+  wrap: 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 md:flex md:flex-wrap md:items-stretch md:gap-x-4.5',
+  box: 'shadow-zine-md col-span-2 md:flex-[1_1_26rem]',
   row: '',
   field: 'max-h-40 overflow-y-auto px-3 pt-2.25 pb-2.5 text-base leading-[1.4]',
   placeholder: 'top-2.25 left-3 text-base',
-  send: 'font-fake-four-cutout h-14 gap-2 self-center border-2 border-black bg-(--card-accent) px-6 pt-1 text-3xl text-zinc-950 shadow-[4px_4px_0_0_#000] -rotate-2 hover:bg-(--card-accent-soft) active:translate-x-1 active:translate-y-1 active:shadow-none',
+  send: 'font-fake-four-cutout shadow-zine-ink col-start-2 row-start-2 h-8.5 gap-1.5 self-start border-2 border-black bg-(--card-accent) px-3 pt-0.5 text-xl text-zinc-950 hover:bg-(--card-accent-soft) active:translate-x-0.5 active:translate-y-0.5 active:shadow-none md:h-14 md:-rotate-2 md:gap-2 md:self-center md:px-6 md:pt-1 md:text-3xl md:shadow-[4px_4px_0_0_#000] md:active:translate-x-1 md:active:translate-y-1',
 } as const;
 
 const REPLY = {
@@ -140,7 +142,7 @@ export const BoardEditor = ({
       className={style.send}
       onClick={() => void send()}
     >
-      {isComposer && <SendHorizontal aria-hidden="true" className="size-4.5" />}
+      {isComposer && <SendHorizontal aria-hidden="true" className="size-4 md:size-4.5" />}
       {sendLabel}
     </Button>
   );
@@ -176,7 +178,10 @@ export const BoardEditor = ({
       {isComposer && sendButton}
       {below}
       {refusal !== null && (
-        <p role="alert" className="mt-1.5 basis-full text-sm font-semibold text-zinc-950">
+        <p
+          role="alert"
+          className="col-span-2 mt-1.5 basis-full text-sm font-semibold text-zinc-950"
+        >
           {refusal}
         </p>
       )}
