@@ -37,6 +37,8 @@ export const toItemRecord = (stored: unknown): PlaylistItemRecord => {
  */
 export type PlaylistItemAppend = { status: 'added'; item: PlaylistItemRecord } | { status: 'full' };
 
+const ITEM_NOT_IN_PLAYLIST_MESSAGE = 'An item to reorder is not in the playlist.';
+
 /** An item with the id and title of its playlist, for attribution. */
 type AttributedItem = PlaylistItemRecord & { playlist: { id: string; title: string } };
 
@@ -147,14 +149,26 @@ export const playlistItems = {
    * Rewrite the dense `sortOrder` of the playlist's items to match the given id
    * order (index position) in one transaction. Each update is scoped to the
    * playlist so a stray id can never touch another owner's items.
+   *
+   * The updates go as one batch, so a full playlist costs one round trip to
+   * the database and not one for each item. Mongoose casts a batch to the
+   * schema but runs no validator on it, unlike every other update here
+   * (ADR-0036). The one value written is a position in the list given, which
+   * is never missing, and the cast stores it as the schema does.
+   *
+   * @throws DataError `NOT_FOUND` when an id names no item of the playlist;
+   *   no position is then kept.
    */
   reorderItems: async (playlistId: string, orderedItemIds: string[]): Promise<void> =>
     runTransaction(async (session) => {
-      for (const [sortOrder, _id] of orderedItemIds.entries()) {
-        await dataModel('playlistItem')
-          .updateOne({ _id, playlistId }, { $set: { sortOrder } })
-          .session(session)
-          .orFail();
+      const { matchedCount } = await dataModel('playlistItem').bulkWrite(
+        orderedItemIds.map((_id, sortOrder) => ({
+          updateOne: { filter: { _id, playlistId }, update: { $set: { sortOrder } } },
+        })),
+        { session }
+      );
+      if (matchedCount !== orderedItemIds.length) {
+        throw new DataError('NOT_FOUND', ITEM_NOT_IN_PLAYLIST_MESSAGE);
       }
     }),
 

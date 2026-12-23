@@ -141,7 +141,12 @@ export const boardAttachment = defineModel(
   }
 );
 
-/** One user's thumbs up (1) or down (-1) on one message; `topicId` kept for Trending. */
+/**
+ * One user's thumbs up (1) or down (-1) on one message; `topicId` kept for
+ * Trending. Trending counts the votes since a moment in every topic, and
+ * every open board asks for it again as it polls: the index that leads with
+ * `createdAt` holds both fields the count reads, so it never loads a vote.
+ */
 export const boardVote = defineModel(
   'BoardVote',
   'boardVotes',
@@ -154,6 +159,10 @@ export const boardVote = defineModel(
   },
   {
     timestamps: CREATED,
-    indexes: [unique({ messageId: 1, userId: 1 }), index({ topicId: 1, createdAt: 1 })],
+    indexes: [
+      unique({ messageId: 1, userId: 1 }),
+      index({ topicId: 1, createdAt: 1 }),
+      index({ createdAt: 1, topicId: 1 }),
+    ],
   }
 );

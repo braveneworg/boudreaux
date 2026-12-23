@@ -8,8 +8,11 @@
  * inside it, so its composer stays along the bottom. Shared by the page and
  * its loading state, so the board does not jump when it arrives.
  *
- * Below `md` the frame and the header are the whole page: `layout.tsx` here
- * marks the page, and the root layout leaves nothing under it.
+ * `svh` is the window with the browser's toolbar showing. The site footer
+ * is under the frame, so the page scrolls by the footer's height, and a
+ * phone's browser folds its toolbar away as it does. A frame in `dvh` grew
+ * with the window then, under the reader's finger; this one keeps its
+ * height and the footer takes the room.
  */
 export const BOARD_FRAME_CLASS =
-  'h-[calc(100dvh-3.625rem)] md:h-[calc(100dvh-7.625rem)] xl:h-[calc(100dvh-8rem)]';
+  'h-[calc(100svh-3.625rem)] md:h-[calc(100svh-7.625rem)] xl:h-[calc(100svh-8rem)]';

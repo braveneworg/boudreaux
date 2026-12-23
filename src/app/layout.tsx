@@ -103,26 +103,23 @@ export const viewport: Viewport = {
 
 /**
  * What the body is under the message board, below `md`. The board's page
- * marks itself with `data-board-page`; its panes scroll inside a frame as
- * tall as the window, so nothing may be under it. When the page itself can
- * scroll, iOS Safari folds its toolbar away as it does, the window grows,
- * and the frame grows with it under the reader's finger. So there:
+ * marks itself with `data-board-page`. Its frame is as tall as the window
+ * with the toolbar showing (`board-frame.ts`) and the footer is under it,
+ * so there:
  *
- * - the body is as tall as the window is now (`100dvh`), not as tall as it
- *   can get (`min-h-screen` is `100vh`, the window with the toolbar folded);
- * - the footer is not shown, since it made the page taller than the window;
- * - the body, and with it the page behind everything, is the tan of the
- *   bar under the board wherever that bar shows (the board says so with
- *   `data-board-composer-bar`). Safari shows the page past the window's
- *   bottom edge under its toolbar, and where the page has ended that was
- *   white under a tan bar. Under the topic list, which has no bar, the page
- *   stays white like the sheet the board lies on.
- *
- * The tan is the board's own, so the marks are the board's too: another
- * page that fills the window chooses its own colour.
+ * - the body's least height is that same window (`100svh`), which the page
+ *   always reaches, in place of `min-h-screen`. That is `100vh`, on iOS the
+ *   window with the toolbar folded away. Where it is taller than the header,
+ *   the frame and the footer together, `main` grows under the board. On iOS
+ *   18.5 the two windows are 82px apart and the footer is 92px, so this
+ *   guards a margin of 10px and changes nothing that was measured;
+ * - the body, and with it the page behind everything, is the footer's
+ *   background colour. Safari (iOS 26 and later) shows the page past the
+ *   window's bottom edge under its toolbar, and where the page has ended
+ *   that was white under the footer.
  */
 const UNDER_BOARD_PAGE_CLASS =
-  'max-md:has-data-board-page:min-h-dvh max-md:has-data-board-page:[&>footer]:hidden max-md:has-data-[board-composer-bar=everywhere]:bg-menu-item-tan-200';
+  'max-md:has-data-board-page:min-h-svh max-md:has-data-board-page:bg-zinc-950';
 
 export default function RootLayout({
   children,

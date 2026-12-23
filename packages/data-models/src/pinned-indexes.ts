@@ -61,6 +61,7 @@ export const PINNED_INDEXES: ReadonlyArray<readonly [string, Readonly<Record<str
   ['BoardTopic_createdAt_idx', { createdAt: 1 }],
   ['BoardTopic_creatorId_idx', { creatorId: 1 }],
   ['BoardVote_topicId_createdAt_idx', { topicId: 1, createdAt: 1 }],
+  ['BoardVote_createdAt_topicId_idx', { createdAt: 1, topicId: 1 }],
   ['BoardVote_messageId_userId_key', { messageId: 1, userId: 1 }],
   ['DownloadEvent_userId_idx', { userId: 1 }],
   ['DownloadEvent_visitorId_idx', { visitorId: 1 }],

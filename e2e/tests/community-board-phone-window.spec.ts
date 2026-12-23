@@ -8,19 +8,18 @@ import { edgesOfAll } from '../helpers/layout-edges';
 import type { Locator, Page } from '@playwright/test';
 
 /**
- * On a phone (below `md`) the board is the whole page: the site's footer is
- * not under it, so the page itself has nowhere to scroll to. A page that
- * scrolls makes iOS Safari fold its toolbar away, the window grows, and the
- * board, which is as tall as the window, grew with it under the reader's
- * finger.
+ * On a phone (below `md`) the board fills the window under the site's
+ * header, and the site's footer is under the board: the page scrolls by the
+ * footer's height and no further. Nothing else may add to the page: a body
+ * taller than what it holds would put a strip of its own colour between the
+ * board and the footer.
  *
- * Safari also shows the page past the window's bottom edge under its
- * toolbar. With nothing there it shows the page's own colour, so that is
- * the colour of what meets it: the tan of the bar under the board where the
- * bar shows, and the white of the board's sheet under the topic list.
+ * iOS Safari shows the page past the window's bottom edge under its
+ * toolbar. Where the page has ended it shows the page's own colour, so on a
+ * phone that is the footer's background colour and not white.
  *
- * No browser here folds a toolbar, so these pin what made Safari fold its:
- * a page taller than the window.
+ * No browser here folds a toolbar, so these cannot see the board keep its
+ * height while Safari's toolbar folds; `board-frame.ts` says how it does.
  *
  * Every test reads without an account and writes nothing.
  */
@@ -32,9 +31,13 @@ const TWO_COLUMNS = { width: 768, height: 1024 };
 const A_VIEW = '/community?view=announcements';
 /** How far rounding may put two edges apart. */
 const ROUNDING = 1;
+/** What an element with no background of its own reports. */
+const NO_BACKGROUND = 'rgba(0, 0, 0, 0)';
 
 /** The site's footer, a child of the body; the board's bar is a footer too, inside main. */
 const siteFooter = (page: Page): Locator => page.locator('body > footer');
+/** The board: its panels and the bar under them. */
+const board = (page: Page): Locator => page.locator('[data-board]');
 /** The bar under the board, which tells a reader without an account to sign in. */
 const composerBar = (page: Page): Locator =>
   page.locator('main footer').filter({ hasText: 'Sign in to take part on the board.' });
@@ -43,6 +46,12 @@ const boardSheet = (page: Page): Locator => page.locator('[data-board-page]');
 
 const pageHeight = (page: Page): Promise<number> =>
   page.evaluate(() => document.documentElement.scrollHeight);
+/** The page's height and the site footer's, read in one frame. */
+const pageAndFooterHeights = (page: Page): Promise<{ whole: number; footer: number }> =>
+  siteFooter(page).evaluate((element) => ({
+    whole: document.documentElement.scrollHeight,
+    footer: element.getBoundingClientRect().height,
+  }));
 const backgroundOf = (locator: Locator): Promise<string> =>
   locator.evaluate((element) => getComputedStyle(element).backgroundColor);
 
@@ -55,50 +64,62 @@ const openBoard = async (
   await gotoBoard(page, path);
 };
 
-test('on a phone, the page with the topic list is as tall as the window', async ({ page }) => {
-  await openBoard(page, PHONE, '/community');
-  await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
-
-  expect(await pageHeight(page)).toBe(PHONE.height);
-});
-
-test('on a phone, the bar under an open view ends where the window does', async ({ page }) => {
-  await openBoard(page, PHONE, A_VIEW);
-
-  const [bar] = await edgesOfAll([composerBar(page)]);
-
-  expect(await pageHeight(page)).toBe(PHONE.height);
-  expect(Math.abs(bar.bottom - PHONE.height)).toBeLessThanOrEqual(ROUNDING);
-});
-
-test('on a phone, the site footer is not under the board', async ({ page }) => {
-  await openBoard(page, PHONE, A_VIEW);
-
-  // In the page, and not shown: a footer that is missing would be hidden too.
-  await expect(siteFooter(page)).toHaveCount(1);
-  await expect(siteFooter(page)).toBeHidden();
-});
-
-test('on a phone, the page behind the board is the tan of the bar under it', async ({ page }) => {
-  await openBoard(page, PHONE, A_VIEW);
-  await expect(composerBar(page)).toBeVisible();
-
-  expect(await backgroundOf(page.locator('body'))).toBe(await backgroundOf(composerBar(page)));
-});
-
-test('on a phone, the page behind the topic list is the white of the board’s sheet', async ({
+test('on a phone, the topic list ends where the window does, with the site footer under it', async ({
   page,
 }) => {
   await openBoard(page, PHONE, '/community');
   await expect(page.getByRole('heading', { name: 'Topics' })).toBeVisible();
-  // In the page, and not shown: no bar meets the window's bottom edge here.
-  await expect(composerBar(page)).toHaveCount(1);
-  await expect(composerBar(page)).toBeHidden();
 
-  expect(await backgroundOf(page.locator('body'))).toBe(await backgroundOf(boardSheet(page)));
+  const [boardEdges, footer] = await edgesOfAll([board(page), siteFooter(page)]);
+
+  expect(Math.abs(boardEdges.bottom - PHONE.height)).toBeLessThanOrEqual(ROUNDING);
+  expect(Math.abs(footer.top - boardEdges.bottom)).toBeLessThanOrEqual(ROUNDING);
 });
 
-test('where two columns fit, the site footer is under the board and the page is not tan', async ({
+test('on a phone, the bar under an open view ends where the window does, with the site footer under it', async ({
+  page,
+}) => {
+  await openBoard(page, PHONE, A_VIEW);
+
+  const [bar, footer] = await edgesOfAll([composerBar(page), siteFooter(page)]);
+
+  expect(Math.abs(bar.bottom - PHONE.height)).toBeLessThanOrEqual(ROUNDING);
+  expect(Math.abs(footer.top - bar.bottom)).toBeLessThanOrEqual(ROUNDING);
+});
+
+test('on a phone, the page is one site footer taller than the window', async ({ page }) => {
+  await openBoard(page, PHONE, A_VIEW);
+
+  await expect(siteFooter(page)).toBeVisible();
+
+  const { whole, footer } = await pageAndFooterHeights(page);
+
+  expect(footer).toBeGreaterThan(0);
+  expect(Math.abs(whole - (PHONE.height + footer))).toBeLessThanOrEqual(ROUNDING);
+});
+
+test('on a phone, the page behind the board is the background colour of the site footer', async ({
+  page,
+}) => {
+  await openBoard(page, PHONE, A_VIEW);
+  await expect(siteFooter(page)).toBeVisible();
+
+  expect(await backgroundOf(page.locator('body'))).toBe(await backgroundOf(siteFooter(page)));
+});
+
+test('on a phone, the board lies on a sheet of its own colour, not the page’s behind it', async ({
+  page,
+}) => {
+  await openBoard(page, PHONE, '/community');
+  await expect(boardSheet(page)).toBeVisible();
+
+  const sheet = await backgroundOf(boardSheet(page));
+
+  expect(sheet).not.toBe(NO_BACKGROUND);
+  expect(sheet).not.toBe(await backgroundOf(page.locator('body')));
+});
+
+test('where two columns fit, the site footer is under the board and the page is not its colour', async ({
   page,
 }) => {
   await openBoard(page, TWO_COLUMNS, A_VIEW);
@@ -106,5 +127,5 @@ test('where two columns fit, the site footer is under the board and the page is 
 
   await expect(siteFooter(page)).toBeVisible();
   expect(await pageHeight(page)).toBeGreaterThan(TWO_COLUMNS.height);
-  expect(await backgroundOf(page.locator('body'))).not.toBe(await backgroundOf(composerBar(page)));
+  expect(await backgroundOf(page.locator('body'))).not.toBe(await backgroundOf(siteFooter(page)));
 });
