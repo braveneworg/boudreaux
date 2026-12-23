@@ -17,7 +17,7 @@ import {
   videoCredits,
   videos,
 } from '@/test-utils/artist-public-rows';
-import { fakeQuery } from '@/test-utils/fake-data-model';
+import { fakeQuery, NO_SERVER } from '@/test-utils/fake-data-model';
 
 import { listedRelease } from './_internal/visibility';
 import { ArtistRepository } from './artist-repository';
@@ -117,6 +117,15 @@ describe('ArtistRepository searches', () => {
         'displayOrder',
         'artistId',
       ]);
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      artists.find.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(search({ search: 'lead' })).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 
