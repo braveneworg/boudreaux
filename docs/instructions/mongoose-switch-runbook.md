@@ -239,11 +239,11 @@ the deploy trigger.
 
 If any step fails and cannot be fixed forward, go to section 6.
 
-Seven old collections are not in the switch's lists: `ArtistGroup`,
+Seven old collections were not in the switch's lists: `ArtistGroup`,
 `Group`, `Notification`, `ReleaseTrack`, `TourHeadliner`, `TrackArtist`
-and `VerificationToken`. The switch leaves them as they are, and `verify`
-does not count them as old names. Nothing in the switch depends on them;
-what to do with them is a decision for after it.
+and `VerificationToken`. The switch left them as they were. Nothing reads
+them, and [section 7](#7-afterwards-drop-what-prisma-left-behind) drops
+them.
 
 ## 4. Deploy and check
 
@@ -302,3 +302,28 @@ If the data itself is damaged, restore the archive from 2.3 in place of
 
 Anything written after the window opened is lost, and with the site closed
 and the webhook paused, that is nothing.
+
+## 7. Afterwards: drop what Prisma left behind
+
+The seven collections named at the end of section 3 belong to no model,
+and nothing in the code reads them. `VerificationToken` held the old
+sign-in tokens; better-auth keeps its own in `verifications`. Clean-up
+drops them and keeps every document and index in a new file, which puts
+them back if needed. Nothing reads them, so no maintenance window is
+needed.
+
+Run these from a checkout of `main` that holds the change, with
+`PROD_URL` read as in [Conventions](#conventions).
+
+| #   | Do                                                                                                       | Check before moving on                                                                                                                                                                |
+| --- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 7.1 | `mkdir -p -m 700 ~/boudreaux-switch`                                                                     | —                                                                                                                                                                                     |
+| 7.2 | `DATABASE_URL="$PROD_URL" pnpm run switch:clean-up` (dry run)                                            | `Rows: 0`, `Links set to null: 0`, `Fields unset: 0`, and `Retired collections dropped:` lists only the seven, each with its documents. Anything else is a question before you go on. |
+| 7.3 | `DATABASE_URL="$PROD_URL" pnpm run switch:clean-up --apply --file ~/boudreaux-switch/leftovers.jsonl.gz` | `Removed: rows 0, fields 0, links 0, collections` and the count 7.2 listed. The file must be new: the command refuses one that exists. Keep it with the switch archive.               |
+| 7.4 | `DATABASE_URL="$PROD_URL" pnpm run switch:clean-up`                                                      | `Retired collections dropped: 0`.                                                                                                                                                     |
+| 7.5 | `unset PROD_URL`                                                                                         | —                                                                                                                                                                                     |
+
+To put them back: `DATABASE_URL="$PROD_URL" pnpm run switch:restore-removed --file ~/boudreaux-switch/leftovers.jsonl.gz`
+(dry run), then the same with `--apply`. It recreates each collection
+with its documents and indexes. On Docker Mongo, the drop and the restore
+round-tripped three of the names, one with an index, exactly.

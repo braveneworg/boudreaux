@@ -4,9 +4,10 @@
 /*
  * What the switch scripts know about the collections (ADR-0036, the switch
  * plan in docs/auto-generated/2026-12-21-mongoose-switch-plan.md): each kept
- * model's old and new name, the seven retired models, and the collections
- * left alone. The retired models are written out, not read from the package,
- * because #984 removes them from it.
+ * model's old and new name, the seven retired models, the collections
+ * Prisma left behind, and the collections left alone. The retired models
+ * are written out, not read from the package, because #984 removes them
+ * from it.
  */
 import { MODEL_DEFINITIONS } from '@fakefour/data-models';
 
@@ -62,6 +63,21 @@ export const RETIRED: readonly RetiredCollection[] = [
     newName: 'guestDownloadCounts',
     links: [],
   },
+];
+
+/**
+ * Collections Prisma's models left behind before the switch: no model names
+ * them and nothing reads them, so clean-up drops them, their documents kept
+ * in the removed file (the owner's decision, 2026-12-22).
+ */
+export const LEFTOVERS: readonly string[] = [
+  'ArtistGroup',
+  'Group',
+  'Notification',
+  'ReleaseTrack',
+  'TourHeadliner',
+  'TrackArtist',
+  'VerificationToken',
 ];
 
 /** The live chat's (ADR-0032) and the submissions' (ADR-0035) collections: counted, never changed. */
