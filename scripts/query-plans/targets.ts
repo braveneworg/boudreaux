@@ -127,4 +127,18 @@ export const TARGETS: QueryTarget[] = [
     acceptableLeadingFields: ['publishedAt'],
     requiredKeyPrefix: ['publishedAt'],
   },
+
+  // --- board Trending (2026-12-23) ---
+  {
+    // board-vote-repository.ts countByTopicSince: the votes since a moment,
+    // counted by topic. The board polls it, and without an index that leads
+    // with createdAt it read every vote ever cast. The repository issues an
+    // aggregate; this is its $match. It proves the index applies to the
+    // range, not that the count is answered from the index alone.
+    label: 'BoardVote.countByTopicSince (createdAt range)',
+    model: 'boardVote',
+    filter: { createdAt: { $gte: new Date('2026-12-16T00:00:00Z') } },
+    acceptableLeadingFields: ['createdAt'],
+    requiredKeyPrefix: ['createdAt', 'topicId'],
+  },
 ];

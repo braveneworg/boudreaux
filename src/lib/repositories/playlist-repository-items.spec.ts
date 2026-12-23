@@ -181,21 +181,30 @@ describe('PlaylistRepository item writes', () => {
   });
 
   describe('reorderItems', () => {
-    it('rewrites sortOrder to each id’s index, scoped to the playlist, in one transaction', async () => {
-      const writes = ['x', 'y', 'z'].map(() => fakeQuery({ matchedCount: 1 }));
-      for (const writing of writes) items.updateOne.mockReturnValueOnce(writing);
+    it('writes every position in one batch, scoped to the playlist, in one transaction', async () => {
+      items.bulkWrite.mockResolvedValueOnce({ matchedCount: 3 });
 
       await PlaylistRepository.reorderItems(PLAYLIST_ID, ['x', 'y', 'z']);
 
-      expect(items.updateOne.mock.calls).toEqual(
-        ['x', 'y', 'z'].map((_id, sortOrder) => [
-          { _id, playlistId: PLAYLIST_ID },
-          { $set: { sortOrder } },
-        ])
-      );
-      expect(writes.map(({ chain }) => chain)).toEqual(
-        writes.map(() => [['session', FAKE_SESSION], ['orFail']])
-      );
+      expect(items.bulkWrite.mock.calls).toEqual([
+        [
+          ['x', 'y', 'z'].map((_id, sortOrder) => ({
+            updateOne: {
+              filter: { _id, playlistId: PLAYLIST_ID },
+              update: { $set: { sortOrder } },
+            },
+          })),
+          { session: FAKE_SESSION },
+        ],
+      ]);
+    });
+
+    it('is NOT_FOUND when an id names no item of the playlist', async () => {
+      items.bulkWrite.mockResolvedValueOnce({ matchedCount: 2 });
+
+      await expect(
+        PlaylistRepository.reorderItems(PLAYLIST_ID, ['x', 'y', 'z'])
+      ).rejects.toMatchObject({ name: 'DataError', code: 'NOT_FOUND' });
     });
   });
 });

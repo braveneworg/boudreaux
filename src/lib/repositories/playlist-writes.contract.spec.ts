@@ -3,11 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { Long } from 'mongodb';
+
 import type { AddPlaylistItemData } from '@/lib/types/domain/playlist';
 import {
   deleteRows,
   findRowIds,
   findRows,
+  readDocuments,
   readRow,
 } from '@/test-utils/contract-db/contract-database';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
@@ -189,6 +192,17 @@ describe('PlaylistRepository writes (Docker Mongo contract)', () => {
     expect(stored.map((item) => item.id)).toEqual(reversed);
   });
 
+  it('stores each new position as the schema stores one', async () => {
+    const { id, itemIds } = await playlistOf(3);
+
+    await PlaylistRepository.reorderItems(id, [...itemIds].reverse());
+
+    const stored = await readDocuments('playlistItem', { playlistId: id });
+    expect(stored.map(({ sortOrder }) => sortOrder)).toEqual(
+      [2, 1, 0].map((position) => Long.fromNumber(position))
+    );
+  });
+
   it('leaves the order as it was when one id is another playlist’s item', async () => {
     const { id, itemIds } = await playlistOf(2);
     const { itemIds: others } = await playlistOf(1);
@@ -199,6 +213,12 @@ describe('PlaylistRepository writes (Docker Mongo contract)', () => {
 
     const stored = await findRows('playlistItem', { playlistId: id }, ['id'], 'sortOrder');
     expect(stored.map((item) => item.id)).toEqual(itemIds);
+  });
+
+  it('accepts the empty order of a playlist with no items', async () => {
+    const { id } = await playlistOf(0);
+
+    await expect(PlaylistRepository.reorderItems(id, [])).resolves.toBeUndefined();
   });
 
   it('keeps an item another playlist holds when asked to remove it', async () => {
