@@ -4,7 +4,7 @@
 import { isPresent } from '@/lib/repositories/_internal/filter-kit';
 
 import { AS_STORED } from './stored-reads';
-import { RETIRED, type RetiredLink, type StoredName } from './switch-names';
+import { PRISMA_LEFTOVERS, RETIRED, type RetiredLink, type StoredName } from './switch-names';
 
 import type { RemovedEntry, StoredDocument } from './removed-file';
 import type { Db } from 'mongodb';
@@ -51,7 +51,8 @@ const dropOf = async (db: Db, collection: string): Promise<RemovedEntry[]> => {
  * The retired collections to drop, under either name, with their documents
  * and indexes for the removed file, and the optional links to them, set to
  * null. Nothing reads them, so they go even while rows link to them (the
- * owner's decision, 2026-12-21); a required link is left as it is.
+ * owner's decision, 2026-12-21); a required link is left as it is. The
+ * collections Prisma left behind go the same way, with nothing linking to them.
  */
 export const planRetired = async (
   db: Db,
@@ -66,5 +67,8 @@ export const planRetired = async (
       return [...drops.flat(), ...(await clearedLinks(db, links, storedName))];
     })
   );
-  return plans.flat();
+  const leftovers = await Promise.all(
+    PRISMA_LEFTOVERS.filter((name) => documents.has(name)).map((name) => dropOf(db, name))
+  );
+  return [...plans.flat(), ...leftovers.flat()];
 };

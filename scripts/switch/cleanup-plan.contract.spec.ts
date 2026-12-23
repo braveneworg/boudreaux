@@ -166,6 +166,30 @@ describe('planCleanup (Docker Mongo contract)', () => {
     ]);
   });
 
+  // The owner's decision, 2026-12-22: nothing reads them; the file keeps them.
+  it('drops a collection Prisma left behind, keeping its documents and indexes in the file', async () => {
+    const token = { _id: new ObjectId(), identifier: 'i', token: 't' };
+    await db.collection('VerificationToken').insertOne(token);
+    await db
+      .collection('VerificationToken')
+      .createIndex({ token: 1 }, { name: 'VerificationToken_token_key', unique: true });
+    await db.createCollection('ReleaseTrack');
+
+    const { entries } = await planCleanup(db);
+
+    expect([kinds(entries, 'dropped'), kinds(entries, 'row')]).toEqual([
+      [
+        { kind: 'dropped', collection: 'ReleaseTrack', indexes: [] },
+        {
+          kind: 'dropped',
+          collection: 'VerificationToken',
+          indexes: [{ v: 2, key: { token: 1 }, name: 'VerificationToken_token_key', unique: true }],
+        },
+      ],
+      [{ kind: 'row', collection: 'VerificationToken', document: token }],
+    ]);
+  });
+
   it('plans nothing on a clean database', async () => {
     await db.collection('users').insertOne({ _id: userId, email: 'e' });
     await db.collection('sessions').insertOne({ userId });

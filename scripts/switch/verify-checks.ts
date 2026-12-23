@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
-import { RETIRED } from './switch-names';
+import { PRISMA_LEFTOVERS, RETIRED } from './switch-names';
 
 import type { RemovedEntry } from './removed-file';
 
@@ -55,16 +55,18 @@ export const compareCounts = (
 };
 
 /**
- * Each retired collection still stored, under either name, with its
- * documents: clean-up must drop them all before the app deploys (#984).
+ * Each retired collection still stored, under either name, and each one
+ * Prisma left behind, with its documents: clean-up drops them all (#984).
  *
  * @param documents - each existing collection's name and document count
  */
 export const retiredLeftIn = (documents: ReadonlyMap<string, number>): string[] =>
-  RETIRED.flatMap(({ oldName, newName }) => [oldName, newName]).flatMap((name) => {
-    const held = documents.get(name);
-    return held === undefined ? [] : [`${name} (${held} documents)`];
-  });
+  [...RETIRED.flatMap(({ oldName, newName }) => [oldName, newName]), ...PRISMA_LEFTOVERS].flatMap(
+    (name) => {
+      const held = documents.get(name);
+      return held === undefined ? [] : [`${name} (${held} documents)`];
+    }
+  );
 
 /** What `verify` found: every list empty is a switch that kept what it meant to. */
 export interface SwitchFindings {
