@@ -36,7 +36,7 @@ interface BoardSearchDialogProps {
 const HINT = 'Search by topic, category, username, tag or text.';
 
 /** What the line under the field says of the search. */
-const said = (search: BoardTypedSearch): string => {
+const statusLineOf = (search: BoardTypedSearch): string => {
   switch (search.stage) {
     case 'idle':
       return HINT;
@@ -56,7 +56,7 @@ const said = (search: BoardTypedSearch): string => {
 
 // White paper, pinned near the top of the screen so the keyboard does not
 // cover what is found, with the page's pink behind it as a hard shadow.
-const PAPER =
+const SHEET_CLASSES =
   'top-4 max-h-[calc(100dvh-2rem)] translate-y-0 gap-0 overflow-y-auto bg-white p-0 shadow-[6px_6px_0_0_var(--color-menu-item-pink-400)]';
 
 interface SearchSheetProps extends Pick<BoardSearchDialogProps, 'topicId' | 'q'> {
@@ -109,7 +109,7 @@ const SearchSheet = ({ topicId, q, onGo }: SearchSheetProps) => {
             search.stage === 'found' ? 'font-bold text-zinc-950' : 'text-zinc-700'
           )}
         >
-          {said(search)}
+          {statusLineOf(search)}
         </p>
       </div>
       {search.stage === 'found' ? (
@@ -148,7 +148,7 @@ export const BoardSearchDialog = ({ topicId, q, className }: BoardSearchDialogPr
           <Search aria-hidden="true" className="size-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent className={PAPER}>
+      <DialogContent className={SHEET_CLASSES}>
         <SearchSheet topicId={topicId} q={q} onGo={() => setOpen(false)} />
       </DialogContent>
     </Dialog>

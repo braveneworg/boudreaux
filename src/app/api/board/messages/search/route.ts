@@ -17,15 +17,16 @@ export const dynamic = 'force-dynamic';
 /**
  * GET /api/board/messages/search
  *
- * The board's message search, newest first, each message with its topic's
- * title. Public, and counted against the search limit. Every caller is
+ * The board's message search: how many messages match, and the first of
+ * them, each with its topic's title. Public, and counted against the search limit. Every caller is
  * answered the public messages only; a signed-in member's are marked with
  * their own votes, so a vote cast from a result is not undone by the next
  * press.
  *
  * Query params:
- *   q – the term. `@name` finds that member's messages; anything else is
- *       read against the text.
+ *   q – the term. `@name` finds that member's messages; anything else
+ *       finds a message by its words, its author's username, or its
+ *       topic's title, tag or category.
  */
 export const GET = boardReadRoute(
   'Board message search',

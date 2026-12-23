@@ -27,6 +27,9 @@ const PHONE = { width: 320, height: 568 };
 /** How near the top of the screen the dialog is pinned, at most. */
 const TOP_MOST = 24;
 
+/** Longer than the first wait before a refused query is asked again. */
+const RETRY_WOULD_COME_MS = 2500;
+
 let member: StampedUser | undefined;
 let openTopicId = '';
 let foundTopicId = '';
@@ -109,15 +112,41 @@ test('the dialog says when nothing matches, and Escape returns to the icon', asy
   const opener = page.getByRole('button', { name: 'Search messages' });
   const dialog = page.getByRole('dialog', { name: 'Search' });
 
-  await opener.click();
+  // Opened from the keyboard: Escape must come back to the same button.
+  await opener.focus();
+  await page.keyboard.press('Enter');
   await dialog.getByRole('searchbox').fill(`${WORD}nothing`);
+  // Enter searches in the dialog and leaves the page where it is.
+  await page.keyboard.press('Enter');
   await expect(dialog.getByRole('status')).toHaveText('No matches found');
   await expect(dialog.getByRole('listitem')).toHaveCount(0);
+  await expect(page).toHaveURL(({ searchParams }) => !searchParams.has('view'));
 
   await page.keyboard.press('Escape');
 
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
+});
+
+test('a refused search says to wait, and is not asked again', async ({ page }) => {
+  let asked = 0;
+  await page.route('**/api/board/messages/search?*', async (route) => {
+    asked += 1;
+    await route.fulfill({ status: 429, json: { error: 'Too many requests.' } });
+  });
+  await page.setViewportSize(PHONE);
+  await gotoBoard(page, boardTopicPath(openTopicId));
+  const dialog = page.getByRole('dialog', { name: 'Search' });
+
+  await page.getByRole('button', { name: 'Search messages' }).click();
+  await dialog.getByRole('searchbox').fill(WORD);
+
+  await expect(dialog.getByRole('status')).toHaveText(
+    'Too many searches. Wait a moment and try again.'
+  );
+  // The app's queries retry a refusal after a wait; this one must not.
+  await page.waitForTimeout(RETRY_WOULD_COME_MS);
+  expect(asked).toBe(1);
 });
 
 test('a wide screen keeps the field in the header and shows no icon', async ({ page }) => {

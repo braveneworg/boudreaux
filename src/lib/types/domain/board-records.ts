@@ -162,7 +162,6 @@ export interface BoardMessageDecision {
   decidedAt: Date;
 }
 
-/** What the message search looks for: words in the text, or everything one member wrote. */
 /** What a search for words looks for: the words, and who and which topics they also name. */
 export interface BoardMessageTerm {
   /** Read against each message's own words. */
@@ -173,6 +172,7 @@ export interface BoardMessageTerm {
   topicIds: string[];
 }
 
+/** What the message search looks for: words, or everything one member wrote. */
 export type BoardMessageMatch = BoardMessageTerm | { authorId: string };
 
 /** What a search found: how many messages match, and the first of them. */

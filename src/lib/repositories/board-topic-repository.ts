@@ -118,7 +118,6 @@ export class BoardTopicRepository {
     });
   }
 
-  /** The named topics the list shows, in no promised order: the trending ones. */
   /**
    * The ids of the topics a term is about, by title, tag or category: where
    * the message search also looks. Every such topic, in no order.
@@ -136,6 +135,7 @@ export class BoardTopicRepository {
     });
   }
 
+  /** The named topics the list shows, in no promised order: the trending ones. */
   static async findListedByIds(
     ids: string[],
     search?: string

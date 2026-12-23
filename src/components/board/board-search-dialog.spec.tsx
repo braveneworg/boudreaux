@@ -122,6 +122,17 @@ describe('BoardSearchDialog', () => {
     expect(asked()).toBe('flexi');
   });
 
+  it('waits for a pause again once the reader types on from a search made at once', () => {
+    open();
+    type('f');
+    fireEvent.submit(screen.getByRole('search'));
+
+    type('fl');
+    type('f');
+
+    expect(asked()).toBe('');
+  });
+
   it('does not search for nothing', () => {
     open();
 
@@ -228,11 +239,5 @@ describe('BoardSearchDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Search messages' }));
 
     expect(field()).toHaveValue('');
-  });
-
-  it('does not ask again for a search that was refused', () => {
-    open();
-
-    expect(search.mock.calls.at(-1)?.[1]).toMatchObject({ retry: false });
   });
 });

@@ -77,10 +77,11 @@ const found = async (
   const { total, rows } = await BoardMessageRepository.search(match, BOARD_SEARCH_LIMIT);
   const views = await boardMessagesInTopicViewsFor(rows, viewer);
 
-  // The views come back one for each row, in the rows' order.
+  const wordsOf = new Map(rows.map(({ id, bodyText }) => [id, bodyText]));
+
   return {
     total,
-    rows: views.map((view, index) => ({ ...view, bodyText: rows.at(index)?.bodyText ?? '' })),
+    rows: views.map((view) => ({ ...view, bodyText: wordsOf.get(view.id) ?? '' })),
   };
 };
 

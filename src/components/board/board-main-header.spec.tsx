@@ -77,6 +77,18 @@ describe('BoardMainHeader', () => {
     ).toHaveValue('flexi');
   });
 
+  it('keeps a search made in the dialog out of the address', async () => {
+    render(<BoardMainHeader topicId={TOPIC_ID} q="flexi" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Search messages' }));
+
+    await userEvent.type(
+      within(screen.getByRole('dialog', { name: 'Search' })).getByRole('searchbox'),
+      ' discs{Enter}'
+    );
+
+    expect(pushState).not.toHaveBeenCalled();
+  });
+
   it('opens the abuse report from its button', async () => {
     render(<BoardMainHeader topicId={null} q="" />);
 

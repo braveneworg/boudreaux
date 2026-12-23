@@ -59,11 +59,9 @@ export const BoardMainHeader = ({ topicId, q, className }: BoardMainHeaderProps)
         className="m-0 shrink-0"
         imageClassName="h-11 w-auto sm:h-13.5"
       />
-      <form
-        role="search"
-        onSubmit={search}
-        className="flex min-w-0 flex-1 gap-2 max-md:justify-end"
-      >
+      {/* Outside the form: the dialog's own search would submit this one too. */}
+      <BoardSearchDialog topicId={topicId} q={q} className="ml-auto md:hidden" />
+      <form role="search" onSubmit={search} className="flex min-w-0 gap-2 md:flex-1">
         <input
           type="search"
           aria-label="Search messages"
@@ -80,7 +78,6 @@ export const BoardMainHeader = ({ topicId, q, className }: BoardMainHeaderProps)
         >
           Search
         </Button>
-        <BoardSearchDialog topicId={topicId} q={q} className="md:hidden" />
         <Button
           type="button"
           variant="ghost"

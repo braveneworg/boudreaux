@@ -13,7 +13,7 @@ import { allOf, containsText } from './filter-kit';
  * lists never repeat a message and `any` counts each once. Proved by
  * `board-message-search.contract.spec.ts`.
  */
-export const boardMessagesFound = ({
+export const boardMessageSearchFilters = ({
   text,
   authorIds,
   topicIds,

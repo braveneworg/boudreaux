@@ -88,8 +88,11 @@ describe('the site’s searches read a term as text (Docker Mongo contract)', ()
         expect.any(Array)
       );
       await expect(
-        BoardMessageRepository.search({ text: term, authorIds: [], topicIds: [] }, 5)
-      ).resolves.toMatchObject({ rows: expect.any(Array) });
+        BoardMessageRepository.search(
+          { text: term, authorIds: ['a'.repeat(24)], topicIds: ['b'.repeat(24)] },
+          5
+        )
+      ).resolves.toEqual({ total: expect.any(Number), rows: expect.any(Array) });
     });
 
     it('the name lookups answer', async () => {

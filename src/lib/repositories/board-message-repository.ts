@@ -23,7 +23,7 @@ import {
   boardMessagesVisibleTo,
   boardThreadStartersFor,
 } from './_internal/board-message-filter';
-import { boardMessagesFound } from './_internal/board-message-search-filter';
+import { boardMessageSearchFilters } from './_internal/board-message-search-filter';
 import {
   boardNewestFirst,
   boardOldestFirst,
@@ -62,12 +62,6 @@ const postDraftWith = async (
   }
 };
 
-/**
- * Data-access layer for the messages a reader loads and a member writes
- * (ADR-0032). Every read takes the reader and applies
- * `boardMessagesVisibleTo`, so no caller can forget who may see what. A
- * moderator's decisions live in `BoardModerationRepository`.
- */
 /** The first `take` messages a filter finds, newest first, and how many it finds in all. */
 const countedRun = async (filter: object, take: number): Promise<BoardMessagesFound> => {
   const [total, rows] = await Promise.all([
@@ -78,6 +72,12 @@ const countedRun = async (filter: object, take: number): Promise<BoardMessagesFo
   return { total, rows };
 };
 
+/**
+ * Data-access layer for the messages a reader loads and a member writes
+ * (ADR-0032). Every read takes the reader and applies
+ * `boardMessagesVisibleTo`, so no caller can forget who may see what. A
+ * moderator's decisions live in `BoardModerationRepository`.
+ */
 export class BoardMessageRepository {
   /**
    * Store a message. One that is public at once is counted on its topic, and
@@ -171,7 +171,7 @@ export class BoardMessageRepository {
       );
     }
 
-    const { direct, byTopic, any } = boardMessagesFound(match);
+    const { direct, byTopic, any } = boardMessageSearchFilters(match);
 
     return runQuery(async () => {
       const [total, rows] = await Promise.all([

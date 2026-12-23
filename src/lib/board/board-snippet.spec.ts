@@ -29,9 +29,17 @@ describe('boardSnippetOf', () => {
     expect(after.endsWith('…')).toBe(true);
   });
 
-  it('reads the term without the @ or # it starts with', () => {
-    expect(boardSnippetOf('Ask ann about tapes', '@Ann').match).toBe('ann');
-    expect(boardSnippetOf('All the punk zines', '#punk').match).toBe('punk');
+  it('marks nothing for a member’s name: those messages are found by their author', () => {
+    expect(boardSnippetOf('Ask ann about tapes', '@Ann')).toEqual({
+      before: 'Ask ann about tapes',
+      match: '',
+      after: '',
+    });
+  });
+
+  it('looks for the term as it was typed, as the search does', () => {
+    expect(boardSnippetOf('All the punk zines', '#punk').match).toBe('');
+    expect(boardSnippetOf('Filed under #Punk', '#punk').match).toBe('#Punk');
   });
 
   it('shows the start of a message that does not say the term', () => {
@@ -54,6 +62,14 @@ describe('boardSnippetOf', () => {
     expect(boardSnippetOf('First line\n\nsecond   flexi', 'flexi').before).toBe(
       'First line second '
     );
+  });
+
+  it('marks the term after a letter that grows when lowercased', () => {
+    expect(boardSnippetOf('İİİ flexi disc', 'flexi')).toEqual({
+      before: 'İİİ ',
+      match: 'flexi',
+      after: ' disc',
+    });
   });
 
   it('reads a term of pattern syntax as text', () => {

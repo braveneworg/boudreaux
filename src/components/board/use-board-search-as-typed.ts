@@ -33,6 +33,10 @@ const waitingOn = (term: string): BoardTypedSearch => ({
   stage: term.length >= TYPED_MIN ? 'searching' : 'idle',
 });
 
+/** Whether the reader has typed on from the term they asked for at once. */
+const isLeftBehind = (wanted: string | null, term: string): boolean =>
+  wanted !== null && wanted !== term;
+
 const failureOf = (error: unknown): BoardTypedSearch => ({
   stage: error instanceof HttpError && error.status === TOO_MANY_REQUESTS ? 'refused' : 'failed',
 });
@@ -55,7 +59,10 @@ const foundOf = (term: string, found: BoardMessageSearchView | undefined): Board
  */
 export const useBoardSearchAsTyped = (typed: string, asked = ''): BoardSearchAsTyped => {
   const term = typed.trim();
-  const [wanted, setWanted] = useState(asked);
+  // The term asked for at once. It stands only while it is what is typed:
+  // typing on drops it, so coming back to it waits for a pause like any other.
+  const [wanted, setWanted] = useState<string | null>(asked);
+  if (isLeftBehind(wanted, term)) setWanted(null);
   const paused = useDebounce(term, PAUSE_MS);
   const isAsked = wanted === term || (paused === term && term.length >= TYPED_MIN);
   const isSettled = term !== '' && isAsked;
