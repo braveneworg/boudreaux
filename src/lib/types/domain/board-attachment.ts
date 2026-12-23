@@ -54,6 +54,14 @@ export type BoardDraftCreate =
   /** The author already holds a draft: a member holds one at a time. */
   | { status: 'taken' };
 
+/** What confirming an upload did. */
+export interface BoardUploadConfirm {
+  /** The draft made from the upload, by this confirm or by an earlier one of it. */
+  attachmentId: string;
+  /** Whether this confirm started the draft's re-encode. Only then is it the caller's to run. */
+  reencodeStarted: boolean;
+}
+
 /** What a successful re-encode wrote, as the attachment stores it. */
 export interface ReencodedBoardAttachmentData {
   kind: BoardAttachmentKind;

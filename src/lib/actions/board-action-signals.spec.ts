@@ -67,7 +67,7 @@ vi.mock('@/lib/services/board-attaching-service', () => ({
 vi.mock('@/lib/services/board-attachment-service', () => ({
   BoardAttachmentService: {
     requestUpload: vi.fn(),
-    confirmUpload: vi.fn(async () => ({ attachmentId: 'c'.repeat(24) })),
+    confirmUpload: vi.fn(async () => ({ attachmentId: 'c'.repeat(24), reencodeStarted: true })),
     runReencode: vi.fn(),
     removeDraft: vi.fn(),
   },
