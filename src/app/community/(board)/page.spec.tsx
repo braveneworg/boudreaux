@@ -122,9 +122,9 @@ describe('the message board’s page', () => {
     await open();
 
     expect(screen.getByTestId('board')).toHaveClass(
-      'h-[calc(100dvh-3.625rem)]',
-      'md:h-[calc(100dvh-7.625rem)]',
-      'xl:h-[calc(100dvh-8rem)]'
+      'h-[calc(100svh-3.625rem)]',
+      'md:h-[calc(100svh-7.625rem)]',
+      'xl:h-[calc(100svh-8rem)]'
     );
   });
 });

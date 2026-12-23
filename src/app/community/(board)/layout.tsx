@@ -9,12 +9,13 @@ interface BoardLayoutProps {
 
 /**
  * Around the board and its loading state alike: says that this page is the
- * board's. The root layout reads `data-board-page` and, below `md`, leaves
- * nothing under the page (`UNDER_BOARD_PAGE_CLASS` there says why).
+ * board's. The root layout reads `data-board-page` and, below `md`, keeps
+ * the body from asking for height of its own and turns it the footer's
+ * background colour (`UNDER_BOARD_PAGE_CLASS` there says why).
  *
  * It stands where the board stood in `main`, a column that takes the height
- * left over, and is the white sheet the board lies on: below `md` the page
- * behind it turns tan while the bar under the board shows.
+ * left over, and is the white sheet the board lies on where the page behind
+ * it is not white.
  */
 export default function BoardLayout({ children }: BoardLayoutProps) {
   return (
