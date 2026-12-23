@@ -68,6 +68,12 @@ describe('retiredLeftIn', () => {
     ]);
   });
 
+  it('names a collection Prisma left behind that is still stored', () => {
+    expect(retiredLeftIn(stored(['VerificationToken', 4], ['users', 9]))).toEqual([
+      'VerificationToken (4 documents)',
+    ]);
+  });
+
   it('finds none once clean-up dropped them all', () => {
     expect(retiredLeftIn(stored(['users', 9]))).toEqual([]);
   });

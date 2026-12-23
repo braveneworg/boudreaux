@@ -3,7 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { MODEL_DEFINITIONS } from '@fakefour/data-models';
 
-import { COLLECTION_PAIRS, COUNTED_ONLY, RETIRED, storedNameOf } from './switch-names';
+import {
+  COLLECTION_PAIRS,
+  COUNTED_ONLY,
+  PRISMA_LEFTOVERS,
+  RETIRED,
+  storedNameOf,
+} from './switch-names';
 
 const pairOf = (model: string): (typeof COLLECTION_PAIRS)[number] | undefined =>
   COLLECTION_PAIRS.find((pair) => pair.model === model);
@@ -56,6 +62,30 @@ describe('RETIRED', () => {
       { model: 'artistLabel', field: 'labelId', onDrop: 'left as is' },
       { model: 'release', field: 'tagId', onDrop: 'set null' },
     ]);
+  });
+});
+
+describe('PRISMA_LEFTOVERS', () => {
+  it('names the seven collections Prisma left behind before the switch', () => {
+    expect(PRISMA_LEFTOVERS).toEqual([
+      'ArtistGroup',
+      'Group',
+      'Notification',
+      'ReleaseTrack',
+      'TourHeadliner',
+      'TrackArtist',
+      'VerificationToken',
+    ]);
+  });
+
+  it('shares no name with a collection the switch keeps, retires or leaves alone', () => {
+    const known = new Set([
+      ...COLLECTION_PAIRS.flatMap(({ oldName, newName }) => [oldName, newName]),
+      ...RETIRED.flatMap(({ oldName, newName }) => [oldName, newName]),
+      ...COUNTED_ONLY,
+    ]);
+
+    expect(PRISMA_LEFTOVERS.filter((name) => known.has(name))).toEqual([]);
   });
 });
 
