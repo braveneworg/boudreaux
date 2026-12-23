@@ -5,7 +5,7 @@
 import { renderHook } from '@testing-library/react';
 
 import type { QueryOptionsOverride } from '@/hooks/query-options';
-import type { BoardMessageInTopicView } from '@/lib/types/domain/board';
+import type { BoardMessageMatchView, BoardMessageSearchView } from '@/lib/types/domain/board';
 
 import { useBoardMessageSearchQuery } from './use-board-message-search-query';
 
@@ -19,13 +19,13 @@ interface SearchQueryOptions {
   queryKey: unknown[];
   enabled?: boolean;
   refetchInterval?: number | false;
-  queryFn: (ctx: { signal?: AbortSignal }) => Promise<BoardMessageInTopicView[]>;
+  queryFn: (ctx: { signal?: AbortSignal }) => Promise<BoardMessageSearchView>;
 }
 
 const TOPIC_ID = 'c'.repeat(24);
 const MESSAGE_ID = 'd'.repeat(24);
 
-const found: BoardMessageInTopicView = {
+const found: BoardMessageMatchView = {
   ...{
     id: MESSAGE_ID,
     topicId: TOPIC_ID,
@@ -43,11 +43,13 @@ const found: BoardMessageInTopicView = {
     attachment: null,
   },
   topicTitle: 'Flexi discs',
+  bodyText: 'hi',
 };
+const answer: BoardMessageSearchView = { total: 31, rows: [found] };
 
 const getOptions = (
   term = '@ann',
-  overrides: QueryOptionsOverride<BoardMessageInTopicView[]> = {}
+  overrides: QueryOptionsOverride<BoardMessageSearchView> = {}
 ): SearchQueryOptions => {
   useQueryMock.mockReturnValue({ isPending: true });
   renderHook(() => useBoardMessageSearchQuery(term, overrides));
@@ -77,10 +79,10 @@ describe('useBoardMessageSearchQuery', () => {
   });
 
   it('searches for the trimmed term, forwarding the abort signal', async () => {
-    const fetchMock = stubFetch([found]);
+    const fetchMock = stubFetch(answer);
     const { signal } = new AbortController();
 
-    await expect(getOptions(' flexi discs ').queryFn({ signal })).resolves.toEqual([found]);
+    await expect(getOptions(' flexi discs ').queryFn({ signal })).resolves.toEqual(answer);
     expect(fetchMock.mock.calls).toEqual([
       ['/api/board/messages/search?q=flexi+discs', { signal }],
     ]);
@@ -102,8 +104,8 @@ describe('useBoardMessageSearchQuery', () => {
     await expect(getOptions().queryFn({})).rejects.toThrow('Failed to search messages');
   });
 
-  it('throws on a body that is not a list of messages', async () => {
-    stubFetch([{ id: MESSAGE_ID }]);
+  it('throws on a body that is not a count and its messages', async () => {
+    stubFetch([found]);
 
     await expect(getOptions().queryFn({})).rejects.toThrow(/Invalid response/);
   });

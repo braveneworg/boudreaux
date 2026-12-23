@@ -4,7 +4,11 @@
 import type { CreateBoardTopicData } from '@/lib/types/domain/board-records';
 import { fakeModel, fakeQuery, useFakeModels, type FakeQuery } from '@/test-utils/fake-data-model';
 
-import { boardTopicFilter, boardTopicMatching } from './_internal/board-topic-filter';
+import {
+  boardTopicAbout,
+  boardTopicFilter,
+  boardTopicMatching,
+} from './_internal/board-topic-filter';
 import { BoardTopicRepository } from './board-topic-repository';
 
 vi.mock('server-only', () => ({}));
@@ -168,6 +172,24 @@ describe('BoardTopicRepository', () => {
       topicsAre({ ...STORED, _id: OTHER_ID, creatorId: OTHER_ID }, STORED);
 
       await expect(BoardTopicRepository.findRun(RUN)).resolves.toEqual([TOPIC]);
+    });
+  });
+
+  describe('findIdsAbout', () => {
+    it('reads the ids of the topics a term is about', async () => {
+      const finding = topicsAre({ _id: TOPIC_ID }, { _id: OTHER_ID });
+
+      await expect(BoardTopicRepository.findIdsAbout('#Flexi')).resolves.toEqual([
+        TOPIC_ID,
+        OTHER_ID,
+      ]);
+      expect(topics.find.mock.calls).toEqual([[boardTopicAbout('#Flexi'), { _id: 1 }]]);
+      expect(finding.chain).toEqual([['lean']]);
+    });
+
+    it('asks nothing for a term with no text', async () => {
+      await expect(BoardTopicRepository.findIdsAbout(' # ')).resolves.toEqual([]);
+      expect(topics.find).not.toHaveBeenCalled();
     });
   });
 

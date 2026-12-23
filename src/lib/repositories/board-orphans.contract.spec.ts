@@ -74,11 +74,12 @@ describe('board pages beside a row with no stored author (Docker Mongo contract)
   });
 
   it('fills a search', async () => {
-    expect(labelsOf(await BoardMessageRepository.search({ text: prefix }, 3))).toEqual([
-      '4',
-      '3',
-      '1',
-    ]);
+    const { rows } = await BoardMessageRepository.search(
+      { text: prefix, authorIds: [], topicIds: [] },
+      3
+    );
+
+    expect(labelsOf(rows)).toEqual(['4', '3', '1']);
   });
 
   it('refuses to decide a message with no stored author with a code no member is shown', async () => {

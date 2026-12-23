@@ -26,6 +26,21 @@ export const boardTopicFilter = {
 /** The `@` or `#` someone may start a username or a tag with. */
 const LEADING_SIGIL = /^[@#]+/;
 
+/** A term as it is read: without the sigil it may start with. */
+const textOf = (term: string): string => term.trim().replace(LEADING_SIGIL, '').trim();
+
+/** The ways a topic is about a text: by its title, a tag, or its category. */
+const aboutClauses = (text: string): object[] => {
+  const tag = normalizeBoardTag(text);
+  const categories = boardCategoriesMatching(text);
+
+  return [
+    { title: containsText(text) },
+    ...(tag === '' ? [] : [{ tags: tag }]),
+    ...(categories.length === 0 ? [] : [{ category: { $in: categories } }]),
+  ];
+};
+
 /**
  * A topic the list's search finds for `term`: its title or its creator's
  * username contains it, a tag is exactly it, or its category's label
@@ -39,22 +54,33 @@ const LEADING_SIGIL = /^[@#]+/;
  * first, and the filter names them.
  */
 export const boardTopicMatching = async (term: string): Promise<object> => {
-  const text = term.trim().replace(LEADING_SIGIL, '').trim();
+  const text = textOf(term);
   if (text === '') {
     return {};
   }
 
-  const contains = containsText(text);
-  const creators = await dataModel('user').find({ username: contains }, { _id: 1 }).lean();
-  const tag = normalizeBoardTag(text);
-  const categories = boardCategoriesMatching(text);
+  const creators = await dataModel('user')
+    .find({ username: containsText(text) }, { _id: 1 })
+    .lean();
+
+  const [byTitle, ...byTagOrCategory] = aboutClauses(text);
 
   return {
     $or: [
-      { title: contains },
+      byTitle,
       { creatorId: { $in: creators.map(({ _id }) => _id) }, ...creatorOnBoard },
-      ...(tag === '' ? [] : [{ tags: tag }]),
-      ...(categories.length === 0 ? [] : [{ category: { $in: categories } }]),
+      ...byTagOrCategory,
     ],
   };
+};
+
+/**
+ * A topic a term is about: its title contains it, a tag is exactly it, or
+ * its category's label contains it, whatever the case. Who started the topic
+ * is no part of it. `null` for a term with no text, which is about nothing.
+ */
+export const boardTopicAbout = (term: string): object | null => {
+  const text = textOf(term);
+
+  return text === '' ? null : { $or: aboutClauses(text) };
 };

@@ -135,6 +135,17 @@ export interface BoardMessageInTopicView extends BoardMessageView {
   topicTitle: string;
 }
 
+/** A message a search found: with its words as plain text, to show a few of them. */
+export interface BoardMessageMatchView extends BoardMessageInTopicView {
+  bodyText: string;
+}
+
+/** What a search answers: how many messages match, and the first of them. */
+export interface BoardMessageSearchView {
+  total: number;
+  rows: BoardMessageMatchView[];
+}
+
 /** One page of the topic list. */
 export interface BoardTopicPage {
   rows: BoardTopicRow[];

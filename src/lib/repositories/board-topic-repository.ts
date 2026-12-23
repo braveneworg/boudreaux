@@ -12,7 +12,11 @@ import type {
 } from '@/lib/types/domain/board-records';
 
 import { authorsById, requireAuthor } from './_internal/board-rows';
-import { boardTopicFilter, boardTopicMatching } from './_internal/board-topic-filter';
+import {
+  boardTopicAbout,
+  boardTopicFilter,
+  boardTopicMatching,
+} from './_internal/board-topic-filter';
 import { allOf } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
 import { runQuery } from './_internal/map-mongo-error';
@@ -115,6 +119,23 @@ export class BoardTopicRepository {
   }
 
   /** The named topics the list shows, in no promised order: the trending ones. */
+  /**
+   * The ids of the topics a term is about, by title, tag or category: where
+   * the message search also looks. Every such topic, in no order.
+   */
+  static async findIdsAbout(term: string): Promise<string[]> {
+    const about = boardTopicAbout(term);
+    if (about === null) {
+      return [];
+    }
+
+    return runQuery(async () => {
+      const topics = await dataModel('boardTopic').find(about, { _id: 1 }).lean();
+
+      return topics.map(({ _id }) => String(_id));
+    });
+  }
+
   static async findListedByIds(
     ids: string[],
     search?: string

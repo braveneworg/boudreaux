@@ -6,8 +6,8 @@ import 'server-only';
 import { dataModel } from '@/lib/mongoose';
 import type { BoardMessageCursor } from '@/lib/types/domain/board';
 import type {
-  BoardMessageInTopicRecord,
   BoardMessageMatch,
+  BoardMessagesFound,
   BoardMessageReader,
   BoardMessageWithAuthorRecord,
   BoardTopicActivity,
@@ -23,6 +23,7 @@ import {
   boardMessagesVisibleTo,
   boardThreadStartersFor,
 } from './_internal/board-message-filter';
+import { boardMessagesFound } from './_internal/board-message-search-filter';
 import {
   boardNewestFirst,
   boardOldestFirst,
@@ -31,7 +32,7 @@ import {
   requireAuthor,
   withAuthors,
 } from './_internal/board-rows';
-import { allOf, containsText, isUnset } from './_internal/filter-kit';
+import { allOf, isUnset } from './_internal/filter-kit';
 import { runQuery } from './_internal/map-mongo-error';
 import { storedIdOf } from './_internal/stored-ids';
 import { toRow } from './_internal/stored-rows';
@@ -67,6 +68,16 @@ const postDraftWith = async (
  * `boardMessagesVisibleTo`, so no caller can forget who may see what. A
  * moderator's decisions live in `BoardModerationRepository`.
  */
+/** The first `take` messages a filter finds, newest first, and how many it finds in all. */
+const countedRun = async (filter: object, take: number): Promise<BoardMessagesFound> => {
+  const [total, rows] = await Promise.all([
+    dataModel('boardMessage').countDocuments(filter),
+    findMessagesInTopics(filter, boardNewestFirst, take),
+  ]);
+
+  return { total, rows };
+};
+
 export class BoardMessageRepository {
   /**
    * Store a message. One that is public at once is counted on its topic, and
@@ -146,17 +157,35 @@ export class BoardMessageRepository {
     );
   }
 
-  /** The public messages that match, newest first, each with its topic's title. */
-  static async search(
-    match: BoardMessageMatch,
-    take: number
-  ): Promise<BoardMessageInTopicRecord[]> {
-    const matching =
-      'text' in match ? { bodyText: containsText(match.text) } : { authorId: match.authorId };
+  /**
+   * The public messages that match, each with its topic's title, and how
+   * many match in all. One member's are listed newest first. For words, the
+   * messages found by what they say or who wrote them come first, newest
+   * first, and the rest of the list is filled with those found only by the
+   * topic they are in.
+   */
+  static async search(match: BoardMessageMatch, take: number): Promise<BoardMessagesFound> {
+    if ('authorId' in match) {
+      return runQuery(() =>
+        countedRun({ authorId: match.authorId, ...boardMessageFilter.public }, take)
+      );
+    }
 
-    return runQuery(() =>
-      findMessagesInTopics({ ...matching, ...boardMessageFilter.public }, boardNewestFirst, take)
-    );
+    const { direct, byTopic, any } = boardMessagesFound(match);
+
+    return runQuery(async () => {
+      const [total, rows] = await Promise.all([
+        dataModel('boardMessage').countDocuments(any),
+        findMessagesInTopics(direct, boardNewestFirst, take),
+      ]);
+      const room = take - rows.length;
+      const filling =
+        room > 0 && match.topicIds.length > 0
+          ? await findMessagesInTopics(byTopic, boardNewestFirst, room)
+          : [];
+
+      return { total, rows: [...rows, ...filling] };
+    });
   }
 
   /** How many public messages were written in each topic since a moment. */

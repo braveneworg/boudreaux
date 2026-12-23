@@ -17,7 +17,7 @@ import {
   boardMessagesVisibleTo,
   boardThreadStartersFor,
 } from './_internal/board-message-filter';
-import { containsText } from './_internal/filter-kit';
+import { boardMessagesFound } from './_internal/board-message-search-filter';
 import { BoardMessageRepository } from './board-message-repository';
 
 vi.mock('server-only', () => ({}));
@@ -215,32 +215,80 @@ describe('BoardMessageRepository', () => {
   });
 
   describe('search', () => {
-    it('finds public messages whose text holds the words, newest first', async () => {
-      const finding = messagesAre(STORED, { ...STORED, _id: PARENT_ID, topicId: PARENT_ID });
-      topics.find.mockReturnValueOnce(fakeQuery([{ _id: TOPIC_ID, title: 'Flexis' }]));
+    const TERM = { text: 'flexi (disc', authorIds: [AUTHOR_ID], topicIds: [TOPIC_ID] };
+    const topic = { title: 'Flexis' };
+    const topicsAreStored = (): void => {
+      topics.find.mockReturnValueOnce(fakeQuery([{ _id: TOPIC_ID, title: topic.title }]));
+    };
 
-      // The second one's topic is not stored, so it is left out.
-      await expect(BoardMessageRepository.search({ text: 'flexi (disc' }, 30)).resolves.toEqual([
-        { ...MESSAGE, topic: { title: 'Flexis' } },
-      ]);
-      expect(messages.find.mock.calls).toEqual([
-        [{ bodyText: containsText('flexi (disc'), ...boardMessageFilter.public }],
-      ]);
+    it('counts every match, and lists those found by words or author before those found by topic', async () => {
+      const found = boardMessagesFound(TERM);
+      countsAre(7);
+      const finding = messagesAre(STORED);
+      topicsAreStored();
+      const filling = messagesAre({ ...STORED, _id: PARENT_ID });
+      topicsAreStored();
+
+      await expect(BoardMessageRepository.search(TERM, 30)).resolves.toEqual({
+        total: 7,
+        rows: [
+          { ...MESSAGE, topic },
+          { ...MESSAGE, id: PARENT_ID, topic },
+        ],
+      });
+      expect(messages.countDocuments.mock.calls).toEqual([[found.any]]);
+      expect(messages.find.mock.calls).toEqual([[found.direct], [found.byTopic]]);
       expect(finding.chain).toEqual(newest(30));
-      expect(topics.find.mock.calls).toEqual([
-        [{ _id: { $in: [TOPIC_ID, PARENT_ID] } }, { _id: 1, title: 1 }],
-      ]);
+      expect(filling.chain).toEqual(newest(29));
     });
 
-    it('finds the public messages one member wrote', async () => {
+    it('reads nothing by topic once words and authors fill the list', async () => {
+      countsAre(3);
+      messagesAre(STORED);
+      topicsAreStored();
+
+      const { rows } = await BoardMessageRepository.search(TERM, 1);
+
+      expect(rows).toEqual([{ ...MESSAGE, topic }]);
+      expect(messages.find.mock.calls).toEqual([[boardMessagesFound(TERM).direct]]);
+    });
+
+    it('reads nothing by topic for a term no topic is about', async () => {
+      const term = { ...TERM, topicIds: [] };
+      countsAre(0);
       messagesAre();
       topics.find.mockReturnValueOnce(fakeQuery([]));
 
-      await BoardMessageRepository.search({ authorId: AUTHOR_ID }, 30);
+      await expect(BoardMessageRepository.search(term, 30)).resolves.toEqual({
+        total: 0,
+        rows: [],
+      });
+      expect(messages.find.mock.calls).toEqual([[boardMessagesFound(term).direct]]);
+    });
 
-      expect(messages.find.mock.calls).toEqual([
-        [{ authorId: AUTHOR_ID, ...boardMessageFilter.public }],
-      ]);
+    it('leaves out a message whose topic is not stored', async () => {
+      countsAre(1);
+      messagesAre({ ...STORED, topicId: PARENT_ID });
+      topics.find.mockReturnValueOnce(fakeQuery([]));
+
+      const { rows } = await BoardMessageRepository.search({ ...TERM, topicIds: [] }, 30);
+
+      expect(rows).toEqual([]);
+    });
+
+    it('finds and counts the public messages one member wrote, newest first', async () => {
+      const mine = { authorId: AUTHOR_ID, ...boardMessageFilter.public };
+      countsAre(1);
+      const finding = messagesAre(STORED);
+      topicsAreStored();
+
+      await expect(BoardMessageRepository.search({ authorId: AUTHOR_ID }, 30)).resolves.toEqual({
+        total: 1,
+        rows: [{ ...MESSAGE, topic }],
+      });
+      expect(messages.countDocuments.mock.calls).toEqual([[mine]]);
+      expect(messages.find.mock.calls).toEqual([[mine]]);
+      expect(finding.chain).toEqual(newest(30));
     });
   });
 });

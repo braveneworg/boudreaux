@@ -104,7 +104,10 @@ describe('message pages (Docker Mongo contract)', () => {
   });
 
   it('finds public messages by their text, with the title of their topic', async () => {
-    const found = await BoardMessageRepository.search({ text: textOf('q1').toUpperCase() }, 5);
+    const { rows: found } = await BoardMessageRepository.search(
+      { text: textOf('q1').toUpperCase(), authorIds: [], topicIds: [] },
+      5
+    );
 
     expect(found.map(({ bodyText, topic }) => [labelOf({ bodyText }), topic.title])).toEqual([
       ['q1', `${prefix}quiet`],

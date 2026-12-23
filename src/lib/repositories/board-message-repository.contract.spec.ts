@@ -175,14 +175,18 @@ describe('BoardMessageRepository (Docker Mongo contract)', () => {
   });
 
   it('finds everything public one member wrote, the newest first, with its topic', async () => {
-    const found = await BoardMessageRepository.search({ authorId: users.ann }, 9);
+    const { total, rows: found } = await BoardMessageRepository.search({ authorId: users.ann }, 9);
 
+    expect(total).toBe(2);
     expect(idsOf(found)).toEqual([ids.later, ids.parent]);
     expect(found[0]).toMatchObject({
       author: { id: users.ann, username: `${prefix}ann`, email: `${prefix}ann@example.com` },
       topic: { title: `${prefix}Topic` },
     });
-    expect(await BoardMessageRepository.search({ authorId: users.ann }, 0)).toEqual([]);
+    expect(await BoardMessageRepository.search({ authorId: users.ann }, 0)).toEqual({
+      total: 2,
+      rows: [],
+    });
   });
 
   it('names no participant whose only messages in a topic are held or removed', async () => {

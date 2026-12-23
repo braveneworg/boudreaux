@@ -43,6 +43,12 @@ const row = (
   ...overrides,
 });
 
+/** What a search answers: these rows, of this many in all. */
+const found = (rows: BoardMessageInTopicView[], total = rows.length): object => ({
+  total,
+  rows: rows.map((message) => ({ ...message, bodyText: '' })),
+});
+
 const state = (overrides: object): never =>
   ({ data: undefined, isPending: false, isError: false, refetch, ...overrides }) as never;
 
@@ -56,7 +62,7 @@ beforeEach(() => {
   search.mockReset();
   refetch.mockReset();
   held.mockReturnValue(state({ data: [] }));
-  search.mockReturnValue(state({ data: [] }));
+  search.mockReturnValue(state({ data: found([]) }));
 });
 
 describe('BoardHeldQueue', () => {
@@ -132,7 +138,7 @@ describe('BoardSearchResults', () => {
   });
 
   it('lists each match with a link to the topic it is in', () => {
-    search.mockReturnValue(state({ data: [row(1), row(2)] }));
+    search.mockReturnValue(state({ data: found([row(1), row(2)]) }));
 
     renderResults();
 
@@ -145,12 +151,22 @@ describe('BoardSearchResults', () => {
     expect(within(first).getByText('Message 1')).toBeInTheDocument();
   });
 
-  it('says when it shows only the first matches', () => {
-    search.mockReturnValue(state({ data: Array.from({ length: 30 }, (_, index) => row(index)) }));
+  it('says how many match when it shows only the first of them', () => {
+    const rows = Array.from({ length: 30 }, (_, index) => row(index));
+    search.mockReturnValue(state({ data: found(rows, 412) }));
 
     renderResults();
 
-    expect(screen.getByText('Showing the first 30 matches.')).toBeInTheDocument();
+    expect(screen.getByText('Showing the first 30 of 412 matches.')).toBeInTheDocument();
+  });
+
+  it('says nothing of a count when it shows every match', () => {
+    const rows = Array.from({ length: 30 }, (_, index) => row(index));
+    search.mockReturnValue(state({ data: found(rows) }));
+
+    renderResults();
+
+    expect(screen.queryByText(/Showing the first/)).not.toBeInTheDocument();
   });
 
   it('says nothing matched, naming the search', () => {
