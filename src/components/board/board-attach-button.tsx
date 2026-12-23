@@ -74,7 +74,9 @@ export const BoardAttachButton = ({
       >
         <Paperclip aria-hidden="true" className="size-4" />
         {/* Beside Send on the narrowest phones, only the first word fits. */}
-        Attach <span className="max-[22rem]:sr-only">video or audio</span>
+        <span>
+          Attach<span className="max-[22rem]:sr-only"> video or audio</span>
+        </span>
       </Button>
       <BoardConfirm
         open={asked !== null}

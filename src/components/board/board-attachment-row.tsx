@@ -4,6 +4,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -11,9 +12,11 @@ import { Button } from '@/components/ui/button';
 import { ATTACHMENT_LIMITS_NOTE } from '@/lib/constants/board-attachments';
 import { queryKeys } from '@/lib/query-keys';
 import type { BoardDraftAttachment, BoardDraftState } from '@/lib/types/domain/board-attachment';
+import { cn } from '@/lib/utils';
 
 import { boardActionCalls, toastBoardFailure } from './board-action-calls';
 import { BoardAttachButton } from './board-attach-button';
+import { COMPOSER_CELL } from './board-editor';
 
 import type { BoardAttachmentUpload, BoardUploadInFlight } from './use-board-attachment-upload';
 
@@ -24,9 +27,15 @@ const GOES_WITHOUT = 'A message you post before it is ready goes without it.';
 const READ_FAILED = 'Your attachment could not be read.';
 const SMALL_BUTTON =
   'h-8.5 border-2 border-black bg-zinc-50 px-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200';
-// Where one column fits, the row's parts are cells of the composer's grid:
-// the controls beside Send, which the editor puts in the second column.
-const CONTROLS = 'col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5';
+// Where one column fits, the row is no box of its own: its parts are cells
+// of the composer's grid. A file name with no space in it breaks anywhere, so
+// it never runs under Send.
+const ROW =
+  'contents text-sm text-zinc-950 md:flex md:basis-full md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1.5';
+const CONTROLS = cn(
+  COMPOSER_CELL.besideSend,
+  'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 wrap-anywhere'
+);
 
 interface BoardAttachmentRowProps {
   /** The member's draft and whether they accepted the agreement; `undefined` until it is read. */
@@ -122,18 +131,15 @@ export const BoardAttachmentRow = ({
     }
   };
 
-  const content = () => {
+  /** What stands in for the button that attaches, or `null` when it shows. */
+  const status = (): ReactNode => {
     if (upload.upload !== null) {
-      return (
-        <div className={CONTROLS}>
-          <Uploading upload={upload.upload} onCancel={upload.dismiss} />
-        </div>
-      );
+      return <Uploading upload={upload.upload} onCancel={upload.dismiss} />;
     }
 
     if (draft !== null) {
       return (
-        <div className={CONTROLS}>
+        <>
           <DraftStatus draft={draft} isHeld={isHeld} />
           {draft.state !== 'processing' && (
             <Button
@@ -147,40 +153,42 @@ export const BoardAttachmentRow = ({
               Remove
             </Button>
           )}
-        </div>
+        </>
       );
     }
 
     if (state === undefined && readFailed) {
       return (
-        <div className={CONTROLS}>
+        <>
           <span role="alert">{READ_FAILED}</span>
           <Button type="button" variant="ghost" className={SMALL_BUTTON} onClick={onReadAgain}>
             Try again
           </Button>
-        </div>
+        </>
       );
     }
 
-    return (
-      <>
-        <div className={CONTROLS}>
+    return null;
+  };
+
+  const shown = status();
+
+  return (
+    <div className={ROW}>
+      <div className={CONTROLS}>
+        {shown ?? (
           <BoardAttachButton
             needsAgreement={state?.agreed === false}
             disabled={state === undefined}
             onAttach={(file, acceptAgreement) => void upload.start(file, acceptAgreement)}
           />
-        </div>
-        <span className="col-span-2 text-zinc-800">{ATTACHMENT_LIMITS_NOTE}</span>
-      </>
-    );
-  };
-
-  return (
-    <div className="contents text-sm text-zinc-950 md:flex md:basis-full md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1.5">
-      {content()}
+        )}
+      </div>
+      {shown === null && (
+        <span className={cn(COMPOSER_CELL.ownRow, 'text-zinc-800')}>{ATTACHMENT_LIMITS_NOTE}</span>
+      )}
       {upload.error !== null && (
-        <p role="alert" className="col-span-2 m-0 basis-full font-semibold">
+        <p role="alert" className={cn(COMPOSER_CELL.ownRow, 'm-0 basis-full font-semibold')}>
           {upload.error}
         </p>
       )}

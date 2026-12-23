@@ -35,7 +35,11 @@ export interface BoardEditorProps {
    * with what was written left in place.
    */
   onSend: (bodyHtml: string) => Promise<string | null>;
-  /** What sits under the field, across its width: the composer's attachment row. */
+  /**
+   * What sits under the field: the composer's attachment row. While one
+   * column fits, its parts are cells of the composer's grid, placed with
+   * {@link COMPOSER_CELL}.
+   */
   below?: ReactNode;
 }
 
@@ -69,10 +73,20 @@ const EXTENSIONS = [
 
 const selectIsEmpty = ({ editor }: { editor: Editor | null }): boolean => editor?.isEmpty ?? true;
 
+/**
+ * Where `below` puts its parts in the composer while one column fits. The
+ * composer is then a grid of two columns: the field across both, and Send
+ * in the second column of the next row.
+ */
+export const COMPOSER_CELL = {
+  /** Beside Send, in the row under the field. */
+  besideSend: 'col-start-1 row-start-2',
+  /** A row of its own, across both columns. */
+  ownRow: 'col-span-2',
+} as const;
+
 /** How each size of the editor is set. */
 const COMPOSER = {
-  // Where one column fits, a grid: the field across it, then Send in the
-  // second column, beside whatever `below` puts in the first.
   wrap: 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 md:flex md:flex-wrap md:items-stretch md:gap-x-4.5',
   box: 'shadow-zine-md col-span-2 md:flex-[1_1_26rem]',
   row: '',
@@ -180,7 +194,10 @@ export const BoardEditor = ({
       {refusal !== null && (
         <p
           role="alert"
-          className="col-span-2 mt-1.5 basis-full text-sm font-semibold text-zinc-950"
+          className={cn(
+            COMPOSER_CELL.ownRow,
+            'mt-1.5 basis-full text-sm font-semibold text-zinc-950'
+          )}
         >
           {refusal}
         </p>
