@@ -3,7 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { MODEL_DEFINITIONS } from '@fakefour/data-models';
 
-import { COLLECTION_PAIRS, COUNTED_ONLY, LEFTOVERS, RETIRED, storedNameOf } from './switch-names';
+import {
+  COLLECTION_PAIRS,
+  COUNTED_ONLY,
+  PRISMA_LEFTOVERS,
+  RETIRED,
+  storedNameOf,
+} from './switch-names';
 
 const pairOf = (model: string): (typeof COLLECTION_PAIRS)[number] | undefined =>
   COLLECTION_PAIRS.find((pair) => pair.model === model);
@@ -59,9 +65,9 @@ describe('RETIRED', () => {
   });
 });
 
-describe('LEFTOVERS', () => {
+describe('PRISMA_LEFTOVERS', () => {
   it('names the seven collections Prisma left behind before the switch', () => {
-    expect(LEFTOVERS).toEqual([
+    expect(PRISMA_LEFTOVERS).toEqual([
       'ArtistGroup',
       'Group',
       'Notification',
@@ -79,7 +85,7 @@ describe('LEFTOVERS', () => {
       ...COUNTED_ONLY,
     ]);
 
-    expect(LEFTOVERS.filter((name) => known.has(name))).toEqual([]);
+    expect(PRISMA_LEFTOVERS.filter((name) => known.has(name))).toEqual([]);
   });
 });
 

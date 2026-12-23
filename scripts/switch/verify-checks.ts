@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
-import { LEFTOVERS, RETIRED } from './switch-names';
+import { PRISMA_LEFTOVERS, RETIRED } from './switch-names';
 
 import type { RemovedEntry } from './removed-file';
 
@@ -61,7 +61,7 @@ export const compareCounts = (
  * @param documents - each existing collection's name and document count
  */
 export const retiredLeftIn = (documents: ReadonlyMap<string, number>): string[] =>
-  [...RETIRED.flatMap(({ oldName, newName }) => [oldName, newName]), ...LEFTOVERS].flatMap(
+  [...RETIRED.flatMap(({ oldName, newName }) => [oldName, newName]), ...PRISMA_LEFTOVERS].flatMap(
     (name) => {
       const held = documents.get(name);
       return held === undefined ? [] : [`${name} (${held} documents)`];

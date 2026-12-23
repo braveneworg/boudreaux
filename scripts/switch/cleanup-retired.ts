@@ -4,7 +4,7 @@
 import { isPresent } from '@/lib/repositories/_internal/filter-kit';
 
 import { AS_STORED } from './stored-reads';
-import { LEFTOVERS, RETIRED, type RetiredLink, type StoredName } from './switch-names';
+import { PRISMA_LEFTOVERS, RETIRED, type RetiredLink, type StoredName } from './switch-names';
 
 import type { RemovedEntry, StoredDocument } from './removed-file';
 import type { Db } from 'mongodb';
@@ -68,7 +68,7 @@ export const planRetired = async (
     })
   );
   const leftovers = await Promise.all(
-    LEFTOVERS.filter((name) => documents.has(name)).map((name) => dropOf(db, name))
+    PRISMA_LEFTOVERS.filter((name) => documents.has(name)).map((name) => dropOf(db, name))
   );
   return [...plans.flat(), ...leftovers.flat()];
 };

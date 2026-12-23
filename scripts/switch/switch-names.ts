@@ -70,7 +70,7 @@ export const RETIRED: readonly RetiredCollection[] = [
  * them and nothing reads them, so clean-up drops them, their documents kept
  * in the removed file (the owner's decision, 2026-12-22).
  */
-export const LEFTOVERS: readonly string[] = [
+export const PRISMA_LEFTOVERS: readonly string[] = [
   'ArtistGroup',
   'Group',
   'Notification',
