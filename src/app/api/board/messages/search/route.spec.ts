@@ -67,13 +67,13 @@ beforeEach(() => {
 });
 
 describe('GET /api/board/messages/search', () => {
-  it('answers the messages that match the term', async () => {
-    search.mockResolvedValueOnce([]);
+  it('answers the messages that match the term, and how many there are', async () => {
+    search.mockResolvedValueOnce({ total: 31, rows: [] });
 
     const response = await get('?q=%20%40ann%20');
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual([]);
+    await expect(response.json()).resolves.toEqual({ total: 31, rows: [] });
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(search.mock.calls).toEqual([['@ann', null]]);
     expect(resolve).not.toHaveBeenCalled();
@@ -82,7 +82,7 @@ describe('GET /api/board/messages/search', () => {
   it('searches as the signed-in member, so the results carry their own votes', async () => {
     session.mockResolvedValueOnce({ user: account } as never);
     resolve.mockResolvedValueOnce(viewer);
-    search.mockResolvedValueOnce([]);
+    search.mockResolvedValueOnce({ total: 0, rows: [] });
 
     await get('?q=flexi');
 
@@ -100,7 +100,7 @@ describe('GET /api/board/messages/search', () => {
   });
 
   it('counts against the search limit, not the board’s', async () => {
-    search.mockResolvedValueOnce([]);
+    search.mockResolvedValueOnce({ total: 0, rows: [] });
 
     await get('?q=flexi');
 

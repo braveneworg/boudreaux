@@ -1,13 +1,16 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { TOPIC_ID } from './board-fixtures';
 import { BoardMainHeader } from './board-main-header';
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('@/hooks/queries/use-board-message-search-query', () => ({
+  useBoardMessageSearchQuery: () => ({ data: undefined, isPending: true, isError: false }),
+}));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAction: vi.fn() }));
 
 const pushState = vi.spyOn(globalThis.history, 'pushState');
@@ -62,6 +65,28 @@ describe('BoardMainHeader', () => {
     render(<BoardMainHeader topicId={null} q="" />);
 
     expect(search()).toHaveAttribute('placeholder', 'Search messages or @username');
+  });
+
+  it('opens the search dialog from its button, with the search that is open', async () => {
+    render(<BoardMainHeader topicId={TOPIC_ID} q="flexi" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Search messages' }));
+
+    expect(
+      within(screen.getByRole('dialog', { name: 'Search' })).getByRole('searchbox')
+    ).toHaveValue('flexi');
+  });
+
+  it('keeps a search made in the dialog out of the address', async () => {
+    render(<BoardMainHeader topicId={TOPIC_ID} q="flexi" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Search messages' }));
+
+    await userEvent.type(
+      within(screen.getByRole('dialog', { name: 'Search' })).getByRole('searchbox'),
+      ' discs{Enter}'
+    );
+
+    expect(pushState).not.toHaveBeenCalled();
   });
 
   it('opens the abuse report from its button', async () => {

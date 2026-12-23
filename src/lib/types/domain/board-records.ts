@@ -162,8 +162,24 @@ export interface BoardMessageDecision {
   decidedAt: Date;
 }
 
-/** What the message search looks for: words in the text, or everything one member wrote. */
-export type BoardMessageMatch = { text: string } | { authorId: string };
+/** What a search for words looks for: the words, and who and which topics they also name. */
+export interface BoardMessageTerm {
+  /** Read against each message's own words. */
+  text: string;
+  /** The members whose username holds the words. */
+  authorIds: string[];
+  /** The topics the words are about: by title, tag or category. */
+  topicIds: string[];
+}
+
+/** What the message search looks for: words, or everything one member wrote. */
+export type BoardMessageMatch = BoardMessageTerm | { authorId: string };
+
+/** What a search found: how many messages match, and the first of them. */
+export interface BoardMessagesFound {
+  total: number;
+  rows: BoardMessageInTopicRecord[];
+}
 
 /** Who is reading messages, as far as what they may see goes. A guest is `null`. */
 export interface BoardMessageReader {

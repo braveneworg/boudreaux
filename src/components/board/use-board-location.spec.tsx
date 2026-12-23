@@ -54,6 +54,19 @@ describe('BoardLink', () => {
     expect(pushState.mock.calls).toEqual([[null, '', '/community?view=announcements']]);
   });
 
+  it('tells its caller once a plain click has opened the place', async () => {
+    const onGo = vi.fn();
+    render(
+      <BoardLink to={{ topicId: TOPIC_ID }} onGo={onGo}>
+        Flexi discs
+      </BoardLink>
+    );
+
+    await userEvent.click(screen.getByRole('link', { name: 'Flexi discs' }));
+
+    expect(onGo).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves a modified click to the browser, so it opens in a new tab', async () => {
     const user = userEvent.setup();
     render(<BoardLink to={{ topicId: TOPIC_ID }}>Flexi discs</BoardLink>);

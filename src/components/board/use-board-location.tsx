@@ -42,6 +42,8 @@ interface BoardLinkProps {
   /** The link's accessible name, where its text alone does not read well. */
   label?: string;
   className?: string;
+  /** Called when a plain click has opened the place: a dialog the link is in shuts here. */
+  onGo?: () => void;
   children: ReactNode;
 }
 
@@ -54,7 +56,14 @@ const isModifiedClick = ({ button, metaKey, ctrlKey, shiftKey, altKey }: MouseEv
  * page has hydrated, opens in a new tab on a modified click and can be
  * copied. A plain click opens the place in the page.
  */
-export const BoardLink = ({ to, current = false, label, className, children }: BoardLinkProps) => (
+export const BoardLink = ({
+  to,
+  current = false,
+  label,
+  className,
+  onGo,
+  children,
+}: BoardLinkProps) => (
   <a
     href={boardHref(to)}
     aria-current={current ? 'true' : undefined}
@@ -65,6 +74,7 @@ export const BoardLink = ({ to, current = false, label, className, children }: B
 
       event.preventDefault();
       goTo(to);
+      onGo?.();
     }}
   >
     {children}

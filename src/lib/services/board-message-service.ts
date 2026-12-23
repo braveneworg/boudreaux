@@ -19,8 +19,8 @@ import { BoardTopicRepository } from '@/lib/repositories/board-topic-repository'
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
 import type {
   BoardMessageCursor,
-  BoardMessageInTopicView,
   BoardMessagePage,
+  BoardMessageSearchView,
   BoardMessageView,
   BoardViewer,
   BoardVoteOutcome,
@@ -67,15 +67,33 @@ const assertCanReplyTo = async (parentId: string, topicId: string): Promise<void
   }
 };
 
-/** The public messages a search matches, as the reader is sent them. */
+const NOTHING_FOUND: BoardMessageSearchView = { total: 0, rows: [] };
+
+/** The public messages a search matches, as the reader is sent them, with how many match in all. */
 const found = async (
   match: BoardMessageMatch,
   viewer: BoardViewer | null
-): Promise<BoardMessageInTopicView[]> =>
-  boardMessagesInTopicViewsFor(
-    await BoardMessageRepository.search(match, BOARD_SEARCH_LIMIT),
-    viewer
-  );
+): Promise<BoardMessageSearchView> => {
+  const { total, rows } = await BoardMessageRepository.search(match, BOARD_SEARCH_LIMIT);
+  const views = await boardMessagesInTopicViewsFor(rows, viewer);
+
+  const wordsOf = new Map(rows.map(({ id, bodyText }) => [id, bodyText]));
+
+  return {
+    total,
+    rows: views.map((view) => ({ ...view, bodyText: wordsOf.get(view.id) ?? '' })),
+  };
+};
+
+/** What a search for words looks for: the words, the members named like them, the topics about them. */
+const termOf = async (text: string): Promise<BoardMessageMatch> => {
+  const [authors, topicIds] = await Promise.all([
+    BoardMemberRepository.findAuthorsByUsernameContaining(text),
+    BoardTopicRepository.findIdsAbout(text),
+  ]);
+
+  return { text, authorIds: authors.map(({ id }) => id), topicIds };
+};
 
 /**
  * The board's messages (ADR-0032): reading a topic's, posting one, voting on
@@ -187,26 +205,27 @@ export class BoardMessageService {
   }
 
   /**
-   * Search the public messages of every topic, newest first: by their words,
-   * or by who wrote them for a term that starts with `@`. Every reader is
-   * answered the same messages; each is marked with the reader's own vote.
+   * Search the public messages of every topic. Words find a message that
+   * says them, one whose author's username holds them, and one in a topic
+   * they are about (its title, a tag, its category); those found by the
+   * topic alone are listed last. A term that starts with `@` finds only what
+   * the member of that username wrote. Every reader is answered the same
+   * messages, with how many match in all; each is marked with the reader's
+   * own vote.
    */
-  static async search(
-    term: string,
-    viewer: BoardViewer | null
-  ): Promise<BoardMessageInTopicView[]> {
+  static async search(term: string, viewer: BoardViewer | null): Promise<BoardMessageSearchView> {
     const text = term.trim();
     if (!text.startsWith('@')) {
-      return text === '' ? [] : found({ text }, viewer);
+      return text === '' ? NOTHING_FOUND : found(await termOf(text), viewer);
     }
 
     const name = text.slice(1).trim();
     if (name === '') {
-      return [];
+      return NOTHING_FOUND;
     }
 
     const [author] = await BoardMemberRepository.findAuthorsByUsernames([name]);
 
-    return author ? found({ authorId: author.id }, viewer) : [];
+    return author ? found({ authorId: author.id }, viewer) : NOTHING_FOUND;
   }
 }

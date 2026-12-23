@@ -8,6 +8,8 @@ import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-databas
 import { ArtistRepository } from './artist-repository';
 import { BannerNotificationRepository } from './banner-notification-repository';
 import { BoardMemberRepository } from './board-member-repository';
+import { BoardMessageRepository } from './board-message-repository';
+import { BoardTopicRepository } from './board-topic-repository';
 import { PlaylistRepository } from './playlist-repository';
 import { ProducerRepository } from './producer-repository';
 import { ReleaseRepository } from './release-repository';
@@ -78,6 +80,19 @@ describe('the site’s searches read a term as text (Docker Mongo contract)', ()
       await expect(PlaylistRepository.searchPublicTrackItems(term, NOBODY, 5)).resolves.toEqual(
         expect.any(Array)
       );
+    });
+
+    it('the board’s message search answers', async () => {
+      await expect(BoardTopicRepository.findIdsAbout(term)).resolves.toEqual(expect.any(Array));
+      await expect(BoardMemberRepository.findAuthorsByUsernameContaining(term)).resolves.toEqual(
+        expect.any(Array)
+      );
+      await expect(
+        BoardMessageRepository.search(
+          { text: term, authorIds: ['a'.repeat(24)], topicIds: ['b'.repeat(24)] },
+          5
+        )
+      ).resolves.toEqual({ total: expect.any(Number), rows: expect.any(Array) });
     });
 
     it('the name lookups answer', async () => {

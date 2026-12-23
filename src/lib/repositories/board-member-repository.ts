@@ -13,7 +13,7 @@ import type {
 } from '@/lib/types/domain/board-records';
 
 import { findAuthors } from './_internal/board-rows';
-import { inTexts, isPresent } from './_internal/filter-kit';
+import { containsText, inTexts, isPresent } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
 import { runQuery } from './_internal/map-mongo-error';
 import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
@@ -159,5 +159,10 @@ export class BoardMemberRepository {
     }
 
     return runQuery(() => findAuthors({ username: inTexts(usernames) }));
+  }
+
+  /** The users whose username holds the text, whatever the case: part of a name finds them. */
+  static async findAuthorsByUsernameContaining(text: string): Promise<BoardAuthorRecord[]> {
+    return runQuery(() => findAuthors({ username: containsText(text) }));
   }
 }

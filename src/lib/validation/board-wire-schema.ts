@@ -10,6 +10,7 @@ import type {
   BoardAttachingRow,
   BoardAuthor,
   BoardMessageInTopicView,
+  BoardMessageSearchView,
   BoardMessagePage,
   BoardMessageView,
   BoardTopicPage,
@@ -96,10 +97,16 @@ export const boardMessagePageSchema = z.object({
   before: z.object({ at: z.string(), id: z.string() }).nullable(),
 }) satisfies z.ZodType<BoardMessagePage>;
 
-/** `GET /api/board/messages/search` and `GET /api/board/held`: messages with their topic's title. */
+/** `GET /api/board/held`: messages with their topic's title. */
 export const boardMessagesInTopicSchema = z.array(
   z.object({ ...messageShape, topicTitle: z.string() }) satisfies z.ZodType<BoardMessageInTopicView>
 );
+
+/** `GET /api/board/messages/search`: how many messages match, and the first of them. */
+export const boardMessageSearchSchema = z.object({
+  total: z.number().int().nonnegative(),
+  rows: z.array(z.object({ ...messageShape, topicTitle: z.string(), bodyText: z.string() })),
+}) satisfies z.ZodType<BoardMessageSearchView>;
 
 /** `GET /api/board/announcements`. */
 export const boardAnnouncementsSchema = z.array(

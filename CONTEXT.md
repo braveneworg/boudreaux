@@ -594,7 +594,9 @@ _Avoid_: terms (the signup terms and conditions), consent, attestation.
 **topics** in one panel, the open topic's **messages** in the other, and the
 field for a new message under both. Anyone may read it. What is open is in
 the address, so a topic can be linked. What others write shows on an open
-board as it comes in, without a reload. See
+board as it comes in, without a reload. Its search finds a **message** by
+its words, by its author's username, or by the **topic** it is in: that
+topic's title, a tag, or its category. See
 [ADR-0032](docs/adr/0032-the-community-is-a-message-board-that-polls.md) and
 [ADR-0033](docs/adr/0033-the-board-is-told-when-to-read-again.md).
 _Avoid_: forum, chat, community page.

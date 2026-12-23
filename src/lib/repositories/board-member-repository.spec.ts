@@ -4,7 +4,7 @@
 import { boardMemberRecord } from '@/test-utils/board-record-fixtures';
 import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
-import { inTexts, isPresent } from './_internal/filter-kit';
+import { containsText, inTexts, isPresent } from './_internal/filter-kit';
 import { BoardMemberRepository } from './board-member-repository';
 
 vi.mock('server-only', () => ({}));
@@ -183,6 +183,19 @@ describe('BoardMemberRepository', () => {
     it('asks nothing for no names', async () => {
       await expect(BoardMemberRepository.findAuthorsByUsernames([])).resolves.toEqual([]);
       expect(users.find).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findAuthorsByUsernameContaining', () => {
+    it('reads the users whose username holds the text, read as text', async () => {
+      users.find.mockReturnValueOnce(
+        fakeQuery([{ _id: USER_ID, username: 'flexi(fan', email: 'fan@example.com' }])
+      );
+
+      await expect(BoardMemberRepository.findAuthorsByUsernameContaining('i(f')).resolves.toEqual([
+        { id: USER_ID, username: 'flexi(fan', email: 'fan@example.com' },
+      ]);
+      expect(users.find.mock.calls).toEqual([[{ username: containsText('i(f') }, AUTHOR_FIELDS]]);
     });
   });
 });

@@ -84,7 +84,7 @@ beforeEach(() => {
   vi.mocked(useBoardAnnouncementsQuery).mockReturnValue(answered([]));
   vi.mocked(useBoardHeldQuery).mockReturnValue(answered([]));
   vi.mocked(useBoardAttachingQuery).mockReturnValue(answered([]));
-  vi.mocked(useBoardMessageSearchQuery).mockReturnValue(answered([]));
+  vi.mocked(useBoardMessageSearchQuery).mockReturnValue(answered({ total: 0, rows: [] }));
   topicQuery.mockReset();
   topicQuery.mockImplementation((id) =>
     answered(id === null ? undefined : boardTopicFixture({ id }))

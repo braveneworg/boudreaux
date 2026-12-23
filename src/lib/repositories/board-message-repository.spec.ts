@@ -12,12 +12,10 @@ import {
 } from '@/test-utils/fake-data-model';
 
 import {
-  boardMessageFilter,
   boardMessagesBefore,
   boardMessagesVisibleTo,
   boardThreadStartersFor,
 } from './_internal/board-message-filter';
-import { containsText } from './_internal/filter-kit';
 import { BoardMessageRepository } from './board-message-repository';
 
 vi.mock('server-only', () => ({}));
@@ -210,36 +208,6 @@ describe('BoardMessageRepository', () => {
       await expect(BoardMessageRepository.countByAuthorSince(AUTHOR_ID, SINCE)).resolves.toBe(4);
       expect(messages.countDocuments.mock.calls).toEqual([
         [{ authorId: AUTHOR_ID, createdAt: { $gte: SINCE } }],
-      ]);
-    });
-  });
-
-  describe('search', () => {
-    it('finds public messages whose text holds the words, newest first', async () => {
-      const finding = messagesAre(STORED, { ...STORED, _id: PARENT_ID, topicId: PARENT_ID });
-      topics.find.mockReturnValueOnce(fakeQuery([{ _id: TOPIC_ID, title: 'Flexis' }]));
-
-      // The second one's topic is not stored, so it is left out.
-      await expect(BoardMessageRepository.search({ text: 'flexi (disc' }, 30)).resolves.toEqual([
-        { ...MESSAGE, topic: { title: 'Flexis' } },
-      ]);
-      expect(messages.find.mock.calls).toEqual([
-        [{ bodyText: containsText('flexi (disc'), ...boardMessageFilter.public }],
-      ]);
-      expect(finding.chain).toEqual(newest(30));
-      expect(topics.find.mock.calls).toEqual([
-        [{ _id: { $in: [TOPIC_ID, PARENT_ID] } }, { _id: 1, title: 1 }],
-      ]);
-    });
-
-    it('finds the public messages one member wrote', async () => {
-      messagesAre();
-      topics.find.mockReturnValueOnce(fakeQuery([]));
-
-      await BoardMessageRepository.search({ authorId: AUTHOR_ID }, 30);
-
-      expect(messages.find.mock.calls).toEqual([
-        [{ authorId: AUTHOR_ID, ...boardMessageFilter.public }],
       ]);
     });
   });

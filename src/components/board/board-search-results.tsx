@@ -6,7 +6,6 @@
 import type { ReactNode } from 'react';
 
 import { useBoardMessageSearchQuery } from '@/hooks/queries/use-board-message-search-query';
-import { BOARD_SEARCH_LIMIT } from '@/lib/constants/board';
 import type { BoardViewer } from '@/lib/types/domain/board';
 
 import { BoardMessageResults } from './board-message-results';
@@ -29,9 +28,9 @@ const titleFor = (q: string): string => {
 };
 
 /**
- * The messages on the board that match a search, newest first, each with a
- * link to its topic. The search covers every topic; it shows the first
- * matches only and says so when there may be more.
+ * The messages on the board that match a search, each with a link to its
+ * topic. The search covers every topic; it shows the first matches only,
+ * and says how many there are when there are more.
  */
 export const BoardSearchResults = ({ q, viewer, topicId }: BoardSearchResultsProps) => {
   const { data, isPending, isError, refetch } = useBoardMessageSearchQuery(q);
@@ -58,12 +57,12 @@ export const BoardSearchResults = ({ q, viewer, topicId }: BoardSearchResultsPro
       );
     }
 
-    return data.length === 0 ? (
+    return data.rows.length === 0 ? (
       <BoardEmptyState title={`No messages match “${q}”`}>
         Try other words, or @username for everything a member wrote.
       </BoardEmptyState>
     ) : (
-      <BoardMessageResults messages={data} viewer={viewer} label="Search results" />
+      <BoardMessageResults messages={data.rows} viewer={viewer} label="Search results" />
     );
   };
 
@@ -72,8 +71,8 @@ export const BoardSearchResults = ({ q, viewer, topicId }: BoardSearchResultsPro
       title={titleFor(q)}
       topicId={topicId}
       note={
-        (data?.length ?? 0) >= BOARD_SEARCH_LIMIT
-          ? `Showing the first ${BOARD_SEARCH_LIMIT} matches.`
+        data !== undefined && data.total > data.rows.length
+          ? `Showing the first ${data.rows.length} of ${data.total} matches.`
           : undefined
       }
     >
