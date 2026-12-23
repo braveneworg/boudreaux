@@ -91,7 +91,7 @@ export const BoardThread = ({ parent, viewer, mentionNames, repliesQuery }: Boar
         />
       )}
       {replies.length > 0 && (
-        <ol className="m-0 list-none space-y-3 p-0">
+        <ol className="list-none space-y-3 p-0">
           {replies.map((reply) => (
             <li key={reply.id}>
               <BoardMessage message={reply} viewer={viewer} variant="reply" />
