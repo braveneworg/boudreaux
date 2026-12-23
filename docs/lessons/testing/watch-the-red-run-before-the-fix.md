@@ -23,3 +23,10 @@ Rules:
   fact (`git checkout HEAD -- <file>`, run, restore) before committing. A
   test that has never failed is a test whose ability to fail is unknown
   (see `fake-timers-never-reach-lru-cache.md`).
+- Restore after that check by undoing the one edit that made it red, not
+  with `git checkout HEAD -- <file>`. On 2026-12-23 the red check for
+  `community-board-send-label.spec.ts` put the old paddings back in
+  `board-editor.tsx` with `sed` and restored the file with a checkout,
+  which also threw away a comment edit in that file that was not committed
+  yet. Commit, or check `git status` for the file, before a red check
+  touches it.
