@@ -206,6 +206,39 @@ describe('RootLayout', () => {
       expect(body.props.className).toContain('min-h-screen');
     });
 
+    // The message board's page marks itself with `data-board-page`. Below
+    // `md` nothing may be under it: a page that scrolls makes iOS Safari fold
+    // its toolbar away, which resizes the board.
+    describe('under the message board, below md', () => {
+      it('is no taller than the window, so the page does not scroll', async () => {
+        const jsx = await RootLayout({ children: <div>Test</div> });
+
+        expect(classesOf(findBody(jsx))).toContain('max-md:has-data-board-page:min-h-dvh');
+      });
+
+      it('hides the footer, which would make the page scroll', async () => {
+        const jsx = await RootLayout({ children: <div>Test</div> });
+
+        expect(classesOf(findBody(jsx))).toContain('max-md:has-data-board-page:[&>footer]:hidden');
+      });
+
+      it('is the tan of the bar under the board where that bar shows, which Safari shows under its toolbar', async () => {
+        const jsx = await RootLayout({ children: <div>Test</div> });
+
+        expect(classesOf(findBody(jsx))).toContain(
+          'max-md:has-data-[board-composer-bar=everywhere]:bg-menu-item-tan-200'
+        );
+      });
+
+      it('stays white under the topic list, which has no bar under it', async () => {
+        const jsx = await RootLayout({ children: <div>Test</div> });
+
+        expect(classesOf(findBody(jsx))).not.toContain(
+          'max-md:has-data-board-page:bg-menu-item-tan-200'
+        );
+      });
+    });
+
     // The theme's `--font-sans` reads `--font-jost`, and Tailwind's preflight
     // reads `--font-sans` from `:root`, so the variable must be defined on
     // <html>: on <body> it is undefined where the root default resolves.

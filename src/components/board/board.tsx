@@ -111,9 +111,13 @@ export const Board = ({ defaultTopicId, className }: BoardProps) => {
     // `data-board` marks the board for the end-to-end tests. `data-hydrated`
     // is "false" in the server markup and "true" once the board answers a
     // click: an E2E click must wait for it or the click is lost.
+    // `data-board-composer-bar` says where the bar under the board shows:
+    // below `md` the root layout turns the page behind the board the bar's
+    // tan, and only where the bar is there to meet it.
     <div
       data-board=""
       data-hydrated={hydrated}
+      data-board-composer-bar={atList ? 'from-md' : 'everywhere'}
       className={cn('zine-accent-orchid flex min-h-0 flex-col', className)}
     >
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-7 px-3 pt-5 pb-4 md:grid-cols-[minmax(20rem,29%)_minmax(0,1fr)] md:px-7 md:pt-6 md:pb-5">
