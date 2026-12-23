@@ -24,3 +24,7 @@ Rules:
   reuse or delete it. A gate log that shows two summaries, or counts that
   move between runs of the same tree, has another writer. Re-run with a
   private log path before trusting it.
+
+The overwrite did land on 2026-12-23, on an amend made from a message
+file five minutes old:
+[a message file is read again before it is reused](../git-workflow/a-message-file-is-read-again-before-it-is-reused.md).
