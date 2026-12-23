@@ -9,6 +9,7 @@ import { Providers } from '@/components/providers';
 import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
 import { MAIN_CONTENT_ID, SkipNavLink } from '@/components/skip-nav-link';
 import { Toaster } from '@/components/ui/sonner';
+import { cn } from '@/lib/utils';
 
 import type { Metadata, Viewport } from 'next';
 
@@ -100,6 +101,29 @@ export const viewport: Viewport = {
   themeColor: '#000000',
 };
 
+/**
+ * What the body is under the message board, below `md`. The board's page
+ * marks itself with `data-board-page`; its panes scroll inside a frame as
+ * tall as the window, so nothing may be under it. When the page itself can
+ * scroll, iOS Safari folds its toolbar away as it does, the window grows,
+ * and the frame grows with it under the reader's finger. So there:
+ *
+ * - the body is as tall as the window is now (`100dvh`), not as tall as it
+ *   can get (`min-h-screen` is `100vh`, the window with the toolbar folded);
+ * - the footer is not shown, since it made the page taller than the window;
+ * - the body, and with it the page behind everything, is the tan of the
+ *   bar under the board wherever that bar shows (the board says so with
+ *   `data-board-composer-bar`). Safari shows the page past the window's
+ *   bottom edge under its toolbar, and where the page has ended that was
+ *   white under a tan bar. Under the topic list, which has no bar, the page
+ *   stays white like the sheet the board lies on.
+ *
+ * The tan is the board's own, so the marks are the board's too: another
+ * page that fills the window chooses its own colour.
+ */
+const UNDER_BOARD_PAGE_CLASS =
+  'max-md:has-data-board-page:min-h-dvh max-md:has-data-board-page:[&>footer]:hidden max-md:has-data-[board-composer-bar=everywhere]:bg-menu-item-tan-200';
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -123,7 +147,10 @@ export default function RootLayout({
         />
       </head>
       <body
-        className="xl:zine-desk flex min-h-screen max-w-full flex-col overflow-x-clip antialiased"
+        className={cn(
+          'xl:zine-desk flex min-h-screen max-w-full flex-col overflow-x-clip antialiased',
+          UNDER_BOARD_PAGE_CLASS
+        )}
         suppressHydrationWarning
       >
         <Providers>

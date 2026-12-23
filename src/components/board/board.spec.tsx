@@ -152,6 +152,22 @@ describe('Board', () => {
     expect(screen.getByRole('contentinfo')).not.toHaveClass('hidden');
   });
 
+  // The root layout turns the page behind the board the bar's tan below
+  // `md`, and only where the bar is there to meet it.
+  it('says the bar under the board shows from md alone while the topic list is up', () => {
+    const { container } = render(<Board defaultTopicId={TOPIC_ID} />);
+
+    expect(container.firstElementChild).toHaveAttribute('data-board-composer-bar', 'from-md');
+  });
+
+  it('says the bar under the board shows everywhere once a topic is asked for', () => {
+    at(`topic=${TOPIC_ID}`);
+
+    const { container } = render(<Board defaultTopicId={TOPIC_ID} />);
+
+    expect(container.firstElementChild).toHaveAttribute('data-board-composer-bar', 'everywhere');
+  });
+
   it('offers the field for a message in the topic on screen', async () => {
     render(<Board defaultTopicId={TOPIC_ID} />);
 
