@@ -26,7 +26,7 @@ describe('the message board’s layout', () => {
     expect(container.firstElementChild).toHaveAttribute('data-board-page');
   });
 
-  it('keeps the board on white while the page behind it is the tan of the bar under it', () => {
+  it('keeps the board on white where the page behind it is the footer’s background colour', () => {
     const { container } = render(
       <BoardLayout>
         <p>The board</p>

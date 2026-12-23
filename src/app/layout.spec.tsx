@@ -206,36 +206,20 @@ describe('RootLayout', () => {
       expect(body.props.className).toContain('min-h-screen');
     });
 
-    // The message board's page marks itself with `data-board-page`. Below
-    // `md` nothing may be under it: a page that scrolls makes iOS Safari fold
-    // its toolbar away, which resizes the board.
+    // The message board's page marks itself with `data-board-page`. Its frame
+    // is as tall as the window and the site footer is under it, so below `md`
+    // the body asks for no height of its own and is the footer's colour.
     describe('under the message board, below md', () => {
-      it('is no taller than the window, so the page does not scroll', async () => {
+      it('asks for the window with the toolbar showing, which the page always reaches', async () => {
         const jsx = await RootLayout({ children: <div>Test</div> });
 
-        expect(classesOf(findBody(jsx))).toContain('max-md:has-data-board-page:min-h-dvh');
+        expect(classesOf(findBody(jsx))).toContain('max-md:has-data-board-page:min-h-svh');
       });
 
-      it('hides the footer, which would make the page scroll', async () => {
+      it('is the footer’s background colour, which Safari shows under its toolbar past the page’s end', async () => {
         const jsx = await RootLayout({ children: <div>Test</div> });
 
-        expect(classesOf(findBody(jsx))).toContain('max-md:has-data-board-page:[&>footer]:hidden');
-      });
-
-      it('is the tan of the bar under the board where that bar shows, which Safari shows under its toolbar', async () => {
-        const jsx = await RootLayout({ children: <div>Test</div> });
-
-        expect(classesOf(findBody(jsx))).toContain(
-          'max-md:has-data-[board-composer-bar=everywhere]:bg-menu-item-tan-200'
-        );
-      });
-
-      it('stays white under the topic list, which has no bar under it', async () => {
-        const jsx = await RootLayout({ children: <div>Test</div> });
-
-        expect(classesOf(findBody(jsx))).not.toContain(
-          'max-md:has-data-board-page:bg-menu-item-tan-200'
-        );
+        expect(classesOf(findBody(jsx))).toContain('max-md:has-data-board-page:bg-zinc-950');
       });
     });
 
