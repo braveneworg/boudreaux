@@ -92,7 +92,12 @@ const COMPOSER = {
   row: '',
   field: 'max-h-40 overflow-y-auto px-3 pt-2.25 pb-2.5 text-base leading-[1.4]',
   placeholder: 'top-2.25 left-3 text-base',
-  send: 'font-fake-four-cutout shadow-zine-ink col-start-2 row-start-2 h-8.5 gap-1.5 self-start border-2 border-black bg-(--card-accent) px-3 pt-0.5 text-xl text-zinc-950 hover:bg-(--card-accent-soft) active:translate-x-0.5 active:translate-y-0.5 active:shadow-none md:h-14 md:-rotate-2 md:gap-2 md:self-center md:px-6 md:pt-1 md:text-3xl md:shadow-[4px_4px_0_0_#000] md:active:translate-x-1 md:active:translate-y-1',
+  // The label is in the cutout face, whose letters are all capitals: they
+  // stand on the baseline and leave the room under it empty, so they are
+  // above the middle of their line by 1px on a phone and 1.5px from `md` up.
+  // The top padding is twice that and the bottom padding none (`Button`'s
+  // own is 8px each), which puts the letters in the middle of the button.
+  send: 'font-fake-four-cutout shadow-zine-ink col-start-2 row-start-2 h-8.5 gap-1.5 self-start border-2 border-black bg-(--card-accent) px-3 pt-0.5 pb-0 text-xl text-zinc-950 hover:bg-(--card-accent-soft) active:translate-x-0.5 active:translate-y-0.5 active:shadow-none md:h-14 md:-rotate-2 md:gap-2 md:self-center md:px-6 md:pt-0.75 md:text-3xl md:shadow-[4px_4px_0_0_#000] md:active:translate-x-1 md:active:translate-y-1',
 } as const;
 
 const REPLY = {
