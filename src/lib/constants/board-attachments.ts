@@ -39,14 +39,17 @@ export const BOARD_DRAFT_POLL_MS = 3_000;
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 
-/** What a member is told a kind's upload limit is. */
-export const attachmentLimitMessage = (kind: BoardAttachmentKind): string => {
-  const megabytes = attachmentUploadLimitBytes(kind) / BYTES_PER_MEGABYTE;
+const megabytesOf = (kind: BoardAttachmentKind): number =>
+  attachmentUploadLimitBytes(kind) / BYTES_PER_MEGABYTE;
 
-  return kind === 'AUDIO'
-    ? `An audio file can be up to ${megabytes} MB.`
-    : `A video can be up to ${megabytes} MB.`;
-};
+/** What a member is told a kind's upload limit is. */
+export const attachmentLimitMessage = (kind: BoardAttachmentKind): string =>
+  kind === 'AUDIO'
+    ? `An audio file can be up to ${megabytesOf(kind)} MB.`
+    : `A video can be up to ${megabytesOf(kind)} MB.`;
+
+/** Both upload limits in one short line, for beside the button that attaches. */
+export const ATTACHMENT_LIMITS_NOTE = `Video up to ${megabytesOf('VIDEO')} MB. Audio up to ${megabytesOf('AUDIO')} MB.`;
 
 /**
  * The version of {@link UPLOAD_AGREEMENT_WORDING}. Any change to the wording

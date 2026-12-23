@@ -4,27 +4,38 @@
 'use client';
 
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
-import { attachmentLimitMessage } from '@/lib/constants/board-attachments';
+import { ATTACHMENT_LIMITS_NOTE } from '@/lib/constants/board-attachments';
 import { queryKeys } from '@/lib/query-keys';
 import type { BoardDraftAttachment, BoardDraftState } from '@/lib/types/domain/board-attachment';
+import { cn } from '@/lib/utils';
 
 import { boardActionCalls, toastBoardFailure } from './board-action-calls';
 import { BoardAttachButton } from './board-attach-button';
+import { COMPOSER_CELL } from './board-editor';
 
 import type { BoardAttachmentUpload, BoardUploadInFlight } from './use-board-attachment-upload';
 
 const calls = boardActionCalls();
 
-const LIMITS = `${attachmentLimitMessage('VIDEO')} ${attachmentLimitMessage('AUDIO')}`;
 const HELD_NOTE = 'A moderator will look at the message before anyone else can see it.';
 const GOES_WITHOUT = 'A message you post before it is ready goes without it.';
 const READ_FAILED = 'Your attachment could not be read.';
 const SMALL_BUTTON =
   'h-8.5 border-2 border-black bg-zinc-50 px-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200';
+// Where one column fits, the row is no box of its own: its parts are cells
+// of the composer's grid. A file name with no space in it breaks anywhere, so
+// it never runs under Send.
+const ROW =
+  'contents text-sm text-zinc-950 md:flex md:basis-full md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1.5';
+const CONTROLS = cn(
+  COMPOSER_CELL.besideSend,
+  'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 wrap-anywhere'
+);
 
 interface BoardAttachmentRowProps {
   /** The member's draft and whether they accepted the agreement; `undefined` until it is read. */
@@ -120,7 +131,8 @@ export const BoardAttachmentRow = ({
     }
   };
 
-  const content = () => {
+  /** What stands in for the button that attaches, or `null` when it shows. */
+  const status = (): ReactNode => {
     if (upload.upload !== null) {
       return <Uploading upload={upload.upload} onCancel={upload.dismiss} />;
     }
@@ -156,23 +168,27 @@ export const BoardAttachmentRow = ({
       );
     }
 
-    return (
-      <>
-        <BoardAttachButton
-          needsAgreement={state?.agreed === false}
-          disabled={state === undefined}
-          onAttach={(file, acceptAgreement) => void upload.start(file, acceptAgreement)}
-        />
-        <span className="text-zinc-800">{LIMITS}</span>
-      </>
-    );
+    return null;
   };
 
+  const shown = status();
+
   return (
-    <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-zinc-950">
-      {content()}
+    <div className={ROW}>
+      <div className={CONTROLS}>
+        {shown ?? (
+          <BoardAttachButton
+            needsAgreement={state?.agreed === false}
+            disabled={state === undefined}
+            onAttach={(file, acceptAgreement) => void upload.start(file, acceptAgreement)}
+          />
+        )}
+      </div>
+      {shown === null && (
+        <span className={cn(COMPOSER_CELL.ownRow, 'text-zinc-800')}>{ATTACHMENT_LIMITS_NOTE}</span>
+      )}
       {upload.error !== null && (
-        <p role="alert" className="m-0 basis-full font-semibold">
+        <p role="alert" className={cn(COMPOSER_CELL.ownRow, 'm-0 basis-full font-semibold')}>
           {upload.error}
         </p>
       )}

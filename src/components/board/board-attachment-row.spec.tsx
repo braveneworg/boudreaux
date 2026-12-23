@@ -78,9 +78,7 @@ describe('BoardAttachmentRow, with nothing attached', () => {
     renderRow();
 
     expect(attachButton()).toBeEnabled();
-    expect(
-      screen.getByText('A video can be up to 500 MB. An audio file can be up to 50 MB.')
-    ).toBeInTheDocument();
+    expect(screen.getByText('Video up to 500 MB. Audio up to 50 MB.')).toBeInTheDocument();
   });
 
   it('takes no file until it knows whether the member has one waiting', () => {
