@@ -38,3 +38,9 @@ the `;` ran the second, so a `fix(videos)` commit for one hook also took
 the seven files of a fake-mode `test(e2e)` change. A rejected commit
 leaves its files staged; the next commit takes them. One commit per
 command, read the result, then the next.
+
+And a third time on 2026-12-23, the same way: two commits in one command,
+the first refused for a 52-character header, the second's `git add -A`
+taking its changes into a `docs(lessons)` commit. This file was not read
+before committing. The lessons table says to load `git-workflow/` before
+committing; do that, and count the header first.
