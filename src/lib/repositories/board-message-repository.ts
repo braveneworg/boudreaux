@@ -17,6 +17,7 @@ import { DataError } from '@/lib/types/domain/errors';
 
 import { countByTopic } from './_internal/board-activity';
 import { recountAround } from './_internal/board-counts';
+import { claimWritingMember } from './_internal/board-member-claim';
 import {
   boardMessageFilter,
   boardMessagesBefore,
@@ -82,7 +83,8 @@ export class BoardMessageRepository {
   /**
    * Store a message. One that is public at once is counted on its topic, and
    * on the message it replies to, in the same transaction; writers racing on
-   * one topic run again in turn.
+   * one topic run again in turn. It claims its author's member row first, so
+   * it and a removal of the author run in turn too.
    *
    * @param attachmentId - The author's draft to post with it. The same
    *   transaction makes the draft the message's, so neither is stored
@@ -90,12 +92,15 @@ export class BoardMessageRepository {
    * @throws DataError `NOT_FOUND` when the draft is no longer one: already
    *   posted, removed, or not the author's; and when a public message's topic
    *   or parent is not stored. `UNKNOWN` when the author is not stored.
+   *   `INVALID_INPUT`, in words written for them, when the author was
+   *   removed from the board.
    */
   static async create(
     data: CreateBoardMessageData,
     attachmentId: string | null = null
   ): Promise<BoardMessageWithAuthorRecord> {
     return runTransaction(async (session) => {
+      await claimWritingMember(data.authorId, session);
       const author = await requireAuthor(data.authorId, session);
       const [created] = await dataModel('boardMessage').create([data], { session });
       const message = toRow('boardMessage', created.toObject());

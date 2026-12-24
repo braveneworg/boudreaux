@@ -38,7 +38,7 @@ const grantRefusal = ({ user, member }: NamedBoardUser): string | null => {
  * decides that. Messages here are written for the admin and shown as is.
  */
 export class BoardMemberService {
-  /** Every moderator and every removed member, the most recently changed first. */
+  /** Every moderator and every removed member, the one whose row was written last first. */
   static async list(): Promise<BoardMemberRow[]> {
     const members = await BoardMemberRepository.findModeratorsAndRemoved();
 

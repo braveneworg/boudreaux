@@ -96,6 +96,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await deleteRows('boardMessage', { authorId: [users.poster, ABSENT] });
+  // A stored message leaves its author the member row it claimed.
+  await deleteRows('boardMember', { userId: [users.poster, ABSENT] });
   await removeSeeded();
 });
 

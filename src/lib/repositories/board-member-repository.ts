@@ -65,7 +65,9 @@ const updateMember = async (userId: string, fields: Partial<BoardMemberRecord>):
  * Data-access layer for the `BoardMember` model (ADR-0032): what the board
  * knows of a user beyond their account. A row is written the first time
  * there is something to say (a role, a removal, or the moment they last
- * opened the announcements), so a user with no row is a plain member.
+ * opened the announcements) and the first time they write to the board,
+ * which claims it (`_internal/board-member-claim.ts`). So a user with no
+ * row, or with one that says nothing, is a plain member.
  * Removing and restoring a member live in `BoardModerationRepository`.
  */
 export class BoardMemberRepository {
@@ -87,7 +89,12 @@ export class BoardMemberRepository {
     await upsertMember(userId, { role });
   }
 
-  /** Every moderator and every removed member, the most recently changed first. */
+  /**
+   * Every moderator and every removed member, the one whose row was written
+   * last first. Whatever writes the row counts: a role, a removal, and what
+   * the member does themselves (a message, a topic, a vote, an upload,
+   * opening the announcements).
+   */
   static async findModeratorsAndRemoved(): Promise<BoardMemberWithUserRecord[]> {
     return runQuery(async () =>
       withUsers(

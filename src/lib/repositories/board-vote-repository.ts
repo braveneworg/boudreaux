@@ -14,6 +14,7 @@ import type {
 
 import { countByTopic } from './_internal/board-activity';
 import { recountVotes } from './_internal/board-counts';
+import { claimWritingMember } from './_internal/board-member-claim';
 import { claimRow } from './_internal/claim-row';
 import { runQuery } from './_internal/map-mongo-error';
 import { projectionOf, toPartialRow, type Row } from './_internal/stored-rows';
@@ -69,13 +70,19 @@ export class BoardVoteRepository {
   /**
    * Cast a vote: a first one is stored, the same one again is taken back, the
    * other one switches. The message's counts are rewritten in the same
-   * transaction. It writes the message row first: two votes on one message,
-   * or one member's double click, then conflict and run in turn, so neither
-   * a count nor the one-vote rule can be raced. A message that does not
-   * exist fails with `NOT_FOUND`.
+   * transaction. It claims the voter's member row first, so no vote is
+   * stored once the voter is removed from the board. Then it writes the
+   * message row, before the vote: two votes on one message, or one member's
+   * double click, then conflict and run in turn, so neither a count nor the
+   * one-vote rule can be raced.
+   *
+   * @throws DataError `NOT_FOUND` when the message does not exist.
+   *   `INVALID_INPUT`, in words written for them, when the voter was removed
+   *   from the board.
    */
   static async cast(vote: CastBoardVoteData): Promise<BoardVoteOutcome> {
     return runTransaction(async (session) => {
+      await claimWritingMember(vote.userId, session);
       await claimRow('boardMessage', { _id: vote.messageId }, new Date(), session).orFail();
       const myVote = await writeVote(vote, session);
       const counts = await recountVotes(vote.messageId, session);

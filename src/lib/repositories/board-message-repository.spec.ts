@@ -61,6 +61,7 @@ const STORED_AUTHOR = { _id: AUTHOR_ID, username: author.username, email: author
 const messages = fakeModel();
 const topics = fakeModel();
 const users = fakeModel();
+const members = fakeModel();
 
 /** Have the next read of messages answer these. */
 const messagesAre = (...stored: object[]): FakeQuery => {
@@ -80,7 +81,10 @@ const countsAre = (...counts: number[]): void => {
 };
 
 beforeEach(() => {
-  useFakeModels({ boardMessage: messages, boardTopic: topics, user: users });
+  useFakeModels({ boardMessage: messages, boardTopic: topics, user: users, boardMember: members });
+  // The author's member row is claimed first, and says nothing of a removal.
+  members.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
+  members.countDocuments.mockImplementation(() => fakeQuery(0));
   users.find.mockImplementation(() => fakeQuery([STORED_AUTHOR]));
   topics.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
   messages.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));

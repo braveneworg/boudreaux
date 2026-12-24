@@ -53,7 +53,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await deleteRows('boardMember', { userId: users.fresh });
+  // The voter's row is the one their vote claimed.
+  await deleteRows('boardMember', { userId: [users.fresh, users.voter] });
   await deleteRows('boardVote', { userId: users.voter });
   await removeSeeded();
 });

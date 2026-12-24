@@ -31,6 +31,7 @@ const up: CastBoardVoteData = {
 
 const votes = fakeModel();
 const messages = fakeModel();
+const members = fakeModel();
 
 /** Have the member hold this vote on the message, or none. */
 const holds = (value: number | null): FakeQuery => {
@@ -48,7 +49,10 @@ const countsAre = (upCount: number, downCount: number): void => {
 
 describe('BoardVoteRepository', () => {
   beforeEach(() => {
-    useFakeModels({ boardVote: votes, boardMessage: messages });
+    useFakeModels({ boardVote: votes, boardMessage: messages, boardMember: members });
+    // The voter's member row is claimed first, and says nothing of a removal.
+    members.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
+    members.countDocuments.mockImplementation(() => fakeQuery(0));
     messages.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
   });
 
