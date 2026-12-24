@@ -91,14 +91,17 @@ export class BoardAttachmentService {
   /**
    * Turn a finished upload into the member's draft and start its re-encode.
    * What the store holds decides the kind and the size, not what the browser
-   * declared. An upload that is refused is deleted. Confirming one upload
-   * twice answers the same draft, and starts its re-encode once.
+   * declared. An upload that is refused is deleted, unless an attachment
+   * was made from it. Confirming one upload twice answers the same draft,
+   * while it is still the member's draft, and starts its re-encode once.
    *
    * @returns The draft's id, and whether this confirm started its re-encode:
    *   the caller runs it only then. A draft found already made keeps the
    *   re-encode it has, finished or failed, so confirming again retries
    *   nothing.
    * @throws BoardRuleError naming the broken rule.
+   * @throws DataError `DUPLICATE` for an upload whose draft the member
+   *   removed while it re-encodes, or posted: one upload makes one attachment.
    */
   static async confirmUpload(
     viewer: BoardViewer,
