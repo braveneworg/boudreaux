@@ -7,6 +7,7 @@ import { DataError } from '@/lib/types/domain/errors';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
 import { ArtistRepository } from '../artist-repository';
+import { ProducerRepository } from '../producer-repository';
 import { ReleaseRepository } from '../release-repository';
 
 // Contract: a real MongoDB failure leaves a repository as a `DataError` with
@@ -69,5 +70,12 @@ describe('a declared repository’s failure (Docker Mongo contract)', () => {
 
     await expect(rejection).rejects.toBeInstanceOf(DataError);
     await expect(rejection).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('a malformed id in a read of two queries surfaces as DataError VALIDATION', async () => {
+    const rejection = ProducerRepository.findByVideoId('not-an-object-id');
+
+    await expect(rejection).rejects.toBeInstanceOf(DataError);
+    await expect(rejection).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
