@@ -31,7 +31,6 @@ const NOT_YET_DECLARED = [
   '/board-topic-repository.ts',
   '/board-vote-repository.ts',
   '/download-event-repository.ts',
-  '/playlist-repository.ts',
   '/release-digital-format-file-repository.ts',
   '/release-digital-format-repository.ts',
   '/site-settings-repository.ts',
