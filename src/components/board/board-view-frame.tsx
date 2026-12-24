@@ -17,6 +17,11 @@ interface BoardViewFrameProps {
   topicId: string | null;
   /** A line under the title that says what the view holds. */
   note?: string;
+  /**
+   * What sits at the pane's foot, under the part that scrolls: the line a
+   * read that failed leaves. It shows wherever the reader is in the content.
+   */
+  foot?: ReactNode;
   children: ReactNode;
 }
 
@@ -26,10 +31,10 @@ export const BOARD_BACK_LINK_CLASS =
 
 /**
  * The frame of a view that takes the place of a topic: a link back to where
- * the reader was, the view's heading, and its content in a pane that
- * scrolls on its own.
+ * the reader was, the view's heading, its content in a pane that scrolls on
+ * its own, and whatever the view puts at the pane's foot.
  */
-export const BoardViewFrame = ({ title, topicId, note, children }: BoardViewFrameProps) => {
+export const BoardViewFrame = ({ title, topicId, note, foot, children }: BoardViewFrameProps) => {
   const headingId = useId();
 
   return (
@@ -48,6 +53,7 @@ export const BoardViewFrame = ({ title, topicId, note, children }: BoardViewFram
         {note !== undefined && <p className="mt-1.5 mb-0 text-sm text-zinc-800">{note}</p>}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      {foot}
     </section>
   );
 };

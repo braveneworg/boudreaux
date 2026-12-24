@@ -34,3 +34,10 @@ directory. The repositories' own comments already said "methods".
   when the docs are.
 - Look at what the code beside it already calls the thing. The word in use
   wins over the one in the task's description.
+
+It happened again on 2026-12-24. `boardReadOnScreen` took a `withheld`
+option for what a view says when its read is not asked for, and the held
+queue passed it: `withheld` two lines from **held message**, which
+`CONTEXT.md` defines. Review caught it after eight views used it; it is
+`notAsked` now. Searching the directory for a feature that owns the word
+would have found the held queue, the view the option was written for.

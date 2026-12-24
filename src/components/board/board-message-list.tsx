@@ -13,7 +13,8 @@ import { cn } from '@/lib/utils';
 
 import { useBoardPostedCount } from './board-composer';
 import { BoardMessageItem } from './board-message-item';
-import { BoardEmptyState, BoardErrorState, BoardLoadingRows } from './board-states';
+import { boardReadOnScreen } from './board-read';
+import { BoardEmptyState } from './board-states';
 import { useBoardScroll } from './use-board-scroll';
 
 interface BoardMessageListProps {
@@ -92,9 +93,9 @@ const MessageRows = ({
  * a list that scrolls on its own, under whatever heads them. It opens at the
  * newest message and loads
  * earlier ones as the reader scrolls up, holding the message they were on
- * in place. It says so when it is loading, empty, or could not be read; a
- * refresh that fails leaves the messages already shown in place, and a line
- * under the list says new ones are not loading until one succeeds.
+ * in place. It says nobody has written yet when that is so. What its read
+ * shows while it loads, when it failed, and when a later read fails is
+ * `boardReadOnScreen`'s to decide; its line goes under the list.
  */
 export const BoardMessageList = ({
   topicId,
@@ -106,8 +107,8 @@ export const BoardMessageList = ({
   const sentinel = useRef<HTMLDivElement>(null);
   // How many messages the reader has posted here: a new value scrolls the list to the newest.
   const jumpToken = useBoardPostedCount(topicId);
-  const { data, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
-    useInfiniteBoardMessagesQuery(topicId);
+  const read = useInfiniteBoardMessagesQuery(topicId);
+  const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = read;
   // The query holds the newest page first; each page is oldest first inside.
   const messages = [...(data?.pages ?? [])].reverse().flatMap(({ rows }) => rows);
   const firstId = messages[0]?.id ?? null;
@@ -122,13 +123,15 @@ export const BoardMessageList = ({
     fetchNextPage: () => void fetchNextPage(),
   });
 
-  const body = (): ReactNode => {
-    if (isPending) {
-      return <BoardLoadingRows label="Loading messages" rows={4} />;
-    }
-
-    if (messages.length > 0) {
-      return (
+  const { inPlace, line } = boardReadOnScreen({
+    read,
+    loading: { label: 'Loading messages', rows: 4 },
+    failed: 'Messages did not load.',
+    newOnes: 'messages',
+    // Polled every ten seconds, and read again when the board's stream says so.
+    asksAgain: 'by itself',
+    rows: () =>
+      messages.length > 0 ? (
         <MessageRows
           messages={messages}
           viewer={viewer}
@@ -138,15 +141,10 @@ export const BoardMessageList = ({
           isLoadingEarlier={isFetchingNextPage}
           onInteract={onInteract}
         />
-      );
-    }
-
-    return isError ? (
-      <BoardErrorState message="Messages did not load." onRetry={() => void refetch()} />
-    ) : (
-      <BoardEmptyState title="No messages yet">Write the first one below.</BoardEmptyState>
-    );
-  };
+      ) : (
+        <BoardEmptyState title="No messages yet">Write the first one below.</BoardEmptyState>
+      ),
+  });
 
   return (
     <>
@@ -157,14 +155,10 @@ export const BoardMessageList = ({
         className={cn('min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]', className)}
       >
         {header}
-        {body()}
+        {inPlace}
       </div>
-      {isError && messages.length > 0 && (
-        // Outside the list that scrolls, so it shows wherever the reader is in it.
-        <p role="status" className="m-0 border-t border-black bg-amber-100 px-5 py-1.5 text-sm">
-          New messages are not loading right now. Trying again.
-        </p>
-      )}
+      {/* Outside the list that scrolls, so it shows wherever the reader is in it. */}
+      {line}
     </>
   );
 };

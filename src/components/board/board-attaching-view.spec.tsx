@@ -22,11 +22,11 @@ vi.mock('@/hooks/queries/use-board-attaching-query', () => ({ useBoardAttachingQ
 vi.mock('./use-board-actions', () => ({ useBoardActions: () => actions }));
 
 const query = vi.mocked(useBoardAttachingQuery);
-const refetch = vi.fn();
 const DONE = { success: true as const, data: { username: 'fan' } };
 
+/** What the read answers. With no `data` it has read nothing yet. */
 const state = (overrides: object): never =>
-  ({ data: undefined, isPending: false, isError: false, refetch, ...overrides }) as never;
+  ({ data: undefined, isError: false, refetch: vi.fn(), ...overrides }) as never;
 
 const moderator = boardViewerStateFixture({
   viewer: boardViewerFixture({ isModerator: true, attaches: 'freely' }),
@@ -43,7 +43,6 @@ const letAttach = async (username: string): Promise<void> => {
 
 beforeEach(() => {
   query.mockReset();
-  refetch.mockReset();
   Object.values(actions).forEach((action) => action.mockReset().mockResolvedValue(DONE));
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
@@ -65,21 +64,42 @@ describe('BoardAttachingView', () => {
   });
 
   it('says the list is loading', () => {
-    query.mockReturnValue(state({ isPending: true }));
+    query.mockReturnValue(state({ data: undefined }));
 
     renderView();
 
     expect(screen.getByRole('status', { name: 'Loading who can attach' })).toBeInTheDocument();
   });
 
-  it('says the list did not load, and asks again on request', async () => {
+  it('says the list is loading while who is looking is not known yet, and offers no form', () => {
+    render(<BoardAttachingView viewerState={undefined} topicId={TOPIC_ID} />);
+
+    expect(screen.getByRole('status', { name: 'Loading who can attach' })).toBeInTheDocument();
+    expect(screen.queryByText('Only moderators can see who can attach.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Let attach' })).not.toBeInTheDocument();
+  });
+
+  it('says the list did not load', () => {
     query.mockReturnValue(state({ isError: true }));
 
     renderView();
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Who can attach did not load.');
-    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says at the pane’s foot that changes to who can attach are not loading, and offers another try', () => {
+    // A list read with nobody in it, and then a read that failed.
+    query.mockReturnValue(state({ data: [], isError: true }));
+
+    renderView();
+
+    const line = screen.getByRole('status');
+    // Nothing reads the list again by itself, so the line promises no other try.
+    expect(line.textContent).toBe('New changes to who can attach are not loading right now.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    // Outside the part that scrolls, so it shows wherever the reader is in the list.
+    const scroller = screen.getByText('No member can attach yet').closest('.overflow-y-auto');
+    expect(scroller).not.toContainElement(line);
   });
 
   it('says no member can attach yet, and that moderators always can', () => {
