@@ -12,6 +12,7 @@ import type { SeedRow } from '@/test-utils/contract-db/documents';
 import { withRequestBeforeDelete } from '@/test-utils/contract-db/placed-request';
 
 import { BoardAttachingService } from './board-attaching-service';
+import { BoardMemberService } from './board-member-service';
 import { BoardMessageService } from './board-message-service';
 import { BoardViewerService } from './board-viewer-service';
 
@@ -163,5 +164,21 @@ describe('a draft whose holder’s leave to attach is taken back (Docker Mongo c
       left: DISCARDED,
       takenBack: 1,
     });
+  });
+});
+
+describe('a draft whose holder is returned from moderator to a plain member (Docker Mongo contract)', () => {
+  const NO_LEAVE = { attachAllowedAt: null, attachAllowedBy: null };
+
+  it.each([
+    ['is discarded when no moderator had let them attach', NO_LEAVE, []],
+    ['stays theirs when a moderator had let them attach', {}, [null]],
+  ])('%s', async (_outcome, leave, carriedBy) => {
+    const holder = await seedHolder({ role: 'MODERATOR', ...leave });
+    await seedAttachment(holder.userId);
+
+    await BoardMemberService.removeModerator(holder.username);
+
+    expect((await attachmentsOf(holder)).map(({ messageId }) => messageId)).toEqual(carriedBy);
   });
 });

@@ -7,7 +7,6 @@ import { UserRepository } from '@/lib/repositories/user-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import {
   BOARD_MEMBER_VIEWER,
-  boardAttachmentRecord,
   boardFailureOf,
   boardMemberRecord,
 } from '@/test-utils/board-record-fixtures';
@@ -28,11 +27,11 @@ vi.mock('@/lib/repositories/board-member-repository', () => ({
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findRoleByUsername: vi.fn() },
 }));
-// The draft module is the real one, over a stubbed repository and file store.
+// The draft module is the real one: here nobody holds a draft. What a change
+// does to one is in `board-attachment-holder-transitions.spec.ts`.
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
-  BoardAttachmentRepository: { findDraftOf: vi.fn(async () => null), removeDraft: vi.fn() },
+  BoardAttachmentRepository: { findDraftOf: vi.fn(async () => null) },
 }));
-vi.mock('@/lib/services/submission-attachment-store', () => ({ attachmentStore: {} }));
 
 const USER_ID = 'a'.repeat(24);
 const AT = new Date('2026-12-10T00:00:00.000Z');
@@ -50,7 +49,7 @@ const found = (over: { role?: string | null; banned?: boolean | null } = {}) => 
 });
 
 const allowed = boardMemberRecord({ attachAllowedAt: AT, attachAllowedBy: 'u9' });
-const { findDraftOf, removeDraft } = vi.mocked(BoardAttachmentRepository);
+const { findDraftOf } = vi.mocked(BoardAttachmentRepository);
 
 /** Stand in for the user a username names, and for their member row. */
 const named = (user: ReturnType<typeof found> | null, member = boardMemberRecord()): void => {
@@ -175,15 +174,6 @@ describe('BoardAttachingService.disallow', () => {
     await BoardAttachingService.disallow(MODERATOR, 'fan');
 
     expect(vi.mocked(BoardMemberRepository.disallowAttaching).mock.calls).toEqual([[USER_ID]]);
-  });
-
-  it('discards the draft the member can no longer post, once their leave is taken back', async () => {
-    named(found(), allowed);
-    findDraftOf.mockResolvedValueOnce(boardAttachmentRecord({ id: 'd1', authorId: USER_ID }));
-
-    await BoardAttachingService.disallow(MODERATOR, 'fan');
-
-    expect([findDraftOf.mock.calls, removeDraft.mock.calls]).toEqual([[[USER_ID]], [['d1']]]);
   });
 
   it('refuses a member who is not a moderator', async () => {

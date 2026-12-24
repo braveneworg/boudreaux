@@ -78,6 +78,10 @@ message is public.**
   from the board, discards their draft, unless it is still being
   processed: its files are still being written, so it stays, unposted,
   until its author removes it.
+  - Amended 2026-12-24: any change that leaves a member unable to attach
+    discards their draft, returning a moderator to a plain member
+    included, and it is decided from the member as stored once the change
+    is written, so a member who can still attach keeps theirs.
 - **A message that is not public plays from a board address.**
   `GET /api/board/attachments/[id]/file` sends whoever may see the message
   on to the file: a short-lived signed link to the private copy, or the CDN

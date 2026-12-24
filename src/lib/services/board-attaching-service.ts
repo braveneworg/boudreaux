@@ -105,7 +105,7 @@ export class BoardAttachingService {
     }
 
     await BoardMemberRepository.disallowAttaching(user.id);
-    await BoardAttachmentService.discardDraftOf(user.id);
+    await BoardAttachmentService.discardIfHolderCannotAttach(user.id);
   }
 
   /**

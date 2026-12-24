@@ -5,6 +5,7 @@ import 'server-only';
 
 import { attachmentFileKeys, attachmentStateOf } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
+import { UserRepository } from '@/lib/repositories/user-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
@@ -12,12 +13,13 @@ import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment'
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
 import { draftRefusal, MAY_NOT_ATTACH_MESSAGE } from './board-attachment-uploads';
 import { BoardRuleError } from './board-rules';
+import { BoardViewerService } from './board-viewer-service';
 
 /**
  * Implementation of the draft module, behind its interface
  * (`BoardAttachmentService`): how a member's draft is read, which one a
- * message may claim, and how one is discarded (ADR-0034). Nothing outside
- * the module imports this.
+ * message may claim, whether its holder can still attach, and how one is
+ * discarded (ADR-0034). Nothing outside the module imports this.
  *
  * A draft is read one way: as what its holder holds
  * (`BoardAttachmentRepository.findDraftOf`). So "theirs, and not yet posted"
@@ -88,4 +90,31 @@ export const discardBoardDraft = async (draft: BoardAttachmentRecord): Promise<b
   );
 
   return true;
+};
+
+/**
+ * Whether a member can attach, as their account and member row are stored
+ * now. The rule is the one the viewer's `attaches` is derived from
+ * (`BoardViewerService`), so the two cannot disagree. An account that is no
+ * longer stored cannot.
+ */
+const canHolderAttach = async (holderId: string): Promise<boolean> => {
+  const user = await UserRepository.findById(holderId);
+  if (user === null) {
+    return false;
+  }
+
+  const { attaches } = await BoardViewerService.resolve(user);
+
+  return attaches !== 'never';
+};
+
+/**
+ * Discard a draft whose holder can no longer attach, and so can no longer
+ * post it. A holder who still can keeps it.
+ */
+export const discardUnlessHolderCanAttach = async (draft: BoardAttachmentRecord): Promise<void> => {
+  if (!(await canHolderAttach(draft.authorId))) {
+    await discardBoardDraft(draft);
+  }
 };

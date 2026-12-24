@@ -29,6 +29,7 @@ import type {
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
 import {
   discardBoardDraft,
+  discardUnlessHolderCanAttach,
   heldBoardDraft,
   isBoardDraftInFlight,
   postableBoardDraft,
@@ -207,19 +208,26 @@ export class BoardAttachmentService {
   }
 
   /**
-   * Discard the draft a member holds, if any: they can no longer post it. A
-   * draft whose re-encode is in flight is left, since its files are still
+   * Discard the draft of a holder who can no longer attach, and so can no
+   * longer post it. Whatever changes a member so that they may have lost
+   * that calls this once its own write holds: taking their leave to attach
+   * back, removing them from the board, returning a moderator to a plain
+   * member. The module decides from the member as stored now, by the rule
+   * the viewer's `attaches` is derived from, so a member who can still
+   * attach keeps their draft.
+   *
+   * A draft whose re-encode is in flight is left, since its files are still
    * being written and would outlive it; it cannot be posted either, and its
    * author can remove it once it has settled. A draft a message claimed in
    * the meantime is that message's attachment now, and keeps its files.
    * Never throws: it follows a write that already holds.
    */
-  static async discardDraftOf(holderId: string): Promise<void> {
+  static async discardIfHolderCannotAttach(holderId: string): Promise<void> {
     await boardAttachmentCleanup(async () => {
       const draft = await BoardAttachmentRepository.findDraftOf(holderId);
       if (draft !== null && !isBoardDraftInFlight(draft)) {
-        await discardBoardDraft(draft);
+        await discardUnlessHolderCanAttach(draft);
       }
-    }, 'discarding a member’s draft');
+    }, 'discarding the draft of a member who can no longer attach');
   }
 }

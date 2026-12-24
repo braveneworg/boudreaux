@@ -132,6 +132,6 @@ export class BoardModerationService {
 
     await BoardModerationRepository.removeMember(userId, viewer.id, now);
     await withdrawBoardAttachmentsOf(userId);
-    await BoardAttachmentService.discardDraftOf(userId);
+    await BoardAttachmentService.discardIfHolderCannotAttach(userId);
   }
 }
