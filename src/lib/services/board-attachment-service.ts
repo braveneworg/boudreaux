@@ -217,10 +217,11 @@ export class BoardAttachmentService {
    * attach keeps their draft.
    *
    * A draft whose re-encode is in flight is left, since its files are still
-   * being written and would outlive it; it cannot be posted either, and its
-   * author can remove it once it has settled. A draft a message claimed in
-   * the meantime is that message's attachment now, and keeps its files.
-   * Never throws: it follows a write that already holds.
+   * being written and would outlive it; it cannot be posted either, and the
+   * module discards it when the re-encode settles, unless its holder can
+   * attach again by then. A draft a message claimed in the meantime is that
+   * message's attachment now, and keeps its files. Never throws: it follows
+   * a write that already holds.
    */
   static async discardIfHolderCannotAttach(holderId: string): Promise<void> {
     await boardAttachmentCleanup(async () => {

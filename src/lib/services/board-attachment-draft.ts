@@ -19,7 +19,8 @@ import { BoardViewerService } from './board-viewer-service';
  * Implementation of the draft module, behind its interface
  * (`BoardAttachmentService`): how a member's draft is read, which one a
  * message may claim, whether its holder can still attach, and how one is
- * discarded (ADR-0034). Nothing outside the module imports this.
+ * discarded (ADR-0034). Nothing outside the module imports this; the
+ * module's adapter for the job runner (`boardReencodeJob`) is inside it.
  *
  * A draft is read one way: as what its holder holds
  * (`BoardAttachmentRepository.findDraftOf`). So "theirs, and not yet posted"
@@ -118,3 +119,19 @@ export const discardUnlessHolderCanAttach = async (draft: BoardAttachmentRecord)
     await discardBoardDraft(draft);
   }
 };
+
+/**
+ * What becomes of a draft once its re-encode has settled, ready or failed.
+ * A draft whose holder could no longer attach was left while its re-encode
+ * was in flight, since its files were still being written. They are all
+ * written now, so it is discarded with them, unless its holder can attach
+ * after all. An attachment a message carries is no draft, and is left.
+ * Never throws: it follows the write that recorded the outcome.
+ */
+export const settleBoardDraft = (attachmentId: string): Promise<void> =>
+  boardAttachmentCleanup(async () => {
+    const draft = await BoardAttachmentRepository.findDraft(attachmentId);
+    if (draft !== null) {
+      await discardUnlessHolderCanAttach(draft);
+    }
+  }, 'discarding a settled draft whose holder can no longer attach');

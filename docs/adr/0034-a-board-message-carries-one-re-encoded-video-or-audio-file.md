@@ -82,6 +82,9 @@ message is public.**
     discards their draft, returning a moderator to a plain member
     included, and it is decided from the member as stored once the change
     is written, so a member who can still attach keeps theirs.
+  - Amended 2026-12-24: a draft still being processed then is no longer
+    left for its author: it is discarded when its re-encode settles, ready
+    or failed, unless its holder can attach again by then.
 - **A message that is not public plays from a board address.**
   `GET /api/board/attachments/[id]/file` sends whoever may see the message
   on to the file: a short-lived signed link to the private copy, or the CDN

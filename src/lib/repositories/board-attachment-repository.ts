@@ -79,6 +79,14 @@ export class BoardAttachmentRepository {
     });
   }
 
+  /** The draft with an id, or `null`: also once a message carries the attachment. */
+  static async findDraft(id: string): Promise<BoardAttachmentRecord | null> {
+    return runQuery(async () => {
+      const stored = await dataModel('boardAttachment').findOne(boardDraftFilter.withId(id)).lean();
+      return stored && toAttachment(stored);
+    });
+  }
+
   /** An author's draft, or `null`. The newest, should a write ever have left two. */
   static async findDraftOf(authorId: string): Promise<BoardAttachmentRecord | null> {
     return runQuery(async () => {

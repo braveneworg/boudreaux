@@ -23,6 +23,7 @@ const MESSAGE_ID = 'c'.repeat(24);
 const HELD_MESSAGE_ID = 'd'.repeat(24);
 const NOW = new Date('2026-12-19T09:00:00.000Z');
 const DRAFT_OF_AUTHOR = { authorId: AUTHOR_ID, ...isUnset('messageId') };
+const DRAFT_WITH_ID = { _id: ID, ...isUnset('messageId') };
 
 const data: CreateBoardAttachmentData = {
   authorId: AUTHOR_ID,
@@ -142,6 +143,20 @@ describe('BoardAttachmentRepository', () => {
       attachments.findOne.mockReturnValueOnce(fakeQuery(null));
 
       await expect(BoardAttachmentRepository.findDraftOf(AUTHOR_ID)).resolves.toBeNull();
+    });
+
+    it('finds a draft by id, and nothing once a message carries the attachment', async () => {
+      attachments.findOne
+        .mockReturnValueOnce(fakeQuery(STORED))
+        .mockReturnValueOnce(fakeQuery(null));
+
+      const found = [
+        await BoardAttachmentRepository.findDraft(ID),
+        await BoardAttachmentRepository.findDraft(ID),
+      ];
+
+      expect(found).toEqual([ATTACHMENT, null]);
+      expect(attachments.findOne.mock.calls).toEqual([[DRAFT_WITH_ID], [DRAFT_WITH_ID]]);
     });
 
     it('finds the attachments of several messages', async () => {
