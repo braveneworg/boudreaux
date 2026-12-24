@@ -40,6 +40,32 @@ describe('TARGETS', () => {
 
     expect(consistent).toBe(true);
   });
+
+  // Both spotlight reads sort by position, then the newest featured date. An
+  // index led by the featured date applies to the carousel's window and
+  // cannot give that order, so neither read is passed on one.
+  it('holds both spotlight reads to the index that gives their order', () => {
+    const spotlights = TARGETS.filter(({ model }) => model === 'featuredArtist');
+
+    expect(
+      spotlights.map(({ label, acceptableLeadingFields, requiredKeyPrefix }) => ({
+        label,
+        acceptableLeadingFields,
+        requiredKeyPrefix,
+      }))
+    ).toEqual([
+      {
+        label: 'FeaturedArtist.findFeatured (carousel)',
+        acceptableLeadingFields: ['position'],
+        requiredKeyPrefix: ['position', 'featuredOn'],
+      },
+      {
+        label: 'FeaturedArtist.findAll (position + featuredOn)',
+        acceptableLeadingFields: ['position'],
+        requiredKeyPrefix: ['position', 'featuredOn'],
+      },
+    ]);
+  });
 });
 
 // A target is worth its plan only while it is the read the application
