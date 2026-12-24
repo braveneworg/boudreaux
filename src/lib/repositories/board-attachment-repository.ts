@@ -80,7 +80,7 @@ export class BoardAttachmentRepository {
   }
 
   /** The draft with an id, or `null`: also once a message carries the attachment. */
-  static async findDraft(id: string): Promise<BoardAttachmentRecord | null> {
+  static async findDraftById(id: string): Promise<BoardAttachmentRecord | null> {
     return runQuery(async () => {
       const stored = await dataModel('boardAttachment').findOne(boardDraftFilter.withId(id)).lean();
       return stored && toAttachment(stored);

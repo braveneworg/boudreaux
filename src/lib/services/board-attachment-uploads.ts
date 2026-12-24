@@ -19,9 +19,10 @@ import { assertCanTakePart, BoardRuleError } from './board-rules';
 
 /**
  * Implementation of the draft module, behind its interface
- * (`BoardAttachmentService`): who may upload, what is accepted, and what
- * becomes of an upload that a confirm does not turn into a new draft
- * (ADR-0034). Nothing outside the module imports this.
+ * (`BoardAttachmentService`): who may upload, what is accepted, what an
+ * upload address costs of the member's day, and what becomes of an upload
+ * that a confirm does not turn into a new draft (ADR-0034). Nothing outside
+ * the module imports this.
  *
  * An upload no attachment points at is deleted, since nothing else would
  * delete it sooner than the bucket's one-day expiry; one a draft was made

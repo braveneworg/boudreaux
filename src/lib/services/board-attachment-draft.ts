@@ -22,9 +22,10 @@ import { BoardViewerService } from './board-viewer-service';
  * discarded (ADR-0034). Nothing outside the module imports this; the
  * module's adapter for the job runner (`boardReencodeJob`) is inside it.
  *
- * A draft is read one way: as what its holder holds
- * (`BoardAttachmentRepository.findDraftOf`). So "theirs, and not yet posted"
- * is the repository's one definition, and is spelled nowhere here.
+ * A draft is read as what its holder holds
+ * (`BoardAttachmentRepository.findDraftOf`), or by its id once its
+ * re-encode settles (`findDraftById`). Both are built from the repository's
+ * one definition of a draft, so "not yet posted" is spelled nowhere here.
  */
 
 const NOT_ON_REPLY_MESSAGE = 'A reply can’t carry an attachment. Start a new message in the topic.';
@@ -98,6 +99,11 @@ export const discardBoardDraft = async (draft: BoardAttachmentRecord): Promise<b
  * now. The rule is the one the viewer's `attaches` is derived from
  * (`BoardViewerService`), so the two cannot disagree. An account that is no
  * longer stored cannot.
+ *
+ * The answer is read, not claimed: a moderator who lets the member attach
+ * again between this read and the discard that follows it does not stop the
+ * discard. The member then uploads the file again; nothing they could not
+ * post is ever kept by it.
  */
 const canHolderAttach = async (holderId: string): Promise<boolean> => {
   const user = await UserRepository.findById(holderId);
@@ -110,15 +116,14 @@ const canHolderAttach = async (holderId: string): Promise<boolean> => {
   return attaches !== 'never';
 };
 
-/**
- * Discard a draft whose holder can no longer attach, and so can no longer
- * post it. A holder who still can keeps it.
- */
-export const discardUnlessHolderCanAttach = async (draft: BoardAttachmentRecord): Promise<void> => {
-  if (!(await canHolderAttach(draft.authorId))) {
-    await discardBoardDraft(draft);
-  }
-};
+/** The work behind `BoardAttachmentService.discardIfHolderCannotAttach`. */
+export const discardBoardDraftIfHolderCannotAttach = (holderId: string): Promise<void> =>
+  boardAttachmentCleanup(async () => {
+    const draft = await BoardAttachmentRepository.findDraftOf(holderId);
+    if (draft !== null && !isBoardDraftInFlight(draft) && !(await canHolderAttach(holderId))) {
+      await discardBoardDraft(draft);
+    }
+  }, 'discarding the draft of a member who can no longer attach');
 
 /**
  * What becomes of a draft once its re-encode has settled, ready or failed.
@@ -130,8 +135,8 @@ export const discardUnlessHolderCanAttach = async (draft: BoardAttachmentRecord)
  */
 export const settleBoardDraft = (attachmentId: string): Promise<void> =>
   boardAttachmentCleanup(async () => {
-    const draft = await BoardAttachmentRepository.findDraft(attachmentId);
-    if (draft !== null) {
-      await discardUnlessHolderCanAttach(draft);
+    const draft = await BoardAttachmentRepository.findDraftById(attachmentId);
+    if (draft !== null && !(await canHolderAttach(draft.authorId))) {
+      await discardBoardDraft(draft);
     }
   }, 'discarding a settled draft whose holder can no longer attach');

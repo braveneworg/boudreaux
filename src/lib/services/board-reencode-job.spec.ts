@@ -23,7 +23,7 @@ vi.mock('@/lib/repositories/board-attachment-repository', () => ({
   BoardAttachmentRepository: {
     findById: vi.fn(),
     // What becomes of a settled draft is in `board-reencode-job-settle.spec.ts`.
-    findDraft: vi.fn(async () => null),
+    findDraftById: vi.fn(async () => null),
     markReencodePending: vi.fn(),
     beginReencodeRun: vi.fn(),
     setReencodeJobToken: vi.fn(),

@@ -26,10 +26,9 @@ import type {
   RequestBoardUploadInput,
 } from '@/lib/validation/board-attachment-schema';
 
-import { boardAttachmentCleanup } from './board-attachment-cleanup';
 import {
   discardBoardDraft,
-  discardUnlessHolderCanAttach,
+  discardBoardDraftIfHolderCannotAttach,
   heldBoardDraft,
   isBoardDraftInFlight,
   postableBoardDraft,
@@ -226,12 +225,7 @@ export class BoardAttachmentService {
    * message's attachment now, and keeps its files. Never throws: it follows
    * a write that already holds.
    */
-  static async discardIfHolderCannotAttach(holderId: string): Promise<void> {
-    await boardAttachmentCleanup(async () => {
-      const draft = await BoardAttachmentRepository.findDraftOf(holderId);
-      if (draft !== null && !isBoardDraftInFlight(draft)) {
-        await discardUnlessHolderCanAttach(draft);
-      }
-    }, 'discarding the draft of a member who can no longer attach');
+  static discardIfHolderCannotAttach(holderId: string): Promise<void> {
+    return discardBoardDraftIfHolderCannotAttach(holderId);
   }
 }

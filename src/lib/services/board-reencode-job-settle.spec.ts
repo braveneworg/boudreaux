@@ -6,6 +6,7 @@ import { BoardMemberRepository } from '@/lib/repositories/board-member-repositor
 import { UserRepository } from '@/lib/repositories/user-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
+import { loggers } from '@/lib/utils/logger';
 import { boardAttachmentRecord, boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
 import { boardReencodeJob } from './board-reencode-job';
@@ -20,7 +21,7 @@ vi.mock('@/lib/utils/logger', () => ({
 }));
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
   BoardAttachmentRepository: {
-    findDraft: vi.fn(async () => null),
+    findDraftById: vi.fn(async () => null),
     removeDraft: vi.fn(async () => true),
     recordReencodeFailed: vi.fn(async () => undefined),
   },
@@ -50,12 +51,14 @@ const failed = boardAttachmentRecord({
 const ready = boardAttachmentRecord({ ...upload, copyKey: COPY_KEY, reencodeStatus: 'succeeded' });
 
 const repository = vi.mocked(BoardAttachmentRepository);
+// A failure in what follows a write is logged, not thrown: the log is where it would show.
+const logError = vi.mocked(loggers.board.error);
 const findUser = vi.mocked(UserRepository.findById);
 const store = vi.mocked(attachmentStore);
 
 /** Stand in for the settled draft, and for its holder's member row as it is stored now. */
 const settled = (draft: typeof ready, member: BoardMemberRecord = boardMemberRecord()): void => {
-  repository.findDraft.mockResolvedValueOnce(draft);
+  repository.findDraftById.mockResolvedValueOnce(draft);
   // Safe: the rule for who can attach reads the id, the username and the role.
   findUser.mockResolvedValueOnce({ id: AUTHOR_ID, username: 'fan', role: 'user' } as never);
   vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(member);
@@ -85,7 +88,7 @@ describe('a draft whose re-encode settles', () => {
       await settle();
 
       expect([
-        repository.findDraft.mock.calls,
+        repository.findDraftById.mock.calls,
         findUser.mock.calls,
         repository.removeDraft.mock.calls,
         store.deletePrivate.mock.calls,
@@ -100,7 +103,7 @@ describe('a draft whose re-encode settles', () => {
 
     expect(repository.recordReencodeFailed.mock.calls).toEqual([[ATTACHMENT_ID, 'too-long']]);
     expect(repository.recordReencodeFailed.mock.invocationCallOrder[0]).toBeLessThan(
-      repository.findDraft.mock.invocationCallOrder[0] ?? 0
+      repository.findDraftById.mock.invocationCallOrder[0] ?? 0
     );
   });
 
@@ -116,11 +119,13 @@ describe('a draft whose re-encode settles', () => {
   );
 
   it.each(OUTCOMES)(
-    'is left alone when it $outcome on a message that claimed it first',
+    'is left alone, and fails at nothing, when it $outcome on a message that claimed it first',
     async ({ settle }) => {
       await settle();
 
-      expect([findUser.mock.calls, repository.removeDraft.mock.calls]).toEqual([[], []]);
+      expect([findUser.mock.calls, repository.removeDraft.mock.calls, logError.mock.calls]).toEqual(
+        [[], [], []]
+      );
     }
   );
 
@@ -134,7 +139,7 @@ describe('a draft whose re-encode settles', () => {
   });
 
   it('still settles when the draft could not be read after', async () => {
-    repository.findDraft.mockRejectedValueOnce(new Error('down'));
+    repository.findDraftById.mockRejectedValueOnce(new Error('down'));
 
     await expect(boardReencodeJob.recordFailed(ATTACHMENT_ID, 'too-long')).resolves.toBeUndefined();
     expect(repository.recordReencodeFailed.mock.calls).toEqual([[ATTACHMENT_ID, 'too-long']]);
@@ -144,6 +149,6 @@ describe('a draft whose re-encode settles', () => {
     repository.recordReencodeFailed.mockRejectedValueOnce(new Error('down'));
 
     await expect(boardReencodeJob.recordFailed(ATTACHMENT_ID, 'too-long')).rejects.toThrow('down');
-    expect(repository.findDraft).not.toHaveBeenCalled();
+    expect(repository.findDraftById).not.toHaveBeenCalled();
   });
 });
