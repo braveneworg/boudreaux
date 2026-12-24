@@ -11,6 +11,7 @@ import {
   restoreBoardMemberAction,
 } from '@/lib/actions/board-moderation-actions';
 import { openBoardActionPage, startBoardRun } from '@/test-utils/board-action-page';
+import { fakeAction } from '@/test-utils/fake-action';
 
 import { BOARD_ACTIONS } from './board-action-entries';
 import { useBoardAction } from './use-board-action';
@@ -35,10 +36,6 @@ vi.mock('@/lib/actions/board-moderation-actions', () => ({
 vi.mock('@/lib/actions/board-attaching-actions', () => ({}));
 vi.mock('@/lib/actions/board-attachment-actions', () => ({}));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({}));
-
-type Fake = (...given: never[]) => Promise<unknown>;
-
-const fake = (action: Fake) => vi.mocked(action);
 
 const HELD = { success: true, data: {} };
 const REFUSED = { success: false, error: 'That is not allowed.', code: 'FORBIDDEN' };
@@ -70,7 +67,7 @@ describe('useBoardAction: how long a run is busy', () => {
 
   it('is busy while its action is on its way, and free once it has answered', async () => {
     const { promise, resolve } = Promise.withResolvers<unknown>();
-    fake(decideBoardMessageAction).mockReturnValueOnce(promise);
+    fakeAction(decideBoardMessageAction).mockReturnValueOnce(promise);
     const { control } = await openDecide();
 
     const run = startBoardRun(() => control.current.run(DECISION));
@@ -82,7 +79,7 @@ describe('useBoardAction: how long a run is busy', () => {
   });
 
   it('stays busy while what it changed is read again', async () => {
-    fake(decideBoardMessageAction).mockResolvedValueOnce(HELD);
+    fakeAction(decideBoardMessageAction).mockResolvedValueOnce(HELD);
     const { control, reReads, holdReReads } = await openDecide();
     const answer = holdReReads();
 
@@ -96,7 +93,7 @@ describe('useBoardAction: how long a run is busy', () => {
   });
 
   it('is free once a request never arrived', async () => {
-    fake(decideBoardMessageAction).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    fakeAction(decideBoardMessageAction).mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const { control } = await openDecide();
 
     const run = startBoardRun(() => control.current.run(DECISION));
@@ -109,7 +106,7 @@ describe('useBoardAction: how long a run is busy', () => {
   it('stays busy until the last of two runs has ended', async () => {
     const first = Promise.withResolvers<unknown>();
     const second = Promise.withResolvers<unknown>();
-    fake(postBoardMessageAction)
+    fakeAction(postBoardMessageAction)
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise);
     const { control } = await openPost();
@@ -129,7 +126,7 @@ describe('useBoardAction: how long a run is busy', () => {
 
 describe('useBoardAction: saying what was done', () => {
   it('says it once the action answers well, before what it reads again has answered', async () => {
-    fake(kickBoardMemberAction).mockResolvedValueOnce(HELD);
+    fakeAction(kickBoardMemberAction).mockResolvedValueOnce(HELD);
     const { control, reReads, holdReReads } = await openKickOfTheReported();
     const answer = holdReReads();
 
@@ -149,7 +146,7 @@ describe('useBoardAction: saying what was done', () => {
     refresh.mockImplementationOnce(() => {
       saidWhenRead.push(...vi.mocked(toast.success).mock.calls);
     });
-    fake(restoreBoardMemberAction).mockResolvedValueOnce(HELD);
+    fakeAction(restoreBoardMemberAction).mockResolvedValueOnce(HELD);
     const { control } = await openRestore();
 
     await act(() => control.current.run(MEMBER, { done: DONE }));
@@ -158,7 +155,7 @@ describe('useBoardAction: saying what was done', () => {
   });
 
   it('says it once, and no refusal with it', async () => {
-    fake(restoreBoardMemberAction).mockResolvedValueOnce(HELD);
+    fakeAction(restoreBoardMemberAction).mockResolvedValueOnce(HELD);
     const { control } = await openRestore();
 
     await act(() => control.current.run(MEMBER, { done: DONE }));
@@ -170,7 +167,7 @@ describe('useBoardAction: saying what was done', () => {
   });
 
   it('does not say it when the action refuses', async () => {
-    fake(restoreBoardMemberAction).mockResolvedValueOnce(REFUSED);
+    fakeAction(restoreBoardMemberAction).mockResolvedValueOnce(REFUSED);
     const { control } = await openRestore();
 
     await act(() => control.current.run(MEMBER, { done: DONE }));

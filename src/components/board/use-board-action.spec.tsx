@@ -11,8 +11,9 @@ import * as moderationActions from '@/lib/actions/board-moderation-actions';
 import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
 import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
 import { boardActionRows } from '@/test-utils/board-action-rows';
-import type { BoardActionRow, FakeBoardAction } from '@/test-utils/board-action-rows';
+import type { BoardActionRow } from '@/test-utils/board-action-rows';
 import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
+import type { FakeAction } from '@/test-utils/fake-action';
 import { reloadToastCall, staleActionError } from '@/test-utils/stale-action-error';
 
 /**
@@ -73,7 +74,7 @@ const USERNAME_REFUSED = {
 };
 
 /** What the Server Action does with the next call. */
-type Answers = (action: FakeBoardAction) => void;
+type Answers = (action: FakeAction) => void;
 
 const holds: Answers = (action) => vi.mocked(action).mockResolvedValueOnce(HELD);
 const refuses: Answers = (action) => vi.mocked(action).mockResolvedValueOnce(REFUSED);

@@ -5,34 +5,44 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
+import { voteBoardMessageAction } from '@/lib/actions/board-actions';
+import {
+  decideBoardMessageAction,
+  kickBoardMemberAction,
+} from '@/lib/actions/board-moderation-actions';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
-import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 import { pressAndConfirm } from '@/test-utils/press-and-confirm';
+import { reloadToastCall, staleActionError } from '@/test-utils/stale-action-error';
 
 import { ANN, MESSAGE_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
 import { BoardMessage } from './board-message';
 
-const actions = vi.hoisted(() => ({ vote: vi.fn(), decide: vi.fn(), kick: vi.fn() }));
-
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => actions }));
+vi.mock('@/lib/actions/board-actions', () => ({ voteBoardMessageAction: vi.fn() }));
+vi.mock('@/lib/actions/board-moderation-actions', () => ({
+  decideBoardMessageAction: vi.fn(),
+  kickBoardMemberAction: vi.fn(),
+}));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => Date.parse('2026-12-17T15:45:00.000Z') }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() } }));
 
 const moderator = boardViewerFixture({ isModerator: true });
 
-/** What an action answers from a page older than the deploy; the reload toast has said it by then. */
-const STALE = { success: false, error: STALE_PAGE_MESSAGE, code: 'STALE_PAGE' };
+const vote = vi.mocked(voteBoardMessageAction);
+const decide = vi.mocked(decideBoardMessageAction);
+const kick = vi.mocked(kickBoardMemberAction);
 
 const renderMessage = (
   overrides: Partial<BoardMessageView> = {},
   viewer: BoardViewer | null = boardViewerFixture()
 ) =>
   render(
-    <BoardMessage message={boardMessageFixture(overrides)} viewer={viewer} variant="message" />
+    <BoardMessage message={boardMessageFixture(overrides)} viewer={viewer} variant="message" />,
+    { wrapper: createQueryWrapper() }
   );
 
 beforeEach(() => {
-  Object.values(actions).forEach((action) => action.mockReset());
+  [vote, decide, kick].forEach((action) => action.mockReset());
   vi.mocked(toast.error).mockReset();
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.message).mockReset();
@@ -85,16 +95,20 @@ describe('BoardMessage', () => {
   });
 
   it('casts the vote that is pressed', async () => {
-    actions.vote.mockResolvedValueOnce({ success: true, data: {} });
+    vote.mockResolvedValueOnce({ success: true, data: { upCount: 0, downCount: 1, myVote: -1 } });
     renderMessage();
 
     await userEvent.click(screen.getByRole('button', { name: 'Thumbs down, 0' }));
 
-    expect(actions.vote.mock.calls).toEqual([[{ messageId: MESSAGE_ID, value: -1 }]]);
+    expect(vote.mock.calls).toEqual([[{ messageId: MESSAGE_ID, value: -1 }]]);
   });
 
   it('says why a vote was refused', async () => {
-    actions.vote.mockResolvedValueOnce({ success: false, error: 'That message is gone.' });
+    vote.mockResolvedValueOnce({
+      success: false,
+      error: 'That message is gone.',
+      code: 'NOT_FOUND',
+    });
     renderMessage();
 
     await userEvent.click(screen.getByRole('button', { name: 'Thumbs up, 0' }));
@@ -110,7 +124,7 @@ describe('BoardMessage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Thumbs up, 0' }));
 
     expect(vi.mocked(toast.message).mock.calls).toEqual([['Sign in to take part on the board.']]);
-    expect(actions.vote).not.toHaveBeenCalled();
+    expect(vote).not.toHaveBeenCalled();
   });
 
   it('tells the author their held message is awaiting approval, and who can see it', () => {
@@ -163,7 +177,7 @@ describe('BoardMessage', () => {
   });
 
   it('removes the author only once the moderator confirms', async () => {
-    actions.kick.mockResolvedValueOnce({ success: true, data: { userId: ANN.id } });
+    kick.mockResolvedValueOnce({ success: true, data: { userId: ANN.id } });
     renderMessage({}, moderator);
 
     await userEvent.click(screen.getByRole('button', { name: 'Kick ann from the board' }));
@@ -171,17 +185,21 @@ describe('BoardMessage', () => {
     expect(dialog).toHaveTextContent(
       'They will not be able to post, and every message they wrote will be hidden.'
     );
-    expect(actions.kick).not.toHaveBeenCalled();
+    expect(kick).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove from the board' }));
 
     await waitFor(() =>
       expect(vi.mocked(toast.success).mock.calls).toEqual([['ann was removed from the board.']])
     );
-    expect(actions.kick.mock.calls).toEqual([[ANN.id]]);
+    expect(kick.mock.calls).toEqual([[{ userId: ANN.id }]]);
   });
 
   it('says why a removal was refused', async () => {
-    actions.kick.mockResolvedValueOnce({ success: false, error: 'A moderator cannot be removed.' });
+    kick.mockResolvedValueOnce({
+      success: false,
+      error: 'A moderator cannot be removed.',
+      code: 'FORBIDDEN',
+    });
     renderMessage({}, moderator);
 
     await userEvent.click(screen.getByRole('button', { name: 'Kick ann from the board' }));
@@ -190,37 +208,37 @@ describe('BoardMessage', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('A moderator cannot be removed.'));
   });
 
-  describe('on a page older than the deploy, where the reload toast has already said so', () => {
-    it('does not say it again for a vote', async () => {
-      actions.vote.mockResolvedValueOnce(STALE);
+  describe('on a page older than the deploy, which the reload toast alone says', () => {
+    it('says it once for a vote', async () => {
+      vote.mockRejectedValueOnce(staleActionError());
       renderMessage();
 
       await userEvent.click(screen.getByRole('button', { name: 'Thumbs up, 0' }));
 
-      await waitFor(() => expect(actions.vote).toHaveBeenCalledTimes(1));
-      expect(toast.error).not.toHaveBeenCalled();
+      await waitFor(() => expect(vi.mocked(toast.error).mock.calls).toEqual([reloadToastCall()]));
     });
 
-    it('does not say it again for a decision on a held message', async () => {
-      actions.decide.mockResolvedValueOnce(STALE);
+    it('says it once for a decision on a held message', async () => {
+      decide.mockRejectedValueOnce(staleActionError());
       renderMessage({ status: 'HELD', hasLink: true }, moderator);
 
       await pressAndConfirm('Approve', 'Approve');
 
       await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled());
-      expect(toast.error).not.toHaveBeenCalled();
+      expect(vi.mocked(toast.error).mock.calls).toEqual([reloadToastCall()]);
     });
 
-    it('does not say it again for a removal', async () => {
-      actions.kick.mockResolvedValueOnce(STALE);
+    it('says it once for a removal, and says nobody was removed', async () => {
+      kick.mockRejectedValueOnce(staleActionError());
       renderMessage({}, moderator);
 
       await userEvent.click(screen.getByRole('button', { name: 'Kick ann from the board' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Remove from the board' }));
 
-      await waitFor(() => expect(actions.kick).toHaveBeenCalledTimes(1));
+      // The question goes once the removal has ended, and with it anything it had to say.
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
       expect([vi.mocked(toast.error).mock.calls, vi.mocked(toast.success).mock.calls]).toEqual([
-        [],
+        [reloadToastCall()],
         [],
       ]);
     });

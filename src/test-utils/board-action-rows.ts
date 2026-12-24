@@ -5,6 +5,8 @@ import { BOARD_ACTIONS } from '@/components/board/board-action-entries';
 import { useBoardAction } from '@/components/board/use-board-action';
 import type { BoardActionRun } from '@/components/board/use-board-action';
 
+import type { FakeAction } from './fake-action';
+
 /**
  * Every action the board runs, from every page it runs from, as a spec of
  * `useBoardAction` expects it: written out here, not read from the entries,
@@ -20,9 +22,6 @@ export const NOT_SENT = 'That did not go through. Check your connection and try 
 const REPORT_NOT_SENT = 'The report was not sent. Try again.';
 const ID = 'a'.repeat(24);
 
-/** A faked Server Action, whichever it is. */
-export type FakeBoardAction = (...given: never[]) => Promise<unknown>;
-
 /** A control that runs one action, with what it gives the run already in hand. */
 export interface BoardActionControl {
   run: (said?: { done: string }) => Promise<unknown>;
@@ -32,7 +31,7 @@ export interface BoardActionControl {
 
 interface Expected {
   /** The Server Action the entry names. */
-  action: FakeBoardAction;
+  action: FakeAction;
   /** What the reader is told when the request never arrived. */
   notReached: string;
   refusalSaid: 'in a toast' | 'by its control';
@@ -67,7 +66,7 @@ const row = <Input, Answer>(
 });
 
 const expected = (
-  action: FakeBoardAction,
+  action: FakeAction,
   refusalSaid: Expected['refusalSaid'],
   readsAgain: Expected['readsAgain'],
   notReached = NOT_REACHED
@@ -98,7 +97,7 @@ export type BoardActionFakes = Record<
   | 'confirmBoardUploadAction'
   | 'removeBoardDraftAction'
   | 'submitAbuseReportAction',
-  FakeBoardAction
+  FakeAction
 >;
 
 /**

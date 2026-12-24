@@ -6,23 +6,30 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
 import { useBoardAttachingQuery } from '@/hooks/queries/use-board-attaching-query';
+import {
+  allowBoardAttachingAction,
+  disallowBoardAttachingAction,
+  exemptBoardAttachingAction,
+} from '@/lib/actions/board-attaching-actions';
 import type { BoardAttachingRow } from '@/lib/types/domain/board';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 
 import { BoardAttachingView } from './board-attaching-view';
 import { TOPIC_ID, boardViewerFixture, boardViewerStateFixture } from './board-fixtures';
 
-const actions = vi.hoisted(() => ({
-  allowAttaching: vi.fn(),
-  disallowAttaching: vi.fn(),
-  exemptAttaching: vi.fn(),
-}));
-
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/hooks/queries/use-board-attaching-query', () => ({ useBoardAttachingQuery: vi.fn() }));
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => actions }));
+vi.mock('@/lib/actions/board-attaching-actions', () => ({
+  allowBoardAttachingAction: vi.fn(),
+  disallowBoardAttachingAction: vi.fn(),
+  exemptBoardAttachingAction: vi.fn(),
+}));
 
 const query = vi.mocked(useBoardAttachingQuery);
+const allow = vi.mocked(allowBoardAttachingAction);
+const disallow = vi.mocked(disallowBoardAttachingAction);
+const exempt = vi.mocked(exemptBoardAttachingAction);
 const refetch = vi.fn();
 const DONE = { success: true as const, data: { username: 'fan' } };
 
@@ -43,7 +50,9 @@ const admin = boardViewerStateFixture({
 });
 
 const renderView = (viewerState = moderator) =>
-  render(<BoardAttachingView viewerState={viewerState} topicId={TOPIC_ID} />);
+  render(<BoardAttachingView viewerState={viewerState} topicId={TOPIC_ID} />, {
+    wrapper: createQueryWrapper(),
+  });
 
 const lists = (rows: BoardAttachingRow[]): void => {
   query.mockReturnValue(state({ data: rows }));
@@ -52,7 +61,7 @@ const lists = (rows: BoardAttachingRow[]): void => {
 beforeEach(() => {
   query.mockReset();
   refetch.mockReset();
-  Object.values(actions).forEach((action) => action.mockReset().mockResolvedValue(DONE));
+  [allow, disallow, exempt].forEach((action) => action.mockReset().mockResolvedValue(DONE));
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
   lists([]);
@@ -80,7 +89,7 @@ describe('BoardAttachingView, the members who can attach', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Stop letting fan attach' }));
 
     expect(screen.getByRole('alertdialog', { name: 'Stop letting fan attach?' })).toBeVisible();
-    expect(actions.disallowAttaching).not.toHaveBeenCalled();
+    expect(disallow).not.toHaveBeenCalled();
   });
 
   it('takes the leave back on a yes, and says so', async () => {
@@ -90,12 +99,12 @@ describe('BoardAttachingView, the members who can attach', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Stop letting fan attach' }));
     await userEvent.click(screen.getByRole('button', { name: 'Stop letting attach' }));
 
-    expect(actions.disallowAttaching.mock.calls).toEqual([['fan']]);
+    expect(disallow.mock.calls).toEqual([[{ username: 'fan' }]]);
     expect(vi.mocked(toast.success).mock.calls).toEqual([['fan can no longer attach.']]);
   });
 
   it('says in a toast why the leave was not taken back', async () => {
-    actions.disallowAttaching.mockResolvedValueOnce({
+    disallow.mockResolvedValueOnce({
       success: false,
       error: 'No moderator has let that user attach.',
       code: 'INVALID_INPUT',
@@ -123,7 +132,7 @@ describe('BoardAttachingView, the members who can attach', () => {
 
     await userEvent.click(screen.getByRole('switch', { name: 'Exempt fan from approval' }));
 
-    expect(actions.exemptAttaching.mock.calls).toEqual([['fan', true]]);
+    expect(exempt.mock.calls).toEqual([[{ username: 'fan', exempt: true }]]);
     expect(vi.mocked(toast.success).mock.calls).toEqual([
       ['What fan attaches no longer waits for approval.'],
     ]);
@@ -135,7 +144,7 @@ describe('BoardAttachingView, the members who can attach', () => {
 
     await userEvent.click(screen.getByRole('switch', { name: 'Exempt dj from approval' }));
 
-    expect(actions.exemptAttaching.mock.calls).toEqual([['dj', false]]);
+    expect(exempt.mock.calls).toEqual([[{ username: 'dj', exempt: false }]]);
     expect(vi.mocked(toast.success).mock.calls).toEqual([
       ['What dj attaches waits for approval again.'],
     ]);

@@ -48,7 +48,6 @@ vi.mock('@/hooks/queries/use-infinite-board-topics-query', () => ({
 }));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAction: vi.fn() }));
 vi.mock('@/components/board/board-emoji-picker', () => ({ BoardEmojiPicker: () => null }));
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({}) }));
 // The event stream is the browser's; `use-board-stream.spec.tsx` covers what the hook does.
 vi.mock('./use-board-stream', () => ({ useBoardStream: vi.fn() }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));

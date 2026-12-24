@@ -1,26 +1,36 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { toast } from 'sonner';
 
 import { useBoardAnnouncementsQuery } from '@/hooks/queries/use-board-announcements-query';
+import { markBoardAnnouncementsReadAction } from '@/lib/actions/board-actions';
 import type { BoardAnnouncement, BoardViewerState } from '@/lib/types/domain/board';
+import { boardReReadsPage } from '@/test-utils/board-re-reads';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 
 import { BoardAnnouncementsView } from './board-announcements-view';
 import { TOPIC_ID, boardViewerStateFixture } from './board-fixtures';
-
-const markAnnouncementsRead = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock('@/hooks/queries/use-board-announcements-query', () => ({
   useBoardAnnouncementsQuery: vi.fn(),
 }));
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({ markAnnouncementsRead }) }));
+vi.mock('@/lib/actions/board-actions', () => ({ markBoardAnnouncementsReadAction: vi.fn() }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
 const query = vi.mocked(useBoardAnnouncementsQuery);
+const markAnnouncementsRead = vi.mocked(markBoardAnnouncementsReadAction);
+const WITH_ONE_UNREAD = boardViewerStateFixture({ unreadAnnouncements: 1 });
 
 const NOT_LOADING = 'New announcements are not loading right now.';
+const REFUSED = {
+  success: false as const,
+  error: 'Sign in first.',
+  code: 'UNAUTHENTICATED' as const,
+};
 
 const announcement = (overrides: Partial<BoardAnnouncement> = {}): BoardAnnouncement => ({
   id: 'e'.repeat(24),
@@ -40,13 +50,16 @@ const answer = (state: object): void => {
   } as never);
 };
 
-const renderView = (viewerState: BoardViewerState | undefined = boardViewerStateFixture()) =>
-  render(<BoardAnnouncementsView viewerState={viewerState} topicId={TOPIC_ID} />);
+const renderView = (
+  viewerState: BoardViewerState | undefined = boardViewerStateFixture(),
+  wrapper = createQueryWrapper()
+) => render(<BoardAnnouncementsView viewerState={viewerState} topicId={TOPIC_ID} />, { wrapper });
 
 beforeEach(() => {
   query.mockReset();
   markAnnouncementsRead.mockReset();
   markAnnouncementsRead.mockResolvedValue({ success: true, data: undefined });
+  vi.mocked(toast.error).mockReset();
   answer({ data: [] });
 });
 
@@ -111,6 +124,32 @@ describe('BoardAnnouncementsView', () => {
     expect(screen.getByText('New')).toBeInTheDocument();
   });
 
+  it('reads the board again once the visit is recorded', async () => {
+    answer({ data: [announcement({ unread: true })] });
+    const { wrapper, reReads } = boardReReadsPage();
+
+    renderView(WITH_ONE_UNREAD, wrapper);
+
+    await waitFor(() => expect(reReads()).toEqual([['board']]));
+  });
+
+  it.each([
+    ['is refused', () => markAnnouncementsRead.mockResolvedValueOnce(REFUSED)],
+    ['never arrived', () => markAnnouncementsRead.mockRejectedValueOnce(new TypeError('offline'))],
+  ])('says nothing, and reads nothing again, when recording the visit %s', async (_, arrange) => {
+    arrange();
+    answer({ data: [announcement({ unread: true })] });
+    const { wrapper, reReads } = boardReReadsPage();
+
+    renderView(WITH_ONE_UNREAD, wrapper);
+
+    await waitFor(() => expect(markAnnouncementsRead).toHaveBeenCalledTimes(1));
+    // Nothing on screen says the recording has ended. A turn of the event loop
+    // ends every promise it started, and by then it would have spoken.
+    await act(() => new Promise<void>((resolve) => void setTimeout(resolve)));
+    expect([vi.mocked(toast.error).mock.calls, reReads()]).toEqual([[], []]);
+  });
+
   it('records nothing when there is nothing new', () => {
     answer({ data: [announcement()] });
 
@@ -139,7 +178,9 @@ describe('BoardAnnouncementsView', () => {
   });
 
   it('says the announcements are loading while who is looking is not known yet', () => {
-    render(<BoardAnnouncementsView viewerState={undefined} topicId={TOPIC_ID} />);
+    render(<BoardAnnouncementsView viewerState={undefined} topicId={TOPIC_ID} />, {
+      wrapper: createQueryWrapper(),
+    });
 
     expect(screen.getByRole('status', { name: 'Loading announcements' })).toBeInTheDocument();
     expect(screen.queryByText('Sign in to read the announcements.')).not.toBeInTheDocument();
