@@ -62,7 +62,6 @@ beforeEach(() => {
   query.mockReset();
   query.mockReturnValue({
     data: { pages: [{ rows: [], nextSkip: null }] },
-    isPending: false,
     isError: false,
     hasNextPage: false,
     isFetchingNextPage: false,

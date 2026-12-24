@@ -33,7 +33,7 @@ const row = (username: string | null, exempt = false): BoardAttachingRow => ({
 });
 
 const state = (overrides: object): never =>
-  ({ data: undefined, isPending: false, isError: false, refetch, ...overrides }) as never;
+  ({ data: undefined, isError: false, refetch, ...overrides }) as never;
 
 const moderator = boardViewerStateFixture({
   viewer: boardViewerFixture({ isModerator: true, attaches: 'freely' }),

@@ -42,7 +42,6 @@ const renderPane = (state: { data?: BoardTopicView | null; isError?: boolean }) 
 beforeEach(() => {
   vi.mocked(useInfiniteBoardMessagesQuery).mockReturnValue({
     data: { pages: [{ rows: [boardMessageFixture()], before: null }] },
-    isPending: false,
     isError: false,
     hasNextPage: false,
     isFetchingNextPage: false,
