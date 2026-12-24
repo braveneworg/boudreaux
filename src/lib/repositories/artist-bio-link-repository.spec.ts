@@ -11,7 +11,7 @@ import {
   links,
   storedLink,
 } from '@/test-utils/bio-link-rows';
-import { fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import { fakeQuery, NO_SERVER, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { ArtistBioLinkRepository } from './artist-bio-link-repository';
 
@@ -154,6 +154,15 @@ describe('ArtistBioLinkRepository', () => {
       const found = await ArtistBioLinkRepository.findByUrl(ARTIST_ID, 'https://none.example');
 
       expect(found).toBeNull();
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      links.findOne.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(ArtistBioLinkRepository.findByUrl(ARTIST_ID, URL)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 });
