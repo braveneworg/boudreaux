@@ -658,6 +658,12 @@ holds one at a time.
 _Avoid_: pending upload, draft on its own (a Video row not yet published is
 a **draft**).
 
+**composer** — where a **member** writes a **message** or a reply: the
+words, and the **draft attachment** going with them. What is typed for a
+**topic** stays with that topic while the page is open. A file on its way
+belongs to the member, not to a topic, and shows wherever they are writing.
+_Avoid_: editor (the text field alone), input box, compose bar.
+
 **removed member** — a **member** a **board moderator** took off the
 **message board**. They can still read; they cannot take part, and what they
 wrote is hidden from everyone else, its **attachments** with it: a
