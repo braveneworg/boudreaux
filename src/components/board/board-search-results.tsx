@@ -3,13 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import type { ReactNode } from 'react';
-
 import { useBoardMessageSearchQuery } from '@/hooks/queries/use-board-message-search-query';
 import type { BoardViewer } from '@/lib/types/domain/board';
 
 import { BoardMessageResults } from './board-message-results';
-import { BoardEmptyState, BoardErrorState, BoardLoadingRows } from './board-states';
+import { boardReadOnScreen } from './board-read';
+import { BoardEmptyState } from './board-states';
 import { BoardViewFrame } from './board-view-frame';
 
 interface BoardSearchResultsProps {
@@ -30,41 +29,35 @@ const titleFor = (q: string): string => {
 /**
  * The messages on the board that match a search, each with a link to its
  * topic. The search covers every topic; it shows the first matches only,
- * and says how many there are when there are more.
+ * and says how many there are when there are more. A blank search asks for
+ * nothing, and says to type one.
  */
 export const BoardSearchResults = ({ q, viewer, topicId }: BoardSearchResultsProps) => {
-  const { data, isPending, isError, refetch } = useBoardMessageSearchQuery(q);
+  const read = useBoardMessageSearchQuery(q);
+  const { data } = read;
 
-  const body = (): ReactNode => {
-    if (q === '') {
-      return (
+  const { inPlace, line } = boardReadOnScreen({
+    read,
+    loading: { label: 'Searching messages', rows: 3 },
+    failed: 'The search did not run. Wait a moment and try again.',
+    things: 'matches',
+    // Asked once per term and never polled: the route counts against the search limit.
+    asksAgain: 'on request',
+    withheld:
+      q === '' ? (
         <p className="m-0 px-5 py-6 text-base text-zinc-950">
           Type what to look for in the search above.
         </p>
-      );
-    }
-
-    if (isPending) {
-      return <BoardLoadingRows label="Searching messages" rows={3} />;
-    }
-
-    if (data === undefined || isError) {
-      return (
-        <BoardErrorState
-          message="The search did not run. Wait a moment and try again."
-          onRetry={() => void refetch()}
-        />
-      );
-    }
-
-    return data.rows.length === 0 ? (
-      <BoardEmptyState title={`No messages match “${q}”`}>
-        Try other words, or @username for everything a member wrote.
-      </BoardEmptyState>
-    ) : (
-      <BoardMessageResults messages={data.rows} viewer={viewer} label="Search results" />
-    );
-  };
+      ) : undefined,
+    rows: ({ rows }) =>
+      rows.length === 0 ? (
+        <BoardEmptyState title={`No messages match “${q}”`}>
+          Try other words, or @username for everything a member wrote.
+        </BoardEmptyState>
+      ) : (
+        <BoardMessageResults messages={rows} viewer={viewer} label="Search results" />
+      ),
+  });
 
   return (
     <BoardViewFrame
@@ -75,8 +68,9 @@ export const BoardSearchResults = ({ q, viewer, topicId }: BoardSearchResultsPro
           ? `Showing the first ${data.rows.length} of ${data.total} matches.`
           : undefined
       }
+      foot={line}
     >
-      {body()}
+      {inPlace}
     </BoardViewFrame>
   );
 };
