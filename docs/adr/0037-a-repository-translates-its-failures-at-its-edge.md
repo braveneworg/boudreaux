@@ -2,8 +2,10 @@
 
 - **Status**: Accepted. The owner chose the design on 2026-12-24, for card 8
   of the architecture review of 2026-12-23. It takes effect one group of
-  repositories at a time; the first stage declares the artist and producer
-  repositories.
+  repositories at a time. Declared so far: the artist and producer
+  repositories (the first stage), and the release and purchase repositories,
+  taken from the third stage ahead of the second. The scan's
+  `NOT_YET_DECLARED` list names the repositories still to move.
 - **Date**: 2026-12-24
 
 ## Context

@@ -28,7 +28,6 @@ import {
 } from './_internal/credit-writes';
 import { equalsText } from './_internal/filter-kit';
 import { givenFields } from './_internal/given-fields';
-import { runQuery } from './_internal/map-mongo-error';
 import { deleteRelease } from './_internal/release-delete';
 import {
   listedReleaseCredits,
@@ -42,6 +41,7 @@ import {
   publicListing,
   releaseIdsWithoutByline,
 } from './_internal/release-listings';
+import { repository } from './_internal/repository';
 import { projectionOf, toPartialRow, toRow } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 import { listedRelease } from './_internal/visibility';
@@ -78,26 +78,29 @@ const updateRelease = async (
 };
 
 /** The id and title of the release `filter` matches, or null. */
-const namedBy = (filter: object): Promise<{ id: string; title: string } | null> =>
-  runQuery(async () => {
-    const stored = await dataModel('release').findOne(filter, projectionOf(NAME_FIELDS)).lean();
-    return stored && toPartialRow('release', stored, NAME_FIELDS);
-  });
+const namedBy = async (filter: object): Promise<{ id: string; title: string } | null> => {
+  const stored = await dataModel('release').findOne(filter, projectionOf(NAME_FIELDS)).lean();
+  return stored && toPartialRow('release', stored, NAME_FIELDS);
+};
 
 /**
  * Data access for releases, their links and credits, and the release delete.
- * Returns hand-written domain types; failures surface as `DataError`s.
+ * Returns hand-written domain types; failures surface as `DataError`s,
+ * translated here, at the repository's edge (ADR-0037): the release modules
+ * behind it wrap no query. `runTransaction`, which they share with
+ * repositories not yet declared, still translates its own failures until
+ * the last stage of that ADR, and the edge hands such an error on as it is.
  */
-export class ReleaseRepository {
+export const ReleaseRepository = repository({
   /**
    * Create a release, under the id given if any, and credit the artists on
    * it, in order, in one transaction: a failure leaves no release to block a
    * retry by its title. Answers it with every relation.
    */
-  static async createWithCredits(
+  createWithCredits: async (
     { id, ...fields }: CreateReleaseData,
     artistIds: string[]
-  ): Promise<Release> {
+  ): Promise<Release> => {
     const document = id === undefined ? fields : { ...fields, _id: id };
     return runTransaction(async (session) => {
       const [created] = await dataModel('release').create([document], { session });
@@ -105,41 +108,36 @@ export class ReleaseRepository {
       await addCredits(String(stored._id), artistIds, session);
       return wholeRelease(stored, session);
     });
-  }
+  },
 
   /** Find a release by id with every relation, each in its order, or null. */
-  static async findById(id: string): Promise<Release | null> {
-    return runQuery(async () => {
-      const stored = await dataModel('release').findOne({ _id: id }).lean();
-      return stored && wholeRelease(stored);
-    });
-  }
+  findById: async (id: string): Promise<Release | null> => {
+    const stored = await dataModel('release').findOne({ _id: id }).lean();
+    return stored && wholeRelease(stored);
+  },
 
   /**
    * Find many releases for the admin listing, newest first: scalars, up to
    * three covers and the credits. The grid renders no formats or links.
    */
-  static async findMany(filters: ReleaseListFilters): Promise<ReleaseListItem[]> {
-    return runQuery(() => adminListing(filters));
-  }
+  findMany: async (filters: ReleaseListFilters): Promise<ReleaseListItem[]> =>
+    adminListing(filters),
 
   /**
    * The listed releases whose byline names nobody, by the rule every public
    * release read applies (ADR-0015), so the admin sees exactly the releases
    * the public sees without a byline.
    */
-  static async findIdsWithoutByline(): Promise<string[]> {
-    return runQuery(releaseIdsWithoutByline);
-  }
+  findIdsWithoutByline: async (): Promise<string[]> => releaseIdsWithoutByline(),
 
   /**
    * Count releases matching an optional published filter (admin dashboard).
    * Soft-deleted releases never count — the trash view has its own list.
    */
-  static async count({ published }: ReleaseCountFilters = {}): Promise<number> {
+  count: async ({ published }: ReleaseCountFilters = {}): Promise<number> => {
     const filter = { ...releaseFilter.notDeleted, ...publicationFilter(published) };
-    return runQuery(() => dataModel('release').countDocuments(filter).exec());
-  }
+    return dataModel('release').countDocuments(filter).exec();
+  },
 
   /**
    * Update a release, store the credits the write names and publish the
@@ -149,64 +147,54 @@ export class ReleaseRepository {
    * the write. Returns the release with every relation, as the transaction
    * left it.
    */
-  static async updateWithCredits(
+  updateWithCredits: async (
     id: string,
     data: UpdateReleaseData,
     { artistIds, publish }: ReleaseCreditsWrite
-  ): Promise<Release> {
-    return runTransaction(async (session) => {
+  ): Promise<Release> =>
+    runTransaction(async (session) => {
       const stored = await updateRelease(id, data, session);
       if (artistIds) await syncCredits(id, artistIds, session);
       if (publish) await publishConfirmedCredits(id, publish, session);
       return wholeRelease(stored, session);
-    });
-  }
+    }),
 
   /** Apply a partial update. Returns the updated scalars: no relations are read, so none are claimed. */
-  static async updateData(id: string, data: UpdateReleaseData): Promise<ReleaseScalars> {
-    return runQuery(async () => toRow('release', await updateRelease(id, data)));
-  }
+  updateData: async (id: string, data: UpdateReleaseData): Promise<ReleaseScalars> =>
+    toRow('release', await updateRelease(id, data)),
 
   /**
    * Hard-delete a release by id and every row keyed to it, in one
    * transaction ({@link deleteRelease}). Returns the S3-cleanup view of what
    * was removed. Throws a `NOT_FOUND` `DataError` when no release has the id.
    */
-  static async delete(id: string): Promise<ReleaseForDeletion> {
-    return deleteRelease(id);
-  }
+  delete: async (id: string): Promise<ReleaseForDeletion> => deleteRelease(id),
 
   /**
    * Fetch a page of listed releases for the public listing, newest released
    * first, by an optional search term and an optional artist slug (releases
    * crediting that public artist).
    */
-  static async findPublished(
-    filters: PublishedReleaseFilters
-  ): Promise<PublishedReleaseListingRow[]> {
-    return runQuery(() => publicListing(filters));
-  }
+  findPublished: async (filters: PublishedReleaseFilters): Promise<PublishedReleaseListingRow[]> =>
+    publicListing(filters),
 
   /**
    * Fetch a listed release with its playable tracks in order. With an
    * `artist` slug, only a release crediting that public artist matches, as
    * the listing's filter rules. Returns `null` when none does.
    */
-  static async findPublishedWithTracks(
+  findPublishedWithTracks: async (
     id: string,
     artist?: string
-  ): Promise<PublishedReleaseDetailRow | null> {
-    return runQuery(() => listedReleaseWithTracks(id, artist));
-  }
+  ): Promise<PublishedReleaseDetailRow | null> => listedReleaseWithTracks(id, artist),
 
   /**
    * Fetch a listed release's full credit order, each artist with its slug and
    * public gate fields: enough to name the album artist's page (ADR-0015).
    * Returns `null` when the release is not listed.
    */
-  static async findPublishedCredits(id: string): Promise<PublishedReleaseCredits | null> {
-    return runQuery(() => listedReleaseCredits(id));
-  }
+  findPublishedCredits: async (id: string): Promise<PublishedReleaseCredits | null> =>
+    listedReleaseCredits(id),
 
   /**
    * Fetch an artist's listed releases, newest first, each with its first
@@ -214,37 +202,31 @@ export class ReleaseRepository {
    * bio-generation service to (a) build the lambda-input releases payload and
    * (b) append rights-cleared cover art to the image palette after generation.
    */
-  static async findPublishedByArtistWithCovers(artistId: string): Promise<ReleaseCoverSource[]> {
-    return runQuery(() => coversOfArtist(artistId));
-  }
+  findPublishedByArtistWithCovers: async (artistId: string): Promise<ReleaseCoverSource[]> =>
+    coversOfArtist(artistId),
 
   /**
    * Find the first release whose title matches `title` case-insensitively.
    * Used by the find-or-create-release flow to dedupe by album title.
    */
-  static async findByTitleInsensitive(
+  findByTitleInsensitive: async (
     title: string
-  ): Promise<Pick<ReleaseScalars, (typeof TITLE_FIELDS)[number]> | null> {
-    return runQuery(async () => {
-      const stored = await dataModel('release')
-        .findOne({ title: equalsText(title) }, projectionOf(TITLE_FIELDS))
-        .lean();
-      return stored && toPartialRow('release', stored, TITLE_FIELDS);
-    });
-  }
+  ): Promise<Pick<ReleaseScalars, (typeof TITLE_FIELDS)[number]> | null> => {
+    const stored = await dataModel('release')
+      .findOne({ title: equalsText(title) }, projectionOf(TITLE_FIELDS))
+      .lean();
+    return stored && toPartialRow('release', stored, TITLE_FIELDS);
+  },
 
   /** Fetch the title of a listed release by id; null when missing, unpublished or soft-deleted. */
-  static async findPublishedTitleById(id: string): Promise<{ id: string; title: string } | null> {
-    return namedBy({ _id: id, ...listedRelease.filter });
-  }
+  findPublishedTitleById: async (id: string): Promise<{ id: string; title: string } | null> =>
+    namedBy({ _id: id, ...listedRelease.filter }),
 
   /** Fetch the title of a release by id regardless of publish state. */
-  static async findTitleById(id: string): Promise<{ id: string; title: string } | null> {
-    return namedBy({ _id: id });
-  }
+  findTitleById: async (id: string): Promise<{ id: string; title: string } | null> =>
+    namedBy({ _id: id }),
 
   /** Lightweight existence check by release id. */
-  static async existsById(id: string): Promise<boolean> {
-    return Boolean(await runQuery(() => dataModel('release').exists({ _id: id }).exec()));
-  }
-}
+  existsById: async (id: string): Promise<boolean> =>
+    Boolean(await dataModel('release').exists({ _id: id }).exec()),
+});

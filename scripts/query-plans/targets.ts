@@ -72,14 +72,16 @@ export const TARGETS: QueryTarget[] = [
   },
   {
     // featured-artist-repository.ts findFeatured (carousel): the published
-    // spotlights inside their window, by position then newest. Regression
-    // guard: an index led by featuredOn applies to the window's start. Such
-    // an index cannot give the order, which begins with position.
+    // spotlights inside their window, by position then newest. Held to the
+    // [position, featuredOn] index, which gives that order with no sort in
+    // memory. An index led by featuredOn applies to the window's start and
+    // cannot give the order, so one alone does not pass this target.
     label: 'FeaturedArtist.findFeatured (carousel)',
     model: 'featuredArtist',
     filter: { ...featuredArtistWhere.published, ...featuredWindowAt(CAROUSEL_AT) },
     sort: spotlightSort,
-    acceptableLeadingFields: ['featuredOn'],
+    acceptableLeadingFields: ['position'],
+    requiredKeyPrefix: ['position', 'featuredOn'],
   },
   {
     // release-repository.ts findPublished (public catalog). Regression guard:
