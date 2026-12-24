@@ -19,13 +19,19 @@ import { BoardViewerService } from './board-viewer-service';
  * Implementation of the draft module, behind its interface
  * (`BoardAttachmentService`): how a member's draft is read, which one a
  * message may claim, whether its holder can still attach, and how one is
- * discarded (ADR-0034). Nothing outside the module imports this; the
- * module's adapter for the job runner (`boardReencodeJob`) is inside it.
+ * removed or discarded (ADR-0034). Nothing outside the module imports this;
+ * the module's adapter for the job runner (`boardReencodeJob`) is inside it.
  *
  * A draft is read as what its holder holds
  * (`BoardAttachmentRepository.findDraftOf`), or by its id once its
  * re-encode settles (`findDraftById`). Both are built from the repository's
  * one definition of a draft, so "not yet posted" is spelled nowhere here.
+ *
+ * A draft removed while its re-encode is in flight cannot be deleted yet:
+ * its files are still being written, and would outlive the row. It is
+ * marked discarded, which that one definition reads as no draft, and the
+ * row is deleted with its files once the re-encode has settled
+ * (`deleteDiscardedOnceSettled`).
  */
 
 const NOT_ON_REPLY_MESSAGE = 'A reply can’t carry an attachment. Start a new message in the topic.';
@@ -34,7 +40,7 @@ const PROCESSING_MESSAGE = 'Wait until the attachment has finished processing.';
 const FAILED_MESSAGE = 'The attachment could not be processed. Remove it, then post.';
 
 /** The draft a member holds when it is the attachment named, or `null`. */
-export const heldBoardDraft = async (
+const heldBoardDraft = async (
   holderId: string,
   attachmentId: string
 ): Promise<BoardAttachmentRecord | null> => {
@@ -70,25 +76,81 @@ export const postableBoardDraft = async (
   return draft;
 };
 
-/** Whether a draft's re-encode is in flight: its files are still being written. */
-export const isBoardDraftInFlight = (draft: BoardAttachmentRecord): boolean =>
-  attachmentStateOf(draft).state === 'processing';
+/** Whether an attachment's re-encode is in flight: its files are still being written. */
+const isReencodeInFlight = (attachment: BoardAttachmentRecord): boolean =>
+  attachmentStateOf(attachment).state === 'processing';
+
+/**
+ * Delete every file of an attachment whose row is gone: its copies and its
+ * upload. A file that could not be deleted is logged; the row stays gone.
+ */
+const deleteFilesOf = (attachment: BoardAttachmentRecord): Promise<void> =>
+  boardAttachmentCleanup(
+    () => attachmentStore.deletePrivate([...attachmentFileKeys(attachment), attachment.uploadKey]),
+    'deleting a discarded draft’s files'
+  );
 
 /**
  * Delete a draft, then every file it has, and say whether it was deleted. A
  * draft a message claimed in the meantime is that message's attachment now:
- * it stays, with its files. The files go only once the draft is gone, and a
- * file that could not be deleted is logged: the draft is discarded all the
- * same.
+ * it stays, with its files. The files go only once the draft is gone.
  */
-export const discardBoardDraft = async (draft: BoardAttachmentRecord): Promise<boolean> => {
+const discardBoardDraft = async (draft: BoardAttachmentRecord): Promise<boolean> => {
   if (!(await BoardAttachmentRepository.removeDraft(draft.id))) {
     return false;
   }
 
+  await deleteFilesOf(draft);
+
+  return true;
+};
+
+/**
+ * Delete a row marked discarded, with every file it has, once its re-encode
+ * is no longer in flight: only then are its files all written. Two callers
+ * ask: the settle step, once the outcome is recorded, and the removal that
+ * marked the row, in case the re-encode settled before the mark. The row is
+ * read after the mark and after the outcome, so whichever of the two comes
+ * second finds it marked and settled; the delete names the mark, so the
+ * files are deleted once.
+ */
+const deleteDiscardedOnceSettled = async (attachmentId: string): Promise<void> => {
+  const discarded = await BoardAttachmentRepository.findDiscardedById(attachmentId);
+  if (discarded === null || isReencodeInFlight(discarded)) {
+    return;
+  }
+
+  if (await BoardAttachmentRepository.removeDiscarded(discarded.id)) {
+    await deleteFilesOf(discarded);
+  }
+};
+
+/**
+ * The work behind `BoardAttachmentService.removeDraft`.
+ *
+ * @returns Whether the draft was the member's to remove. It is not once a
+ *   message claimed it, or once it is gone or already marked.
+ */
+export const removeBoardDraft = async (
+  holderId: string,
+  attachmentId: string
+): Promise<boolean> => {
+  const draft = await heldBoardDraft(holderId, attachmentId);
+  if (draft === null) {
+    return false;
+  }
+
+  if (!isReencodeInFlight(draft)) {
+    return discardBoardDraft(draft);
+  }
+
+  if (!(await BoardAttachmentRepository.markDraftDiscarded(draft.id, new Date()))) {
+    return false;
+  }
+
   await boardAttachmentCleanup(
-    () => attachmentStore.deletePrivate([...attachmentFileKeys(draft), draft.uploadKey]),
-    'deleting a discarded draft’s files'
+    () => deleteDiscardedOnceSettled(draft.id),
+    'deleting a discarded row whose re-encode had settled'
   );
 
   return true;
@@ -120,23 +182,28 @@ const canHolderAttach = async (holderId: string): Promise<boolean> => {
 export const discardBoardDraftIfHolderCannotAttach = (holderId: string): Promise<void> =>
   boardAttachmentCleanup(async () => {
     const draft = await BoardAttachmentRepository.findDraftOf(holderId);
-    if (draft !== null && !isBoardDraftInFlight(draft) && !(await canHolderAttach(holderId))) {
+    if (draft !== null && !isReencodeInFlight(draft) && !(await canHolderAttach(holderId))) {
       await discardBoardDraft(draft);
     }
   }, 'discarding the draft of a member who can no longer attach');
 
 /**
  * What becomes of a draft once its re-encode has settled, ready or failed.
- * A draft whose holder could no longer attach was left while its re-encode
- * was in flight, since its files were still being written. They are all
- * written now, so it is discarded with them, unless its holder can attach
- * after all. An attachment a message carries is no draft, and is left.
- * Never throws: it follows the write that recorded the outcome.
+ * Its files are all written now, so the two things that had to wait for
+ * them are done here. A draft whose holder could no longer attach was left
+ * while its re-encode was in flight: it is discarded with its files, unless
+ * its holder can attach after all. A row its member removed meanwhile was
+ * marked discarded, and is no draft: it is deleted with its files. One row
+ * is never both, so nothing is deleted twice. An attachment a message
+ * carries is neither, and is left. Never throws: it follows the write that
+ * recorded the outcome.
  */
 export const settleBoardDraft = (attachmentId: string): Promise<void> =>
   boardAttachmentCleanup(async () => {
     const draft = await BoardAttachmentRepository.findDraftById(attachmentId);
-    if (draft !== null && !(await canHolderAttach(draft.authorId))) {
+    if (draft === null) {
+      await deleteDiscardedOnceSettled(attachmentId);
+    } else if (!(await canHolderAttach(draft.authorId))) {
       await discardBoardDraft(draft);
     }
-  }, 'discarding a settled draft whose holder can no longer attach');
+  }, 'discarding a settled draft that is not to be kept');

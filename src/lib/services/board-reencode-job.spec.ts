@@ -23,7 +23,9 @@ vi.mock('@/lib/repositories/board-attachment-repository', () => ({
   BoardAttachmentRepository: {
     findById: vi.fn(),
     // What becomes of a settled draft is in `board-reencode-job-settle.spec.ts`.
+    // Here the settle step finds neither a draft nor a row marked discarded.
     findDraftById: vi.fn(async () => null),
+    findDiscardedById: vi.fn(async () => null),
     markReencodePending: vi.fn(),
     beginReencodeRun: vi.fn(),
     setReencodeJobToken: vi.fn(),
@@ -201,12 +203,14 @@ describe('boardReencodeJob', () => {
     await boardReencodeJob.recordFailed(ATTACHMENT_ID, 'too-long');
 
     expect(repository.recordReencodeFailed.mock.calls).toEqual([[ATTACHMENT_ID, 'too-long']]);
+    expect(repository.findDiscardedById.mock.calls).toEqual([[ATTACHMENT_ID]]);
   });
 
   it('writes nothing more on success: persisting already marked it succeeded', async () => {
     await boardReencodeJob.recordSucceeded(ATTACHMENT_ID, undefined);
 
     expect(repository.recordReencoded).not.toHaveBeenCalled();
+    expect(repository.findDiscardedById.mock.calls).toEqual([[ATTACHMENT_ID]]);
   });
 
   it.each(['AUDIO', 'VIDEO'] as const)(

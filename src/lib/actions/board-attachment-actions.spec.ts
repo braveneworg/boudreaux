@@ -205,14 +205,15 @@ describe('removeBoardDraftAction', () => {
     expect(service.removeDraft.mock.calls).toEqual([[viewer, ATTACHMENT_ID]]);
   });
 
-  it('shows the member why it cannot be removed yet', async () => {
+  it('tells the member when they hold no such draft to remove', async () => {
     service.removeDraft.mockRejectedValueOnce(
-      new BoardRuleError('INVALID_INPUT', 'This attachment is still processing.')
+      new BoardRuleError('NOT_FOUND', 'Attachment not found.')
     );
 
     await expect(removeBoardDraftAction(remove)).resolves.toMatchObject({
       success: false,
-      error: 'This attachment is still processing.',
+      error: 'Attachment not found.',
+      code: 'NOT_FOUND',
     });
   });
 

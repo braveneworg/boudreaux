@@ -655,8 +655,9 @@ _Avoid_: trusted, whitelisted, auto-approved.
 **draft attachment** — the one file a **member** has uploaded and not yet
 posted. It is re-encoded while it waits, and goes with the first **message**
 that starts a thread they post once it is ready; one posted sooner goes
-without it. It is gone if they remove it or can no longer attach. A member
-holds one at a time.
+without it. It is gone if they remove it, which they can do while it is
+still being re-encoded, or can no longer attach. A member holds one at a
+time.
 _Avoid_: pending upload, draft on its own (a Video row not yet published is
 a **draft**).
 

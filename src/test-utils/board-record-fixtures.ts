@@ -126,7 +126,7 @@ export const boardTopicRecord = (
   ...over,
 });
 
-interface BoardFailure {
+export interface BoardFailure {
   code?: string;
   message?: string;
   field?: string;
