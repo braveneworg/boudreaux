@@ -3,21 +3,17 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { createContext, useState } from 'react';
+import { createContext } from 'react';
 import type { ReactNode } from 'react';
-
-import { useQueryClient } from '@tanstack/react-query';
 
 import { useBoardDraftAttachmentQuery } from '@/hooks/queries/use-board-draft-attachment-query';
 import type { BoardAttaches } from '@/lib/constants/board-attachments';
-import { queryKeys } from '@/lib/query-keys';
 
-import { boardActionCalls, toastBoardFailure } from './board-action-calls';
+import { BOARD_ACTIONS } from './board-action-entries';
+import { useBoardAction } from './use-board-action';
 import { useBoardAttachmentUpload } from './use-board-attachment-upload';
 
 import type { BoardComposerAttachment } from './board-composer';
-
-const calls = boardActionCalls();
 
 /**
  * What `board-composer` hands whoever attaches: `null` for a reader who
@@ -48,10 +44,9 @@ export const BoardComposerAttachmentPart = ({
   children,
 }: BoardComposerAttachmentPartProps) => {
   const mayAttach = attaches !== 'never';
-  const queryClient = useQueryClient();
   const { data: state, isError, refetch } = useBoardDraftAttachmentQuery({ enabled: mayAttach });
   const { onItsWay, error, attach, cancel } = useBoardAttachmentUpload(mayAttach);
-  const [removing, setRemoving] = useState(false);
+  const removeDraft = useBoardAction(BOARD_ACTIONS.removeDraft);
 
   const remove = async (): Promise<void> => {
     const attachmentId = state?.draft?.id;
@@ -59,17 +54,7 @@ export const BoardComposerAttachmentPart = ({
       return;
     }
 
-    setRemoving(true);
-    try {
-      const result = await calls.removeDraft({ attachmentId });
-      if (!result.success) {
-        toastBoardFailure(result);
-      }
-      // Read again either way: one that could not be removed may be gone already.
-      await queryClient.invalidateQueries({ queryKey: queryKeys.board.draftAttachment() });
-    } finally {
-      setRemoving(false);
-    }
+    await removeDraft.run({ attachmentId });
   };
 
   const attachment: BoardComposerAttachment | null = mayAttach
@@ -80,7 +65,7 @@ export const BoardComposerAttachmentPart = ({
         onItsWay,
         error,
         isHeld: attaches === 'held',
-        removing,
+        removing: removeDraft.busy,
         attach: (file, acceptAgreement) => void attach(file, acceptAgreement),
         cancel,
         remove: () => void remove(),

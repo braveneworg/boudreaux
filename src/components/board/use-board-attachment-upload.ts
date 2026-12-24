@@ -6,17 +6,14 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { acceptedAttachmentType } from '@fakefour/job-contract';
-import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { boardAttachmentKindOrRefusal } from '@/lib/board/board-attachment-rules';
 import { BOARD_ATTACHMENT_TYPE_MESSAGE } from '@/lib/constants/board-attachments';
-import { queryKeys } from '@/lib/query-keys';
 import { isUploadAbort, putWithProgress } from '@/lib/utils/put-with-progress';
 
-import { boardActionCalls } from './board-action-calls';
-
-const calls = boardActionCalls();
+import { BOARD_ACTIONS } from './board-action-entries';
+import { useBoardAction } from './use-board-action';
 
 const NOT_FINISHED = 'The upload did not finish. Try the file again.';
 
@@ -70,40 +67,45 @@ interface SendOptions {
 
 /**
  * One file's three steps: ask where to put it, `PUT` it there, confirm it.
+ * The first and the last are Server Actions, and run as their entries say.
  *
- * @returns Why it stopped, written for the member; `null` once the file is a
- *   draft, and when the member cancelled it.
+ * @returns `send`, which resolves to why the file stopped, written for the
+ *   member: `null` once the file is a draft, and when the member cancelled
+ *   it. And `readDraftAgain`, for once the three steps have ended.
  */
-const sendBoardUpload = async ({
-  file,
-  contentType,
-  acceptAgreement,
-  signal,
-  onProgress,
-}: SendOptions): Promise<string | null> => {
-  const requested = await calls.requestUpload({
-    contentType,
-    fileSize: file.size,
-    acceptAgreement,
-  });
-  if (!requested.success) {
-    return requested.error;
-  }
+const useBoardUploadSteps = () => {
+  const request = useBoardAction(BOARD_ACTIONS.requestUpload);
+  const confirm = useBoardAction(BOARD_ACTIONS.confirmUpload);
 
-  const { uploadUrl, uploadKey } = requested.data;
-  try {
-    await putWithProgress(uploadUrl, file, { contentType, onProgress, signal });
-  } catch (error) {
-    if (isUploadAbort(error)) {
-      return null;
+  const send = async ({
+    file,
+    contentType,
+    acceptAgreement,
+    signal,
+    onProgress,
+  }: SendOptions): Promise<string | null> => {
+    const requested = await request.run({ contentType, fileSize: file.size, acceptAgreement });
+    if (!requested.success) {
+      return requested.error;
     }
 
-    return error instanceof Error ? error.message : NOT_FINISHED;
-  }
+    const { uploadUrl, uploadKey } = requested.data;
+    try {
+      await putWithProgress(uploadUrl, file, { contentType, onProgress, signal });
+    } catch (error) {
+      if (isUploadAbort(error)) {
+        return null;
+      }
 
-  const confirmed = await calls.confirmUpload({ uploadKey, fileName: file.name });
+      return error instanceof Error ? error.message : NOT_FINISHED;
+    }
 
-  return confirmed.success ? null : confirmed.error;
+    const confirmed = await confirm.run({ uploadKey, fileName: file.name });
+
+    return confirmed.success ? null : confirmed.error;
+  };
+
+  return { send, readDraftAgain: confirm.readAgain };
 };
 
 /**
@@ -124,7 +126,7 @@ const sendBoardUpload = async ({
  * @param mayAttach - Whether the member can attach now.
  */
 export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpload => {
-  const queryClient = useQueryClient();
+  const { send, readDraftAgain } = useBoardUploadSteps();
   const [onItsWay, setOnItsWay] = useState<BoardUploadInFlight | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef<{ controller: AbortController; fileName: string } | null>(null);
@@ -160,7 +162,7 @@ export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpl
     setOnItsWay({ fileName: file.name, fraction: 0 });
 
     try {
-      const stopped = await sendBoardUpload({
+      const stopped = await send({
         file,
         contentType: accepted.contentType,
         acceptAgreement,
@@ -169,7 +171,7 @@ export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpl
       });
       setError(stopped);
       // Whatever happened, the server may know more now: a draft, an accepted agreement.
-      await queryClient.invalidateQueries({ queryKey: queryKeys.board.draftAttachment() });
+      await readDraftAgain();
     } finally {
       inFlight.current = null;
       setOnItsWay(null);
