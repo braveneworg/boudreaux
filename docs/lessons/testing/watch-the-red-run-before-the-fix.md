@@ -30,3 +30,11 @@ Rules:
   which also threw away a comment edit in that file that was not committed
   yet. Commit, or check `git status` for the file, before a red check
   touches it.
+- Under Vitest a name imported before it exists is `undefined`, not an
+  import error, and a case that compares with it can pass. On 2026-12-24
+  three cases of `vitest.config.spec.ts` were written before the constant
+  they import, `UNIT_DATABASE_URL`, and two were green in the first red
+  run: `process.env.DATABASE_URL === undefined` is true where the variable
+  is unset, and a list of `[name, undefined]` pairs equals the same list.
+  Add the name without the behaviour, and watch each case fail on its own
+  assertion before making any of them pass.

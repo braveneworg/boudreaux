@@ -36,7 +36,8 @@ const NATIVE_ADDON_SPECS = ['**/image-quality.spec.ts', '**/thumbnail-data-uri.s
 // `node`/`pnpm`/stubbed `docker`), so the two heaviest files alone hold two of
 // the ~10 workers for ~9s of an otherwise ~14s run. They guard CI-only shell
 // scripts, so they run under the `shell-scripts` project in CI (and on demand
-// via `pnpm run test:shell`) and stay out of the default local run.
+// via `pnpm run test:shell`) and stay out of the default local run. The last
+// one starts a second Vitest, not a shell script: see the file.
 export const SHELL_SCRIPT_SPECS = [
   'scripts/ci/check-required-config.spec.ts',
   'scripts/ci/check-social-provider-intent.spec.ts',
@@ -53,6 +54,7 @@ export const SHELL_SCRIPT_SPECS = [
   'scripts/assert-toolchain.spec.ts',
   'scripts/check-toolchain-pins.spec.ts',
   'scripts/factory-guard.spec.ts',
+  'vitest.config.exported-address.spec.ts',
 ];
 
 // Database contract specs: prove what a repository reads and writes against a
@@ -61,6 +63,13 @@ export const SHELL_SCRIPT_SPECS = [
 // Docker Mongo on localhost:27018, so they run only under `pnpm run test:db` (`VITEST_DB_SPECS=1`) and the CI
 // `db-contract` job — never in the unit shards, which have no database.
 export const DB_CONTRACT_SPECS = ['src/**/*.contract.spec.ts', 'scripts/**/*.contract.spec.ts'];
+
+// The unit specs have no database. Every project but `db-contract` gets this
+// `env`, which Vitest lays over the one the run inherits, so it wins over an
+// address the shell exported. Port 1 is closed: a spec that leaves a repository
+// real reads and writes nothing, and times out, locally as in CI.
+export const UNIT_DATABASE_URL = 'mongodb://localhost:1/test-placeholder';
+const UNIT_ENV = { DATABASE_URL: UNIT_DATABASE_URL };
 
 // https://vitejs.dev/config/
 export default defineConfig((): ViteUserConfig => {
@@ -102,6 +111,7 @@ export default defineConfig((): ViteUserConfig => {
           extends: true,
           test: {
             name: 'node',
+            env: UNIT_ENV,
             environment: 'node',
             include: ['**/*.spec.ts'],
             // The Lambda projects are separate pnpm workspaces with their own
@@ -122,6 +132,7 @@ export default defineConfig((): ViteUserConfig => {
           extends: true,
           test: {
             name: 'jsdom',
+            env: UNIT_ENV,
             environment: 'happy-dom',
             include: ['**/*.spec.tsx'],
             exclude: [
@@ -142,6 +153,7 @@ export default defineConfig((): ViteUserConfig => {
           extends: true,
           test: {
             name: 'jsdom-forks',
+            env: UNIT_ENV,
             environment: 'happy-dom',
             pool: 'forks',
             include: HTML_PARSER_SPECS,
@@ -161,6 +173,7 @@ export default defineConfig((): ViteUserConfig => {
           extends: true,
           test: {
             name: 'node-forks',
+            env: UNIT_ENV,
             environment: 'node',
             pool: 'forks',
             include: NATIVE_ADDON_SPECS,
@@ -182,6 +195,7 @@ export default defineConfig((): ViteUserConfig => {
                 extends: true,
                 test: {
                   name: 'shell-scripts',
+                  env: UNIT_ENV,
                   environment: 'node',
                   include: SHELL_SCRIPT_SPECS,
                   exclude: [
