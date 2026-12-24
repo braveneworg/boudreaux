@@ -163,19 +163,15 @@ export const ArtistBioImageRepository = repository({
   },
 
   /** Points a bio image row at its upgraded (fully re-hosted) CDN URL. */
-  updateUrl: async (imageId: string, url: string): Promise<void> => {
-    await setOnImage(imageId, { url });
-  },
+  updateUrl: async (imageId: string, url: string): Promise<void> => setOnImage(imageId, { url }),
 
   /** Updates a single bio image row's attribution text (admin edit). */
-  updateAttribution: async (imageId: string, attribution: string | null): Promise<void> => {
-    await setOnImage(imageId, { attribution });
-  },
+  updateAttribution: async (imageId: string, attribution: string | null): Promise<void> =>
+    setOnImage(imageId, { attribution }),
 
   /** Updates a single bio image row's alt text (admin edit). */
-  updateAlt: async (imageId: string, alt: string | null): Promise<void> => {
-    await setOnImage(imageId, { alt });
-  },
+  updateAlt: async (imageId: string, alt: string | null): Promise<void> =>
+    setOnImage(imageId, { alt }),
 
   /** Lists an artist's full bio image rows in pool (`sortOrder`) order. */
   findManyByArtist: async (artistId: string): Promise<ArtistBioImageRecord[]> => {
