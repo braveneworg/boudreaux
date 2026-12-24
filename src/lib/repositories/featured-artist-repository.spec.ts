@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { fakeQuery } from '@/test-utils/fake-data-model';
+import { fakeQuery, NO_SERVER } from '@/test-utils/fake-data-model';
 import {
   AT,
   ROW,
@@ -172,6 +172,15 @@ describe('FeaturedArtistRepository reads', () => {
       await FeaturedArtistRepository.count({ published: true });
 
       expect(rows.countDocuments.mock.calls).toEqual([[featuredArtistWhere.published]]);
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      rows.countDocuments.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(FeaturedArtistRepository.count()).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 
