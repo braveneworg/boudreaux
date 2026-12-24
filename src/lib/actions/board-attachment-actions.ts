@@ -67,7 +67,8 @@ export const requestBoardUploadAction = async (
 
 /**
  * Confirm a finished upload: it becomes the member's draft, and its
- * re-encode starts once this response has been sent.
+ * re-encode runs once this response has been sent. A confirm sent twice
+ * answers the same draft and runs nothing more.
  */
 export const confirmBoardUploadAction = async (input: unknown): Promise<DraftResult> => {
   const gate = await gateAction('signed-in');
@@ -77,8 +78,16 @@ export const confirmBoardUploadAction = async (input: unknown): Promise<DraftRes
     gate.session,
     { schema: confirmBoardUploadSchema, input, fallback: CONFIRM_FAILED, signalsChange: false },
     async (viewer, data) => {
-      const { attachmentId } = await BoardAttachmentService.confirmUpload(viewer, data);
-      after(() => BoardAttachmentService.runReencode(attachmentId));
+      const { attachmentId, reencodeStarted } = await BoardAttachmentService.confirmUpload(
+        viewer,
+        data
+      );
+      // Only the confirm that started the re-encode runs it. A run begins for
+      // a draft in any state but a fresh `processing`, so one scheduled for a
+      // draft that already has its copy would re-encode it again.
+      if (reencodeStarted) {
+        after(() => BoardAttachmentService.runReencode(attachmentId));
+      }
 
       return { attachmentId };
     }
