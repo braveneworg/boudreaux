@@ -65,6 +65,14 @@ export const BOARD_MEMBER_ROLES = ['MEMBER', 'MODERATOR'] as const;
 export type BoardMemberRole = (typeof BOARD_MEMBER_ROLES)[number];
 
 /**
+ * What a member removed from the board is told wherever they try to take
+ * part: on the page, by the services, and by a write its own transaction
+ * refuses.
+ */
+export const BOARD_MEMBER_REMOVED_MESSAGE =
+  'You were removed from the message board. You can still read it.';
+
+/**
  * The zine accents a topic's strip can wear, in the order they are given out.
  * Each is a `zine-accent-*` pair in `globals.css`; the strip shows the soft tone.
  */

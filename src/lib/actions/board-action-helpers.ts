@@ -25,9 +25,12 @@ import type { z } from 'zod';
 const logger = loggers.board;
 
 /**
- * Codes whose service-authored message is written for the member and may be
- * shown as is: every rule the board services raise. A repository's error
- * carries a cause and is collapsed below, whatever its code.
+ * Codes whose message is written for the member and may be shown as is:
+ * every rule the board services raise, and the refusals a board repository
+ * raises itself inside a write's transaction (a draft that is gone, a
+ * member removed while their write was on its way). What a repository
+ * translated from the database carries a cause and is collapsed below,
+ * whatever its code.
  */
 const USER_FACING_CODES: ReadonlySet<DataErrorCode> = new Set([
   'NOT_FOUND',
@@ -65,13 +68,15 @@ export const boardInvalidInput = (issues: z.core.$ZodIssue[]): BoardActionResult
 
 /**
  * Map a thrown error to the action failure shape. A moderator-only refusal
- * is `FORBIDDEN`. A rule a service raised keeps its code and its message,
- * and lands on its field when it names one. Anything else, a database
- * failure included, collapses to `fallback`, so internals never reach the
- * client.
+ * is `FORBIDDEN`. A refusal written for the member (a rule a service
+ * raised, or a board repository's own, with no cause) keeps its code and
+ * its message, and lands on its field when it names one. Anything else, a
+ * database failure included, collapses to `fallback`, so internals never
+ * reach the client.
  *
- * The first two are told by their class: the services that raise them are
- * compiled with this module, so `instanceof` holds.
+ * The first two are told by their class: the services and repositories
+ * that raise them are reached from the action that calls this, and
+ * compiled with it, so `instanceof` holds.
  */
 export const boardFailureFromError = (
   error: unknown,

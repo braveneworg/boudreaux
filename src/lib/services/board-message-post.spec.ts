@@ -6,6 +6,7 @@ import { BoardMemberRepository } from '@/lib/repositories/board-member-repositor
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { BoardTopicRepository } from '@/lib/repositories/board-topic-repository';
 import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
+import { DataError } from '@/lib/types/domain/errors';
 import {
   BOARD_ANN,
   BOARD_BOB,
@@ -183,6 +184,19 @@ describe('BoardMessageService.post', () => {
       failureOf(BoardMessageService.post({ ...viewer, username: null }, input, NOW))
     ).resolves.toMatchObject({ code: 'INVALID_INPUT' });
     expect(BoardMessageRepository.countByAuthorSince).not.toHaveBeenCalled();
+  });
+
+  // The viewer in hand can be from before a removal. The message's own
+  // transaction then refuses, in words that must reach the member as written.
+  it('passes on what the message’s own transaction refused a removed member with', async () => {
+    const refusal = new DataError(
+      'INVALID_INPUT',
+      'You were removed from the message board. You can still read it.'
+    );
+    ready();
+    vi.mocked(BoardMessageRepository.create).mockRejectedValueOnce(refusal);
+
+    await expect(BoardMessageService.post(viewer, input, NOW)).rejects.toBe(refusal);
   });
 
   describe('a reply', () => {

@@ -11,6 +11,7 @@ import type {
   CreateBoardTopicData,
 } from '@/lib/types/domain/board-records';
 
+import { claimWritingMember } from './_internal/board-member-claim';
 import { authorsById, requireAuthor } from './_internal/board-rows';
 import {
   boardTopicAbout,
@@ -22,6 +23,7 @@ import { joinRows } from './_internal/join-rows';
 import { runQuery } from './_internal/map-mongo-error';
 import { readFullPage } from './_internal/read-full-page';
 import { toRow, type Row } from './_internal/stored-rows';
+import { runTransaction } from './_internal/transaction';
 
 import type { AssertExact } from './_internal/drift';
 
@@ -53,11 +55,20 @@ const withCreators = async (stored: object[]): Promise<BoardTopicWithCreatorReco
  * the board, and that nobody else posted in, is never shown.
  */
 export class BoardTopicRepository {
-  /** Store a topic, and answer it with its creator, who must be stored. */
+  /**
+   * Store a topic, and answer it with its creator. The transaction claims
+   * the creator's member row first, so it and a removal of the creator run
+   * in turn: the topic is refused, or marked with the rest of theirs.
+   *
+   * @throws DataError `UNKNOWN` when the creator is not stored.
+   *   `INVALID_INPUT`, in words written for them, when the creator was
+   *   removed from the board.
+   */
   static async create(data: CreateBoardTopicData): Promise<BoardTopicWithCreatorRecord> {
-    return runQuery(async () => {
-      const creator = await requireAuthor(data.creatorId);
-      const created = await dataModel('boardTopic').create(data);
+    return runTransaction(async (session) => {
+      await claimWritingMember(data.creatorId, session);
+      const creator = await requireAuthor(data.creatorId, session);
+      const [created] = await dataModel('boardTopic').create([data], { session });
       return { ...toRow('boardTopic', created.toObject()), creator };
     });
   }

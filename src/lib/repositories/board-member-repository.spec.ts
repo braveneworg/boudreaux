@@ -76,10 +76,39 @@ describe('BoardMemberRepository', () => {
       expect(members.find.mock.calls).toEqual([
         [{ $or: [{ role: 'MODERATOR' }, isPresent('removedAt')] }],
       ]);
-      expect(finding.chain).toEqual([['sort', { updatedAt: -1 }], ['lean']]);
+      // No order is asked of the database: the list's own is settled after
+      // the usernames are joined, and reads nothing a member's writes move.
+      expect(finding.chain).toEqual([['lean']]);
       expect(users.find.mock.calls).toEqual([
         [{ _id: { $in: [USER_ID, ORPHAN.userId] } }, { _id: 1, username: 1 }],
       ]);
+    });
+
+    it('lists the removed first, then the moderators by name, however they were stored', async () => {
+      const removed = boardMemberRecord({
+        id: 'c'.repeat(24),
+        userId: MODERATOR_ID,
+        removedAt: AT,
+      });
+      const zed = boardMemberRecord({
+        id: 'd'.repeat(24),
+        userId: 'e'.repeat(24),
+        role: 'MODERATOR',
+      });
+      members.find.mockReturnValueOnce(
+        fakeQuery([zed, MEMBER, removed].map((member) => ({ ...member, _id: member.id })))
+      );
+      users.find.mockReturnValueOnce(
+        fakeQuery([
+          { _id: USER_ID, username: 'ann' },
+          { _id: MODERATOR_ID, username: 'bob' },
+          { _id: zed.userId, username: 'Zed' },
+        ])
+      );
+
+      const listed = await BoardMemberRepository.findModeratorsAndRemoved();
+
+      expect(listed.map(({ user }) => user.username)).toEqual(['bob', 'ann', 'Zed']);
     });
   });
 

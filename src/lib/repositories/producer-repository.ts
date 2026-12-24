@@ -4,6 +4,7 @@
 import 'server-only';
 
 import { dataModel } from '@/lib/mongoose';
+import { DataError } from '@/lib/types/domain/errors';
 import type {
   CreateProducerData,
   Producer,
@@ -12,7 +13,7 @@ import type {
 } from '@/lib/types/domain/producer';
 
 import { containsText, equalsText } from './_internal/filter-kit';
-import { runQuery } from './_internal/map-mongo-error';
+import { runQuery, toDataError } from './_internal/map-mongo-error';
 import { projectionOf, toPartialRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
@@ -64,7 +65,9 @@ export class ProducerRepository {
 
   /**
    * Find a producer by exact (case-insensitive) name, or create it.
-   * Recovers from a duplicate-name race by re-finding the winner.
+   * Recovers from a duplicate-name race by re-finding the winner. Throws a
+   * `DataError` with the failed create's code when nobody else stored the
+   * name.
    */
   static async findOrCreateByName(name: string, createdBy?: string): Promise<ProducerSummary> {
     const trimmed = name.trim();
@@ -78,7 +81,9 @@ export class ProducerRepository {
       // Unique-name race: another request created the same name first — re-find.
       const recovered = await findByName(trimmed);
       if (recovered) return recovered;
-      throw new Error(`Failed to create producer "${trimmed}"`, { cause: error });
+      // No race: the create's own failure leaves with its code, so that a
+      // timeout is not read as an unexpected error.
+      throw new DataError(toDataError(error).code, `Failed to create producer "${trimmed}"`, error);
     }
   }
 

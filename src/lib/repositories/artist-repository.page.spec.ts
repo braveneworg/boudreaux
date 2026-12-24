@@ -17,7 +17,7 @@ import {
   tracks,
   usePublicArtistFakes,
 } from '@/test-utils/artist-public-rows';
-import { fakeQuery } from '@/test-utils/fake-data-model';
+import { fakeQuery, NO_SERVER } from '@/test-utils/fake-data-model';
 
 import { bioImageFilter } from './_internal/bio-media-filter';
 import { creditSort } from './_internal/credit-order';
@@ -232,5 +232,14 @@ describe('ArtistRepository.findPublishedBySlugWithReleases', () => {
     const page = await ArtistRepository.findPublishedBySlugWithReleases('ceschi');
 
     expect([page?.releases, page?.memberOf, page?.bioImages]).toEqual([[], [], []]);
+  });
+
+  it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+    artists.findOne.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+    await expect(ArtistRepository.findPublishedBySlugWithReleases('ceschi')).rejects.toMatchObject({
+      name: 'DataError',
+      code: 'UNAVAILABLE',
+    });
   });
 });

@@ -4,12 +4,22 @@
 
 import 'server-only';
 
+import type {
+  ArtistHomeSearchMatch,
+  ArtistListFilters,
+  ArtistListingFilters,
+  ArtistListingRecord,
+  ArtistSearchMatch,
+  ArtistWithReleaseGraph,
+} from '@/lib/types/domain/artist';
+
 import { artistAdminReads } from './_internal/artist-admin-reads';
 import { replaceBioContent } from './_internal/artist-bio-content';
 import { artistJobs } from './_internal/artist-jobs';
 import * as artistListings from './_internal/artist-listings';
 import { findPublishedBySlugWithReleases } from './_internal/artist-page-read';
 import { artistWrites } from './_internal/artist-writes';
+import { runQuery } from './_internal/map-mongo-error';
 
 export type { ArtistCountFilters, ArtistNameKeys } from './_internal/artist-admin-reads';
 export type { BioGenerationStateRecord, ImageLinksJobStateRecord } from './_internal/artist-jobs';
@@ -22,13 +32,21 @@ export type { ArtistPublisher } from './_internal/artist-writes';
  * vendor-neutral `DataError`s.
  */
 export class ArtistRepository {
-  // The public artist listings; see `_internal/artist-listings.ts`.
-  static listListed = artistListings.listListed;
-  static searchPublished = artistListings.searchPublished;
-  static searchForHomeNav = artistListings.searchForHomeNav;
+  // The public artist listings; see `_internal/artist-listings.ts`. The
+  // modules behind them, and behind the page's read below, translate no
+  // failure of their own, so each read is translated here, where it enters
+  // the repository.
+  static listListed = (filters: ArtistListingFilters): Promise<ArtistListingRecord[]> =>
+    runQuery(() => artistListings.listListed(filters));
+  static searchPublished = (filters: ArtistListFilters): Promise<ArtistSearchMatch[]> =>
+    runQuery(() => artistListings.searchPublished(filters));
+  static searchForHomeNav = (
+    filters: Pick<ArtistListFilters, 'search' | 'skip' | 'take'>
+  ): Promise<ArtistHomeSearchMatch[]> => runQuery(() => artistListings.searchForHomeNav(filters));
 
   // The public artist page's read; see `_internal/artist-page-read.ts`.
-  static findPublishedBySlugWithReleases = findPublishedBySlugWithReleases;
+  static findPublishedBySlugWithReleases = (slug: string): Promise<ArtistWithReleaseGraph | null> =>
+    runQuery(() => findPublishedBySlugWithReleases(slug));
 
   // The bio regeneration's write; see `_internal/artist-bio-content.ts`.
   static replaceBioContent = replaceBioContent;
