@@ -41,7 +41,8 @@ vi.mock('@/lib/services/board-attachment-service', () => ({
       uploadUrl: 'https://signed.example/put',
       uploadKey: `uploads/${'a'.repeat(24)}/11111111-2222-3333`,
     })),
-    confirmUpload: vi.fn(async () => ({ attachmentId: 'c'.repeat(24) })),
+    // The first confirm of an upload: it made the draft and started its re-encode.
+    confirmUpload: vi.fn(async () => ({ attachmentId: 'c'.repeat(24), reencodeStarted: true })),
     runReencode: vi.fn(),
     removeDraft: vi.fn(),
   },
@@ -167,13 +168,24 @@ describe('confirmBoardUploadAction', () => {
     expect(service.confirmUpload.mock.calls).toEqual([[viewer, confirm]]);
   });
 
-  it('runs the draft’s re-encode once the response has been sent', async () => {
+  it('runs the re-encode this confirm started once the response has been sent', async () => {
     await confirmBoardUploadAction(confirm);
 
     expect([vi.mocked(after).mock.calls.length, service.runReencode.mock.calls]).toEqual([
       1,
       [[ATTACHMENT_ID]],
     ]);
+  });
+
+  it('runs no re-encode for a confirm that started none: the draft was already made', async () => {
+    service.confirmUpload.mockResolvedValueOnce({
+      attachmentId: ATTACHMENT_ID,
+      reencodeStarted: false,
+    });
+
+    await confirmBoardUploadAction(confirm);
+
+    expect([vi.mocked(after).mock.calls, service.runReencode.mock.calls]).toEqual([[], []]);
   });
 
   it('schedules no re-encode for an upload that was refused', async () => {
