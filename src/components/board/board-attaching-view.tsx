@@ -4,7 +4,6 @@
 'use client';
 
 import { useState } from 'react';
-import type { ReactNode } from 'react';
 
 import { toast } from 'sonner';
 
@@ -14,7 +13,8 @@ import type { BoardViewerState } from '@/lib/types/domain/board';
 import { toastBoardFailure } from './board-action-calls';
 import { BoardAttachingForm } from './board-attaching-form';
 import { BoardAttachingList } from './board-attaching-list';
-import { BoardEmptyState, BoardErrorState, BoardLoadingRows } from './board-states';
+import { boardReadOnScreen } from './board-read';
+import { BoardEmptyState } from './board-states';
 import { BoardViewFrame } from './board-view-frame';
 import { useBoardActions } from './use-board-actions';
 
@@ -36,7 +36,7 @@ interface BoardAttachingViewProps {
 export const BoardAttachingView = ({ viewerState, topicId }: BoardAttachingViewProps) => {
   const viewer = viewerState?.viewer ?? null;
   const isModerator = viewer?.isModerator === true;
-  const { data, isPending, isError, refetch } = useBoardAttachingQuery({ enabled: isModerator });
+  const read = useBoardAttachingQuery({ enabled: isModerator });
   const { allowAttaching, disallowAttaching, exemptAttaching } = useBoardActions();
   const [isWorking, setIsWorking] = useState(false);
 
@@ -76,67 +76,58 @@ export const BoardAttachingView = ({ viewerState, topicId }: BoardAttachingViewP
     return failure && (failure.fieldErrors?.username?.at(0) ?? failure.error);
   };
 
-  const list = (): ReactNode => {
-    if (isPending) {
-      return <BoardLoadingRows label="Loading who can attach" rows={3} />;
-    }
-
-    if (data === undefined || (isError && data.length === 0)) {
-      return (
-        <BoardErrorState message="Who can attach did not load." onRetry={() => void refetch()} />
-      );
-    }
-
-    return data.length === 0 ? (
-      <BoardEmptyState title="No member can attach yet">
-        Moderators and admins always can. Let a member who asks attach by their username.
-      </BoardEmptyState>
-    ) : (
-      <BoardAttachingList
-        members={data}
-        isAdmin={viewer?.isAdmin === true}
-        isWorking={isWorking}
-        onStop={(username) =>
-          runFromList(() => disallowAttaching(username), `${username} can no longer attach.`)
-        }
-        onExempt={(username, exempt) =>
-          void runFromList(
-            () => exemptAttaching(username, exempt),
-            exempt
-              ? `What ${username} attaches no longer waits for approval.`
-              : `What ${username} attaches waits for approval again.`
-          )
-        }
-      />
-    );
-  };
-
-  const body = (): ReactNode => {
-    if (viewerState === undefined) {
-      return <BoardLoadingRows label="Loading who can attach" rows={3} />;
-    }
-
-    return isModerator ? (
-      <>
-        <div className="px-5 py-4">
-          <BoardAttachingForm isWorking={isWorking} onAllow={allow} />
-        </div>
-        {list()}
-      </>
-    ) : (
+  const { inPlace, line } = boardReadOnScreen({
+    read,
+    loading: { label: 'Loading who can attach', rows: 3 },
+    failed: 'Who can attach did not load.',
+    things: 'changes to who can attach',
+    // Read on no timer, and not by the board's stream: only when asked.
+    asksAgain: 'on request',
+    viewerKnown: viewerState !== undefined,
+    // Nothing is read for anyone but a moderator.
+    withheld: isModerator ? undefined : (
       <p className="m-0 px-5 py-6 text-base text-zinc-950">
         Only moderators can see who can attach.
       </p>
-    );
-  };
+    ),
+    rows: (members) =>
+      members.length === 0 ? (
+        <BoardEmptyState title="No member can attach yet">
+          Moderators and admins always can. Let a member who asks attach by their username.
+        </BoardEmptyState>
+      ) : (
+        <BoardAttachingList
+          members={members}
+          isAdmin={viewer?.isAdmin === true}
+          isWorking={isWorking}
+          onStop={(username) =>
+            runFromList(() => disallowAttaching(username), `${username} can no longer attach.`)
+          }
+          onExempt={(username, exempt) =>
+            void runFromList(
+              () => exemptAttaching(username, exempt),
+              exempt
+                ? `What ${username} attaches no longer waits for approval.`
+                : `What ${username} attaches waits for approval again.`
+            )
+          }
+        />
+      ),
+  });
 
   return (
     <BoardViewFrame
       title="Who can attach"
       topicId={topicId}
       note="A member here can attach video and audio to a message. It waits for a moderator’s approval unless an admin exempts them."
+      foot={line}
     >
-      {body()}
+      {isModerator && (
+        <div className="px-5 py-4">
+          <BoardAttachingForm isWorking={isWorking} onAllow={allow} />
+        </div>
+      )}
+      {inPlace}
     </BoardViewFrame>
   );
 };
