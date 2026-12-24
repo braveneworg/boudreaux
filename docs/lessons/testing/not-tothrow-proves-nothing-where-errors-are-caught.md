@@ -21,4 +21,13 @@ Rules:
   delete the line and watch a test fail on an assertion. A run that fails
   only with "Unhandled Errors" has no test for that line.
 
-See `src/app/api/board/events/route.spec.ts`.
+- The same holds for an absence. `not.toHaveBeenCalled()` on work that runs
+  inside a catch-and-log wrapper (`boardAttachmentCleanup`) is true when the
+  code threw before the call, too. Two cases of the draft module asserted
+  that nothing was discarded for a draft that was not there; with the null
+  guard taken out the code threw on the missing draft, the wrapper logged
+  it, and both stayed green until a reviewer said so (2026-12-24). Assert
+  the logger's `error` list is empty beside the absence.
+
+See `src/app/api/board/events/route.spec.ts` and
+`src/lib/services/board-reencode-job-settle.spec.ts`.

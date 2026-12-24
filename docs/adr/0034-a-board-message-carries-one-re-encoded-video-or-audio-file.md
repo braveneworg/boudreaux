@@ -87,7 +87,9 @@ message is public.**
     is written, so a member who can still attach keeps theirs.
   - Amended 2026-12-24: a draft still being processed then is no longer
     left for its author: it is discarded when its re-encode settles, ready
-    or failed, unless its holder can attach again by then.
+    or failed, unless its holder can attach again by then. A re-encode
+    that never answers never settles, so that draft still stays until its
+    author removes it.
 - **A message that is not public plays from a board address.**
   `GET /api/board/attachments/[id]/file` sends whoever may see the message
   on to the file: a short-lived signed link to the private copy, or the CDN
