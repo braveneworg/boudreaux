@@ -18,7 +18,7 @@ import {
   readAwaitingConfirmationAmong,
   readThatStayHiddenAmong,
 } from './_internal/credit-reads';
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { projectionOf, toPartialRow } from './_internal/stored-rows';
 import { listedRelease } from './_internal/visibility';
 
@@ -101,53 +101,47 @@ const headlinedTourDates = async (
  * Reads for a release's credited artists as publication sees them (ADR-0015):
  * which credits await an admin's confirmation and which stay hidden whatever
  * is confirmed. A release write stores its credits and publishes the confirmed
- * artists in its own transaction (`ReleaseRepository`).
+ * artists in its own transaction (`ReleaseRepository`). Declared through
+ * `repository()` (ADR-0037), so every method's failure leaves as a
+ * `DataError`.
  */
-export class ArtistCreditRepository {
+export const ArtistCreditRepository = repository({
   /**
    * Of the given artists, those that publishing would make public. For a
    * write whose credits are not stored yet.
    */
-  static async findAwaitingConfirmationAmong(
+  findAwaitingConfirmationAmong: async (
     artistIds: string[]
-  ): Promise<CreditAwaitingConfirmation[]> {
-    return runQuery(() => readAwaitingConfirmationAmong(artistIds));
-  }
+  ): Promise<CreditAwaitingConfirmation[]> => readAwaitingConfirmationAmong(artistIds),
 
   /** Of the given artists, those that stay hidden even when published. */
-  static async findThatStayHiddenAmong(artistIds: string[]): Promise<CreditThatStaysHidden[]> {
-    return runQuery(() => readThatStayHiddenAmong(artistIds));
-  }
+  findThatStayHiddenAmong: async (artistIds: string[]): Promise<CreditThatStaysHidden[]> =>
+    readThatStayHiddenAmong(artistIds),
 
   /**
    * The artists credited on a release that publishing would make public,
    * each described by what would go live. The bio text itself is read only to
    * classify it and never leaves the repository.
    */
-  static async findAwaitingConfirmation(releaseId: string): Promise<CreditAwaitingConfirmation[]> {
-    return runQuery(async () => readAwaitingConfirmationAmong(await creditedArtistIds(releaseId)));
-  }
+  findAwaitingConfirmation: async (releaseId: string): Promise<CreditAwaitingConfirmation[]> =>
+    readAwaitingConfirmationAmong(await creditedArtistIds(releaseId)),
 
   /**
    * The artists credited on a release that stay hidden even when published:
    * soft-deleted.
    */
-  static async findThatStayHidden(releaseId: string): Promise<CreditThatStaysHidden[]> {
-    return runQuery(async () => readThatStayHiddenAmong(await creditedArtistIds(releaseId)));
-  }
+  findThatStayHidden: async (releaseId: string): Promise<CreditThatStaysHidden[]> =>
+    readThatStayHiddenAmong(await creditedArtistIds(releaseId)),
 
   /**
    * The releases an artist is the album artist of: those whose first credit
    * in stored order is the artist (ADR-0015). Every release, draft or
    * published, since a draft's byline goes public with it.
    */
-  static async findReleasesLedBy(artistId: string): Promise<Array<{ id: string; title: string }>> {
-    return runQuery(async () =>
-      (await creditedReleases(artistId, {}))
-        .filter(({ albumArtistId }) => albumArtistId === artistId)
-        .map(({ id, title }) => ({ id, title }))
-    );
-  }
+  findReleasesLedBy: async (artistId: string): Promise<Array<{ id: string; title: string }>> =>
+    (await creditedReleases(artistId, {}))
+      .filter(({ albumArtistId }) => albumArtistId === artistId)
+      .map(({ id, title }) => ({ id, title })),
 
   /**
    * Credit one artist on an existing release, after every credit it already
@@ -156,19 +150,17 @@ export class ArtistCreditRepository {
    * path credits one artist at a time this way — through here, not through
    * an upsert of its own, so no writer stores a credit without a position.
    */
-  static async creditOnRelease({
+  creditOnRelease: async ({
     artistId,
     releaseId,
-  }: Pick<ArtistReleaseScalars, 'artistId' | 'releaseId'>): Promise<void> {
-    await runQuery(async () => {
-      const credits = dataModel('artistRelease');
-      if (await credits.exists({ artistId, releaseId })) {
-        return;
-      }
-      const position = await credits.countDocuments({ releaseId });
-      await credits.create({ artistId, releaseId, position });
-    });
-  }
+  }: Pick<ArtistReleaseScalars, 'artistId' | 'releaseId'>): Promise<void> => {
+    const credits = dataModel('artistRelease');
+    if (await credits.exists({ artistId, releaseId })) {
+      return;
+    }
+    const position = await credits.countDocuments({ releaseId });
+    await credits.create({ artistId, releaseId, position });
+  },
 
   /**
    * The public work that carries an artist's name: the listed releases the
@@ -176,20 +168,18 @@ export class ArtistCreditRepository {
    * artist removes the name from all of it, and leaves each release whose
    * first credit it is (its album artist) with no byline.
    */
-  static async findPublishedWorkCreditedTo(artistId: string): Promise<PublishedWorkCreditedTo> {
-    return runQuery(async () => {
-      const [releases, tourDates] = await Promise.all([
-        creditedReleases(artistId, listedRelease.filter),
-        headlinedTourDates(artistId),
-      ]);
-      return {
-        releases: releases.map(({ id, title, albumArtistId }) => ({
-          id,
-          title,
-          leavesNoByline: albumArtistId === artistId,
-        })),
-        tourDates,
-      };
-    });
-  }
-}
+  findPublishedWorkCreditedTo: async (artistId: string): Promise<PublishedWorkCreditedTo> => {
+    const [releases, tourDates] = await Promise.all([
+      creditedReleases(artistId, listedRelease.filter),
+      headlinedTourDates(artistId),
+    ]);
+    return {
+      releases: releases.map(({ id, title, albumArtistId }) => ({
+        id,
+        title,
+        leavesNoByline: albumArtistId === artistId,
+      })),
+      tourDates,
+    };
+  },
+});

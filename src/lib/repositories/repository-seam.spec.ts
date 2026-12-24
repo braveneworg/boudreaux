@@ -22,7 +22,6 @@ const IS_REPOSITORY = /-repository\.ts$/;
  */
 const NOT_YET_DECLARED = [
   '/abuse-report-repository.ts',
-  '/artist-credit-repository.ts',
   '/banned-identity-repository.ts',
   '/banner-notification-repository.ts',
   '/board-attachment-repository.ts',
