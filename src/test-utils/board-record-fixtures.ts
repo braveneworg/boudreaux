@@ -76,6 +76,7 @@ export const boardAttachmentRecord = (
   reencodeStartedAt: null,
   reencodeJobToken: null,
   reencodeProgress: null,
+  discardedAt: null,
   createdAt: BOARD_FIXTURE_NOW,
   ...over,
 });

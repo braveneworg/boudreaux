@@ -11,10 +11,12 @@ import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 import { boardDraftFilter } from './board-draft-filter';
 
 // Contract: the one definition of a draft attachment matches exactly the
-// rows the rule says on a real MongoDB, for every way `messageId` can be
-// stored: absent, null, and set. Runs only under `pnpm run test:db`.
+// rows the rule says on a real MongoDB, for every way `messageId` and
+// `discardedAt` can be stored: absent, null, and set. Runs only under
+// `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
+const AT = new Date('2026-12-24T12:00:00.000Z');
 const { seed, removeSeeded } = sampleSeeder(prefix);
 
 /** The seeded attachments' ids, by the name each is seeded under. */
@@ -36,12 +38,46 @@ beforeAll(async () => {
   const bob = await seed('user');
   const messageId = await seed('boardMessage', { authorId: ann, parentId: null, decidedBy: null });
   const base = { kind: 'AUDIO', uploadBytes: 2048, uploadType: 'audio/mpeg' } as const;
+  const absent = { messageId: undefined, discardedAt: undefined };
   const rows: Array<SeedRow<'boardAttachment'>> = [
-    { ...base, authorId: ann, fileName: 'ann-absent', uploadKey: 'a', messageId: undefined },
-    { ...base, authorId: ann, fileName: 'ann-null', uploadKey: 'b', messageId: null },
-    { ...base, authorId: ann, fileName: 'ann-posted', uploadKey: 'c', messageId },
-    { ...base, authorId: bob, fileName: 'bob-absent', uploadKey: 'd', messageId: undefined },
-    { ...base, authorId: bob, fileName: 'bob-posted', uploadKey: 'e', messageId },
+    { ...base, ...absent, authorId: ann, fileName: 'ann-absent', uploadKey: 'a' },
+    {
+      ...base,
+      authorId: ann,
+      fileName: 'ann-null',
+      uploadKey: 'b',
+      messageId: null,
+      discardedAt: null,
+    },
+    { ...base, ...absent, authorId: ann, fileName: 'ann-posted', uploadKey: 'c', messageId },
+    { ...base, ...absent, authorId: bob, fileName: 'bob-absent', uploadKey: 'd' },
+    { ...base, ...absent, authorId: bob, fileName: 'bob-posted', uploadKey: 'e', messageId },
+    {
+      ...base,
+      ...absent,
+      authorId: ann,
+      fileName: 'ann-discarded',
+      uploadKey: 'f',
+      discardedAt: AT,
+    },
+    {
+      ...base,
+      authorId: ann,
+      fileName: 'ann-discarded-null',
+      uploadKey: 'g',
+      messageId: null,
+      discardedAt: AT,
+    },
+    // No write stores this one: a message claims only a draft, and only a
+    // draft is marked. The fragment still has an answer for it.
+    {
+      ...base,
+      authorId: ann,
+      fileName: 'ann-posted-discarded',
+      uploadKey: 'h',
+      messageId,
+      discardedAt: AT,
+    },
   ];
   for (const row of rows) {
     ids.set(row.fileName, await insertRow('boardAttachment', row));
@@ -69,4 +105,29 @@ describe('boardDraftFilter (Docker Mongo contract)', () => {
   it('withId finds nothing for an attachment a message carries', async () => {
     await expect(namesMatching(boardDraftFilter.withId(idOf('ann-posted')))).resolves.toEqual([]);
   });
+
+  it.each(['ann-discarded', 'ann-discarded-null'])(
+    'withId finds nothing for %s: a row marked discarded is no draft',
+    async (name) => {
+      await expect(namesMatching(boardDraftFilter.withId(idOf(name)))).resolves.toEqual([]);
+    }
+  );
+
+  it.each(['ann-discarded', 'ann-discarded-null'])(
+    'discardedWithId finds %s, which no message carries',
+    async (name) => {
+      await expect(namesMatching(boardDraftFilter.discardedWithId(idOf(name)))).resolves.toEqual([
+        name,
+      ]);
+    }
+  );
+
+  it.each(['ann-absent', 'ann-null', 'ann-posted', 'ann-posted-discarded'])(
+    'discardedWithId finds nothing for %s',
+    async (name) => {
+      await expect(namesMatching(boardDraftFilter.discardedWithId(idOf(name)))).resolves.toEqual(
+        []
+      );
+    }
+  );
 });
