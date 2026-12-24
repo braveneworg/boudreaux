@@ -27,6 +27,11 @@ vi.mock('@/lib/repositories/board-moderation-repository', () => ({
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findRoleByUsername: vi.fn() },
 }));
+// The draft module is the real one: here nobody holds a draft. What a change
+// does to one is in `board-attachment-holder-transitions.spec.ts`.
+vi.mock('@/lib/repositories/board-attachment-repository', () => ({
+  BoardAttachmentRepository: { findDraftOf: vi.fn(async () => null) },
+}));
 vi.mock('./board-attachment-moderation', () => ({
   withBoardAttachmentsRepublished: vi.fn(async (_userId: string, restore: () => Promise<void>) =>
     restore()
