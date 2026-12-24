@@ -9,7 +9,7 @@ import type { RepositorySource } from '@/test-utils/repository-sources';
 
 // A repository's failure leaves as a `DataError` because the repository is
 // declared through `repository()` (`_internal/repository.ts`, ADR-0037),
-// which translates every member; nothing below that edge translates. This
+// which translates every method; nothing below that edge translates. This
 // spec is the seam: a repository declared any other way fails here, and so
 // does a query wrapped by hand behind a declared one.
 //
@@ -63,7 +63,7 @@ const EXPORTED_VALUE = /^export (?!type\b|interface\b|\{|\*)[^\n]*/gm;
 
 /**
  * An export declared through the edge. It asks for the name alone, so a call
- * with type arguments, `repository<Members>(`, counts too
+ * with type arguments, `repository<Methods>(`, counts too
  * (`docs/lessons/testing/a-search-for-a-call-misses-the-call-with-type-arguments.md`).
  */
 const DECLARED = /^export const \w+ = repository\b/;
@@ -142,7 +142,7 @@ const importsOfAny = (modules: string[], { path, source }: RepositorySource): st
 const SAMPLE: RepositorySource[] = Object.entries({
   '/artist-repository.ts': "import './_internal/artist-reads';\nexport const A = repository({});",
   '/tours/venue-repository.ts':
-    "import '../_internal/rows';\nimport '@/lib/repositories/_internal/venue-reads';\nexport const V = repository<Members>({});",
+    "import '../_internal/rows';\nimport '@/lib/repositories/_internal/venue-reads';\nexport const V = repository<Methods>({});",
   '/release-repository.ts': "import './_internal/rows';\nexport class ReleaseRepository {}",
   '/_internal/artist-reads.ts': "import './artist-filter';\ndataModel('artist')",
   '/_internal/artist-filter.ts': 'export const filter = {};',
@@ -157,7 +157,7 @@ describe('the repository seam', () => {
     expect(
       [
         declared,
-        'export const ArtistRepository = repository<Members>({',
+        'export const ArtistRepository = repository<Methods>({',
         `export type { Artist } from './types';\nexport { helper } from './helper';\n${declared}`,
         'export class ArtistRepository {',
         `${declared}\nexport const findArtist = async () => null;`,

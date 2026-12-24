@@ -18,7 +18,7 @@ export type { ArtistPublisher } from './_internal/artist-writes';
 
 /**
  * Data-access layer for the Artist and ArtistRelease models, on Mongoose
- * (ADR-0036). Each group of members lives in its own `_internal/` module;
+ * (ADR-0036). Each group of methods lives in its own `_internal/` module;
  * every one returns hand-written domain types, and failures surface as
  * vendor-neutral `DataError`s. They are translated here, at the repository's
  * edge (ADR-0037): the modules behind it translate no failure of their own.

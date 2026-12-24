@@ -21,8 +21,8 @@ const ROW: Row = { id: 'a'.repeat(24), name: 'Ceschi', hidden: false };
 const duplicateKey = (): MongoServerError =>
   new MongoServerError({ code: 11000, errmsg: 'E11000 index: Artist_slug_key dup key' });
 
-/** The members of a sample repository, as an author would write them. */
-const members = {
+/** The methods of a sample repository, as an author would write them. */
+const methods = {
   findById: async (id: string): Promise<Row | null> => (id === ROW.id ? ROW : null),
   search: async (text: string, take?: number): Promise<Row[]> =>
     [ROW].filter(({ name }) => name.includes(text)).slice(0, take),
@@ -33,7 +33,7 @@ const members = {
     ) as Pick<Row, F>,
 };
 
-const declared = repository(members);
+const declared = repository(methods);
 
 // ── Compile-time cases ──────────────────────────────────────────────────────
 // `pnpm run typecheck` reads spec files too (`**/*.ts` in `tsconfig.json`),
@@ -46,11 +46,11 @@ const declared = repository(members);
 type Same<A, B> =
   (<G>() => G extends A ? 1 : 2) extends <G>() => G extends B ? 1 : 2 ? true : false;
 
-/** What `repository()` accepts when nothing is said about the members. */
-type AnyMembers = Parameters<typeof repository>[0];
+/** What `repository()` accepts when nothing is said about the methods. */
+type AnyMethods = Parameters<typeof repository>[0];
 
-/** Whether `repository()` takes members of this type: whether a call with them compiles. */
-type Takes<T extends AnyMembers> = [T] extends [Parameters<typeof repository<T>>[0]] ? true : false;
+/** Whether `repository()` takes methods of this type: whether a call with them compiles. */
+type Takes<T extends AnyMethods> = [T] extends [Parameters<typeof repository<T>>[0]] ? true : false;
 
 /** The sample repository's interface, written out by hand. */
 interface Expected {
@@ -59,8 +59,8 @@ interface Expected {
   readonly pick: <F extends keyof Row>(id: string, fields: readonly F[]) => Promise<Pick<Row, F>>;
 }
 
-const _keepsEveryMemberType: Same<typeof declared, Expected> = true;
-const _keepsAGenericMember: Same<
+const _keepsEveryMethodType: Same<typeof declared, Expected> = true;
+const _keepsAGenericMethod: Same<
   ReturnType<typeof declared.pick<'name'>>,
   Promise<Pick<Row, 'name'>>
 > = true;
@@ -71,27 +71,27 @@ const _keepsAnOptionalParameter: Same<
 const _refusesAWrongArgument: [id: number] extends Parameters<typeof declared.findById>
   ? true
   : false = false;
-const _membersAreReadOnly: Same<typeof declared, { -readonly [K in keyof Expected]: Expected[K] }> =
+const _methodsAreReadOnly: Same<typeof declared, { -readonly [K in keyof Expected]: Expected[K] }> =
   false;
 
-const _takesSessionFreeAsyncMembers: Takes<typeof members> = true;
+const _takesSessionFreeAsyncMethods: Takes<typeof methods> = true;
 const _refusesARequiredSession: Takes<{
   rename: (id: string, session: ClientSession) => Promise<void>;
 }> = false;
 const _refusesAnOptionalSession: Takes<{
   rename: (id: string, session?: ClientSession) => Promise<void>;
 }> = false;
-const _refusesASynchronousMember: [{ count: () => number }] extends [AnyMembers] ? true : false =
+const _refusesASynchronousMethod: [{ count: () => number }] extends [AnyMethods] ? true : false =
   false;
 
 // ── Run-time cases ──────────────────────────────────────────────────────────
 
 describe('repository', () => {
-  it('keeps the member names', () => {
+  it('keeps the method names', () => {
     expect(Object.keys(declared)).toEqual(['findById', 'search', 'pick']);
   });
 
-  it('hands a member its arguments and answers what it answers, untouched', async () => {
+  it('hands a method its arguments and answers what it answers, untouched', async () => {
     const received: unknown[][] = [];
     const { find } = repository({
       find: async (id: string, take?: number): Promise<Row> => {
@@ -116,7 +116,7 @@ describe('repository', () => {
     });
   });
 
-  it('translates every member, not only the first', async () => {
+  it('translates every method, not only the first', async () => {
     const { first, second } = repository({
       first: (): Promise<void> => Promise.reject(duplicateKey()),
       second: (): Promise<void> =>
@@ -127,7 +127,7 @@ describe('repository', () => {
     await expect(second()).rejects.toMatchObject({ name: 'DataError', code: 'NOT_FOUND' });
   });
 
-  it('lets a DataError a member raises through as the same error', async () => {
+  it('lets a DataError a method raises through as the same error', async () => {
     const refused = new DataError('VALIDATION', 'A release still links to this url');
     const { remove } = repository({ remove: (): Promise<void> => Promise.reject(refused) });
 
@@ -144,7 +144,7 @@ describe('repository', () => {
     });
   });
 
-  it('translates an error thrown before the member answers a promise', async () => {
+  it('translates an error thrown before the method answers a promise', async () => {
     const { read } = repository({
       read: (): Promise<void> => {
         throw duplicateKey();
