@@ -25,8 +25,6 @@ interface BoardTopicPaneProps {
   viewer: BoardViewer | null;
   /** The usernames a reply field's mention button offers. */
   mentionNames: string[];
-  /** Counts the reader's own posts: a new value scrolls the messages to the newest. */
-  jumpToken: number;
 }
 
 /** Shown where one column fits: the way from a topic back to the list of them. */
@@ -65,12 +63,7 @@ const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
  * offers another try, and one that no longer exists says it is gone. A
  * refresh that fails leaves the topic on screen.
  */
-export const BoardTopicPane = ({
-  topicQuery,
-  viewer,
-  mentionNames,
-  jumpToken,
-}: BoardTopicPaneProps) => {
+export const BoardTopicPane = ({ topicQuery, viewer, mentionNames }: BoardTopicPaneProps) => {
   const { data: topic, isPending, isError, refetch } = topicQuery;
   if (topic) {
     return (
@@ -78,7 +71,6 @@ export const BoardTopicPane = ({
         topicId={topic.id}
         viewer={viewer}
         mentionNames={mentionNames}
-        jumpToken={jumpToken}
         header={
           <>
             <TopicBar title={topic.title} />

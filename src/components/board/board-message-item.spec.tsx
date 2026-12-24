@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 
 import { useBoardRepliesQuery } from '@/hooks/queries/use-board-replies-query';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
+import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
 
 import {
   BO,
@@ -66,7 +67,9 @@ const renderItem = (
       message={boardMessageFixture(overrides)}
       viewer={viewer}
       mentionNames={['ann', 'bo']}
-    />
+    />,
+    // A thread's reply field writes in the composer.
+    { wrapper: createBoardComposerWrapper() }
   );
 
 const open = (name: string): Promise<void> => userEvent.click(screen.getByRole('button', { name }));

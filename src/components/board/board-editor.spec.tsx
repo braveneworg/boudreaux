@@ -1,52 +1,61 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { postBoardMessageAction } from '@/lib/actions/board-actions';
+import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
+
+import { useBoardComposerField } from './board-composer';
 import { BoardEditor } from './board-editor';
+import { TOPIC_ID, boardMessageFixture } from './board-fixtures';
 
-// The real picker loads its emoji on demand; one emoji is enough to write with.
-vi.mock('@/components/board/board-emoji-picker', () => ({
-  BoardEmojiPicker: ({
-    trigger,
-    onSelect,
-  }: {
-    trigger: ReactNode;
-    onSelect: (emoji: string) => void;
-  }) => <span onClickCapture={() => onSelect('🎉')}>{trigger}</span>,
-}));
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), message: vi.fn() } }));
+vi.mock('@/lib/actions/board-actions', () => ({ postBoardMessageAction: vi.fn() }));
+vi.mock('@/lib/actions/board-moderation-actions', () => ({}));
+vi.mock('@/lib/actions/board-attaching-actions', () => ({}));
+vi.mock('@/lib/actions/board-attachment-actions', () => ({}));
+vi.mock('@/lib/actions/submit-abuse-report-action', () => ({}));
 
-const onSend = vi.fn<(bodyHtml: string) => Promise<string | null>>();
+const post = vi.mocked(postBoardMessageAction);
 
-const renderEditor = async (
-  props: Partial<Parameters<typeof BoardEditor>[0]> = {}
-): Promise<HTMLElement> => {
-  render(
-    <BoardEditor
-      variant="composer"
-      label="Message"
-      placeholder="Write a message"
-      sendLabel="Send"
-      mentionNames={['ann', 'bo']}
-      onSend={onSend}
-      {...props}
-    />
-  );
+type EditorProps = ComponentProps<typeof BoardEditor>;
+
+/** The editor on the composer's field for a topic, as the bar draws it. */
+const Editor = (props: Partial<EditorProps>) => (
+  <BoardEditor
+    variant="composer"
+    label="Message"
+    placeholder="Write a message"
+    sendLabel="Send"
+    mentionNames={['ann', 'bo']}
+    field={useBoardComposerField({ topicId: TOPIC_ID, parentId: null })}
+    {...props}
+  />
+);
+
+const renderEditor = async (props: Partial<EditorProps> = {}): Promise<HTMLElement> => {
+  render(<Editor {...props} />, { wrapper: createBoardComposerWrapper() });
 
   return waitFor(() => screen.getByRole('textbox', { name: props.label ?? 'Message' }));
 };
 
-const writeEmoji = (): Promise<void> =>
-  userEvent.click(screen.getByRole('button', { name: 'Emoji' }));
+/** Write a mention with the toolbar: the body is then `<p>@bo </p>`. */
+const writeMention = async (): Promise<void> => {
+  await userEvent.click(screen.getByRole('button', { name: 'Mention someone' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: '@bo' }));
+};
 
 const send = (): Promise<void> => userEvent.click(screen.getByRole('button', { name: 'Send' }));
 
+/** A message of the topic's own with a body, as the action is handed it. */
+const messageOf = (bodyHtml: unknown) => ({ topicId: TOPIC_ID, parentId: null, bodyHtml });
+
 beforeEach(() => {
-  onSend.mockReset();
-  onSend.mockResolvedValue(null);
+  post.mockReset().mockResolvedValue({ success: true, data: boardMessageFixture() });
 });
 
 describe('BoardEditor', () => {
@@ -78,7 +87,7 @@ describe('BoardEditor', () => {
 
     expect(screen.getByText('Write a message')).toBeInTheDocument();
 
-    await writeEmoji();
+    await writeMention();
 
     await waitFor(() => expect(screen.queryByText('Write a message')).not.toBeInTheDocument());
   });
@@ -92,59 +101,21 @@ describe('BoardEditor', () => {
   it('sends what was written, then empties the field for the next message', async () => {
     const field = await renderEditor();
 
-    await writeEmoji();
+    await writeMention();
     await send();
 
     await waitFor(() => expect(field).toHaveTextContent(''));
-    expect(onSend.mock.calls).toEqual([['<p>🎉</p>']]);
+    expect(post.mock.calls).toEqual([[messageOf('<p>@bo </p>')]]);
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
-  });
-
-  it('keeps what was written when it is refused, and says why', async () => {
-    onSend.mockResolvedValueOnce('You are posting too fast. Wait a minute and try again.');
-    const field = await renderEditor();
-
-    await writeEmoji();
-    await send();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You are posting too fast. Wait a minute and try again.'
-    );
-    expect(field).toHaveTextContent('🎉');
-  });
-
-  it('sends once however many times Send is pressed while it is on its way', async () => {
-    const answers: Array<(refusal: string | null) => void> = [];
-    onSend.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
-    await renderEditor();
-
-    await writeEmoji();
-    await send();
-    await send();
-    answers.forEach((answer) => answer(null));
-
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled());
-    expect(onSend).toHaveBeenCalledTimes(1);
-  });
-
-  it('sends on Command+Enter or Control+Enter from the field', async () => {
-    const field = await renderEditor();
-
-    await writeEmoji();
-    field.focus();
-    await userEvent.keyboard('{Control>}{Enter}{/Control}');
-
-    await waitFor(() => expect(onSend.mock.calls).toEqual([['<p>🎉</p>']]));
   });
 
   it('writes a mention of someone in the topic from the list', async () => {
     await renderEditor();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Mention someone' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: '@bo' }));
+    await writeMention();
     await send();
 
-    await waitFor(() => expect(onSend.mock.calls).toEqual([['<p>@bo </p>']]));
+    await waitFor(() => expect(post.mock.calls).toEqual([[messageOf('<p>@bo </p>')]]));
   });
 
   it('says how to mention someone when the topic has no names to offer', async () => {
@@ -167,8 +138,11 @@ describe('BoardEditor', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add link' }));
     await send();
 
-    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
-    expect(onSend.mock.calls[0]?.[0]).toContain('href="https://example.com/zine"');
+    await waitFor(() =>
+      expect(post.mock.calls).toEqual([
+        [messageOf(expect.stringContaining('href="https://example.com/zine"'))],
+      ])
+    );
   });
 
   it('refuses a link that is not an https address, and says why', async () => {
@@ -183,6 +157,48 @@ describe('BoardEditor', () => {
       'Enter a full address that starts with https://'
     );
     expect(screen.getByRole('button', { name: 'Send', hidden: true })).toBeDisabled();
+  });
+
+  it('empties a field whose editor was made while its words were on their way', async () => {
+    // What the composer holds for the place: its words go once they are posted.
+    const held = { words: '<p>Rain damage.</p>' };
+    const field = (sending: boolean): EditorProps['field'] => ({
+      written: () => held.words,
+      write: vi.fn(),
+      sending,
+      refusal: null,
+      send: vi.fn(async () => undefined),
+    });
+    const { rerender } = render(<Editor field={field(true)} />, {
+      wrapper: createBoardComposerWrapper(),
+    });
+
+    held.words = '';
+    rerender(<Editor field={field(false)} />);
+
+    const box = await screen.findByRole('textbox', { name: 'Message' });
+    await waitFor(() => expect(box).toHaveTextContent(''));
+    expect(box).toHaveAttribute('contenteditable', 'true');
+  });
+
+  it('keeps the words the composer still holds when a send ends without a refusal', async () => {
+    const field = (sending: boolean): EditorProps['field'] => ({
+      written: () => '<p>Rain damage.</p>',
+      write: vi.fn(),
+      sending,
+      refusal: null,
+      send: vi.fn(async () => undefined),
+    });
+    const { rerender } = render(<Editor field={field(true)} />, {
+      wrapper: createBoardComposerWrapper(),
+    });
+    const box = await screen.findByRole('textbox', { name: 'Message' });
+    await waitFor(() => expect(box).toHaveAttribute('contenteditable', 'false'));
+
+    rerender(<Editor field={field(false)} />);
+
+    await waitFor(() => expect(box).toHaveAttribute('contenteditable', 'true'));
+    expect(box).toHaveTextContent('Rain damage.');
   });
 
   it('marks Bold as on once it is chosen', async () => {

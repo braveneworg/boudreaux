@@ -5,21 +5,20 @@
 
 import type { KeyboardEvent, ReactNode } from 'react';
 
-import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
-import { StarterKit } from '@tiptap/starter-kit';
+import { EditorContent, useEditorState } from '@tiptap/react';
 import { SendHorizontal } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { isHttpsUrl } from '@/lib/utils/is-https-url';
 
 import { BoardEditorToolbar } from './board-editor-toolbar';
-import { useBoardSend } from './use-board-send';
+import { useBoardFieldEditor } from './use-board-field-editor';
 
+import type { BoardComposerField } from './board-composer';
 import type { Editor } from '@tiptap/react';
 
 export interface BoardEditorProps {
-  /** `composer`: the bar under the board. `reply`: the smaller one inside a thread. */
+  /** `composer`: the field in the bar under the board. `reply`: the smaller one inside a thread. */
   variant: 'composer' | 'reply';
   /** The field's name for assistive technology: "Message", "Reply to @ann". */
   label: string;
@@ -30,11 +29,11 @@ export interface BoardEditorProps {
   /** The usernames the mention button offers. */
   mentionNames: string[];
   /**
-   * Posts the body. Resolves to `null` once it is posted, which empties the
-   * field, or to the reason it was refused, which is shown under the field
-   * with what was written left in place.
+   * The composer's field for the place this editor writes at: what is
+   * written there, whether it is on its way, why it was refused, and the
+   * way to send it.
    */
-  onSend: (bodyHtml: string) => Promise<string | null>;
+  field: BoardComposerField;
   /**
    * What sits under the field: the composer's attachment row. While one
    * column fits, its parts are cells of the composer's grid, placed with
@@ -42,34 +41,6 @@ export interface BoardEditorProps {
    */
   below?: ReactNode;
 }
-
-/**
- * What a message can hold: paragraphs, line breaks, bold, italic and https
- * links. Everything else StarterKit offers is off, so a paste carrying a
- * list or a heading lands as plain paragraphs. The server sanitizes again
- * and marks the mentions: this is a convenience, never the control.
- */
-const EXTENSIONS = [
-  StarterKit.configure({
-    blockquote: false,
-    bulletList: false,
-    orderedList: false,
-    listItem: false,
-    listKeymap: false,
-    code: false,
-    codeBlock: false,
-    horizontalRule: false,
-    strike: false,
-    underline: false,
-    heading: false,
-    link: {
-      openOnClick: false,
-      autolink: true,
-      defaultProtocol: 'https',
-      isAllowedUri: (url) => isHttpsUrl(url),
-    },
-  }),
-];
 
 const selectIsEmpty = ({ editor }: { editor: Editor | null }): boolean => editor?.isEmpty ?? true;
 
@@ -110,9 +81,13 @@ const REPLY = {
 } as const;
 
 /**
- * The board's rich-text editor: the composer under the board and the reply
- * field inside a thread are the same editor at two sizes. Enter starts a
- * new paragraph; Command+Enter or Control+Enter sends, as the button does.
+ * The board's rich-text editor: the field in the bar under the board and
+ * the reply field inside a thread are the same editor at two sizes. Enter
+ * starts a new paragraph; Command+Enter or Control+Enter sends, as the
+ * button does.
+ *
+ * It holds nothing of its own: the words, whether they are on their way and
+ * why they were refused are the composer's, handed in as `field`.
  */
 export const BoardEditor = ({
   variant,
@@ -120,28 +95,20 @@ export const BoardEditor = ({
   placeholder,
   sendLabel,
   mentionNames,
-  onSend,
+  field,
   below,
 }: BoardEditorProps) => {
   const isComposer = variant === 'composer';
   const style = isComposer ? COMPOSER : REPLY;
-  const editor = useEditor({
-    immediatelyRender: false,
-    extensions: EXTENSIONS,
-    editorProps: {
-      attributes: {
-        'aria-label': label,
-        role: 'textbox',
-        'aria-multiline': 'true',
-        class: cn(
-          'text-zinc-950 focus:outline-none [&_a]:underline [&_a]:underline-offset-4 [&_p+p]:mt-2',
-          style.field
-        ),
-      },
-    },
+  const editor = useBoardFieldEditor(field, {
+    label,
+    className: cn(
+      'text-zinc-950 focus:outline-none [&_a]:underline [&_a]:underline-offset-4 [&_p+p]:mt-2',
+      style.field
+    ),
   });
   const isEmpty = useEditorState({ editor, selector: selectIsEmpty }) ?? true;
-  const { sending, refusal, send } = useBoardSend(editor, onSend);
+  const { sending, refusal, send } = field;
 
   // Caught on the way down: the editor's own keymap would turn it into a line break.
   const sendOnModEnter = (event: KeyboardEvent): void => {

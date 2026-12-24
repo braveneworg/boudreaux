@@ -3,7 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useState } from 'react';
 import type { ComponentProps } from 'react';
 
 import { useBoardTopicQuery } from '@/hooks/queries/use-board-topic-query';
@@ -16,6 +15,7 @@ import { cn } from '@/lib/utils';
 
 import { BoardAnnouncementsView } from './board-announcements-view';
 import { BoardAttachingView } from './board-attaching-view';
+import { BoardComposerProvider } from './board-composer';
 import { BoardComposerBar } from './board-composer-bar';
 import { BoardHeldQueue } from './board-held-queue';
 import { BoardMainHeader } from './board-main-header';
@@ -43,7 +43,6 @@ interface BoardMainProps {
   viewerState: BoardViewerState | undefined;
   topicQuery: ComponentProps<typeof BoardTopicPane>['topicQuery'];
   mentionNames: string[];
-  jumpToken: number;
 }
 
 /** What the right column shows under its header: a view, the open topic, or that none is open. */
@@ -53,7 +52,6 @@ const BoardMain = ({
   viewerState,
   topicQuery,
   mentionNames,
-  jumpToken,
 }: BoardMainProps) => {
   const viewer = viewerState?.viewer ?? null;
   if (view === 'announcements') {
@@ -75,12 +73,7 @@ const BoardMain = ({
   return shownTopicId === null ? (
     <BoardEmptyState title="No topic is open">Start the first one with Create.</BoardEmptyState>
   ) : (
-    <BoardTopicPane
-      topicQuery={topicQuery}
-      viewer={viewer}
-      mentionNames={mentionNames}
-      jumpToken={jumpToken}
-    />
+    <BoardTopicPane topicQuery={topicQuery} viewer={viewer} mentionNames={mentionNames} />
   );
 };
 
@@ -92,13 +85,16 @@ const BoardMain = ({
  *
  * A screen with room for one column shows the topic list until the address
  * names a topic or a view, then that alone, with a link back to the list.
+ *
+ * It mounts the composer once, over the topic and the bar alike: what a
+ * member has written, and a file of theirs on its way, outlive whichever of
+ * them is on screen.
  */
 export const Board = ({ defaultTopicId, className }: BoardProps) => {
   useBoardStream();
   const location = useBoardLocation();
   const { topicId, view, q } = location;
   const { data: viewerState } = useBoardViewerQuery();
-  const [jumpToken, setJumpToken] = useState(0);
   // A view takes the topic's place on screen: the topic is then not read.
   const shownTopicId = boardShownTopicId({ topicId, view }, defaultTopicId);
   const topicQuery = useBoardTopicQuery(shownTopicId);
@@ -108,55 +104,55 @@ export const Board = ({ defaultTopicId, className }: BoardProps) => {
   const hydrated = useHydrated();
 
   return (
-    // `data-board` marks the board for the end-to-end tests. `data-hydrated`
-    // is "false" in the server markup and "true" once the board answers a
-    // click: an E2E click must wait for it or the click is lost.
-    <div
-      data-board=""
-      data-hydrated={hydrated}
-      className={cn('zine-accent-orchid flex min-h-0 flex-col', className)}
-    >
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-7 px-3 pt-5 pb-4 md:grid-cols-[minmax(20rem,29%)_minmax(0,1fr)] md:px-7 md:pt-6 md:pb-5">
-        <BoardTopicsPanel
-          viewerState={viewerState}
-          topicId={topicId}
-          openTopicId={shownTopicId}
-          view={view}
-          className={atList ? 'flex' : 'hidden md:flex'}
-        />
-        <section
-          aria-label="Messages"
-          className={cn(
-            'bg-menu-item-tan-100 shadow-zine relative min-h-0 min-w-0 flex-col border-2 border-black',
-            atList ? 'hidden md:flex' : 'flex'
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className="bg-menu-item-yellow-200/85 absolute -top-3.25 left-1/2 z-10 h-6 w-28 -translate-x-1/2 rotate-1 border border-black/25 shadow-[1px_1px_0_0_rgba(0,0,0,0.2)]"
-          />
-          <BoardMainHeader
-            topicId={topicId}
-            q={view === 'search' ? q : ''}
-            className="border-b-2 border-black"
-          />
-          <BoardMain
-            location={location}
-            shownTopicId={shownTopicId}
+    <BoardComposerProvider viewerState={viewerState}>
+      {/* `data-board` marks the board for the end-to-end tests. `data-hydrated`
+          is "false" in the server markup and "true" once the board answers a
+          click: an E2E click must wait for it or the click is lost. */}
+      <div
+        data-board=""
+        data-hydrated={hydrated}
+        className={cn('zine-accent-orchid flex min-h-0 flex-col', className)}
+      >
+        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-7 px-3 pt-5 pb-4 md:grid-cols-[minmax(20rem,29%)_minmax(0,1fr)] md:px-7 md:pt-6 md:pb-5">
+          <BoardTopicsPanel
             viewerState={viewerState}
-            topicQuery={topicQuery}
-            mentionNames={mentionNames}
-            jumpToken={jumpToken}
+            topicId={topicId}
+            openTopicId={shownTopicId}
+            view={view}
+            className={atList ? 'flex' : 'hidden md:flex'}
           />
-        </section>
+          <section
+            aria-label="Messages"
+            className={cn(
+              'bg-menu-item-tan-100 shadow-zine relative min-h-0 min-w-0 flex-col border-2 border-black',
+              atList ? 'hidden md:flex' : 'flex'
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className="bg-menu-item-yellow-200/85 absolute -top-3.25 left-1/2 z-10 h-6 w-28 -translate-x-1/2 rotate-1 border border-black/25 shadow-[1px_1px_0_0_rgba(0,0,0,0.2)]"
+            />
+            <BoardMainHeader
+              topicId={topicId}
+              q={view === 'search' ? q : ''}
+              className="border-b-2 border-black"
+            />
+            <BoardMain
+              location={location}
+              shownTopicId={shownTopicId}
+              viewerState={viewerState}
+              topicQuery={topicQuery}
+              mentionNames={mentionNames}
+            />
+          </section>
+        </div>
+        <BoardComposerBar
+          viewerState={viewerState}
+          topic={topic}
+          mentionNames={mentionNames}
+          className={cn(atList && 'hidden md:block')}
+        />
       </div>
-      <BoardComposerBar
-        viewerState={viewerState}
-        topic={topic}
-        mentionNames={mentionNames}
-        onPosted={() => setJumpToken((token) => token + 1)}
-        className={cn(atList && 'hidden md:block')}
-      />
-    </div>
+    </BoardComposerProvider>
   );
 };
