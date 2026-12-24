@@ -57,7 +57,8 @@ reads the name and the code. It does not use `instanceof`.
   A catch around `runTransaction`, or around a module shared with a
   repository not yet declared, still holds a `DataError`. Read the code
   through `toDataError(error).code`, which answers for both, as
-  `ProducerRepository.findOrCreateByName` does.
+  `ProducerRepository.findOrCreateByName` and
+  `SiteSettingsRepository.claimValue` do.
 - A `500` whose logged error is the very one the code claims to handle is
   this, before it is anything else. Print the error's `name`, its
   `constructor.name` and its `code` from the failing request.
