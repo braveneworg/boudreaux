@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import { fakeModel, fakeQuery, NO_SERVER, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { SmsBlastRepository } from './sms-blast-repository';
 
@@ -71,6 +71,15 @@ describe('SmsBlastRepository', () => {
 
       await expect(SmsBlastRepository.countSince(null)).resolves.toBe(7);
       expect(blasts.countDocuments.mock.calls).toEqual([[{}]]);
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      blasts.countDocuments.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(SmsBlastRepository.countSince(SINCE)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 });
