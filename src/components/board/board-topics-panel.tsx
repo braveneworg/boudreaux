@@ -94,9 +94,7 @@ export const BoardTopicsPanel = ({
         />
       </div>
       <BoardTopicSortNav sort={sort} onSortChange={setSort} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <BoardTopicList sort={sort} search={search} openTopicId={openTopicId} />
-      </div>
+      <BoardTopicList sort={sort} search={search} openTopicId={openTopicId} />
       <BoardCreateTopicDialog
         open={creating}
         onOpenChange={setCreating}

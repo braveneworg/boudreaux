@@ -59,7 +59,6 @@ const topicQuery = vi.mocked(useBoardTopicQuery);
 const answered = (data: unknown): never =>
   ({
     data,
-    isPending: false,
     isError: false,
     hasNextPage: false,
     isFetchingNextPage: false,

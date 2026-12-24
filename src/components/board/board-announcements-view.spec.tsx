@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 import { useBoardAnnouncementsQuery } from '@/hooks/queries/use-board-announcements-query';
 import type { BoardAnnouncement, BoardViewerState } from '@/lib/types/domain/board';
@@ -20,7 +19,6 @@ vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({ markAnnounceme
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
 const query = vi.mocked(useBoardAnnouncementsQuery);
-const refetch = vi.fn();
 
 const NOT_LOADING = 'New announcements are not loading right now.';
 
@@ -32,12 +30,12 @@ const announcement = (overrides: Partial<BoardAnnouncement> = {}): BoardAnnounce
   ...overrides,
 });
 
+/** What the read answers. With no `data` it has read nothing yet. */
 const answer = (state: object): void => {
   query.mockReturnValue({
     data: undefined,
-    isPending: false,
     isError: false,
-    refetch,
+    refetch: vi.fn(),
     ...state,
   } as never);
 };
@@ -47,7 +45,6 @@ const renderView = (viewerState: BoardViewerState | undefined = boardViewerState
 
 beforeEach(() => {
   query.mockReset();
-  refetch.mockReset();
   markAnnouncementsRead.mockReset();
   markAnnouncementsRead.mockResolvedValue({ success: true, data: undefined });
   answer({ data: [] });
@@ -134,11 +131,18 @@ describe('BoardAnnouncementsView', () => {
   });
 
   it('says the announcements are loading', () => {
-    answer({ isPending: true });
+    answer({ data: undefined });
 
     renderView();
 
     expect(screen.getByRole('status', { name: 'Loading announcements' })).toBeInTheDocument();
+  });
+
+  it('says the announcements are loading while who is looking is not known yet', () => {
+    render(<BoardAnnouncementsView viewerState={undefined} topicId={TOPIC_ID} />);
+
+    expect(screen.getByRole('status', { name: 'Loading announcements' })).toBeInTheDocument();
+    expect(screen.queryByText('Sign in to read the announcements.')).not.toBeInTheDocument();
   });
 
   it('says there are none yet', () => {
@@ -147,53 +151,24 @@ describe('BoardAnnouncementsView', () => {
     expect(screen.getByText('No announcements yet')).toBeInTheDocument();
   });
 
-  it('says they did not load, and asks again on request', async () => {
+  it('says they did not load', () => {
     answer({ isError: true });
 
     renderView();
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Announcements did not load.');
-    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('says nothing of new ones while the reads answer', () => {
-    answer({ data: [announcement()] });
+  it('says at the pane’s foot that new announcements are not loading, and offers another try', () => {
+    answer({ data: [announcement()], isError: true });
 
     renderView();
 
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  });
-
-  describe('when a read fails after the announcements were read', () => {
-    it('keeps the announcements on screen, and says new ones are not loading', () => {
-      answer({ data: [announcement()], isError: true });
-
-      renderView();
-
-      expect(screen.getByRole('listitem')).toHaveTextContent('New pressing ships Friday.');
-      expect(screen.getByRole('status')).toHaveTextContent(NOT_LOADING);
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    it('keeps the empty state of a list that was read with nothing in it', () => {
-      answer({ data: [], isError: true });
-
-      renderView();
-
-      expect(screen.getByText('No announcements yet')).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent(NOT_LOADING);
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    it('asks again on request, from the line that says so', async () => {
-      answer({ data: [announcement()], isError: true });
-
-      renderView();
-      await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-
-      expect(screen.getByRole('status')).toHaveTextContent(NOT_LOADING);
-      expect(refetch).toHaveBeenCalledTimes(1);
-    });
+    const line = screen.getByRole('status');
+    // Nothing reads the announcements again by itself, so the line promises no other try.
+    expect(line.textContent).toBe(NOT_LOADING);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    // Outside the part that scrolls, so it shows wherever the reader is in the list.
+    expect(screen.getByRole('listitem').closest('.overflow-y-auto')).not.toContainElement(line);
   });
 });

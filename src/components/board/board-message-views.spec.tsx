@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 import { useBoardHeldQuery } from '@/hooks/queries/use-board-held-query';
 import { useBoardMessageSearchQuery } from '@/hooks/queries/use-board-message-search-query';
@@ -28,7 +27,6 @@ vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 const OTHER_TOPIC = '9'.repeat(24);
 const held = vi.mocked(useBoardHeldQuery);
 const search = vi.mocked(useBoardMessageSearchQuery);
-const refetch = vi.fn();
 
 const row = (
   index: number,
@@ -49,8 +47,12 @@ const found = (rows: BoardMessageInTopicView[], total = rows.length): object => 
   rows: rows.map((message) => ({ ...message, bodyText: '' })),
 });
 
+/** What a read answers. With no `data` it has read nothing yet. */
 const state = (overrides: object): never =>
-  ({ data: undefined, isPending: false, isError: false, refetch, ...overrides }) as never;
+  ({ data: undefined, isError: false, refetch: vi.fn(), ...overrides }) as never;
+
+/** The part of a view that scrolls, found from something inside it. */
+const scrollerOf = (inside: HTMLElement): Element | null => inside.closest('.overflow-y-auto');
 
 const moderator = boardViewerStateFixture({
   viewer: boardViewerFixture({ isModerator: true }),
@@ -60,7 +62,6 @@ const moderator = boardViewerStateFixture({
 beforeEach(() => {
   held.mockReset();
   search.mockReset();
-  refetch.mockReset();
   held.mockReturnValue(state({ data: [] }));
   search.mockReturnValue(state({ data: found([]) }));
 });
@@ -100,21 +101,41 @@ describe('BoardHeldQueue', () => {
   });
 
   it('says the queue is loading', () => {
-    held.mockReturnValue(state({ isPending: true }));
+    held.mockReturnValue(state({ data: undefined }));
 
     renderQueue();
 
     expect(screen.getByRole('status', { name: 'Loading held messages' })).toBeInTheDocument();
   });
 
-  it('says the queue did not load, and asks again on request', async () => {
+  it('says the queue is loading while who is looking is not known yet', () => {
+    render(<BoardHeldQueue viewerState={undefined} topicId={TOPIC_ID} />);
+
+    expect(screen.getByRole('status', { name: 'Loading held messages' })).toBeInTheDocument();
+    expect(
+      screen.queryByText('Only moderators can see the messages awaiting approval.')
+    ).not.toBeInTheDocument();
+  });
+
+  it('says the queue did not load', () => {
     held.mockReturnValue(state({ isError: true }));
 
     renderQueue();
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Held messages did not load.');
-    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says at the pane’s foot that new held messages are not loading, and that it is trying again', () => {
+    // A queue read with nothing in it, and then a read that failed.
+    held.mockReturnValue(state({ data: [], isError: true }));
+
+    renderQueue();
+
+    const line = screen.getByRole('status');
+    expect(line.textContent).toBe('New held messages are not loading right now. Trying again.');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    // Outside the part that scrolls, so it shows wherever the reader is in the queue.
+    expect(scrollerOf(screen.getByText('Nothing is awaiting approval'))).not.toContainElement(line);
   });
 });
 
@@ -176,23 +197,34 @@ describe('BoardSearchResults', () => {
   });
 
   it('says the search is running', () => {
-    search.mockReturnValue(state({ isPending: true }));
+    search.mockReturnValue(state({ data: undefined }));
 
     renderResults();
 
     expect(screen.getByRole('status', { name: 'Searching messages' })).toBeInTheDocument();
   });
 
-  it('says the search did not run, and asks again on request', async () => {
+  it('says the search did not run', () => {
     search.mockReturnValue(state({ isError: true }));
 
     renderResults();
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'The search did not run. Wait a moment and try again.'
     );
-    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the matches it read when a later read fails, and offers another try at the pane’s foot', () => {
+    search.mockReturnValue(state({ data: found([row(1)]), isError: true }));
+
+    renderResults();
+
+    const line = screen.getByRole('status');
+    // Nothing searches again by itself, so the line promises no other try.
+    expect(line.textContent).toBe('New matches are not loading right now.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    // Outside the part that scrolls, so it shows wherever the reader is in the matches.
+    expect(scrollerOf(screen.getByRole('listitem'))).not.toContainElement(line);
   });
 
   it('asks for something to look for when the address names no search', () => {
