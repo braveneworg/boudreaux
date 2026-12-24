@@ -31,3 +31,15 @@ set for a branch the case does not take.
   row that differs gets its own test.
 - After writing a spec, run it under a few seeds
   (`vitest run <file> --sequence.seed=17`), not only the default order.
+
+A third time on 2026-12-23, in `scripts/query-plans/targets.spec.ts`. The
+spec calls nine repository reads on fake models that hold no rows, and every
+fake was given a `findOne` answer "in case" one of the reads looked a row
+up. None does. It was found before the commit by deleting the line and
+running the spec, which stayed green; the `distinct` answer beside it was
+kept, because deleting that one failed a case.
+
+- A fake that answers for every model is the same trap at a larger size.
+  Delete each answer it gives in turn and run the spec. An answer whose
+  removal fails nothing goes; one that stays gets a comment naming the read
+  that consumes it.
