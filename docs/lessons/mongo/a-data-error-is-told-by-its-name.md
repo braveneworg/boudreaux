@@ -52,9 +52,11 @@ reads the name and the code. It does not use `instanceof`.
   (`repository()`, ADR-0037), or `runQuery` in one not yet declared, makes
   the error in the repository's own module graph, and no shared client
   raises one. Its callers still need it.
-- Behind a declared repository's edge nothing is translated yet, so a catch
-  there holds the driver's error, and the guard answers false for it. Read
-  the code through `toDataError(error).code`, as
+- Behind a declared repository's edge a query is not wrapped, so a catch
+  around one holds the driver's error, and the guard answers false for it.
+  A catch around `runTransaction`, or around a module shared with a
+  repository not yet declared, still holds a `DataError`. Read the code
+  through `toDataError(error).code`, which answers for both, as
   `ProducerRepository.findOrCreateByName` does.
 - A `500` whose logged error is the very one the code claims to handle is
   this, before it is anything else. Print the error's `name`, its

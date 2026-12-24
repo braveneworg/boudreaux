@@ -16,9 +16,11 @@ leave the wrap off inside a transaction, where a translated error hides the
 label the transaction's retry reads. On 2026-12-24 that was 235 `runQuery`
 calls in 45 files and 42 `runTransaction` calls in 25.
 
-Five methods had missed the wrap, so an outage reached their callers as
-`UNKNOWN`, and #1013 wrapped them by hand. Nothing fails when the next
-method forgets: a rule each author has to remember is not a module.
+Five methods had got it wrong. Four artist reads had missed the wrap, so
+an outage reached their callers as `UNKNOWN`, and a producer write rethrew
+its create's failure as a plain `Error`. #1013 mended the five by hand.
+Nothing fails when the next method forgets: a rule each author has to
+remember is not a module.
 
 ## Decision
 
@@ -27,23 +29,25 @@ method forgets: a rule each author has to remember is not a module.
 method. Nothing below it translates.**
 
 - **The edge is the seam.** `repository()` takes a repository's methods and
-  returns them under the same names and types, read-only. Whatever a method
+  returns them under the same names and types, read-only in those types
+  (the object is not frozen). Whatever a method
   throws leaves through `toDataError`; a `DataError` leaves as it is. The
   interface is one call, and the rule is its implementation.
 - **Two mistakes fail the type check:** a method that takes a Mongoose
   session, required or optional, and a method that is not async. A method's
   transaction starts and ends inside it, so nothing translated runs inside
   one.
-- **Nothing behind the edge wraps a query.** A `catch` there receives the
-  driver's error, and one that reads a failure's code reads it through
-  `toDataError(error)`.
+- **A module only declared repositories reach wraps no query.** A `catch`
+  there receives the driver's error, and one that reads a failure's code
+  reads it through `toDataError(error)`.
 - **`transactionAsyncLocalStorage` stays off,** and sessions stay passed by
   hand. With it on, a call written to run outside a transaction would join
   one silently.
 - **A scan holds it.** `src/lib/repositories/repository-seam.spec.ts` says
   which files are repositories. It fails on one that is neither declared nor
-  in its `NOT_YET_DECLARED` list, on a listed one that is declared or gone,
-  on a `runQuery` behind a declared repository, and on code outside the
+  in its `NOT_YET_DECLARED` list, on a declared one that exports any other
+  value, on a listed one that is declared or gone, on a `runQuery` in a
+  module only declared repositories reach, and on code outside the
   repositories that imports a module which touches the database.
 - **Five stages.** (1) The artist and producer repositories. (2) The
   board's. (3) Releases, downloads and purchases. (4) The rest. (5) The five
@@ -54,6 +58,8 @@ method. Nothing below it translates.**
   it shares with a declared one.
 
 ## Considered options
+
+The designs keep the letters they were proposed under.
 
 - **(A) Models handed out already translating,** with a hidden per-request
   flag switched off inside a transaction. Rejected: a lost flag silently

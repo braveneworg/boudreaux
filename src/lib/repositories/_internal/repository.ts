@@ -6,8 +6,10 @@
  * The edge of a repository (ADR-0037): the one seam where what Mongoose and
  * the MongoDB driver throw is translated into a `DataError`. A repository is
  * declared through {@link repository}, so its interface is its methods and
- * every one of them is translated; the implementation below them translates
- * nothing, inside a transaction or outside one.
+ * every one of them is translated. A module only declared repositories
+ * reach translates nothing of its own. `runTransaction`, and a module that
+ * a repository not yet declared also reaches, translate theirs until the
+ * last stage; the edge hands on an error already translated as it is.
  */
 
 import { toDataError } from './map-mongo-error';
@@ -48,8 +50,9 @@ const translated =
  *   asynchronous and takes no Mongoose session, required or optional: a
  *   method's transaction starts and ends inside it. Either mistake fails
  *   `pnpm run typecheck`.
- * @returns The same methods under the same names and types, read-only.
- *   Each answers what the method answers. A failure leaves as a
+ * @returns The same methods under the same names and types, read-only to
+ *   the type checker: the object is not frozen. Each answers what the
+ *   method answers. A failure leaves as a
  *   `DataError`: the driver's or Mongoose's error translated by
  *   `toDataError`, and a `DataError` the method raised as it is.
  */
