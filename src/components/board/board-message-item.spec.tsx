@@ -38,7 +38,6 @@ vi.mock('@/components/board/board-emoji-picker', () => ({
 }));
 
 const query = vi.mocked(useBoardRepliesQuery);
-const refetch = vi.fn();
 
 const reply = (index: number): BoardMessageView =>
   boardMessageFixture({
@@ -53,7 +52,7 @@ const answer = (state: object): void => {
     data: undefined,
     isPending: false,
     isError: false,
-    refetch,
+    refetch: vi.fn(),
     ...state,
   } as never);
 };
@@ -84,7 +83,6 @@ const writeAndReply = async (): Promise<void> => {
 beforeEach(() => {
   post.mockReset();
   query.mockReset();
-  refetch.mockReset();
   vi.mocked(toast.message).mockReset();
   answer({ data: [] });
 });
@@ -162,15 +160,30 @@ describe('BoardMessageItem', () => {
     );
   });
 
-  it('says the replies did not load, and asks again on request', async () => {
+  it('says the replies did not load', async () => {
     answer({ isError: true });
     renderItem({ replyCount: 2 });
 
     await open('2 replies');
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Replies did not load.');
-    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says under the replies that new ones are not loading, and that it is trying again', async () => {
+    answer({ data: [reply(1)], isError: true });
+    renderItem({ replyCount: 1 });
+
+    await open('1 reply');
+
+    const thread = screen.getByRole('group', { name: 'Replies to @ann' });
+    const line = within(thread).getByRole('status');
+    expect(line.textContent).toBe('New replies are not loading right now. Trying again.');
+    expect(within(thread).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    // In the thread, between its replies and the field for a new one.
+    const following = Node.DOCUMENT_POSITION_FOLLOWING;
+    const field = await within(thread).findByRole('textbox', { name: 'Reply to @ann' });
+    expect(within(thread).getByText('Reply 1').compareDocumentPosition(line)).toBe(following);
+    expect(line.compareDocumentPosition(field)).toBe(following);
   });
 
   it('shows a guest the way to sign in where the reply field would be', async () => {

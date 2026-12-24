@@ -162,6 +162,12 @@ describe('BoardMessageItem, opening and shutting its thread', () => {
 
       expect(within(open).getByRole('status', { name: 'Loading replies' })).toBeInTheDocument();
     });
+
+    it('offers no field for a reply until they are read', () => {
+      const open = screen.getByRole('group', { name: 'Replies to @ann' });
+
+      expect(within(open).queryByRole('textbox')).not.toBeInTheDocument();
+    });
   });
 
   describe('when its button is pressed again', () => {

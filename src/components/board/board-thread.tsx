@@ -11,7 +11,7 @@ import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 import { useBoardComposerField } from './board-composer';
 import { BoardEditor } from './board-editor';
 import { BoardMessage } from './board-message';
-import { BoardErrorState, BoardLoadingRows } from './board-states';
+import { boardReadOnScreen } from './board-read';
 import { BoardTakePartNotice } from './board-take-part-notice';
 
 interface BoardThreadProps {
@@ -26,7 +26,7 @@ interface BoardThreadProps {
    */
   repliesQuery: Pick<
     ReturnType<typeof useBoardRepliesQuery>,
-    'data' | 'isPending' | 'isError' | 'refetch'
+    'data' | 'isPending' | 'isError' | 'isFetching' | 'refetch'
   >;
 }
 
@@ -69,14 +69,38 @@ const ReplyField = ({ parent, viewer, mentionNames, replyCount }: ReplyFieldProp
 /**
  * The replies under one message, oldest first, with the field for a new
  * one. Threads are one level deep: a reply is answered by another reply in
- * the same thread. It opens with its replies read, or failed to load; while
- * they are asked for again it says so in their place.
+ * the same thread. It opens with its replies read, or failed to load. What
+ * their read shows while they are asked for again, when it failed, and when
+ * a later read fails is `boardReadOnScreen`'s to decide. A thread is not a
+ * pane and does not scroll on its own, so its line sits in it, between the
+ * replies and the field.
  */
 export const BoardThread = ({ parent, viewer, mentionNames, repliesQuery }: BoardThreadProps) => {
-  const { data, isPending, isError, refetch } = repliesQuery;
-  const replies = data ?? [];
+  const { data, isPending } = repliesQuery;
   // Only a public message takes replies: one hidden with its author keeps the ones it has.
   const takesReplies = parent.status === 'APPROVED' && !parent.hidden;
+  const { inPlace, line } = boardReadOnScreen({
+    read: repliesQuery,
+    loading: { label: 'Loading replies', rows: 1 },
+    failed: 'Replies did not load.',
+    things: 'replies',
+    // Polled every ten seconds while the thread is open, and read again when the board's stream says so.
+    asksAgain: 'by itself',
+    className: 'p-0',
+    // Boxed: it has no pane's edge to sit against.
+    lineClassName: 'border px-3',
+    // A thread nobody has answered shows the field alone.
+    rows: (replies) =>
+      replies.length > 0 && (
+        <ol className="list-none space-y-3 p-0">
+          {replies.map((reply) => (
+            <li key={reply.id}>
+              <BoardMessage message={reply} viewer={viewer} variant="reply" />
+            </li>
+          ))}
+        </ol>
+      ),
+  });
 
   return (
     // Named: its Reply button sends, the one above it opened the thread.
@@ -85,29 +109,15 @@ export const BoardThread = ({ parent, viewer, mentionNames, repliesQuery }: Boar
       aria-label={`Replies to ${answered(parent)}`}
       className="mt-2.5 space-y-3 border-l-4 border-black pl-3.5"
     >
-      {isPending && <BoardLoadingRows label="Loading replies" rows={1} className="p-0" />}
-      {isError && data === undefined && (
-        <BoardErrorState
-          message="Replies did not load."
-          onRetry={() => void refetch()}
-          className="p-0"
-        />
-      )}
-      {replies.length > 0 && (
-        <ol className="list-none space-y-3 p-0">
-          {replies.map((reply) => (
-            <li key={reply.id}>
-              <BoardMessage message={reply} viewer={viewer} variant="reply" />
-            </li>
-          ))}
-        </ol>
-      )}
+      {inPlace}
+      {line}
+      {/* A reply can be written whether or not the replies loaded, but not while they are asked for. */}
       {takesReplies && !isPending && (
         <ReplyField
           parent={parent}
           viewer={viewer}
           mentionNames={mentionNames}
-          replyCount={replies.length}
+          replyCount={data?.length ?? 0}
         />
       )}
     </div>
