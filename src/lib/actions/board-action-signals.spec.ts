@@ -72,9 +72,6 @@ vi.mock('@/lib/services/board-attachment-service', () => ({
     removeDraft: vi.fn(),
   },
 }));
-vi.mock('@/lib/utils/submission-allowances', () => ({
-  allowAttachmentUpload: vi.fn(async () => true),
-}));
 vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('@/lib/services/board-member-service', () => ({
   BoardMemberService: { grantModerator: vi.fn(), removeModerator: vi.fn(), restore: vi.fn() },

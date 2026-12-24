@@ -41,6 +41,7 @@ import {
   deleteUploadUnlessDrafted,
   draftAlreadyMadeFrom,
   draftRefusal,
+  spendDailyUpload,
 } from './board-attachment-uploads';
 import { boardDraftViewOf } from './board-attachment-views';
 import { boardReencodeJob } from './board-reencode-job';
@@ -66,7 +67,8 @@ export class BoardAttachmentService {
   /**
    * Answer somewhere to upload one file: a presigned URL with the declared
    * length and type signed in, and the key it is for. A member who has not
-   * accepted the upload agreement accepts it with the request.
+   * accepted the upload agreement accepts it with the request. Each address
+   * issued is counted against the member's day; a refused request is not.
    *
    * @throws BoardRuleError naming the broken rule.
    */
@@ -76,6 +78,7 @@ export class BoardAttachmentService {
     now: Date = new Date()
   ): Promise<AttachmentUploadTarget> {
     const { acceptsAgreement } = await allowedUploadRequest(viewer, input);
+    await spendDailyUpload(viewer.id);
     if (acceptsAgreement) {
       await UserRepository.acceptUploadAgreement(viewer.id, UPLOAD_AGREEMENT_VERSION, now);
     }

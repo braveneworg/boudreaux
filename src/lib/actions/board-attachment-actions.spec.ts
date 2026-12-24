@@ -9,7 +9,6 @@ import { BoardAttachmentService } from '@/lib/services/board-attachment-service'
 import { BoardRuleError } from '@/lib/services/board-rules';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
 import type { BoardViewer } from '@/lib/types/domain/board';
-import { allowAttachmentUpload } from '@/lib/utils/submission-allowances';
 
 import {
   confirmBoardUploadAction,
@@ -28,9 +27,6 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
 }));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
-}));
-vi.mock('@/lib/utils/submission-allowances', () => ({
-  allowAttachmentUpload: vi.fn(async () => true),
 }));
 vi.mock('@/lib/services/board-viewer-service', () => ({
   BoardViewerService: { resolve: vi.fn() },
@@ -117,23 +113,6 @@ describe('requestBoardUploadAction', () => {
       data: target,
     });
     expect(service.requestUpload.mock.calls).toEqual([[viewer, request]]);
-  });
-
-  it('counts the upload against the member’s day, which bounds what re-encoding costs', async () => {
-    await requestBoardUploadAction(request);
-
-    expect(vi.mocked(allowAttachmentUpload).mock.calls).toEqual([[USER_ID]]);
-  });
-
-  it('refuses a member past the day’s uploads, and signs nothing', async () => {
-    vi.mocked(allowAttachmentUpload).mockResolvedValueOnce(false);
-
-    await expect(requestBoardUploadAction(request)).resolves.toEqual({
-      success: false,
-      error: 'You have added a lot of files today. Try again tomorrow.',
-      code: 'LIMIT_EXCEEDED',
-    });
-    expect(service.requestUpload).not.toHaveBeenCalled();
   });
 
   it('shows the member the rule the service raised', async () => {

@@ -11,6 +11,7 @@ import { UserRepository } from '@/lib/repositories/user-repository';
 import { attachmentsAvailable } from '@/lib/services/attachment-reencode';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
+import { allowAttachmentUpload } from '@/lib/utils/submission-allowances';
 import type { RequestBoardUploadInput } from '@/lib/validation/board-attachment-schema';
 
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
@@ -27,6 +28,7 @@ import { assertCanTakePart, BoardRuleError } from './board-rules';
  * from is that draft's, whose re-encode reads it.
  */
 
+const DAILY_LIMIT_MESSAGE = 'You have added a lot of files today. Try again tomorrow.';
 export const MAY_NOT_ATTACH_MESSAGE = 'A moderator has to let you attach video and audio first.';
 const DRAFT_TAKEN_MESSAGE = 'You already have an attachment waiting. Post it or remove it first.';
 const NOT_SET_UP_MESSAGE = 'Attaching is not set up yet.';
@@ -60,8 +62,9 @@ export const acceptedKindOf = (contentType: string, bytes: number): BoardAttachm
 };
 
 /**
- * A request for an upload address that breaks no rule. Nothing is written
- * here: a refused request leaves no trace.
+ * A request for an upload address that breaks no rule, the day's allowance
+ * aside (`spendDailyUpload`). Nothing is written here: a refused request
+ * leaves no trace.
  *
  * @returns Whether the member accepts the upload agreement with the
  *   request, which is then to be recorded.
@@ -89,6 +92,20 @@ export const allowedUploadRequest = async (
   }
 
   return { acceptsAgreement: true };
+};
+
+/**
+ * Count one upload address against the member's day. Every upload runs a
+ * re-encode, so the day's allowance is what bounds an account's cost there.
+ * It is spent last, once nothing else can refuse the request, so a request
+ * that is refused costs nothing.
+ *
+ * @throws BoardRuleError `LIMIT_EXCEEDED` for a member past the day's uploads.
+ */
+export const spendDailyUpload = async (holderId: string): Promise<void> => {
+  if (!(await allowAttachmentUpload(holderId))) {
+    throw new BoardRuleError('LIMIT_EXCEEDED', DAILY_LIMIT_MESSAGE);
+  }
 };
 
 /** The id of the draft the member holds when it was made from this upload, or `null`. */

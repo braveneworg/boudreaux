@@ -68,6 +68,9 @@ message is public.**
   callback and progress routes. The limits are ADR-0026's: audio up to
   50 MB, a video up to 500 MB and ten minutes, kept at 720p. An upload
   counts against the same hundred-a-day allowance as a submission's.
+  Amended 2026-12-24: the allowance is spent when an upload address is
+  issued, after everything else that can refuse the request, so a request
+  that is refused costs nothing.
 - **The files follow who may see the message**, as ADR-0027 has them
   follow a submission's approval. They are published before a public
   message is stored and before a held one is approved, and taken back if
