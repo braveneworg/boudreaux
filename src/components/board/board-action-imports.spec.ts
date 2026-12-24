@@ -1,8 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { appSources } from '@/test-utils/app-sources';
-import type { AppSource } from '@/test-utils/app-sources';
+import { appSources, moduleNamed, moduleNamingsOf } from '@/test-utils/app-sources';
+import type { AppSource, ModuleNaming } from '@/test-utils/app-sources';
 import { lineOf } from '@/test-utils/repository-sources';
 
 /**
@@ -23,14 +23,8 @@ const BOARD_COMPONENTS = 'components/board/';
 const USE_SERVER = /^['"]use server['"];?\s*$/m;
 /** A module of the board's own Server Actions, by where it is and what it is called. */
 const BOARD_ACTION_MODULE_PATH = /^lib\/actions\/board-[\w-]+\.ts$/;
-/** A quoted path, in any of the three quotes: what an import of any kind names. */
-const QUOTED_PATH = /(['"`])([^'"`\s]*\/[^'"`\s]*)\1/g;
 /** `toast.error` given anything but one plain string, whole and written on the spot. */
 const FAILURE_IN_A_RAW_TOAST = /toast\.error(?!\(\s*(?:'[^'\n]*'|"[^"\n]*"|`[^`$\n]*`)\s*\))/g;
-
-/** The module a path names: its last part, without an extension. */
-const moduleNamed = (path: string): string =>
-  (path.split('/').at(-1) ?? '').replace(/\.[jt]sx?$/, '');
 
 /** The sources marked `'use server'`: the modules whose exports are Server Actions. */
 const actionSources = (sources: AppSource[]): AppSource[] =>
@@ -38,16 +32,9 @@ const actionSources = (sources: AppSource[]): AppSource[] =>
 
 const names = (sources: AppSource[]): string[] => sources.map(({ path }) => moduleNamed(path));
 
-interface Naming {
-  module: string;
-  line: number;
-}
-
 /** Each place a source names one of the modules in a quoted path, whatever comes before the file name. */
-const namingsOf = (source: string, modules: string[]): Naming[] =>
-  [...source.matchAll(QUOTED_PATH)]
-    .map(({ 2: path = '', index }) => ({ module: moduleNamed(path), line: lineOf(source, index) }))
-    .filter(({ module }) => modules.includes(module));
+const namingsOf = (source: string, modules: string[]): ModuleNaming[] =>
+  moduleNamingsOf(source).filter(({ module }) => modules.includes(module));
 
 /** The lines of a source a pattern matches on. */
 const linesOf = (source: string, pattern: RegExp): number[] =>
