@@ -7,6 +7,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { useBoardRepliesQuery } from '@/hooks/queries/use-board-replies-query';
+import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
 
 import { BO, MESSAGE_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
 import { BoardMessageItem } from './board-message-item';
@@ -53,6 +54,9 @@ const item = (): ReactElement => (
   />
 );
 
+/** Draw the message inside the composer, which a thread's reply field writes in. */
+const renderItem = () => render(item(), { wrapper: createBoardComposerWrapper() });
+
 const toggle = (): HTMLElement => screen.getByRole('button', { name: '1 reply' });
 const press = (): Promise<void> => userEvent.click(toggle());
 const thread = (): HTMLElement | null => screen.queryByRole('group', { name: 'Replies to @ann' });
@@ -64,13 +68,13 @@ beforeEach(() => {
 
 describe('BoardMessageItem, opening and shutting its thread', () => {
   it('reads no replies until the thread is asked for', () => {
-    render(item());
+    renderItem();
 
     expect(query.mock.calls).toEqual([[MESSAGE_ID, { enabled: false }]]);
   });
 
   it('reads the message’s replies once its button is pressed', async () => {
-    render(item());
+    renderItem();
 
     await press();
 
@@ -80,7 +84,7 @@ describe('BoardMessageItem, opening and shutting its thread', () => {
   describe('while its replies are read', () => {
     beforeEach(async () => {
       repliesAreLoading();
-      render(item());
+      renderItem();
       await press();
     });
 
@@ -103,7 +107,7 @@ describe('BoardMessageItem, opening and shutting its thread', () => {
 
   describe('once its replies are read', () => {
     beforeEach(async () => {
-      render(item());
+      renderItem();
       await press();
     });
 
@@ -118,7 +122,7 @@ describe('BoardMessageItem, opening and shutting its thread', () => {
 
   it('opens the thread once its replies arrive', async () => {
     repliesAreLoading();
-    const { rerender } = render(item());
+    const { rerender } = renderItem();
     await press();
 
     repliesHaveLoaded();
@@ -129,7 +133,7 @@ describe('BoardMessageItem, opening and shutting its thread', () => {
 
   it('stops waiting when its button is pressed again before they arrive', async () => {
     repliesAreLoading();
-    const { rerender } = render(item());
+    const { rerender } = renderItem();
     await press();
     await press();
 
@@ -143,7 +147,7 @@ describe('BoardMessageItem, opening and shutting its thread', () => {
     // Asking again after a failure leaves the read with no replies and pending, as at first.
     beforeEach(async () => {
       repliesDidNotLoad();
-      const { rerender } = render(item());
+      const { rerender } = renderItem();
       await press();
       repliesAreLoading();
       rerender(item());
@@ -162,7 +166,7 @@ describe('BoardMessageItem, opening and shutting its thread', () => {
 
   describe('when its button is pressed again', () => {
     beforeEach(async () => {
-      render(item());
+      renderItem();
       await press();
       await press();
     });

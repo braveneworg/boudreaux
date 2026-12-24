@@ -3,24 +3,18 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useState } from 'react';
 import type { ReactNode } from 'react';
-
-import { useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
 import { ATTACHMENT_LIMITS_NOTE } from '@/lib/constants/board-attachments';
-import { queryKeys } from '@/lib/query-keys';
-import type { BoardDraftAttachment, BoardDraftState } from '@/lib/types/domain/board-attachment';
+import type { BoardDraftAttachment } from '@/lib/types/domain/board-attachment';
 import { cn } from '@/lib/utils';
 
-import { boardActionCalls, toastBoardFailure } from './board-action-calls';
 import { BoardAttachButton } from './board-attach-button';
 import { COMPOSER_CELL } from './board-editor';
 
-import type { BoardAttachmentUpload, BoardUploadInFlight } from './use-board-attachment-upload';
-
-const calls = boardActionCalls();
+import type { BoardComposerAttachment } from './board-composer';
+import type { BoardUploadInFlight } from './use-board-attachment-upload';
 
 const HELD_NOTE = 'A moderator will look at the message before anyone else can see it.';
 const GOES_WITHOUT = 'A message you post before it is ready goes without it.';
@@ -38,16 +32,8 @@ const CONTROLS = cn(
 );
 
 interface BoardAttachmentRowProps {
-  /** The member's draft and whether they accepted the agreement; `undefined` until it is read. */
-  state: BoardDraftState | undefined;
-  /** Whether the last read of the draft failed. */
-  readFailed: boolean;
-  /** Read the draft again. */
-  onReadAgain: () => void;
-  /** The file on its way, and the way to send one. */
-  upload: BoardAttachmentUpload;
-  /** Whether a message of theirs that carries an attachment waits for a moderator. */
-  isHeld: boolean;
+  /** What the composer holds for the member: their draft, the file on its way, and what to do with them. */
+  attachment: BoardComposerAttachment;
 }
 
 /** A file on its way: how much has been sent, and the way to stop it. */
@@ -105,36 +91,30 @@ const DraftStatus = ({ draft, isHeld }: { draft: BoardDraftAttachment; isHeld: b
  * while it is not. A draft can be removed once its re-encode has settled.
  * A draft that could not be read is said to be, with a way to read it again:
  * nothing can be attached until the row knows whether one is waiting.
+ *
+ * It holds nothing of its own. The file on its way is the member's and not
+ * the open topic's, so the composer hands it to whichever bar is on screen.
  */
 export const BoardAttachmentRow = ({
-  state,
-  readFailed,
-  onReadAgain,
-  upload,
-  isHeld,
+  attachment: {
+    state,
+    readFailed,
+    readAgain,
+    onItsWay,
+    error,
+    isHeld,
+    removing,
+    attach,
+    cancel,
+    remove,
+  },
 }: BoardAttachmentRowProps) => {
-  const queryClient = useQueryClient();
-  const [removing, setRemoving] = useState(false);
   const draft = state?.draft ?? null;
-
-  const remove = async (attachmentId: string): Promise<void> => {
-    setRemoving(true);
-    try {
-      const result = await calls.removeDraft({ attachmentId });
-      if (!result.success) {
-        toastBoardFailure(result);
-      }
-      // Read again either way: a draft that could not be removed may be gone already.
-      await queryClient.invalidateQueries({ queryKey: queryKeys.board.draftAttachment() });
-    } finally {
-      setRemoving(false);
-    }
-  };
 
   /** What stands in for the button that attaches, or `null` when it shows. */
   const status = (): ReactNode => {
-    if (upload.upload !== null) {
-      return <Uploading upload={upload.upload} onCancel={upload.dismiss} />;
+    if (onItsWay !== null) {
+      return <Uploading upload={onItsWay} onCancel={cancel} />;
     }
 
     if (draft !== null) {
@@ -148,7 +128,7 @@ export const BoardAttachmentRow = ({
               disabled={removing}
               aria-label={`Remove ${draft.fileName}`}
               className={SMALL_BUTTON}
-              onClick={() => void remove(draft.id)}
+              onClick={remove}
             >
               Remove
             </Button>
@@ -161,7 +141,7 @@ export const BoardAttachmentRow = ({
       return (
         <>
           <span role="alert">{READ_FAILED}</span>
-          <Button type="button" variant="ghost" className={SMALL_BUTTON} onClick={onReadAgain}>
+          <Button type="button" variant="ghost" className={SMALL_BUTTON} onClick={readAgain}>
             Try again
           </Button>
         </>
@@ -180,16 +160,16 @@ export const BoardAttachmentRow = ({
           <BoardAttachButton
             needsAgreement={state?.agreed === false}
             disabled={state === undefined}
-            onAttach={(file, acceptAgreement) => void upload.start(file, acceptAgreement)}
+            onAttach={attach}
           />
         )}
       </div>
       {shown === null && (
         <span className={cn(COMPOSER_CELL.ownRow, 'text-zinc-800')}>{ATTACHMENT_LIMITS_NOTE}</span>
       )}
-      {upload.error !== null && (
+      {error !== null && (
         <p role="alert" className={cn(COMPOSER_CELL.ownRow, 'm-0 basis-full font-semibold')}>
-          {upload.error}
+          {error}
         </p>
       )}
     </div>

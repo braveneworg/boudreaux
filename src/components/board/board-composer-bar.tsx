@@ -7,13 +7,13 @@ import type { ReactNode } from 'react';
 
 import { Skeleton } from '@/components/ui/skeleton';
 import { boardTakePartRefusal } from '@/lib/board/board-take-part';
-import type { BoardMessageView, BoardViewerState } from '@/lib/types/domain/board';
+import type { BoardViewerState } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
-import { BoardAttachingComposer } from './board-attaching-composer';
+import { BoardAttachmentRow } from './board-attachment-row';
+import { useBoardComposerAttachment, useBoardComposerField } from './board-composer';
 import { BoardEditor } from './board-editor';
 import { BoardTakePartNotice } from './board-take-part-notice';
-import { useBoardPost } from './use-board-post';
 
 interface OpenTopic {
   id: string;
@@ -27,17 +27,20 @@ interface BoardComposerBarProps {
   topic: OpenTopic | null;
   /** The usernames the mention button offers. */
   mentionNames: string[];
-  /** Called with the reader's message once it is posted. */
-  onPosted: (message: BoardMessageView) => void;
   className?: string;
 }
 
-type ComposerProps = Pick<BoardComposerBarProps, 'mentionNames' | 'onPosted'> & {
-  topic: OpenTopic;
-};
+type TopicFieldProps = Pick<BoardComposerBarProps, 'mentionNames'> & { topic: OpenTopic };
 
-const Composer = ({ topic, mentionNames, onPosted }: ComposerProps) => {
-  const send = useBoardPost({ topicId: topic.id, parentId: null, onPosted });
+/**
+ * The field for a message of the open topic's own, with the attachment row
+ * under it for a member who can attach video and audio (ADR-0034). Both
+ * show what the composer holds: the words written for this topic, and the
+ * member's draft attachment or the file on its way to becoming one.
+ */
+const TopicField = ({ topic, mentionNames }: TopicFieldProps) => {
+  const field = useBoardComposerField({ topicId: topic.id, parentId: null });
+  const attachment = useBoardComposerAttachment();
   const label = `Message ${topic.title}`;
 
   return (
@@ -47,7 +50,8 @@ const Composer = ({ topic, mentionNames, onPosted }: ComposerProps) => {
       placeholder={label}
       sendLabel="Send"
       mentionNames={mentionNames}
-      onSend={send}
+      field={field}
+      below={attachment === null ? undefined : <BoardAttachmentRow attachment={attachment} />}
     />
   );
 };
@@ -55,14 +59,12 @@ const Composer = ({ topic, mentionNames, onPosted }: ComposerProps) => {
 /**
  * The bar under the board where a message for the open topic is written.
  * A reader who cannot take part is told why in its place, with the link
- * that puts it right; a member with no topic open is told to open one. A
- * member who can attach video and audio gets the composer that attaches.
+ * that puts it right; a member with no topic open is told to open one.
  */
 export const BoardComposerBar = ({
   viewerState,
   topic,
   mentionNames,
-  onPosted,
   className,
 }: BoardComposerBarProps) => {
   const refusal = viewerState === undefined ? null : boardTakePartRefusal(viewerState.viewer);
@@ -80,20 +82,9 @@ export const BoardComposerBar = ({
       return <p className="m-0 py-3.5 text-base text-zinc-950">Open a topic to write in it.</p>;
     }
 
-    // Each is keyed by the topic: what is written belongs to the topic it was written in.
-    const attaches = viewerState.viewer?.attaches ?? 'never';
-
-    return attaches === 'never' ? (
-      <Composer key={topic.id} topic={topic} mentionNames={mentionNames} onPosted={onPosted} />
-    ) : (
-      <BoardAttachingComposer
-        key={topic.id}
-        topic={topic}
-        mentionNames={mentionNames}
-        onPosted={onPosted}
-        isHeld={attaches === 'held'}
-      />
-    );
+    // Keyed by the topic: each topic gets an editor of its own, which starts
+    // with what the composer holds for it.
+    return <TopicField key={topic.id} topic={topic} mentionNames={mentionNames} />;
   };
 
   return (

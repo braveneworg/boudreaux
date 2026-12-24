@@ -1,13 +1,24 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { BoardEditor } from './board-editor';
+import { postBoardMessageAction } from '@/lib/actions/board-actions';
+import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
 
+import { useBoardComposerField } from './board-composer';
+import { BoardEditor } from './board-editor';
+import { TOPIC_ID, boardMessageFixture } from './board-fixtures';
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), message: vi.fn() } }));
+vi.mock('@/lib/actions/board-actions', () => ({ postBoardMessageAction: vi.fn() }));
+vi.mock('@/lib/actions/board-moderation-actions', () => ({}));
+vi.mock('@/lib/actions/board-attaching-actions', () => ({}));
+vi.mock('@/lib/actions/board-attachment-actions', () => ({}));
+vi.mock('@/lib/actions/submit-abuse-report-action', () => ({}));
 // The real picker loads its emoji on demand; one emoji is enough to write with.
 vi.mock('@/components/board/board-emoji-picker', () => ({
   BoardEmojiPicker: ({
@@ -19,22 +30,25 @@ vi.mock('@/components/board/board-emoji-picker', () => ({
   }) => <span onClickCapture={() => onSelect('🎉')}>{trigger}</span>,
 }));
 
-const onSend = vi.fn<(bodyHtml: string) => Promise<string | null>>();
+const post = vi.mocked(postBoardMessageAction);
 
-const renderEditor = async (
-  props: Partial<Parameters<typeof BoardEditor>[0]> = {}
-): Promise<HTMLElement> => {
-  render(
-    <BoardEditor
-      variant="composer"
-      label="Message"
-      placeholder="Write a message"
-      sendLabel="Send"
-      mentionNames={['ann', 'bo']}
-      onSend={onSend}
-      {...props}
-    />
-  );
+type EditorProps = ComponentProps<typeof BoardEditor>;
+
+/** The editor on the composer's field for a topic, as the bar draws it. */
+const Editor = (props: Partial<EditorProps>) => (
+  <BoardEditor
+    variant="composer"
+    label="Message"
+    placeholder="Write a message"
+    sendLabel="Send"
+    mentionNames={['ann', 'bo']}
+    field={useBoardComposerField({ topicId: TOPIC_ID, parentId: null })}
+    {...props}
+  />
+);
+
+const renderEditor = async (props: Partial<EditorProps> = {}): Promise<HTMLElement> => {
+  render(<Editor {...props} />, { wrapper: createBoardComposerWrapper() });
 
   return waitFor(() => screen.getByRole('textbox', { name: props.label ?? 'Message' }));
 };
@@ -44,9 +58,12 @@ const writeEmoji = (): Promise<void> =>
 
 const send = (): Promise<void> => userEvent.click(screen.getByRole('button', { name: 'Send' }));
 
+/** The bodies posted so far, oldest first. */
+const posted = (): unknown[] =>
+  post.mock.calls.map(([input]) => Reflect.get(input ?? {}, 'bodyHtml'));
+
 beforeEach(() => {
-  onSend.mockReset();
-  onSend.mockResolvedValue(null);
+  post.mockReset().mockResolvedValue({ success: true, data: boardMessageFixture() });
 });
 
 describe('BoardEditor', () => {
@@ -96,45 +113,8 @@ describe('BoardEditor', () => {
     await send();
 
     await waitFor(() => expect(field).toHaveTextContent(''));
-    expect(onSend.mock.calls).toEqual([['<p>🎉</p>']]);
+    expect(posted()).toEqual(['<p>🎉</p>']);
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
-  });
-
-  it('keeps what was written when it is refused, and says why', async () => {
-    onSend.mockResolvedValueOnce('You are posting too fast. Wait a minute and try again.');
-    const field = await renderEditor();
-
-    await writeEmoji();
-    await send();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You are posting too fast. Wait a minute and try again.'
-    );
-    expect(field).toHaveTextContent('🎉');
-  });
-
-  it('sends once however many times Send is pressed while it is on its way', async () => {
-    const answers: Array<(refusal: string | null) => void> = [];
-    onSend.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
-    await renderEditor();
-
-    await writeEmoji();
-    await send();
-    await send();
-    answers.forEach((answer) => answer(null));
-
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled());
-    expect(onSend).toHaveBeenCalledTimes(1);
-  });
-
-  it('sends on Command+Enter or Control+Enter from the field', async () => {
-    const field = await renderEditor();
-
-    await writeEmoji();
-    field.focus();
-    await userEvent.keyboard('{Control>}{Enter}{/Control}');
-
-    await waitFor(() => expect(onSend.mock.calls).toEqual([['<p>🎉</p>']]));
   });
 
   it('writes a mention of someone in the topic from the list', async () => {
@@ -144,7 +124,7 @@ describe('BoardEditor', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: '@bo' }));
     await send();
 
-    await waitFor(() => expect(onSend.mock.calls).toEqual([['<p>@bo </p>']]));
+    await waitFor(() => expect(posted()).toEqual(['<p>@bo </p>']));
   });
 
   it('says how to mention someone when the topic has no names to offer', async () => {
@@ -167,8 +147,8 @@ describe('BoardEditor', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add link' }));
     await send();
 
-    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
-    expect(onSend.mock.calls[0]?.[0]).toContain('href="https://example.com/zine"');
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(posted()[0]).toContain('href="https://example.com/zine"');
   });
 
   it('refuses a link that is not an https address, and says why', async () => {

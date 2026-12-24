@@ -11,6 +11,7 @@ import { useBoardTopicQuery } from '@/hooks/queries/use-board-topic-query';
 import { useBoardViewerQuery } from '@/hooks/queries/use-board-viewer-query';
 import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
 import { useInfiniteBoardTopicsQuery } from '@/hooks/queries/use-infinite-board-topics-query';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 
 import { Board } from './board';
 import {
@@ -72,6 +73,10 @@ const at = (query: string): void => {
 
 const moderator = boardViewerStateFixture({ viewer: boardViewerFixture({ isModerator: true }) });
 
+/** The board mounts its composer, which reads the draft attachment through the query client. */
+const renderBoard = (defaultTopicId: string | null = TOPIC_ID) =>
+  render(<Board defaultTopicId={defaultTopicId} />, { wrapper: createQueryWrapper() });
+
 beforeEach(() => {
   at('');
   vi.mocked(useBoardViewerQuery).mockReturnValue(answered(boardViewerStateFixture()));
@@ -93,25 +98,25 @@ beforeEach(() => {
 
 describe('Board', () => {
   it('marks the page as the board, which the end-to-end tests look for', () => {
-    const { container } = render(<Board defaultTopicId={TOPIC_ID} />);
+    const { container } = renderBoard();
 
     expect(container.firstElementChild).toHaveAttribute('data-board');
   });
 
   it('holds the board’s event stream, so what others write shows as it comes in', () => {
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(useBoardStream).toHaveBeenCalledTimes(1);
   });
 
   it('says once it answers a click, so an end-to-end test can wait before it clicks', () => {
-    const { container } = render(<Board defaultTopicId={TOPIC_ID} />);
+    const { container } = renderBoard();
 
     expect(container.firstElementChild).toHaveAttribute('data-hydrated', 'true');
   });
 
   it('opens the first topic when the address names none', () => {
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(topicQuery.mock.calls.at(-1)?.[0]).toBe(TOPIC_ID);
     expect(screen.getByRole('heading', { level: 2, name: 'Flexi discs' })).toBeInTheDocument();
@@ -120,13 +125,13 @@ describe('Board', () => {
   it('opens the topic the address names', () => {
     at(`topic=${OTHER_TOPIC}`);
 
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(topicQuery.mock.calls.at(-1)?.[0]).toBe(OTHER_TOPIC);
   });
 
   it('marks the topic on screen in the list', () => {
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(screen.getByRole('link', { name: /Flexi discs/ })).toHaveAttribute(
       'aria-current',
@@ -135,7 +140,7 @@ describe('Board', () => {
   });
 
   it('shows the topic list alone on a narrow screen until a topic is asked for', () => {
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(screen.getByRole('complementary', { name: 'Topics' })).not.toHaveClass('hidden');
     expect(screen.getByRole('region', { name: 'Messages' })).toHaveClass('hidden', 'md:flex');
@@ -145,7 +150,7 @@ describe('Board', () => {
   it('shows the topic alone on a narrow screen once the address names it', () => {
     at(`topic=${TOPIC_ID}`);
 
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(screen.getByRole('complementary', { name: 'Topics' })).toHaveClass('hidden', 'md:flex');
     expect(screen.getByRole('region', { name: 'Messages' })).not.toHaveClass('hidden');
@@ -153,7 +158,7 @@ describe('Board', () => {
   });
 
   it('offers the field for a message in the topic on screen', async () => {
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(await screen.findByRole('textbox', { name: 'Message Flexi discs' })).toBeInTheDocument();
   });
@@ -161,7 +166,7 @@ describe('Board', () => {
   it('shows the announcements in place of the topic, which is then not read', () => {
     at(`topic=${TOPIC_ID}&view=announcements`);
 
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(screen.getByRole('heading', { level: 2, name: 'Announcements' })).toBeInTheDocument();
     expect(topicQuery.mock.calls.at(-1)?.[0]).toBeNull();
@@ -172,7 +177,7 @@ describe('Board', () => {
     vi.mocked(useBoardViewerQuery).mockReturnValue(answered(moderator));
     at('view=held');
 
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(
       screen.getByRole('heading', { level: 2, name: 'Awaiting approval' })
@@ -183,7 +188,7 @@ describe('Board', () => {
     vi.mocked(useBoardViewerQuery).mockReturnValue(answered(moderator));
     at('view=attaching');
 
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(screen.getByRole('heading', { level: 2, name: 'Who can attach' })).toBeInTheDocument();
   });
@@ -191,7 +196,7 @@ describe('Board', () => {
   it('shows the results of the search the address names', () => {
     at('view=search&q=flexi');
 
-    render(<Board defaultTopicId={TOPIC_ID} />);
+    renderBoard();
 
     expect(
       screen.getByRole('heading', { level: 2, name: 'Messages matching “flexi”' })
@@ -204,7 +209,7 @@ describe('Board', () => {
       answered({ pages: [{ rows: [], nextSkip: null }] })
     );
 
-    render(<Board defaultTopicId={null} />);
+    renderBoard(null);
 
     expect(screen.getByText('No topic is open')).toBeInTheDocument();
     expect(screen.getByText('Open a topic to write in it.')).toBeInTheDocument();

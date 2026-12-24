@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 
 import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
 import type { BoardMessageView } from '@/lib/types/domain/board';
+import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
 
 import { TOPIC_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
 import { BoardMessageList } from './board-message-list';
@@ -56,9 +57,10 @@ const renderList = (header?: ReactNode) =>
       topicId={TOPIC_ID}
       viewer={boardViewerFixture()}
       mentionNames={['ann']}
-      jumpToken={0}
       header={header}
-    />
+    />,
+    // The list reads from the composer what the reader posted, and its threads write in it.
+    { wrapper: createBoardComposerWrapper() }
   );
 
 beforeEach(() => {

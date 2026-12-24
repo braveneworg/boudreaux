@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 
 import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
 import type { BoardTopicView } from '@/lib/types/domain/board';
+import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
 
 import { boardMessageFixture, boardTopicFixture, boardViewerFixture } from './board-fixtures';
 import { BoardTopicPane } from './board-topic-pane';
@@ -33,8 +34,9 @@ const renderPane = (state: {
       topicQuery={{ data: undefined, isPending: false, isError: false, refetch, ...state }}
       viewer={boardViewerFixture()}
       mentionNames={[]}
-      jumpToken={0}
-    />
+    />,
+    // The messages read from the composer what the reader posted, and their threads write in it.
+    { wrapper: createBoardComposerWrapper() }
   );
 
 beforeEach(() => {

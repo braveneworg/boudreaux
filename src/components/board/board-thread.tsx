@@ -8,11 +8,11 @@ import { boardTakePartRefusal } from '@/lib/board/board-take-part';
 import { BOARD_REPLY_LIMIT } from '@/lib/constants/board';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 
+import { useBoardComposerField } from './board-composer';
 import { BoardEditor } from './board-editor';
 import { BoardMessage } from './board-message';
 import { BoardErrorState, BoardLoadingRows } from './board-states';
 import { BoardTakePartNotice } from './board-take-part-notice';
-import { useBoardPost } from './use-board-post';
 
 interface BoardThreadProps {
   /** The message the thread is under. */
@@ -35,9 +35,12 @@ type ReplyFieldProps = Omit<BoardThreadProps, 'repliesQuery'> & { replyCount: nu
 /** Who a thread answers, as its labels name them. */
 const answered = ({ author }: BoardMessageView): string => `@${author?.username ?? 'member'}`;
 
-/** Where a reply is written, or the reason one cannot be. */
+/**
+ * Where a reply is written, or the reason one cannot be. What is written is
+ * the composer's, and stays with the thread while it is shut.
+ */
 const ReplyField = ({ parent, viewer, mentionNames, replyCount }: ReplyFieldProps) => {
-  const send = useBoardPost({ topicId: parent.topicId, parentId: parent.id });
+  const field = useBoardComposerField({ topicId: parent.topicId, parentId: parent.id });
   const refusal = boardTakePartRefusal(viewer);
   const to = `Reply to ${answered(parent)}`;
 
@@ -56,7 +59,7 @@ const ReplyField = ({ parent, viewer, mentionNames, replyCount }: ReplyFieldProp
       placeholder={to}
       sendLabel="Reply"
       mentionNames={mentionNames}
-      onSend={send}
+      field={field}
     />
   ) : (
     <BoardTakePartNotice refusal={refusal} className="text-[15px]" />

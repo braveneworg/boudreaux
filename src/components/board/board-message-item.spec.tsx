@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 
 import { useBoardRepliesQuery } from '@/hooks/queries/use-board-replies-query';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
+import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
 
 import {
   BO,
@@ -66,7 +67,9 @@ const renderItem = (
       message={boardMessageFixture(overrides)}
       viewer={viewer}
       mentionNames={['ann', 'bo']}
-    />
+    />,
+    // A thread's reply field writes in the composer.
+    { wrapper: createBoardComposerWrapper() }
   );
 
 const open = (name: string): Promise<void> => userEvent.click(screen.getByRole('button', { name }));
@@ -133,6 +136,20 @@ describe('BoardMessageItem', () => {
         [{ topicId: TOPIC_ID, parentId: MESSAGE_ID, bodyHtml: '<p>🎉</p>' }],
       ])
     );
+  });
+
+  it('keeps what was written in the reply field while its thread is shut', async () => {
+    renderItem();
+    await open('Reply');
+    await waitFor(() => screen.getByRole('textbox', { name: 'Reply to @ann' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Emoji' }));
+
+    // Two buttons say Reply: the first opened the thread, and shuts it.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Reply' })[0]);
+    await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
+    await open('Reply');
+
+    expect(await screen.findByRole('textbox', { name: 'Reply to @ann' })).toHaveTextContent('🎉');
   });
 
   it('says why a reply was refused, under the field', async () => {

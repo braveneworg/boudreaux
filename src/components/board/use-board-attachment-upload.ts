@@ -3,10 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { acceptedAttachmentType } from '@fakefour/job-contract';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 
 import { boardAttachmentKindOrRefusal } from '@/lib/board/board-attachment-rules';
 import { BOARD_ATTACHMENT_TYPE_MESSAGE } from '@/lib/constants/board-attachments';
@@ -18,6 +19,10 @@ import { boardActionCalls } from './board-action-calls';
 const calls = boardActionCalls();
 
 const NOT_FINISHED = 'The upload did not finish. Try the file again.';
+
+/** What a member is told when the file on its way was cancelled because they can no longer attach. */
+const cancelledWithTheLeave = (fileName: string): string =>
+  `You can no longer attach video and audio. The upload of ${fileName} was cancelled.`;
 
 /** A file on its way to becoming the member's draft. */
 export interface BoardUploadInFlight {
@@ -110,12 +115,33 @@ const sendBoardUpload = async ({
  *
  * A file the board does not take is refused here, by the rule the server
  * holds, before anything is asked for.
+ *
+ * The composer holds this for as long as the board is open, so a file on
+ * its way is the member's whichever topic they open. It is cancelled when
+ * they leave the board, and when they can no longer attach, which they are
+ * told.
+ *
+ * @param mayAttach - Whether the member can attach now.
  */
-export const useBoardAttachmentUpload = (): BoardAttachmentUpload => {
+export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpload => {
   const queryClient = useQueryClient();
   const [upload, setUpload] = useState<BoardUploadInFlight | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const inFlight = useRef<AbortController | null>(null);
+  const inFlight = useRef<{ controller: AbortController; fileName: string } | null>(null);
+
+  // Leaving the board: nobody is left to post the file.
+  useEffect(() => () => inFlight.current?.controller.abort(), []);
+
+  useEffect(() => {
+    const sending = inFlight.current;
+    // A file already cancelled is still here until its request settles: it is told of once.
+    if (mayAttach || sending === null || sending.controller.signal.aborted) {
+      return;
+    }
+
+    sending.controller.abort();
+    toast.message(cancelledWithTheLeave(sending.fileName));
+  }, [mayAttach]);
 
   const start = async (file: File, acceptAgreement: boolean): Promise<void> => {
     if (inFlight.current !== null) {
@@ -129,7 +155,7 @@ export const useBoardAttachmentUpload = (): BoardAttachmentUpload => {
     }
 
     const controller = new AbortController();
-    inFlight.current = controller;
+    inFlight.current = { controller, fileName: file.name };
     setError(null);
     setUpload({ fileName: file.name, fraction: 0 });
 
@@ -151,7 +177,7 @@ export const useBoardAttachmentUpload = (): BoardAttachmentUpload => {
   };
 
   const dismiss = (): void => {
-    inFlight.current?.abort();
+    inFlight.current?.controller.abort();
     setError(null);
   };
 
