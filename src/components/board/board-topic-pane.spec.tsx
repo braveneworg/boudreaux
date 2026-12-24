@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
 import type { BoardTopicView } from '@/lib/types/domain/board';
@@ -22,16 +21,17 @@ vi.mock('@/hooks/queries/use-board-replies-query', () => ({
 vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({}) }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
-const refetch = vi.fn();
-
-const renderPane = (state: {
-  data?: BoardTopicView | null;
-  isPending?: boolean;
-  isError?: boolean;
-}) =>
+/** The pane over what the topic's read answers. With no `data` it has read nothing yet. */
+const renderPane = (state: { data?: BoardTopicView | null; isError?: boolean }) =>
   render(
     <BoardTopicPane
-      topicQuery={{ data: undefined, isPending: false, isError: false, refetch, ...state }}
+      topicQuery={{
+        data: undefined,
+        isError: false,
+        isFetching: false,
+        refetch: vi.fn(),
+        ...state,
+      }}
       viewer={boardViewerFixture()}
       mentionNames={[]}
     />,
@@ -40,7 +40,6 @@ const renderPane = (state: {
   );
 
 beforeEach(() => {
-  refetch.mockReset();
   vi.mocked(useInfiniteBoardMessagesQuery).mockReturnValue({
     data: { pages: [{ rows: [boardMessageFixture()], before: null }] },
     isPending: false,
@@ -88,18 +87,15 @@ describe('BoardTopicPane', () => {
   });
 
   it('says the topic is loading', () => {
-    renderPane({ isPending: true });
+    renderPane({ data: undefined });
 
     expect(screen.getByRole('status', { name: 'Loading the topic' })).toBeInTheDocument();
   });
 
-  it('says the topic did not load, and asks again on request', async () => {
+  it('says the topic did not load', () => {
     renderPane({ isError: true });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-
     expect(screen.getByRole('alert')).toHaveTextContent('The topic did not load.');
-    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it('says a topic that no longer exists is gone, with the way back', () => {
@@ -112,10 +108,16 @@ describe('BoardTopicPane', () => {
     );
   });
 
-  it('keeps showing the topic when a refresh of it fails', () => {
+  it('says under the messages that changes to the topic are not loading, and that it is trying again', () => {
     renderPane({ data: boardTopicFixture(), isError: true });
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Flexi discs' })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    const line = screen.getByRole('status');
+    expect(line.textContent).toBe(
+      'New changes to the topic are not loading right now. Trying again.'
+    );
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    // Outside the list that scrolls, so it shows wherever the reader is in the topic.
+    const scroller = screen.getByRole('list', { name: 'Messages' }).parentElement;
+    expect(scroller).not.toContainElement(line);
   });
 });
