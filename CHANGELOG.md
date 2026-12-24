@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.534.0] - 2026-12-24
+
+### Fixed
+
+- fix(scripts): 🐛 plan the reads the app sends (#1017)
+
+## [4.533.0] - 2026-12-24
+
+### Changed
+
+- refactor(board): ♻️ refuse a banned caller once (#1016)
+
+## [4.532.0] - 2026-12-24
+
+### Fixed
+
+- fix(board): 🐛 refuse a removed member's write (#1015)
+
+## [4.531.0] - 2026-12-24
+
+### Fixed
+
+- fix(board): 🐛 keep announcements if a read fails (#1014)
+
 ## [4.530.0] - 2026-12-24
 
 ### Fixed

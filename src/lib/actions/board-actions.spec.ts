@@ -190,6 +190,21 @@ describe('postBoardMessageAction', () => {
     });
   });
 
+  // What a write's own transaction refuses a member removed while it was on
+  // its way: a data error the repository raised itself, so with no cause.
+  it('tells a member removed mid-request what the board tells a removed member', async () => {
+    const words = 'You were removed from the message board. You can still read it.';
+    vi.mocked(BoardMessageService.post).mockRejectedValueOnce(
+      new DataError('INVALID_INPUT', words)
+    );
+
+    await expect(postBoardMessageAction(message)).resolves.toEqual({
+      success: false,
+      error: words,
+      code: 'INVALID_INPUT',
+    });
+  });
+
   it('answers a moderator-only refusal as forbidden', async () => {
     vi.mocked(BoardMessageService.post).mockRejectedValueOnce(new BoardForbiddenError());
 

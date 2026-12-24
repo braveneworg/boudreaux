@@ -130,7 +130,9 @@ describe('activity counts (Docker Mongo contract)', () => {
   it('counts the votes cast in each topic since a moment', async () => {
     const [messageId] = await findRowIds('boardMessage', { bodyText: textOf('q1') });
     const vote = { messageId, topicId: topicOf('quiet'), value: 1 } as const;
-    await BoardVoteRepository.cast({ ...vote, userId: idOf('bob') });
+    // Not bob: a vote claims its member's row, and a case below makes bob's
+    // row itself, removed. In either order one of the two would fail.
+    await BoardVoteRepository.cast({ ...vote, userId: idOf('ann') });
     await BoardVoteRepository.cast({ ...vote, userId: idOf('cat') });
 
     const activity = await BoardVoteRepository.countByTopicSince(WINDOW_START);

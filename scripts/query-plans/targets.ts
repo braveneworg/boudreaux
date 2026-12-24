@@ -1,6 +1,17 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { artistFilter } from '@/lib/repositories/_internal/artist-filter';
+import {
+  featuredArtistWhere,
+  featuredWindowAt,
+} from '@/lib/repositories/_internal/featured-artist-filter';
+import { spotlightSort } from '@/lib/repositories/_internal/featured-artist-order';
+import { allOf } from '@/lib/repositories/_internal/filter-kit';
+import { publicationFilter, releaseFilter } from '@/lib/repositories/_internal/release-filter';
+import { userFilter } from '@/lib/repositories/_internal/user-filter';
+import { listedRelease } from '@/lib/repositories/_internal/visibility';
+
 import type { ModelKey } from '@fakefour/data-models';
 
 /** A query to verify, as the `find` the repository issues. */
@@ -30,16 +41,25 @@ export interface QueryTarget {
   requiredKeyPrefix?: string[];
 }
 
+/** The moment the carousel read is planned at. */
+const CAROUSEL_AT = new Date('2026-06-17T00:00:00Z');
+
 /**
- * The queries this slow-query pass indexed. Filters/sorts mirror what the
- * repositories issue (see the repository file noted on each entry).
+ * The queries this slow-query pass indexed, each as the read its repository
+ * sends (see the repository file noted on each entry). A null test is never
+ * written here: it comes from the fragment the repository builds its filter
+ * from (`src/lib/repositories/_internal/`), and changes when that does.
+ * `targets.spec.ts` calls each repository and fails when a target's filter
+ * or sort is not the one it sent, so a new target names its repository call
+ * there.
  */
 export const TARGETS: QueryTarget[] = [
   {
-    // artist-repository.ts findMany (admin listing) — sort on createdAt.
+    // artist-repository.ts findMany (admin listing, no filter chosen): the
+    // soft-deleted are left out — sort on createdAt.
     label: 'Artist admin listing (sort createdAt desc)',
     model: 'artist',
-    filter: {},
+    filter: allOf(artistFilter.notDeleted),
     sort: { createdAt: -1 },
     acceptableLeadingFields: ['createdAt'],
   },
@@ -51,21 +71,14 @@ export const TARGETS: QueryTarget[] = [
     acceptableLeadingFields: ['role'],
   },
   {
-    // featured-artist-repository.ts findFeatured (carousel). Regression guard:
-    // the publishedOn filter is `$ne null` (a range), so the sort can only be
-    // served by the existing featuredOn index — this asserts that holds.
+    // featured-artist-repository.ts findFeatured (carousel): the published
+    // spotlights inside their window, by position then newest. Regression
+    // guard: an index led by featuredOn applies to the window's start. Such
+    // an index cannot give the order, which begins with position.
     label: 'FeaturedArtist.findFeatured (carousel)',
     model: 'featuredArtist',
-    filter: {
-      publishedOn: { $ne: null },
-      featuredOn: { $lte: new Date('2026-06-17T00:00:00Z') },
-      $or: [
-        { featuredUntil: null },
-        { featuredUntil: { $exists: false } },
-        { featuredUntil: { $gte: new Date('2026-06-17T00:00:00Z') } },
-      ],
-    },
-    sort: { featuredOn: -1 },
+    filter: { ...featuredArtistWhere.published, ...featuredWindowAt(CAROUSEL_AT) },
+    sort: spotlightSort,
     acceptableLeadingFields: ['featuredOn'],
   },
   {
@@ -74,10 +87,7 @@ export const TARGETS: QueryTarget[] = [
     // range, so it cannot provide the sort order).
     label: 'Release.findPublished (public catalog)',
     model: 'release',
-    filter: {
-      publishedAt: { $ne: null },
-      $or: [{ deletedOn: null }, { deletedOn: { $exists: false } }],
-    },
+    filter: listedRelease.filter,
     sort: { releasedOn: -1 },
     acceptableLeadingFields: ['releasedOn'],
   },
@@ -88,11 +98,12 @@ export const TARGETS: QueryTarget[] = [
   // considered, not merely a pre-existing index sharing the leading field.
   // RED before the index is added; GREEN after `pnpm run db:indexes`.
   {
-    // featured-artist-repository.ts findAll — [position asc, featuredOn desc].
+    // featured-artist-repository.ts findAll (admin listing, no filter chosen)
+    // — [position asc, featuredOn desc].
     label: 'FeaturedArtist.findAll (position + featuredOn)',
     model: 'featuredArtist',
     filter: {},
-    sort: { position: 1, featuredOn: -1 },
+    sort: spotlightSort,
     acceptableLeadingFields: ['position'],
     requiredKeyPrefix: ['position', 'featuredOn'],
   },
@@ -109,21 +120,16 @@ export const TARGETS: QueryTarget[] = [
     // user-repository.ts findSmsOptedInUsers — opted-in + phone set.
     label: 'User.findSmsOptedInUsers (allowSmsNotifications + phone)',
     model: 'user',
-    filter: {
-      allowSmsNotifications: true,
-      $and: [{ phone: { $ne: null } }, { phone: { $ne: '' } }],
-    },
+    filter: userFilter.smsReachable,
     acceptableLeadingFields: ['allowSmsNotifications'],
     requiredKeyPrefix: ['allowSmsNotifications', 'phone'],
   },
   {
-    // release-repository.ts published count — publishedAt `$ne null` filter.
+    // release-repository.ts count, published only (admin dashboard): not
+    // soft-deleted, and publishedAt `$ne null`.
     label: 'Release published count (publishedAt)',
     model: 'release',
-    filter: {
-      publishedAt: { $ne: null },
-      $or: [{ deletedOn: null }, { deletedOn: { $exists: false } }],
-    },
+    filter: { ...releaseFilter.notDeleted, ...publicationFilter(true) },
     acceptableLeadingFields: ['publishedAt'],
     requiredKeyPrefix: ['publishedAt'],
   },

@@ -21,8 +21,8 @@ import { loggers } from '@/lib/utils/logger';
 
 /**
  * What the message board's read routes share (ADR-0032): the headers, the
- * refusals, the rate limit and the handling of a failure. A route file
- * states only what it reads and answers.
+ * refusals, the rate limit, who is calling and the handling of a failure. A
+ * route file states only what it reads and answers.
  */
 
 /**
@@ -75,9 +75,10 @@ const answerFailure = (what: string, error: unknown): NextResponse => {
 };
 
 /**
- * A public, rate-limited read of the board. It reads no session itself: a
- * handler whose answer depends on who asks reads {@link boardCaller}. A
- * failure is answered by the board's one rule for them.
+ * A public, rate-limited read of the board that answers every caller the
+ * same. It reads no session: a route whose answer depends on who asks is a
+ * {@link boardCallerRoute}. A failure is answered by the board's one rule
+ * for them.
  *
  * @param what - What the route reads, for the log line of a failure.
  * @param handler - The read itself.
@@ -128,14 +129,16 @@ export const boardMemberRoute = (
     })
   );
 
-/** Who is calling a board route: a suspended account, or the user (`null` is a guest). */
-export type BoardCaller = { banned: true } | { banned: false; user: BoardSessionUser | null };
+/** Who is calling the board: a suspended account, or the user (`null` is a guest). */
+type BoardCaller = { banned: true } | { banned: false; user: BoardSessionUser | null };
 
 /**
- * The caller of a board route whose answer depends on who asks: what the
- * board reads of the session's user, or a guest. A route answers a
- * suspended account itself, as not found, the way the page answers it; so
- * this says so and never throws.
+ * Who is calling the board: what the board reads of the session's user, a
+ * guest, or a suspended account. It says so and never refuses, because the
+ * two that ask each answer a suspended account not found in a form of
+ * their own: the routes as JSON, through {@link boardCallerRoute}, and the
+ * page as the site's not-found page. A route never asks this itself;
+ * `board-caller-seam.spec.ts` fails on one that does.
  */
 export const boardCaller = async (): Promise<BoardCaller> => {
   const session = await auth();
@@ -149,3 +152,55 @@ export const boardCaller = async (): Promise<BoardCaller> => {
     user: account && { id: account.id, username: account.username, role: account.role },
   };
 };
+
+/**
+ * The read of a route whose answer depends on who asks, handed who that is:
+ * what the board reads of the session's user, or `null` for a guest.
+ */
+type BoardCallerRead = (user: BoardSessionUser | null) => Promise<NextResponse>;
+
+/**
+ * What such a route does before anyone asks who is calling: it answers a
+ * request it cannot read itself (a query string of the wrong shape), or
+ * returns the read.
+ */
+type BoardCallerHandler<TParams> = (
+  request: NextRequest,
+  context: { params: Promise<TParams> }
+) => NextResponse | BoardCallerRead | Promise<NextResponse | BoardCallerRead>;
+
+/**
+ * A public, rate-limited read of the board whose answer depends on who
+ * asks. This is the seam where a suspended account is refused, once for
+ * every such route: it is answered not found, as the page answers it in
+ * its own form, and the read never runs. So the read holds a user or a
+ * guest, never a caller who might be suspended, and no route has a check
+ * of its own to forget.
+ *
+ * The handler runs first and knows nothing of the caller. What it answers
+ * there is answered to everyone, and no session is read for it. The limit
+ * and the handling of a failure are {@link boardReadRoute}'s.
+ *
+ * @param what - What the route reads, for the log line of a failure.
+ * @param handler - Reads the request, and returns the read or a refusal.
+ * @param tier - The limit to count against; the board's own by default.
+ */
+export const boardCallerRoute = <TParams = unknown>(
+  what: string,
+  handler: BoardCallerHandler<TParams>,
+  tier: BoardRouteTier = 'read'
+): ReturnType<ReturnType<typeof withRateLimit<TParams>>> =>
+  boardReadRoute<TParams>(
+    what,
+    async (request, context) => {
+      const answer = await handler(request, context);
+      if (typeof answer !== 'function') {
+        return answer;
+      }
+
+      const caller = await boardCaller();
+
+      return caller.banned ? boardNotFound() : answer(caller.user);
+    },
+    tier
+  );

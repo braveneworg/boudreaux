@@ -14,6 +14,7 @@ import type {
 
 import { deleteRecords } from './_internal/delete-records';
 import { featuredArtistWhere, featuredWindowAt } from './_internal/featured-artist-filter';
+import { spotlightSort } from './_internal/featured-artist-order';
 import {
   oneWithRelations,
   withoutHiddenOnlyArtists,
@@ -27,9 +28,6 @@ import { runTransaction } from './_internal/transaction';
 import { publicArtist } from './_internal/visibility';
 
 import type { ClientSession } from 'mongoose';
-
-/** Position first, then the newest featured date: the one order of every listing. */
-const ROW_SORT = { position: 1, featuredOn: -1 } as const;
 
 const toRows = (stored: readonly unknown[]): Array<Row<'featuredArtist'>> =>
   stored.map((row) => toRow('featuredArtist', row));
@@ -140,7 +138,7 @@ export class FeaturedArtistRepository {
     return runQuery(async () => {
       const candidates = await dataModel('featuredArtist')
         .find({ ...featuredArtistWhere.published, ...featuredWindowAt(currentDate) })
-        .sort(ROW_SORT)
+        .sort(spotlightSort)
         .lean();
       const shown = await withoutHiddenOnlyArtists(toRows(candidates));
       return withRelations(shown.slice(0, take), publicArtist.filter);
@@ -153,7 +151,7 @@ export class FeaturedArtistRepository {
     return runQuery(async () => {
       const found = await dataModel('featuredArtist')
         .find(listFilter(filters))
-        .sort(ROW_SORT)
+        .sort(spotlightSort)
         .skip(skip)
         .limit(take)
         .lean();
