@@ -90,6 +90,13 @@ also governs `src/components/`),
   set to `UNIT_DATABASE_URL` (`vitest.config.ts`, `localhost:1`), whatever
   the shell exports, so a spec that leaves a repository real times out
   locally as it does in CI; stand in for the repository at its boundary.
+- Unit specs load no env file. `setupTests.ts` stands in for `dotenv` in
+  every project, so a script that calls `dotenv.config` as it is imported
+  loads nothing into the spec that imports it. A spec may bring a stand-in
+  of its own; it never lifts this one (`vi.unmock`, `vi.importActual`).
+  `scripts/check-env-file-loaders.spec.ts` enforces it, and fails on a
+  loader the stand-in does not cover (`dotenv/config`,
+  `process.loadEnvFile`, `@next/env`).
 - Contract specs (`*.contract.spec.ts`, Docker Mongo) seed and check rows
   through `src/test-utils/contract-db`, never the repositories; see
   `docs/lessons/testing/contract-specs-seed-through-the-driver.md`.

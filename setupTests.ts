@@ -13,6 +13,18 @@ const PRISTINE_ENV = { ...process.env };
 // Mock server-only module to allow testing server-side code
 vi.mock('server-only', () => ({}));
 
+// No spec loads an env file. Every worktree holds copies of the main
+// checkout's `.env*` files, with live values, and the scripts that call
+// `dotenv.config` do it as they are imported (`scripts/mongo-backup.ts`): a
+// spec that imports one would take those values into its own process. This
+// stand-in reads no file and records what it was asked, for a spec to assert
+// on. A spec's own `vi.mock('dotenv', ...)` replaces it; none may lift it.
+// `scripts/check-env-file-loaders.spec.ts` holds this in place.
+vi.mock('dotenv', () => {
+  const config = vi.fn(() => ({ parsed: {} }));
+  return { default: { config }, config };
+});
+
 // Auto-mock zustand via __mocks__/zustand.ts: every store created in a test
 // file registers a reset fn and the mock's own afterEach restores initial
 // state between tests, so module-level stores cannot leak state across tests.
