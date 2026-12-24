@@ -15,7 +15,7 @@ import { BoardReportDialog } from './board-report-dialog';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAction: vi.fn() }));
-// The dialog reaches the report through `boardActionCalls`, which also holds the board's own actions.
+// The dialog reaches the report through `BOARD_ACTIONS`, which also lists the board's own actions.
 vi.mock('@/lib/actions/board-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({}));
 

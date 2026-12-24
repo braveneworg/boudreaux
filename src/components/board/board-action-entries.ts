@@ -25,6 +25,7 @@ import {
   restoreBoardMemberAction,
 } from '@/lib/actions/board-moderation-actions';
 import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
+import type { SubmitAbuseReportActionResult } from '@/lib/actions/submit-abuse-report-action';
 import type { SubmitAbuseReportInput } from '@/lib/validation/abuse-report-schema';
 import type {
   ConfirmBoardUploadInput,
@@ -49,6 +50,12 @@ type UsernameInput = z.input<typeof boardUsernameInputSchema>;
 /** What a Server Action answers, as far as running it goes: it held, or why it did not. */
 export type BoardActionAnswer =
   { success: true } | { success: false; error: string; fieldErrors?: Record<string, string[]> };
+
+/**
+ * Why the site's abuse report refused a report. It carries no `code`, which
+ * is how the report dialog tells it from a request that never arrived.
+ */
+export type AbuseReportRefusal = Extract<SubmitAbuseReportActionResult, { success: false }>;
 
 /**
  * What an action leaves out of date, which is read again after it. `every
@@ -86,6 +93,8 @@ export interface BoardActionEntry<Input, Answer extends BoardActionAnswer> {
 /** Said when the request never arrived: on the board, and on the admin's pages. */
 const NOT_REACHED = 'We could not reach the board. Check your connection and try again.';
 const NOT_SENT = 'That did not go through. Check your connection and try again.';
+/** Also what the report dialog says of a report the site could not take, for a reason it does not name. */
+export const REPORT_NOT_SENT = 'The report was not sent. Try again.';
 
 /**
  * Every Server Action the board runs, each listed once: the board's own, and
@@ -203,7 +212,7 @@ export const BOARD_ACTIONS = {
   },
   reportAbuse: {
     action: (input: SubmitAbuseReportInput) => submitAbuseReportAction(input),
-    notReached: 'The report was not sent. Try again.',
+    notReached: REPORT_NOT_SENT,
     readsAgain: 'nothing',
     refusalSaid: 'by its control',
   },
