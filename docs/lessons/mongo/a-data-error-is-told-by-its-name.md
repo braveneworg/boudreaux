@@ -48,9 +48,16 @@ reads the name and the code. It does not use `instanceof`.
 - Give the repository's unit spec a case that rejects with a look-alike:
   `Object.assign(new Error('…'), { name: 'DataError', code: 'DUPLICATE' })`.
   It fails on an `instanceof` check and passes on the guard.
-  A repository on Mongoose needs no such case for its own writes: `runQuery`
-  makes the error in the repository's own module graph, and no shared client
+  A repository on Mongoose needs no such case for its own writes: its edge
+  (`repository()`, ADR-0037), or `runQuery` in one not yet declared, makes
+  the error in the repository's own module graph, and no shared client
   raises one. Its callers still need it.
+- Behind a declared repository's edge a query is not wrapped, so a catch
+  around one holds the driver's error, and the guard answers false for it.
+  A catch around `runTransaction`, or around a module shared with a
+  repository not yet declared, still holds a `DataError`. Read the code
+  through `toDataError(error).code`, which answers for both, as
+  `ProducerRepository.findOrCreateByName` does.
 - A `500` whose logged error is the very one the code claims to handle is
   this, before it is anything else. Print the error's `name`, its
   `constructor.name` and its `code` from the failing request.

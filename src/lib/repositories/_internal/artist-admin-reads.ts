@@ -24,7 +24,6 @@ import { withAdminRelations } from './artist-admin-relations';
 import { artistFilter } from './artist-filter';
 import { bioImageFilter } from './bio-media-filter';
 import { containsText, equalsText, isPresent } from './filter-kit';
-import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow, toRow } from './stored-rows';
 
 /**
@@ -132,53 +131,47 @@ export const artistAdminReads = {
    * artists, raw and un-split. Published and unpublished artists both count:
    * the suggestions serve the admin form.
    */
-  listVocabularySource: async (field: ArtistVocabularyField): Promise<string[]> =>
-    runQuery(async () => {
-      const fields = ['genres', 'tags'] as const;
-      const rows = await dataModel('artist')
-        .find(artistFilter.notDeleted, projectionOf([field]))
-        .lean();
-      return rows
-        .map((row) => vocabularyOf(field, toPartialRow('artist', row, fields)) ?? '')
-        .filter(Boolean);
-    }),
+  listVocabularySource: async (field: ArtistVocabularyField): Promise<string[]> => {
+    const fields = ['genres', 'tags'] as const;
+    const rows = await dataModel('artist')
+      .find(artistFilter.notDeleted, projectionOf([field]))
+      .lean();
+    return rows
+      .map((row) => vocabularyOf(field, toPartialRow('artist', row, fields)) ?? '')
+      .filter(Boolean);
+  },
 
   /** An artist by id, scalars only: `ArtistDetail`, not the admin `Artist`. */
-  findById: async (id: string): Promise<ArtistDetail | null> =>
-    runQuery(async () => {
-      const artist = await dataModel('artist').findById(id).lean();
-      return artist ? toRow('artist', artist) : null;
-    }),
+  findById: async (id: string): Promise<ArtistDetail | null> => {
+    const artist = await dataModel('artist').findById(id).lean();
+    return artist ? toRow('artist', artist) : null;
+  },
 
   /** One page of the admin listing: the admin payload plus the display-image flag. */
-  findMany: async (filters: ArtistListFilters): Promise<ArtistListItem[]> =>
-    runQuery(async () => {
-      const { skip = 0, take = 50 } = filters;
-      const rows = await dataModel('artist')
-        .find(listFilter(filters))
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(take)
-        .lean();
-      return withChosenFlag(await withAdminRelations(rows.map((row) => toRow('artist', row))));
-    }),
+  findMany: async (filters: ArtistListFilters): Promise<ArtistListItem[]> => {
+    const { skip = 0, take = 50 } = filters;
+    const rows = await dataModel('artist')
+      .find(listFilter(filters))
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(take)
+      .lean();
+    return withChosenFlag(await withAdminRelations(rows.map((row) => toRow('artist', row))));
+  },
 
   /** How many artists the admin listing holds for a publication filter; never the soft-deleted. */
   count: async ({ published }: ArtistCountFilters = {}): Promise<number> =>
-    runQuery(async () => dataModel('artist').countDocuments(listFilter({ published }))),
+    dataModel('artist').countDocuments(listFilter({ published })),
 
   /** Whether an artist has the id, read through its id alone. */
   existsById: async (artistId: string): Promise<boolean> =>
-    runQuery(
-      async () => (await dataModel('artist').findById(artistId, { _id: 1 }).lean()) !== null
-    ),
+    (await dataModel('artist').findById(artistId, { _id: 1 }).lean()) !== null,
 
   /** An artist's name projection by id, or null. */
-  findNameById: async (artistId: string): Promise<ArtistNameRecord | null> =>
-    runQuery(async () => {
-      const artist = await dataModel('artist').findById(artistId, projectionOf(NAME_FIELDS)).lean();
-      return artist ? toPartialRow('artist', artist, NAME_FIELDS) : null;
-    }),
+  findNameById: async (artistId: string): Promise<ArtistNameRecord | null> => {
+    const artist = await dataModel('artist').findById(artistId, projectionOf(NAME_FIELDS)).lean();
+    return artist ? toPartialRow('artist', artist, NAME_FIELDS) : null;
+  },
 
   /**
    * The first non-deleted artist a key matches, tried in order — the slug
@@ -186,14 +179,13 @@ export const artistAdminReads = {
    * case-insensitive — as its name projection, or null. A name lookup must
    * never hand back an artist that stays hidden (ADR-0015).
    */
-  findByNameKeys: async (keys: ArtistNameKeys): Promise<ArtistNameRecord | null> =>
-    runQuery(async () => {
-      for (const filter of nameKeyFilters(keys)) {
-        const match = await dataModel('artist')
-          .findOne({ ...filter, ...artistFilter.notDeleted }, projectionOf(NAME_FIELDS))
-          .lean();
-        if (match) return toPartialRow('artist', match, NAME_FIELDS);
-      }
-      return null;
-    }),
+  findByNameKeys: async (keys: ArtistNameKeys): Promise<ArtistNameRecord | null> => {
+    for (const filter of nameKeyFilters(keys)) {
+      const match = await dataModel('artist')
+        .findOne({ ...filter, ...artistFilter.notDeleted }, projectionOf(NAME_FIELDS))
+        .lean();
+      if (match) return toPartialRow('artist', match, NAME_FIELDS);
+    }
+    return null;
+  },
 };

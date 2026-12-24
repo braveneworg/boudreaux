@@ -23,7 +23,6 @@ import { artistFilter } from './artist-filter';
 import { renumberCredits } from './credit-positions';
 import { deleteRecords } from './delete-records';
 import { givenFields } from './given-fields';
-import { runQuery } from './map-mongo-error';
 import { toRow } from './stored-rows';
 import { runTransaction } from './transaction';
 
@@ -97,14 +96,13 @@ const updateArtist = async (
 export const artistWrites = {
   /** Create a new artist, answering the admin payload. */
   create: async (data: CreateArtistData): Promise<Artist> =>
-    runQuery(async () => withAdminRelationsOf(await insertArtist(data))),
+    withAdminRelationsOf(await insertArtist(data)),
 
   /** Create an artist answering only its name (the find-or-create flow). */
-  createWithSelect: async (data: CreateArtistData): Promise<ArtistNameRecord> =>
-    runQuery(async () => {
-      const { id, displayName, firstName, surname } = await insertArtist(data);
-      return { id, displayName, firstName, surname };
-    }),
+  createWithSelect: async (data: CreateArtistData): Promise<ArtistNameRecord> => {
+    const { id, displayName, firstName, surname } = await insertArtist(data);
+    return { id, displayName, firstName, surname };
+  },
 
   /**
    * Update an artist by id, answering the admin payload. When the write sets
@@ -118,19 +116,18 @@ export const artistWrites = {
     id: string,
     data: UpdateArtistData,
     { publishedBy }: ArtistPublisher = {}
-  ): Promise<Artist> =>
-    runQuery(async () => {
-      const artist =
-        data.publishedOn && publishedBy
-          ? await runTransaction(async (session) => {
-              await dataModel('artist')
-                .updateMany({ _id: id, ...artistFilter.unpublished }, { $set: { publishedBy } })
-                .session(session);
-              return updateArtist(id, data, session);
-            })
-          : await updateArtist(id, data);
-      return withAdminRelationsOf(artist);
-    }),
+  ): Promise<Artist> => {
+    const artist =
+      data.publishedOn && publishedBy
+        ? await runTransaction(async (session) => {
+            await dataModel('artist')
+              .updateMany({ _id: id, ...artistFilter.unpublished }, { $set: { publishedBy } })
+              .session(session);
+            return updateArtist(id, data, session);
+          })
+        : await updateArtist(id, data);
+    return withAdminRelationsOf(artist);
+  },
 
   /**
    * Hard-delete an artist by id in one transaction, with every row that
@@ -143,29 +140,27 @@ export const artistWrites = {
    * NOT_FOUND when there is no such artist.
    */
   delete: async (id: string): Promise<ArtistScalars> =>
-    runQuery(() =>
-      runTransaction(async (session) => {
-        const stored = await dataModel('artist').findById(id).session(session).orFail().lean();
-        const byArtist = { artistId: id };
-        await dataModel('artistMember')
-          .deleteMany({ $or: [byArtist, { memberId: id }] })
-          .session(session);
-        await dataModel('artistLabel').deleteMany(byArtist).session(session);
-        const credited = await dataModel('artistRelease')
-          .distinct('releaseId', byArtist)
-          .session(session);
-        await dataModel('artistRelease').deleteMany(byArtist).session(session);
-        for (const releaseId of credited) {
-          await renumberCredits(String(releaseId), session);
-        }
-        await dataModel('artistFeaturedArtist').deleteMany(byArtist).session(session);
-        await dataModel('artistUrl').deleteMany(byArtist).session(session);
-        await dataModel('artistBioImage').deleteMany(byArtist).session(session);
-        await dataModel('artistBioLink').deleteMany(byArtist).session(session);
-        await dataModel('videoArtist').deleteMany(byArtist).session(session);
-        await deleteRecords('url', byArtist, session);
-        await deleteRecords('artist', { _id: id }, session);
-        return toRow('artist', stored);
-      })
-    ),
+    runTransaction(async (session) => {
+      const stored = await dataModel('artist').findById(id).session(session).orFail().lean();
+      const byArtist = { artistId: id };
+      await dataModel('artistMember')
+        .deleteMany({ $or: [byArtist, { memberId: id }] })
+        .session(session);
+      await dataModel('artistLabel').deleteMany(byArtist).session(session);
+      const credited = await dataModel('artistRelease')
+        .distinct('releaseId', byArtist)
+        .session(session);
+      await dataModel('artistRelease').deleteMany(byArtist).session(session);
+      for (const releaseId of credited) {
+        await renumberCredits(String(releaseId), session);
+      }
+      await dataModel('artistFeaturedArtist').deleteMany(byArtist).session(session);
+      await dataModel('artistUrl').deleteMany(byArtist).session(session);
+      await dataModel('artistBioImage').deleteMany(byArtist).session(session);
+      await dataModel('artistBioLink').deleteMany(byArtist).session(session);
+      await dataModel('videoArtist').deleteMany(byArtist).session(session);
+      await deleteRecords('url', byArtist, session);
+      await deleteRecords('artist', { _id: id }, session);
+      return toRow('artist', stored);
+    }),
 };

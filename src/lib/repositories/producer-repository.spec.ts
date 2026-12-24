@@ -1,7 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import {
+  FAKE_SESSION,
+  fakeModel,
+  fakeQuery,
+  NO_SERVER,
+  useFakeModels,
+} from '@/test-utils/fake-data-model';
 
 import { containsText, equalsText } from './_internal/filter-kit';
 import { ProducerRepository } from './producer-repository';
@@ -47,6 +53,15 @@ describe('ProducerRepository', () => {
     it('answers none to a take of 0, which MongoDB would read as no limit', async () => {
       expect(await ProducerRepository.search('rick', 0)).toEqual([]);
       expect(producers.find).not.toHaveBeenCalled();
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      producers.find.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(ProducerRepository.search('rick', 10)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 
