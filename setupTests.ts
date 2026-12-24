@@ -17,9 +17,10 @@ vi.mock('server-only', () => ({}));
 // checkout's `.env*` files, with live values, and the scripts that call
 // `dotenv.config` do it as they are imported (`scripts/mongo-backup.ts`): a
 // spec that imports one would take those values into its own process. This
-// stand-in reads no file and records what it was asked, for a spec to assert
-// on. A spec's own `vi.mock('dotenv', ...)` replaces it; none may lift it.
-// `scripts/check-env-file-loaders.spec.ts` holds this in place.
+// stand-in reads no file. It is a mock, and `clearMocks` empties its calls
+// before each test: to assert on what a script asked of it, import the script
+// inside the test. A spec's own `vi.mock('dotenv', ...)` replaces it; none
+// may lift it. `scripts/check-env-file-loaders.spec.ts` holds this in place.
 vi.mock('dotenv', () => {
   const config = vi.fn(() => ({ parsed: {} }));
   return { default: { config }, config };

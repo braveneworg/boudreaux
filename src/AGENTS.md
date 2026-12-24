@@ -94,8 +94,9 @@ also governs `src/components/`),
   every project, so a script that calls `dotenv.config` as it is imported
   loads nothing into the spec that imports it. A spec may bring a stand-in
   of its own; it never lifts this one (`vi.unmock`, `vi.importActual`).
-  `scripts/check-env-file-loaders.spec.ts` enforces it, and fails on a
-  loader the stand-in does not cover (`dotenv/config`,
+  `scripts/check-env-file-loaders.spec.ts` fails on a spec that names
+  `dotenv` and is not on its list, and on a source that names a loader the
+  stand-in does not cover (`require('dotenv')`, `dotenv/config`,
   `process.loadEnvFile`, `@next/env`).
 - Contract specs (`*.contract.spec.ts`, Docker Mongo) seed and check rows
   through `src/test-utils/contract-db`, never the repositories; see

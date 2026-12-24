@@ -44,12 +44,15 @@ touched.
   real loader only at a made-up file outside the tree.
 - A spec never lifts the stand-in: no `vi.unmock`, `vi.doUnmock`,
   `vi.importActual` or `importOriginal` of `dotenv`, and no
-  `{ spy: true }`. To assert that a script asked for its env files, read
-  the stand-in's calls (`vi.mocked(dotenv.config).mock.calls`).
-- The stand-in replaces the module `dotenv` and nothing else.
-  `import 'dotenv/config'`, `process.loadEnvFile` and `@next/env` load for
-  real, and the scan fails on a source that names one. A script that needs
-  one of them gets a stand-in for it in `setupTests.ts` in the same change.
+  `{ spy: true }`. To assert that a script asked for its env files,
+  import the script inside the test and read the stand-in's calls
+  ([the calls made as a spec file loads are gone by then](clearmocks-empties-the-calls-a-module-made-as-it-was-imported.md)).
+- The stand-in replaces an import of the module `dotenv` and nothing else.
+  `require('dotenv')`, `import 'dotenv/config'`, a package built on it,
+  `process.loadEnvFile` and `@next/env` load for real: a probe on a made-up
+  file showed it for the first two. The scan fails on a source that names
+  one. A script that needs one of them gets a stand-in for it in
+  `setupTests.ts` in the same change.
 - The scan pins the specs that name `dotenv`, a comment included. The case
   added to `vitest.config.spec.ts` named it in a comment and failed the
   scan on its first run: say "the stand-in" there.
@@ -57,8 +60,9 @@ touched.
 ## What this does not cover
 
 Vite reads `.env` and `.env.local` itself, in the Vitest main process, on
-every run (`loadEnv`), and passes on only the names that start with
-`VITE_`. A preload hook that notes file names, and nothing else, showed
+every run (`loadEnv`). It passes on only the names that start with
+`VITE_`, and sets `VITE_USER_NODE_ENV`, `BROWSER` and `BROWSER_ARGS` from
+the files' own. A preload hook that notes file names, and nothing else, showed
 the two reads there and none in a worker. `envDir: false` in
 `vitest.config.ts` would stop the read; it is not set.
 
