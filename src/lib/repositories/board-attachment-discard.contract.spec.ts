@@ -156,6 +156,24 @@ describe('a row marked discarded (Docker Mongo contract)', () => {
   });
 });
 
+describe('an upload (Docker Mongo contract)', () => {
+  it('has an attachment made from it while any row names it, marked discarded or not', async () => {
+    const { authorId } = await seedMarked();
+    const { userId: draftAuthorId } = await seedHolder();
+    await seedAttachment(draftAuthorId);
+    const madeFrom = (userId: string) =>
+      BoardAttachmentRepository.hasAttachmentMadeFrom(`uploads/${userId}/upload`);
+
+    const made = [
+      await madeFrom(authorId),
+      await madeFrom(draftAuthorId),
+      await BoardAttachmentRepository.hasAttachmentMadeFrom(`uploads/${authorId}/another`),
+    ];
+
+    expect(made).toEqual([true, true, false]);
+  });
+});
+
 describe('a draft (Docker Mongo contract)', () => {
   it('is not found, and not deleted, as a row marked discarded', async () => {
     const { userId: authorId } = await seedHolder();

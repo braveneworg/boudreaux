@@ -80,6 +80,17 @@ export class BoardAttachmentRepository {
     });
   }
 
+  /**
+   * Whether any attachment was made from an upload: a draft, a row marked
+   * discarded, or one a message carries. The upload is that row's to delete.
+   */
+  static async hasAttachmentMadeFrom(uploadKey: string): Promise<boolean> {
+    return runQuery(async () => {
+      const made = await dataModel('boardAttachment').exists({ uploadKey });
+      return made !== null;
+    });
+  }
+
   /** The draft with an id, or `null`: also once a message carries the attachment. */
   static async findDraftById(id: string): Promise<BoardAttachmentRecord | null> {
     return runQuery(async () => {

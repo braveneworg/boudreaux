@@ -19,7 +19,11 @@ vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
-  BoardAttachmentRepository: { createDraft: vi.fn(), findDraftOf: vi.fn(async () => null) },
+  BoardAttachmentRepository: {
+    createDraft: vi.fn(),
+    findDraftOf: vi.fn(async () => null),
+    hasAttachmentMadeFrom: vi.fn(async () => false),
+  },
 }));
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findUploadAgreementVersion: vi.fn(), acceptUploadAgreement: vi.fn() },
@@ -209,12 +213,10 @@ describe('BoardAttachmentService.confirmUpload', () => {
     expect(store.deletePrivate).not.toHaveBeenCalled();
   });
 
-  it('keeps the upload the member’s draft was made from when a confirm of it fails', async () => {
+  it('keeps the upload an attachment was made from when a confirm of it fails', async () => {
     uploaded();
     repository.createDraft.mockRejectedValueOnce(new Error('database down'));
-    repository.findDraftOf.mockResolvedValueOnce(
-      boardAttachmentRecord({ id: ATTACHMENT_ID, uploadKey: UPLOAD_KEY })
-    );
+    repository.hasAttachmentMadeFrom.mockResolvedValueOnce(true);
 
     await expect(BoardAttachmentService.confirmUpload(MEMBER, confirmed, NOW)).rejects.toThrow(
       'database down'
@@ -222,13 +224,14 @@ describe('BoardAttachmentService.confirmUpload', () => {
     expect(store.deletePrivate).not.toHaveBeenCalled();
   });
 
-  it('deletes the upload when a confirm fails and no draft was made from it', async () => {
+  it('deletes the upload when a confirm fails and no attachment was made from it', async () => {
     uploaded();
     repository.createDraft.mockRejectedValueOnce(new Error('database down'));
 
     await expect(BoardAttachmentService.confirmUpload(MEMBER, confirmed, NOW)).rejects.toThrow(
       'database down'
     );
+    expect(repository.hasAttachmentMadeFrom.mock.calls).toEqual([[UPLOAD_KEY]]);
     expect(store.deletePrivate.mock.calls).toEqual([[[UPLOAD_KEY]]]);
   });
 

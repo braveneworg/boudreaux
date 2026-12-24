@@ -35,7 +35,7 @@ import {
   acceptedKindOf,
   allowedUploadRequest,
   assertMayAttach,
-  deleteUploadUnlessDrafted,
+  deleteRefusedUpload,
   draftAlreadyMadeFrom,
   draftRefusal,
   spendDailyUpload,
@@ -130,7 +130,7 @@ export class BoardAttachmentService {
         now
       );
     } catch (error) {
-      await deleteUploadUnlessDrafted(viewer.id, uploadKey);
+      await deleteRefusedUpload(uploadKey);
       throw error;
     }
 

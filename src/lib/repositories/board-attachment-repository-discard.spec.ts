@@ -17,6 +17,7 @@ vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }
 
 const ID = 'a'.repeat(24);
 const NOW = new Date('2026-12-24T12:00:00.000Z');
+const UPLOAD_KEY = `uploads/${'b'.repeat(24)}/upload`;
 const DRAFT_WITH_ID = boardDraftFilter.withId(ID);
 const DISCARDED_WITH_ID = boardDraftFilter.discardedWithId(ID);
 
@@ -62,5 +63,17 @@ describe('BoardAttachmentRepository, for a row marked discarded', () => {
 
     await expect(BoardAttachmentRepository.removeDiscarded(ID)).resolves.toBe(removed);
     expect(attachments.deleteOne.mock.calls).toEqual([[DISCARDED_WITH_ID]]);
+  });
+
+  // A row marked discarded was made from an upload too, and no draft read
+  // finds it: this read asks about every row.
+  it.each([
+    ['an attachment was made from an upload', { _id: ID }, true],
+    ['none was', null, false],
+  ])('hasAttachmentMadeFrom says whether %s', async (_outcome, found, made) => {
+    attachments.exists.mockReturnValueOnce(fakeQuery(found));
+
+    await expect(BoardAttachmentRepository.hasAttachmentMadeFrom(UPLOAD_KEY)).resolves.toBe(made);
+    expect(attachments.exists.mock.calls).toEqual([[{ uploadKey: UPLOAD_KEY }]]);
   });
 });
