@@ -11,7 +11,7 @@ import {
   useFakeModels,
 } from '@/test-utils/fake-data-model';
 
-import { isUnset } from './_internal/filter-kit';
+import { boardDraftFilter } from './_internal/board-draft-filter';
 import { BoardAttachmentRepository } from './board-attachment-repository';
 
 vi.mock('server-only', () => ({}));
@@ -22,7 +22,9 @@ const AUTHOR_ID = 'b'.repeat(24);
 const MESSAGE_ID = 'c'.repeat(24);
 const HELD_MESSAGE_ID = 'd'.repeat(24);
 const NOW = new Date('2026-12-19T09:00:00.000Z');
-const DRAFT_OF_AUTHOR = { authorId: AUTHOR_ID, ...isUnset('messageId') };
+// What a draft is, is the fragment's to say; its contract spec proves the shape.
+const DRAFT_OF_AUTHOR = boardDraftFilter.heldBy(AUTHOR_ID);
+const DRAFT_WITH_ID = boardDraftFilter.withId(ID);
 
 const data: CreateBoardAttachmentData = {
   authorId: AUTHOR_ID,
@@ -144,6 +146,20 @@ describe('BoardAttachmentRepository', () => {
       await expect(BoardAttachmentRepository.findDraftOf(AUTHOR_ID)).resolves.toBeNull();
     });
 
+    it('finds a draft by id, and nothing once a message carries the attachment', async () => {
+      attachments.findOne
+        .mockReturnValueOnce(fakeQuery(STORED))
+        .mockReturnValueOnce(fakeQuery(null));
+
+      const found = [
+        await BoardAttachmentRepository.findDraftById(ID),
+        await BoardAttachmentRepository.findDraftById(ID),
+      ];
+
+      expect(found).toEqual([ATTACHMENT, null]);
+      expect(attachments.findOne.mock.calls).toEqual([[DRAFT_WITH_ID], [DRAFT_WITH_ID]]);
+    });
+
     it('finds the attachments of several messages', async () => {
       attachments.find.mockReturnValueOnce(fakeQuery([STORED]));
 
@@ -203,7 +219,7 @@ describe('BoardAttachmentRepository', () => {
       attachments.deleteOne.mockReturnValueOnce(fakeQuery({ deletedCount: 1 }));
 
       await expect(BoardAttachmentRepository.removeDraft(ID)).resolves.toBe(true);
-      expect(attachments.deleteOne.mock.calls).toEqual([[{ _id: ID, ...isUnset('messageId') }]]);
+      expect(attachments.deleteOne.mock.calls).toEqual([[DRAFT_WITH_ID]]);
     });
 
     it('says it removed nothing when a message carries the attachment', async () => {

@@ -17,6 +17,7 @@ import { DataError } from '@/lib/types/domain/errors';
 
 import { countByTopic } from './_internal/board-activity';
 import { recountAround } from './_internal/board-counts';
+import { boardDraftFilter } from './_internal/board-draft-filter';
 import { claimWritingMember } from './_internal/board-member-claim';
 import {
   boardMessageFilter,
@@ -33,7 +34,7 @@ import {
   requireAuthor,
   withAuthors,
 } from './_internal/board-rows';
-import { allOf, isUnset } from './_internal/filter-kit';
+import { allOf } from './_internal/filter-kit';
 import { runQuery } from './_internal/map-mongo-error';
 import { storedIdOf } from './_internal/stored-ids';
 import { toRow } from './_internal/stored-rows';
@@ -47,8 +48,9 @@ const DRAFT_GONE_MESSAGE = 'That attachment is no longer waiting.';
 
 /**
  * Make an author's draft the attachment of a message just stored, inside the
- * transaction that stored it. The write matches only a draft, so the caller
- * need not have read it, and throwing here stores neither.
+ * transaction that stored it. The write matches only a draft, by the one
+ * definition of one (`boardDraftFilter`), so the caller need not have read
+ * it, and throwing here stores neither.
  */
 const postDraftWith = async (
   attachmentId: string,
@@ -56,7 +58,7 @@ const postDraftWith = async (
   session: ClientSession
 ): Promise<void> => {
   const { matchedCount } = await dataModel('boardAttachment')
-    .updateOne({ _id: attachmentId, authorId, ...isUnset('messageId') }, { $set: { messageId } })
+    .updateOne({ ...boardDraftFilter.withId(attachmentId), authorId }, { $set: { messageId } })
     .session(session);
   if (matchedCount !== 1) {
     throw new DataError('NOT_FOUND', DRAFT_GONE_MESSAGE);

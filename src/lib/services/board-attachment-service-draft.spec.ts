@@ -21,11 +21,7 @@ vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
-  BoardAttachmentRepository: {
-    findById: vi.fn(),
-    findDraftOf: vi.fn(),
-    removeDraft: vi.fn(async () => true),
-  },
+  BoardAttachmentRepository: { findDraftOf: vi.fn(), removeDraft: vi.fn(async () => true) },
 }));
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findUploadAgreementVersion: vi.fn(async () => null) },
@@ -75,19 +71,24 @@ describe('BoardAttachmentService.runReencode', () => {
 });
 
 describe('BoardAttachmentService.removeDraft', () => {
-  it('removes the member’s draft, then every file it has', async () => {
-    repository.findById.mockResolvedValueOnce(ready);
+  it('removes the draft the member holds, then every file it has', async () => {
+    repository.findDraftOf.mockResolvedValueOnce(ready);
 
     await BoardAttachmentService.removeDraft(MEMBER, ATTACHMENT_ID);
 
-    expect([repository.removeDraft.mock.calls, store.deletePrivate.mock.calls]).toEqual([
+    expect([
+      repository.findDraftOf.mock.calls,
+      repository.removeDraft.mock.calls,
+      store.deletePrivate.mock.calls,
+    ]).toEqual([
+      [[USER_ID]],
       [[ATTACHMENT_ID]],
       [[[ready.copyKey, ready.cardKey, ready.posterKey, ready.uploadKey]]],
     ]);
   });
 
   it('lets a member removed from the board clear the draft they left', async () => {
-    repository.findById.mockResolvedValueOnce(failed);
+    repository.findDraftOf.mockResolvedValueOnce(failed);
 
     await BoardAttachmentService.removeDraft(
       { ...MEMBER, isRemoved: true, attaches: 'never' },
@@ -97,12 +98,14 @@ describe('BoardAttachmentService.removeDraft', () => {
     expect(repository.removeDraft.mock.calls).toEqual([[ATTACHMENT_ID]]);
   });
 
+  // Someone else's draft, and an attachment a message carries, are not what
+  // the member holds: the repository's one definition of a draft leaves them
+  // out, which `board-attachment-draft.contract.spec.ts` proves.
   it.each([
-    ['an attachment that does not exist', null],
-    ['someone else’s draft', { ...draft, authorId: 'b'.repeat(24) }],
-    ['an attachment already posted with a message', { ...ready, messageId: 'd'.repeat(24) }],
-  ])('finds nothing to remove for %s', async (_what, stored) => {
-    repository.findById.mockResolvedValueOnce(stored);
+    ['a member who holds no draft', null],
+    ['an attachment that is not the draft they hold', { ...draft, id: 'e'.repeat(24) }],
+  ])('finds nothing to remove for %s', async (_what, held) => {
+    repository.findDraftOf.mockResolvedValueOnce(held);
 
     await expect(
       boardFailureOf(BoardAttachmentService.removeDraft(MEMBER, ATTACHMENT_ID))
@@ -111,7 +114,7 @@ describe('BoardAttachmentService.removeDraft', () => {
   });
 
   it('finds nothing to remove, and deletes no file, once a message claimed the draft', async () => {
-    repository.findById.mockResolvedValueOnce(ready);
+    repository.findDraftOf.mockResolvedValueOnce(ready);
     repository.removeDraft.mockResolvedValueOnce(false);
 
     await expect(
@@ -121,7 +124,7 @@ describe('BoardAttachmentService.removeDraft', () => {
   });
 
   it('refuses while the draft is still processing', async () => {
-    repository.findById.mockResolvedValueOnce({
+    repository.findDraftOf.mockResolvedValueOnce({
       ...draft,
       reencodeStatus: 'processing',
       reencodeStartedAt: STARTED,
@@ -133,10 +136,11 @@ describe('BoardAttachmentService.removeDraft', () => {
       code: 'INVALID_INPUT',
       message: 'This attachment is still processing. Remove it once it has finished.',
     });
+    expect(repository.removeDraft).not.toHaveBeenCalled();
   });
 
   it('removes the draft even when its files could not be deleted', async () => {
-    repository.findById.mockResolvedValueOnce(ready);
+    repository.findDraftOf.mockResolvedValueOnce(ready);
     store.deletePrivate.mockRejectedValueOnce(new Error('S3 is down'));
 
     await expect(

@@ -3,8 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { attachmentFileKeys, attachmentStateOf } from '@/lib/community/attachment-state';
-import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
+import { attachmentFileKeys } from '@/lib/community/attachment-state';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
@@ -15,53 +14,13 @@ import type {
 } from '@/lib/types/domain/board-records';
 
 import { takeBackUnlessPublic } from './board-attachment-cleanup';
-import { BoardRuleError } from './board-rules';
 
 /**
- * Posting a message with the draft its author attached (ADR-0034): which
- * draft may be posted, and the order its files and its message are written
- * in.
+ * Posting a message with the draft its author attached (ADR-0034): whether
+ * the message is held, and the order its files and its message are written
+ * in. Which draft may be posted is the draft module's to say
+ * (`BoardAttachmentService.postable`).
  */
-
-export const MAY_NOT_ATTACH_MESSAGE = 'A moderator has to let you attach video and audio first.';
-const NOT_ON_REPLY_MESSAGE = 'A reply can’t carry an attachment. Start a new message in the topic.';
-const DRAFT_GONE_MESSAGE = 'That attachment is no longer waiting. Attach the file again.';
-const PROCESSING_MESSAGE = 'Wait until the attachment has finished processing.';
-const FAILED_MESSAGE = 'The attachment could not be processed. Remove it, then post.';
-
-const refusal = (message: string): BoardRuleError => new BoardRuleError('INVALID_INPUT', message);
-
-/**
- * The draft a member posts with a message: theirs, not yet posted, and
- * re-encoded. Only a message that starts a thread carries one.
- *
- * @throws BoardRuleError naming the broken rule.
- */
-export const postableBoardDraft = async (
-  { id: viewerId, attaches }: BoardViewer,
-  attachmentId: string,
-  parentId: string | null
-): Promise<BoardAttachmentRecord> => {
-  if (attaches === 'never') {
-    throw refusal(MAY_NOT_ATTACH_MESSAGE);
-  }
-
-  if (parentId !== null) {
-    throw refusal(NOT_ON_REPLY_MESSAGE);
-  }
-
-  const draft = await BoardAttachmentRepository.findById(attachmentId);
-  if (!draft || draft.authorId !== viewerId || draft.messageId !== null) {
-    throw new BoardRuleError('NOT_FOUND', DRAFT_GONE_MESSAGE);
-  }
-
-  const { state } = attachmentStateOf(draft);
-  if (state !== 'ready') {
-    throw refusal(state === 'processing' ? PROCESSING_MESSAGE : FAILED_MESSAGE);
-  }
-
-  return draft;
-};
 
 /**
  * Whether a message waits for a moderator: one with a link that no moderator

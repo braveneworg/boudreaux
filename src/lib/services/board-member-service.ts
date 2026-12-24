@@ -10,6 +10,7 @@ import { DataError } from '@/lib/types/domain/errors';
 import { isAdminRole } from '@/lib/utils/roles';
 
 import { withBoardAttachmentsRepublished } from './board-attachment-moderation';
+import { BoardAttachmentService } from './board-attachment-service';
 import { requireBoardUser } from './board-user-lookup';
 
 import type { NamedBoardUser } from './board-user-lookup';
@@ -66,7 +67,12 @@ export class BoardMemberService {
     await BoardMemberRepository.setRole(user.id, 'MODERATOR');
   }
 
-  /** Return a moderator to a plain member. Refuses anyone who is not a moderator. */
+  /**
+   * Return a moderator to a plain member, and discard the draft they can no
+   * longer post: a moderator attaches by their role, so one no moderator
+   * had let attach can attach no more. Refuses anyone who is not a
+   * moderator.
+   */
   static async removeModerator(username: string): Promise<void> {
     const { user, member } = await requireBoardUser(username);
 
@@ -75,6 +81,7 @@ export class BoardMemberService {
     }
 
     await BoardMemberRepository.setRole(user.id, 'MEMBER');
+    await BoardAttachmentService.discardIfHolderCannotAttach(user.id);
   }
 
   /**

@@ -43,8 +43,9 @@ vi.mock('@/lib/repositories/board-member-repository', () => ({
   BoardMemberRepository: { findAuthorsByUsernames: vi.fn() },
 }));
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
-  BoardAttachmentRepository: { findById: vi.fn() },
+  BoardAttachmentRepository: { findDraftOf: vi.fn() },
 }));
+
 vi.mock('@/lib/services/submission-attachment-store', () => ({
   attachmentStore: {
     publicUrl: vi.fn((key: string) => `https://cdn.example/media/${key}`),
@@ -81,11 +82,11 @@ const input = {
 const store = vi.mocked(attachmentStore);
 const create = vi.mocked(BoardMessageRepository.create);
 
-/** Stand in for a member within the posting limit, a listed topic, and the draft the post names. */
-const ready = (stored: typeof draft | null = draft): void => {
+/** Stand in for a member within the posting limit, a listed topic, and the draft the member holds. */
+const ready = (held: typeof draft | null = draft): void => {
   vi.mocked(BoardMessageRepository.countByAuthorSince).mockResolvedValueOnce(0);
   vi.mocked(BoardTopicRepository.findListedById).mockResolvedValueOnce({ id: 't1' } as never);
-  vi.mocked(BoardAttachmentRepository.findById).mockResolvedValueOnce(stored);
+  vi.mocked(BoardAttachmentRepository.findDraftOf).mockResolvedValueOnce(held);
 };
 const stores = (): void => {
   vi.mocked(BoardMemberRepository.findAuthorsByUsernames).mockResolvedValueOnce([]);
@@ -189,39 +190,16 @@ describe('BoardMessageService.post, with an attachment', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['that does not exist', null],
-    ['of another member’s', { ...draft, authorId: 'u2' }],
-    ['already posted with a message', { ...draft, messageId: 'm1' }],
-  ])('refuses a draft %s', async (_what, stored) => {
-    ready(stored);
+  // Which draft a message may claim is the draft module's rule, proved case
+  // by case in `board-attachment-service-claim.spec.ts`. Here: what the post
+  // hands that rule, and that a refusal stores nothing.
+  it('stores no message when the draft may not be posted', async () => {
+    ready(null);
 
     await expect(boardFailureOf(BoardMessageService.post(MODERATOR, input, NOW))).resolves.toEqual({
       code: 'NOT_FOUND',
       message: 'That attachment is no longer waiting. Attach the file again.',
     });
-    expect(create).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [
-      'still processing',
-      { reencodeStatus: 'processing', reencodeStartedAt: NOW, copyKey: null },
-      'Wait until the attachment has finished processing.',
-    ],
-    [
-      'that failed',
-      { reencodeStatus: 'failed', reencodeError: 'unreadable', copyKey: null },
-      'The attachment could not be processed. Remove it, then post.',
-    ],
-  ])('refuses a draft %s', async (_what, over, message) => {
-    vi.useFakeTimers({ now: NOW });
-    ready({ ...draft, ...over });
-
-    await expect(boardFailureOf(BoardMessageService.post(MODERATOR, input, NOW))).resolves.toEqual({
-      code: 'INVALID_INPUT',
-      message,
-    });
-    vi.useRealTimers();
+    expect([create.mock.calls, store.publish.mock.calls]).toEqual([[], []]);
   });
 });

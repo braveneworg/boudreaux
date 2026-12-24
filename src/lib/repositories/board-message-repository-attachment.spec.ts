@@ -5,7 +5,7 @@ import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
 import { BOARD_ANN, boardFailureOf } from '@/test-utils/board-record-fixtures';
 import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
-import { isUnset } from './_internal/filter-kit';
+import { boardDraftFilter } from './_internal/board-draft-filter';
 import { BoardMessageRepository } from './board-message-repository';
 
 vi.mock('server-only', () => ({}));
@@ -58,7 +58,7 @@ describe('BoardMessageRepository.create, with a draft', () => {
     });
     expect(attachments.updateOne.mock.calls).toEqual([
       [
-        { _id: ATTACHMENT_ID, authorId: AUTHOR_ID, ...isUnset('messageId') },
+        { ...boardDraftFilter.withId(ATTACHMENT_ID), authorId: AUTHOR_ID },
         { $set: { messageId: MESSAGE_ID } },
       ],
     ]);

@@ -19,6 +19,7 @@ import type {
 import { attachmentProgressSchema } from '@/lib/validation/board-attachment-schema';
 
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
+import { settleBoardDraft } from './board-attachment-draft';
 
 import type {
   SubmissionReencodeData,
@@ -106,6 +107,11 @@ const persistReencode = async (
  * and progress routes, and what an ok result stores. It runs on the Lambda
  * the submissions' attachments use, under a kind of its own, so a callback
  * signed for one is never accepted for the other.
+ *
+ * It is the draft module's adapter at the job runner's seam: where an
+ * outcome is written, the module decides what becomes of the draft
+ * (`settleBoardDraft`), so one whose holder can no longer attach does not
+ * outlive its re-encode.
  */
 export const boardReencodeJob: JobAdapter<BoardReencodeJobTypes> = {
   kind: 'board-reencode',
@@ -154,10 +160,12 @@ export const boardReencodeJob: JobAdapter<BoardReencodeJobTypes> = {
     BoardAttachmentRepository.setReencodeJobToken(attachmentId, token),
   claimToken: (attachmentId, token) =>
     BoardAttachmentRepository.claimReencodeJobToken(attachmentId, token),
-  recordFailed: (attachmentId, error) =>
-    BoardAttachmentRepository.recordReencodeFailed(attachmentId, error),
+  recordFailed: async (attachmentId, error) => {
+    await BoardAttachmentRepository.recordReencodeFailed(attachmentId, error);
+    await settleBoardDraft(attachmentId);
+  },
   // `persist` already wrote the files and the succeeded state in one write.
-  recordSucceeded: async () => undefined,
+  recordSucceeded: (attachmentId) => settleBoardDraft(attachmentId),
 
   prepare: (attachmentId) => prepareReencode(attachmentId),
   persist: persistReencode,

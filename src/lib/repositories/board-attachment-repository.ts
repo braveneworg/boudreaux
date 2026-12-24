@@ -11,9 +11,9 @@ import type {
 } from '@/lib/types/domain/board-attachment';
 
 import { boardAttachmentJob } from './_internal/board-attachment-job';
+import { boardDraftFilter } from './_internal/board-draft-filter';
 import { claimMemberRow } from './_internal/board-member-claim';
 import { deleteRecord } from './_internal/delete-records';
-import { isUnset } from './_internal/filter-kit';
 import { runQuery } from './_internal/map-mongo-error';
 import { toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
@@ -26,14 +26,13 @@ const _recordDrift: _RecordDrift = true;
 
 const toAttachment = (stored: unknown): BoardAttachmentRecord => toRow('boardAttachment', stored);
 
-/** An author's draft: what they uploaded and have not posted with a message. */
-const draftOf = (authorId: string): object => ({ authorId, ...isUnset('messageId') });
-
 /**
  * Data-access layer for the video and audio attached to board messages
  * (ADR-0034), but for the one write that posts a draft with its message,
- * which is the message repository's. Each row is also one re-encode job, so
- * the async job lifecycle's writes are offered here too.
+ * which is the message repository's. What a draft is has one definition,
+ * `boardDraftFilter`, which that write is built from too. Each row is also
+ * one re-encode job, so the async job lifecycle's writes are offered here
+ * too.
  */
 export class BoardAttachmentRepository {
   // The re-encode job; see `_internal/board-attachment-job.ts`.
@@ -61,7 +60,7 @@ export class BoardAttachmentRepository {
     return runTransaction(async (session) => {
       await claimMemberRow(authorId, now, session);
       const held = await dataModel('boardAttachment')
-        .countDocuments(draftOf(authorId))
+        .countDocuments(boardDraftFilter.heldBy(authorId))
         .session(session);
       if (held > 0) {
         return { status: 'taken' };
@@ -80,11 +79,19 @@ export class BoardAttachmentRepository {
     });
   }
 
+  /** The draft with an id, or `null`: also once a message carries the attachment. */
+  static async findDraftById(id: string): Promise<BoardAttachmentRecord | null> {
+    return runQuery(async () => {
+      const stored = await dataModel('boardAttachment').findOne(boardDraftFilter.withId(id)).lean();
+      return stored && toAttachment(stored);
+    });
+  }
+
   /** An author's draft, or `null`. The newest, should a write ever have left two. */
   static async findDraftOf(authorId: string): Promise<BoardAttachmentRecord | null> {
     return runQuery(async () => {
       const stored = await dataModel('boardAttachment')
-        .findOne(draftOf(authorId))
+        .findOne(boardDraftFilter.heldBy(authorId))
         .sort({ createdAt: -1 })
         .lean();
       return stored && toAttachment(stored);
@@ -134,10 +141,9 @@ export class BoardAttachmentRepository {
    */
   static async removeDraft(id: string): Promise<boolean> {
     return runQuery(async () => {
-      const { deletedCount } = await dataModel('boardAttachment').deleteOne({
-        _id: id,
-        ...isUnset('messageId'),
-      });
+      const { deletedCount } = await dataModel('boardAttachment').deleteOne(
+        boardDraftFilter.withId(id)
+      );
 
       return deletedCount === 1;
     });
