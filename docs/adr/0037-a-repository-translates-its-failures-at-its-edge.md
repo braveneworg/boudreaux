@@ -2,8 +2,9 @@
 
 - **Status**: Accepted. The owner chose the design on 2026-12-24, for card 8
   of the architecture review of 2026-12-23. It takes effect one group of
-  repositories at a time; the first stage declares the artist and producer
-  repositories.
+  repositories at a time. Four are declared: the artist and producer
+  repositories (the first stage), and the release and purchase repositories,
+  taken from the third stage ahead of the second.
 - **Date**: 2026-12-24
 
 ## Context
@@ -55,7 +56,9 @@ method. Nothing below it translates.**
   download quota and visitor identity. Then `runTransaction` becomes plain
   `dataConnection().transaction(work)`, and `runQuery` and the list are
   deleted. Until a repository moves it keeps its wraps, and so does a module
-  it shares with a declared one.
+  it shares with a declared one. The release and purchase repositories, of
+  the third stage, were declared ahead of the second. Which repositories are
+  still to move is the scan's `NOT_YET_DECLARED` list.
 
 ## Considered options
 
