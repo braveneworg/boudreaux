@@ -12,9 +12,11 @@ import { ReleaseRepository } from '../release-repository';
 
 // Contract: a real MongoDB failure leaves a repository as a `DataError` with
 // the mapped code (ADR-0001). `map-mongo-error.contract.spec.ts` proves the
-// mapping; this proves the repositories go through it: one that wraps each
-// query itself, and one declared through `repository()`, whose failures are
-// translated at its edge and nowhere below it (ADR-0037). Runs only under
+// mapping; this proves the repositories go through it. The three called here
+// are declared through `repository()`, and none of these calls runs a
+// transaction, so each failure below is translated at the repository's edge
+// and nowhere else (ADR-0037). A repository not yet declared wraps each query
+// itself, and its own contract spec holds its codes. Runs only under
 // `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;

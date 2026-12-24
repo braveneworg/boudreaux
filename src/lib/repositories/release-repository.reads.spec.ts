@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { fakeQuery, NO_SERVER } from '@/test-utils/fake-data-model';
 import {
   AT,
   RELEASE_ID,
@@ -55,6 +56,15 @@ describe('ReleaseRepository reads', () => {
     it('returns null, reading no relation, when the release is not found', async () => {
       expect(await ReleaseRepository.findById(RELEASE_ID)).toBeNull();
       expect(images.find).not.toHaveBeenCalled();
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      releases.findOne.mockImplementationOnce(() => fakeQuery(null, NO_SERVER));
+
+      await expect(ReleaseRepository.findById(RELEASE_ID)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 

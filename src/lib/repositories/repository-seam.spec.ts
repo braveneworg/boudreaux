@@ -40,7 +40,6 @@ const NOT_YET_DECLARED = [
   '/purchase-repository.ts',
   '/release-digital-format-file-repository.ts',
   '/release-digital-format-repository.ts',
-  '/release-repository.ts',
   '/site-settings-repository.ts',
   '/sms-blast-repository.ts',
   '/tours/image-repository.ts',
