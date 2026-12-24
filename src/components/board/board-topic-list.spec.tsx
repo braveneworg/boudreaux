@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 import { useInfiniteBoardTopicsQuery } from '@/hooks/queries/use-infinite-board-topics-query';
 import type { BoardTopicRow } from '@/lib/types/domain/board';
@@ -33,10 +32,10 @@ const topic = (overrides: Partial<BoardTopicRow> = {}): BoardTopicRow => ({
 
 const query = vi.mocked(useInfiniteBoardTopicsQuery);
 
+/** What the read answers. With no `data` it has read nothing yet. */
 const answer = (state: object): void => {
   query.mockReturnValue({
     data: undefined,
-    isPending: false,
     isError: false,
     hasNextPage: false,
     isFetchingNextPage: false,
@@ -97,7 +96,7 @@ describe('BoardTopicList', () => {
   });
 
   it('says the list is loading', () => {
-    answer({ isPending: true });
+    answer({ data: undefined });
 
     renderList();
 
@@ -121,24 +120,33 @@ describe('BoardTopicList', () => {
     expect(screen.getByText('No topics match “polka”')).toBeInTheDocument();
   });
 
-  it('says the list did not load, and asks again on request', async () => {
-    const refetch = vi.fn();
-    answer({ isError: true, refetch });
+  it('says the list did not load', () => {
+    answer({ isError: true });
 
     renderList();
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Topics did not load.');
-    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the topics it has when a refresh fails', () => {
+  it('says under the list that new topics are not loading, and that it is trying again', () => {
     answer({ ...pages(topic()), isError: true });
 
     renderList();
 
-    expect(screen.getByRole('link', { name: /Flexi discs/ })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    const line = screen.getByRole('status');
+    expect(line.textContent).toBe('New topics are not loading right now. Trying again.');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    // Outside the list that scrolls, so it shows wherever the reader is in it.
+    const scroller = screen.getByRole('list').parentElement;
+    expect(scroller).not.toContainElement(line);
+  });
+
+  it('scrolls on its own, so the panel around it stays put', () => {
+    answer(pages(topic()));
+
+    renderList();
+
+    expect(screen.getByRole('list').parentElement).toHaveClass('overflow-y-auto');
   });
 
   it('says more topics are loading while the next page is fetched', () => {

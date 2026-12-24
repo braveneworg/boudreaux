@@ -9,7 +9,8 @@ import { useInfiniteBoardTopicsQuery } from '@/hooks/queries/use-infinite-board-
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
 import type { BoardTopicSort } from '@/lib/constants/board';
 
-import { BoardEmptyState, BoardErrorState, BoardLoadingRows } from './board-states';
+import { boardReadOnScreen } from './board-read';
+import { BoardEmptyState, BoardLoadingRows } from './board-states';
 import { BoardTopicListItem } from './board-topic-list-item';
 
 interface BoardTopicListProps {
@@ -22,14 +23,15 @@ interface BoardTopicListProps {
 
 /**
  * The board's topic list: every listed topic in the chosen order, a page at
- * a time as the reader scrolls. It says so when it is loading, when it is
- * empty, when a search found nothing and when it could not be read; a
- * refresh that fails leaves the topics already shown in place.
+ * a time as the reader scrolls, in a list that scrolls on its own. It says
+ * so when it is empty and when a search found nothing. What its read shows
+ * while it loads, when it failed, and when a later read fails is
+ * `boardReadOnScreen`'s to decide; its line goes under the list.
  */
 export const BoardTopicList = ({ sort, search, openTopicId }: BoardTopicListProps) => {
   const sentinel = useRef<HTMLLIElement>(null);
-  const { data, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
-    useInfiniteBoardTopicsQuery({ sort, search });
+  const read = useInfiniteBoardTopicsQuery({ sort, search });
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = read;
 
   useInfiniteScroll(sentinel, {
     hasNextPage,
@@ -37,34 +39,44 @@ export const BoardTopicList = ({ sort, search, openTopicId }: BoardTopicListProp
     fetchNextPage: () => void fetchNextPage(),
   });
 
-  if (isPending) {
-    return <BoardLoadingRows label="Loading topics" rows={6} />;
-  }
+  const { inPlace, line } = boardReadOnScreen({
+    read,
+    loading: { label: 'Loading topics', rows: 6 },
+    failed: 'Topics did not load.',
+    things: 'topics',
+    // Polled every thirty seconds, and read again when the board's stream says so.
+    asksAgain: 'by itself',
+    rows: ({ pages }) => {
+      const topics = pages.flatMap(({ rows }) => rows);
+      if (topics.length > 0) {
+        return (
+          <ul className="m-0 list-none p-0">
+            {topics.map((topic) => (
+              <BoardTopicListItem key={topic.id} topic={topic} open={topic.id === openTopicId} />
+            ))}
+            {/* Watched by the infinite scroll: the next page loads as it comes into view. */}
+            <li ref={sentinel} aria-hidden={!isFetchingNextPage} className="border-t border-black">
+              {isFetchingNextPage && <BoardLoadingRows label="Loading more topics" rows={1} />}
+            </li>
+          </ul>
+        );
+      }
 
-  const topics = data?.pages.flatMap(({ rows }) => rows) ?? [];
-  if (isError && topics.length === 0) {
-    return <BoardErrorState message="Topics did not load." onRetry={() => void refetch()} />;
-  }
-
-  if (topics.length === 0) {
-    return search === '' ? (
-      <BoardEmptyState title="No topics yet">Start the first one with Create.</BoardEmptyState>
-    ) : (
-      <BoardEmptyState title={`No topics match “${search}”`}>
-        Try a category, a tag, a title or @username.
-      </BoardEmptyState>
-    );
-  }
+      return search === '' ? (
+        <BoardEmptyState title="No topics yet">Start the first one with Create.</BoardEmptyState>
+      ) : (
+        <BoardEmptyState title={`No topics match “${search}”`}>
+          Try a category, a tag, a title or @username.
+        </BoardEmptyState>
+      );
+    },
+  });
 
   return (
-    <ul className="m-0 list-none p-0">
-      {topics.map((topic) => (
-        <BoardTopicListItem key={topic.id} topic={topic} open={topic.id === openTopicId} />
-      ))}
-      {/* Watched by the infinite scroll: the next page loads as it comes into view. */}
-      <li ref={sentinel} aria-hidden={!isFetchingNextPage} className="border-t border-black">
-        {isFetchingNextPage && <BoardLoadingRows label="Loading more topics" rows={1} />}
-      </li>
-    </ul>
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto">{inPlace}</div>
+      {/* Outside the list that scrolls, so it shows wherever the reader is in it. */}
+      {line}
+    </>
   );
 };
