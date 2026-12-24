@@ -8,8 +8,8 @@ import { lineOf } from '@/test-utils/repository-sources';
 /**
  * Scans of the app's sources for what `useBoardAction` exists to stop being
  * forgotten: a Server Action the board calls, imported past the entries
- * that list it or run past `useBoardAction`, and a board component saying
- * a failure in an error toast of its own.
+ * that list it or run past `useBoardAction`, and a board component raising
+ * an error toast of its own.
  *
  * They are searches of text, and each says below what it searches for. A
  * path put together at run time is not found. A comment that quotes such a
@@ -26,8 +26,8 @@ const BOARD_COMPONENTS = 'components/board/';
 const USE_SERVER = /^['"]use server['"];?\s*$/m;
 /** A module of the board's own Server Actions, by where it is and what it is called. */
 const BOARD_ACTION_MODULE_PATH = /^lib\/actions\/board-[\w-]+\.ts$/;
-/** `toast.error` given anything but one plain string, whole and written on the spot. */
-const FAILURE_IN_A_RAW_TOAST = /toast\.error(?!\(\s*(?:'[^'\n]*'|"[^"\n]*"|`[^`$\n]*`)\s*\))/g;
+/** `toast.error`, called or handed on: an error toast of a module's own. */
+const ERROR_TOAST = /toast\.error/g;
 /** A named import, whole. Blanked before the entries are looked for, since importing them is no use of them. */
 const NAMED_IMPORT = /import (?:type )?\{[^}]*\} from ['"][^'"\n]+['"]/g;
 /** `BOARD_ACTIONS` anywhere but as what `useBoardAction` is handed an entry of. */
@@ -89,22 +89,15 @@ describe('how the scans read a source', () => {
     expect(namingsOf(source, ['board-actions'])).toEqual([]);
   });
 
-  it('sees toast.error given a failure’s words, bare, wrapped, or as a callback', () => {
+  it('sees toast.error called with anything, or handed on as a callback', () => {
     const source = [
       'toast.error(result.error);',
-      'const say = ({ error }) => toast.error(error);',
       'run(change, done, toast.error);',
-      'toast.error(`${result.error}`);',
-      "toast.error('Not sent: ' + result.error);",
+      "toast.error('Enter a title.');",
+      "toast.message('Enter a title.');",
     ].join('\n');
 
-    expect(linesOf(source, FAILURE_IN_A_RAW_TOAST)).toEqual([1, 2, 3, 4, 5]);
-  });
-
-  it('passes over toast.error given one plain string', () => {
-    const source = ["toast.error('Enter a title.');", 'toast.error(`Enter a title.`);'].join('\n');
-
-    expect(linesOf(source, FAILURE_IN_A_RAW_TOAST)).toEqual([]);
+    expect(linesOf(source, ERROR_TOAST)).toEqual([1, 2, 3]);
   });
 });
 
@@ -191,14 +184,12 @@ describe('the Server Actions the board calls', () => {
     expect(past, 'Hand the entry to useBoardAction and run it from there.').toEqual([]);
   });
 
-  it('have their failures said by useBoardAction: no board component hands toast.error anything but one plain string', () => {
-    const raw = boardComponents
+  it('have their failures said by useBoardAction alone: no other board component raises an error toast', () => {
+    const raised = boardComponents
       .filter(({ path }) => path !== RUN)
-      .flatMap(({ path, source }) =>
-        linesOf(source, FAILURE_IN_A_RAW_TOAST).map((line) => `${path}:${line}`)
-      );
+      .flatMap(({ path, source }) => linesOf(source, ERROR_TOAST).map((line) => `${path}:${line}`));
 
-    expect(raw, 'List the action as said in a toast, and leave the failure to its run.').toEqual(
+    expect(raised, 'List the action as said in a toast, and leave the failure to its run.').toEqual(
       []
     );
   });

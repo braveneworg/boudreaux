@@ -20,12 +20,16 @@ import { TOPIC_ID, boardViewerFixture, boardViewerStateFixture } from './board-f
 /**
  * A change to who can attach as it runs: what the view holds while it is
  * on its way, what is said when it never arrived or names no field, what
- * is read again, and when the moderator is told it held. What the view
+ * is read again, and when the moderator is told it is done. What the view
  * shows and asks is in `board-attaching-view.spec.tsx` and
  * `board-attaching-view-list.spec.tsx`.
  */
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/hooks/queries/use-board-attaching-query', () => ({ useBoardAttachingQuery: vi.fn() }));
 vi.mock('@/lib/actions/board-attaching-actions', () => ({
@@ -72,8 +76,8 @@ const letAttach = async (username: string): Promise<void> => {
 const stopFan = (): Promise<void> =>
   pressAndConfirm('Stop letting fan attach', 'Stop letting attach');
 
-/** Whether each of the view's three controls is held: the form's button, the switch, and Stop. */
-const held = (): boolean[] =>
+/** Whether each of the view's three controls is off: the form's button, the switch, and Stop. */
+const off = (): boolean[] =>
   [
     screen.getByRole('button', { name: 'Let attach' }),
     screen.getByRole('switch', { name: 'Exempt fan from approval' }),
@@ -98,10 +102,10 @@ describe('BoardAttachingView, a change as it runs', () => {
     renderView();
 
     await userEvent.click(screen.getByRole('switch', { name: 'Exempt fan from approval' }));
-    const onItsWay = held();
+    const onItsWay = off();
     settle();
 
-    await waitFor(() => expect(held()).toEqual([false, false, false]));
+    await waitFor(() => expect(off()).toEqual([false, false, false]));
     expect(onItsWay).toEqual([true, true, true]);
   });
 

@@ -17,7 +17,11 @@ import {
 import { BoardHeldQueue } from './board-held-queue';
 import { BoardSearchResults } from './board-search-results';
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/hooks/queries/use-board-held-query', () => ({ useBoardHeldQuery: vi.fn() }));
 vi.mock('@/hooks/queries/use-board-message-search-query', () => ({
   useBoardMessageSearchQuery: vi.fn(),

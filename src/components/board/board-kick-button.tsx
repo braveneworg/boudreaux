@@ -31,6 +31,7 @@ export const BoardKickButton = ({ author, className }: BoardKickButtonProps) => 
 
   const remove = async (): Promise<void> => {
     const result = await kick.run({ userId: author.id });
+    // Said here and not by the run: by now the board has been read again, and the member's messages are gone.
     if (result.success) {
       toast.success(`${name} was removed from the board.`);
     }

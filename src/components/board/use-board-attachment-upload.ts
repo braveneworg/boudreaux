@@ -65,15 +65,21 @@ interface SendOptions {
   onProgress: (fraction: number) => void;
 }
 
+interface BoardUploadSteps {
+  /**
+   * Resolves to why the file stopped, written for the member: `null` once
+   * the file is a draft, and when the member cancelled it.
+   */
+  send: (options: SendOptions) => Promise<string | null>;
+  /** For once the three steps have ended, however they ended. */
+  readDraftAgain: () => Promise<void>;
+}
+
 /**
  * One file's three steps: ask where to put it, `PUT` it there, confirm it.
  * The first and the last are Server Actions, and run as their entries say.
- *
- * @returns `send`, which resolves to why the file stopped, written for the
- *   member: `null` once the file is a draft, and when the member cancelled
- *   it. And `readDraftAgain`, for once the three steps have ended.
  */
-const useBoardUploadSteps = () => {
+const useBoardUploadSteps = (): BoardUploadSteps => {
   const request = useBoardAction(BOARD_ACTIONS.requestUpload);
   const confirm = useBoardAction(BOARD_ACTIONS.confirmUpload);
 

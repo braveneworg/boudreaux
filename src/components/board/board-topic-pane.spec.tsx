@@ -10,7 +10,11 @@ import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
 import { boardMessageFixture, boardTopicFixture, boardViewerFixture } from './board-fixtures';
 import { BoardTopicPane } from './board-topic-pane';
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/hooks/queries/use-infinite-board-messages-query', () => ({
   useInfiniteBoardMessagesQuery: vi.fn(),
 }));

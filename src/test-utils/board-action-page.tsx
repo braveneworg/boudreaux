@@ -26,14 +26,23 @@ export interface BoardPageReReads {
   reported: number;
 }
 
+export interface BoardActionPage<Control> {
+  /** The control, as `renderHook` holds it. */
+  control: { current: Control };
+  /** What has been read again since the page opened. */
+  reReads: () => BoardPageReReads;
+  /** Keeps every re-read from answering until the call it returns is made. */
+  holdReReads: () => () => void;
+}
+
 /**
  * Open the page and mount a control on it.
  *
  * @param useControl - The control's hook: `useBoardAction` for one entry.
- * @returns The control; what has been read again; and `holdReReads`, which
- *   keeps every re-read from answering until the call it returns is made.
  */
-export const openBoardActionPage = async <Control,>(useControl: () => Control) => {
+export const openBoardActionPage = async <Control,>(
+  useControl: () => Control
+): Promise<BoardActionPage<Control>> => {
   const made = new Map<keyof BoardPageReReads, number>();
   const madeOf = (which: keyof BoardPageReReads): number => made.get(which) ?? 0;
   const page = { reReads: Promise.resolve() };
@@ -66,12 +75,12 @@ export const openBoardActionPage = async <Control,>(useControl: () => Control) =
 
   return {
     control,
-    reReads: (): BoardPageReReads => ({
+    reReads: () => ({
       topics: madeOf('topics') - 1,
       draft: madeOf('draft') - 1,
       reported: madeOf('reported') - 1,
     }),
-    holdReReads: (): (() => void) => {
+    holdReReads: () => {
       const { promise, resolve } = Promise.withResolvers<void>();
       page.reReads = promise;
 

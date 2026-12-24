@@ -10,7 +10,11 @@ import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 
 import { BoardTopicsPanel } from './board-topics-panel';
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/hooks/queries/use-infinite-board-topics-query', () => ({
   useInfiniteBoardTopicsQuery: vi.fn(),
 }));

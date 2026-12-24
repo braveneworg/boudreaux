@@ -63,7 +63,7 @@ const rowsOf = (...labels: string[]): BoardActionRow[] =>
 const SAID_IN_A_TOAST = ROWS.filter(({ refusalSaid }) => refusalSaid === 'in a toast');
 const SAID_BY_ITS_CONTROL = ROWS.filter(({ refusalSaid }) => refusalSaid === 'by its control');
 
-const HELD = { success: true, data: { id: 'a'.repeat(24) } };
+const ANSWERED_WELL = { success: true, data: { id: 'a'.repeat(24) } };
 const REFUSED = { success: false, error: 'That is not allowed.', code: 'FORBIDDEN' };
 /** A refusal that says what is wrong with the username, as a Zod failure does. */
 const USERNAME_REFUSED = {
@@ -76,7 +76,7 @@ const USERNAME_REFUSED = {
 /** What the Server Action does with the next call. */
 type Answers = (action: FakeAction) => void;
 
-const holds: Answers = (action) => vi.mocked(action).mockResolvedValueOnce(HELD);
+const answersWell: Answers = (action) => vi.mocked(action).mockResolvedValueOnce(ANSWERED_WELL);
 const refuses: Answers = (action) => vi.mocked(action).mockResolvedValueOnce(REFUSED);
 const namesTheUsername: Answers = (action) =>
   vi.mocked(action).mockResolvedValueOnce(USERNAME_REFUSED);
@@ -106,7 +106,11 @@ describe('useBoardAction: what a run answers', () => {
   });
 
   it.each(ROWS)('$label resolves to what its action answered', async (row) => {
-    expect(await runWhenIt(holds, row)).toEqual(HELD);
+    expect(await runWhenIt(answersWell, row)).toEqual(ANSWERED_WELL);
+  });
+
+  it.each(ROWS)('$label resolves to the refusal its action answered, as it came', async (row) => {
+    expect(await runWhenIt(refuses, row)).toEqual(REFUSED);
   });
 
   it.each(ROWS)('$label resolves to its own words when the request never arrived', async (row) => {
@@ -170,8 +174,8 @@ describe('useBoardAction: what a run says', () => {
     expect(errorToasts()).toEqual([reloadToastCall()]);
   });
 
-  it.each(ROWS)('says nothing when $label held', async (row) => {
-    await runWhenIt(holds, row);
+  it.each(ROWS)('says nothing when $label went through', async (row) => {
+    await runWhenIt(answersWell, row);
 
     expect([errorToasts(), vi.mocked(toast.success).mock.calls]).toEqual([[], []]);
   });

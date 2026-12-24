@@ -83,10 +83,9 @@ to hand it to `useBoardAction`.
   import and that is not named `board-*`, called from outside
   `src/components/board`. Name a new module of board actions `board-*`.
 - A board failure is said in an error toast by `useBoardAction`, for an
-  entry listed as said in a toast. The scan fails on a board component
-  that gives `toast.error` anything but one plain string. It reads
-  `toast.error` only: a failure's words handed to `toast.message` would
-  go by.
+  entry listed as said in a toast. The scan fails on any other board
+  component that names `toast.error`. It reads `toast.error` only: a
+  failure's words handed to `toast.message` would go by.
 - A seam that only wraps a call still lets a caller hold the unwrapped
   thing. When the rule is "nobody calls X bare", make the seam the one
   importer of X and scan for the import, by the file's name and not by

@@ -17,7 +17,11 @@ import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 import { BoardAttachingView } from './board-attaching-view';
 import { TOPIC_ID, boardViewerFixture, boardViewerStateFixture } from './board-fixtures';
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/hooks/queries/use-board-attaching-query', () => ({ useBoardAttachingQuery: vi.fn() }));
 vi.mock('@/lib/actions/board-attaching-actions', () => ({

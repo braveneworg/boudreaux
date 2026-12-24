@@ -26,7 +26,19 @@ export interface BoardRunFailure {
   success: false;
   error: string;
   code: 'STALE_PAGE' | 'UNKNOWN';
-  fieldErrors?: Record<string, string[]>;
+  /** Never set. Named so a control can read the field of a refusal without telling the two apart. */
+  fieldErrors?: undefined;
+}
+
+/** What a control has the run say for it. */
+export interface BoardRunWords {
+  /** Told to the reader once the action has answered well, before anything is read again. */
+  done: string;
+}
+
+/** The other page an action runs from, for an entry that lists it. */
+export interface BoardRunPlace {
+  at: 'reportedMembers';
 }
 
 /** One board action, as a control runs it. */
@@ -38,10 +50,10 @@ export interface BoardActionRun<Input, Answer> {
    * entry reads again has answered.
    *
    * @param input - What the action takes.
-   * @param said - `done`: what to tell the reader once the action has
-   *   answered well, before anything is read again.
+   * @param said - What the run says for the control. A control that says
+   *   it only once the read has answered says it itself, after the run.
    */
-  run: (input: Input, said?: { done: string }) => Promise<Answer | BoardRunFailure>;
+  run: (input: Input, said?: BoardRunWords) => Promise<Answer | BoardRunFailure>;
   /** Whether a run is on its way: from the press until `run` resolves. */
   busy: boolean;
   /**
@@ -51,48 +63,31 @@ export interface BoardActionRun<Input, Answer> {
   readAgain: () => Promise<void>;
 }
 
-type ReadAgain = () => Promise<void>;
-
-/** Reads again every query under a key, and resolves once they have answered. */
-const useQueriesReadAgain = (queryKey: QueryKey): ReadAgain => {
-  const queryClient = useQueryClient();
-
-  return () => queryClient.invalidateQueries({ queryKey });
-};
-
-const useEveryBoardReadAgain = (): ReadAgain => useQueriesReadAgain(queryKeys.board.all);
-const useDraftAttachmentReadAgain = (): ReadAgain =>
-  useQueriesReadAgain(queryKeys.board.draftAttachment());
-const useReportedMembersReadAgain = (): ReadAgain =>
-  useQueriesReadAgain(queryKeys.abuseReports.all);
-
-/** Asks for the server-rendered page again and does not wait for it: there is nothing to wait on. */
-const usePageReadAgain = (): ReadAgain => {
-  const router = useRouter();
-
-  return async () => router.refresh();
-};
-
-const useNothingReadAgain = (): ReadAgain => async () => undefined;
-
 /**
- * How each thing an action leaves out of date is read again. Each is a
- * hook, so a control reaches for the query client or the router only when
- * its action's entry reads that way.
+ * How each thing an action leaves out of date is read again. The queries
+ * resolve once they have answered. The server-rendered page is asked for
+ * and not waited on: there is nothing to wait on.
  */
-const readAgainHook = (readsAgain: BoardReadAgain): (() => ReadAgain) => {
-  switch (readsAgain) {
-    case 'every board read':
-      return useEveryBoardReadAgain;
-    case 'the draft attachment':
-      return useDraftAttachmentReadAgain;
-    case 'the reported members':
-      return useReportedMembersReadAgain;
-    case 'the page':
-      return usePageReadAgain;
-    case 'nothing':
-      return useNothingReadAgain;
-  }
+const useReadAgain = (readsAgain: BoardReadAgain): (() => Promise<void>) => {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const queriesUnder = (queryKey: QueryKey): Promise<void> =>
+    queryClient.invalidateQueries({ queryKey });
+
+  return async () => {
+    switch (readsAgain) {
+      case 'every board read':
+        return queriesUnder(queryKeys.board.all);
+      case 'the draft attachment':
+        return queriesUnder(queryKeys.board.draftAttachment());
+      case 'the reported members':
+        return queriesUnder(queryKeys.abuseReports.all);
+      case 'the page':
+        return router.refresh();
+      case 'nothing':
+        return undefined;
+    }
+  };
 };
 
 /** What a call that threw is resolved to; a stale page raises the toast that reloads it. */
@@ -126,10 +121,8 @@ const isStalePage = (failure: object): boolean =>
  * is older than the deploy, resolves to a {@link BoardRunFailure}. The stale
  * page is said in the toast that reloads it, and in no other.
  *
- * @param entry - The action's entry in `BOARD_ACTIONS`. It must stay the
- *   same for as long as the control is mounted, and so must `options`:
- *   which read the hook reaches for depends on them.
- * @param options - `at`: the other page the action runs from, for an entry that lists it.
+ * @param entry - The action's entry in `BOARD_ACTIONS`.
+ * @param options - The other page the action runs from, for an entry that lists it.
  */
 export const useBoardAction = <
   Answer extends BoardActionAnswer,
@@ -137,12 +130,11 @@ export const useBoardAction = <
   Entry extends BoardActionEntry<Input, Answer> = BoardActionEntry<Input, Answer>,
 >(
   entry: Entry & BoardActionEntry<Input, Answer>,
-  options?: Entry extends { at: object } ? { at: 'reportedMembers' } : never
+  options?: Entry extends { at: object } ? BoardRunPlace : never
 ): BoardActionRun<Input, Answer> => {
   const there = options?.at === 'reportedMembers' ? entry.at?.reportedMembers : undefined;
   const { notReached, readsAgain } = there ?? entry;
-  const useReadAgain = readAgainHook(readsAgain);
-  const readAgain = useReadAgain();
+  const readAgain = useReadAgain(readsAgain);
   const [onTheirWay, setOnTheirWay] = useState(0);
 
   const answerOf = async (input: Input): Promise<Answer | BoardRunFailure> => {
@@ -179,7 +171,7 @@ export const useBoardAction = <
     return refusal;
   };
 
-  const run = async (input: Input, said?: { done: string }): Promise<Answer | BoardRunFailure> => {
+  const run = async (input: Input, said?: BoardRunWords): Promise<Answer | BoardRunFailure> => {
     setOnTheirWay((count) => count + 1);
     try {
       return await end(await answerOf(input), said?.done);

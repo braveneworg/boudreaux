@@ -13,7 +13,7 @@ import { BoardKickButton } from './board-kick-button';
 
 /**
  * A removal from a message as it runs: what is said when it never arrived,
- * what is read again, and when the moderator is told it held. What the
+ * what is read again, and when the moderator is told it is done. What the
  * button asks and says is in `board-message.spec.tsx`.
  */
 
@@ -28,10 +28,10 @@ const NOT_REACHED = 'We could not reach the board. Check your connection and try
 const removeAnn = async () => {
   const page = boardReReadsPage();
   render(<BoardKickButton author={ANN} />, { wrapper: page.wrapper });
-  const held = page.holdNextReRead();
+  const answerReRead = page.holdNextReRead();
   await pressAndConfirm('Kick ann from the board', 'Remove from the board');
 
-  return { reReads: page.reReads, answerReRead: held };
+  return { reReads: page.reReads, answerReRead };
 };
 
 const said = (): unknown[][][] => [

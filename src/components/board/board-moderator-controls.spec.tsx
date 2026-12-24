@@ -11,6 +11,7 @@ import {
   restoreBoardMemberAction,
 } from '@/lib/actions/board-moderation-actions';
 import type { BoardMemberRow } from '@/lib/types/domain/board';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 import { pressAndConfirm } from '@/test-utils/press-and-confirm';
 
 import { boardModeratorFixture, boardRemovedMemberFixture } from './board-fixtures';
@@ -34,7 +35,7 @@ const GRANTED = { success: true as const, data: { username: 'tapehiss' } };
 const NOT_SENT = 'That did not go through. Check your connection and try again.';
 
 const renderControls = (members: BoardMemberRow[] = []) =>
-  render(<BoardModeratorControls members={members} />);
+  render(<BoardModeratorControls members={members} />, { wrapper: createQueryWrapper() });
 
 const makeModerator = async (typed: string): Promise<void> => {
   await userEvent.type(screen.getByLabelText('Username'), typed);

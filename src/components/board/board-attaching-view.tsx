@@ -16,6 +16,8 @@ import { BoardEmptyState } from './board-states';
 import { BoardViewFrame } from './board-view-frame';
 import { useBoardAction } from './use-board-action';
 
+import type { BoardActionAnswer } from './board-action-entries';
+
 interface BoardAttachingViewProps {
   /** Who is looking and their counts; `undefined` while that is loading. */
   viewerState: BoardViewerState | undefined;
@@ -33,14 +35,18 @@ export const BoardAttachingView = ({ viewerState, topicId }: BoardAttachingViewP
   const viewer = viewerState?.viewer ?? null;
   const isModerator = viewer?.isModerator === true;
   const read = useBoardAttachingQuery({ enabled: isModerator });
-  const allow = useBoardAction(BOARD_ACTIONS.allowAttaching);
-  const stop = useBoardAction(BOARD_ACTIONS.disallowAttaching);
-  const exempt = useBoardAction(BOARD_ACTIONS.exemptAttaching);
-  const isWorking = allow.busy || stop.busy || exempt.busy;
+  const allowAttaching = useBoardAction(BOARD_ACTIONS.allowAttaching);
+  const disallowAttaching = useBoardAction(BOARD_ACTIONS.disallowAttaching);
+  const exemptAttaching = useBoardAction(BOARD_ACTIONS.exemptAttaching);
+  const isWorking = allowAttaching.busy || disallowAttaching.busy || exemptAttaching.busy;
 
-  /** Let a member attach. Resolves to why not, in words for under the form's field, or `null`. */
+  /**
+   * Let a member attach. Resolves to why not, in words for under the form's
+   * field, or `null`. The change is said here and not by the run: this view
+   * says it once the list shows it, which is after the board is read again.
+   */
   const letAttach = async (username: string): Promise<string | null> => {
-    const result = await allow.run({ username });
+    const result = await allowAttaching.run({ username });
     if (!result.success) {
       return result.error;
     }
@@ -49,11 +55,8 @@ export const BoardAttachingView = ({ viewerState, topicId }: BoardAttachingViewP
     return null;
   };
 
-  /** Say `done` once a change made from the list holds; its refusal has been said in a toast. */
-  const sayOnceHeld = async (
-    change: Promise<{ success: boolean }>,
-    done: string
-  ): Promise<void> => {
+  /** Say a change made from the list once the list shows it; its refusal has been said in a toast. */
+  const sayOnceRead = async (change: Promise<BoardActionAnswer>, done: string): Promise<void> => {
     const { success } = await change;
     if (success) {
       toast.success(done);
@@ -85,11 +88,11 @@ export const BoardAttachingView = ({ viewerState, topicId }: BoardAttachingViewP
           isAdmin={viewer?.isAdmin === true}
           isWorking={isWorking}
           onStop={(username) =>
-            sayOnceHeld(stop.run({ username }), `${username} can no longer attach.`)
+            sayOnceRead(disallowAttaching.run({ username }), `${username} can no longer attach.`)
           }
           onExempt={(username, exempted) =>
-            void sayOnceHeld(
-              exempt.run({ username, exempt: exempted }),
+            void sayOnceRead(
+              exemptAttaching.run({ username, exempt: exempted }),
               exempted
                 ? `What ${username} attaches no longer waits for approval.`
                 : `What ${username} attaches waits for approval again.`

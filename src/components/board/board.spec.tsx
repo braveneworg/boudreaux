@@ -25,7 +25,11 @@ import { useBoardStream } from './use-board-stream';
 
 const searchParams = vi.hoisted(() => ({ current: new URLSearchParams() }));
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => searchParams.current }));
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => searchParams.current,
+}));
 vi.mock('@/hooks/queries/use-board-announcements-query', () => ({
   useBoardAnnouncementsQuery: vi.fn(),
 }));

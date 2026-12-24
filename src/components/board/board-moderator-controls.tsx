@@ -47,7 +47,7 @@ export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps)
   const grantModerator = useBoardAction(BOARD_ACTIONS.grantModerator);
   const removeModerator = useBoardAction(BOARD_ACTIONS.removeModerator);
   const restore = useBoardAction(BOARD_ACTIONS.restore);
-  /** One change at a time: each of the three holds every button on the page. */
+  /** One change at a time: each of the three disables every button on the page. */
   const isWorking = grantModerator.busy || removeModerator.busy || restore.busy;
   const hydrated = useHydrated();
   const moderators = members.filter(({ role }) => role === 'MODERATOR');

@@ -16,7 +16,11 @@ import { TOPIC_ID, boardViewerStateFixture } from './board-fixtures';
 // runs the real query and the real board actions, and stands in only for
 // what leaves the page (the read, and the Server Actions) and for the
 // router, which the back link reads the address from.
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/utils/fetch-and-parse', () => ({ fetchAndParse: vi.fn() }));
 vi.mock('@/lib/actions/board-actions', () => ({
   createBoardTopicAction: vi.fn(),

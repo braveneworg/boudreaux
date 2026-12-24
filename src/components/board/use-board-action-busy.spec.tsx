@@ -37,7 +37,7 @@ vi.mock('@/lib/actions/board-attaching-actions', () => ({}));
 vi.mock('@/lib/actions/board-attachment-actions', () => ({}));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({}));
 
-const HELD = { success: true, data: {} };
+const ANSWERED_WELL = { success: true, data: {} };
 const REFUSED = { success: false, error: 'That is not allowed.', code: 'FORBIDDEN' };
 const BOARD_RE_READ = { topics: 1, draft: 1, reported: 0 };
 const REPORTED_RE_READ = { topics: 0, draft: 0, reported: 1 };
@@ -79,7 +79,7 @@ describe('useBoardAction: how long a run is busy', () => {
   });
 
   it('stays busy while what it changed is read again', async () => {
-    fakeAction(decideBoardMessageAction).mockResolvedValueOnce(HELD);
+    fakeAction(decideBoardMessageAction).mockResolvedValueOnce(ANSWERED_WELL);
     const { control, reReads, holdReReads } = await openDecide();
     const answer = holdReReads();
 
@@ -126,7 +126,7 @@ describe('useBoardAction: how long a run is busy', () => {
 
 describe('useBoardAction: saying what was done', () => {
   it('says it once the action answers well, before what it reads again has answered', async () => {
-    fakeAction(kickBoardMemberAction).mockResolvedValueOnce(HELD);
+    fakeAction(kickBoardMemberAction).mockResolvedValueOnce(ANSWERED_WELL);
     const { control, reReads, holdReReads } = await openKickOfTheReported();
     const answer = holdReReads();
 
@@ -146,7 +146,7 @@ describe('useBoardAction: saying what was done', () => {
     refresh.mockImplementationOnce(() => {
       saidWhenRead.push(...vi.mocked(toast.success).mock.calls);
     });
-    fakeAction(restoreBoardMemberAction).mockResolvedValueOnce(HELD);
+    fakeAction(restoreBoardMemberAction).mockResolvedValueOnce(ANSWERED_WELL);
     const { control } = await openRestore();
 
     await act(() => control.current.run(MEMBER, { done: DONE }));
@@ -155,7 +155,7 @@ describe('useBoardAction: saying what was done', () => {
   });
 
   it('says it once, and no refusal with it', async () => {
-    fakeAction(restoreBoardMemberAction).mockResolvedValueOnce(HELD);
+    fakeAction(restoreBoardMemberAction).mockResolvedValueOnce(ANSWERED_WELL);
     const { control } = await openRestore();
 
     await act(() => control.current.run(MEMBER, { done: DONE }));

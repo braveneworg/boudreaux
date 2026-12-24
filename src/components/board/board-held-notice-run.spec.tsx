@@ -72,11 +72,11 @@ describe('BoardHeldNotice, a decision as it runs', () => {
     await pressAndConfirm('Approve', 'Approve');
 
     // Asked for hidden: the question is still up, and hides the notice from a role query.
-    const held = screen
+    const decisions = screen
       .getAllByRole('button', { hidden: true })
       .filter(({ textContent }) => textContent === 'Approve' || textContent === 'Remove')
       .filter((button) => !boardQuestion().contains(button));
-    const disabledOnItsWay = held.map((button) => button.hasAttribute('disabled'));
+    const disabledOnItsWay = decisions.map((button) => button.hasAttribute('disabled'));
     settle();
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 
@@ -89,7 +89,7 @@ describe('BoardHeldNotice, a decision as it runs', () => {
     ]);
   });
 
-  it('reads the board again once the decision holds', async () => {
+  it('reads the board again once the decision is made', async () => {
     decide.mockResolvedValueOnce(DECIDED);
     const reReads = renderHeld();
 

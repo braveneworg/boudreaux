@@ -9,6 +9,7 @@ import {
   grantBoardModeratorAction,
   removeBoardModeratorAction,
 } from '@/lib/actions/board-moderation-actions';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 import { pendingAction, pressAndConfirm } from '@/test-utils/press-and-confirm';
 
 import { boardModeratorFixture, boardRemovedMemberFixture } from './board-fixtures';
@@ -44,12 +45,13 @@ const renderControls = (): void => {
   render(
     <BoardModeratorControls
       members={[boardModeratorFixture('dustjacket'), boardRemovedMemberFixture('rowdy')]}
-    />
+    />,
+    { wrapper: createQueryWrapper() }
   );
 };
 
-/** Whether each of the page's three buttons is held. */
-const held = (): boolean[] =>
+/** Whether each of the page's three buttons is off. */
+const off = (): boolean[] =>
   [
     screen.getByRole('button', { name: 'Make moderator' }),
     screen.getByRole('button', { name: 'Remove dustjacket as a moderator' }),
@@ -70,10 +72,10 @@ describe('BoardModeratorControls, a change as it runs', () => {
 
     await userEvent.type(screen.getByLabelText('Username'), 'tapehiss');
     await userEvent.click(screen.getByRole('button', { name: 'Make moderator' }));
-    const onItsWay = held();
+    const onItsWay = off();
     settle();
 
-    await waitFor(() => expect(held()).toEqual([false, false, false]));
+    await waitFor(() => expect(off()).toEqual([false, false, false]));
     expect(onItsWay).toEqual([true, true, true]);
   });
 

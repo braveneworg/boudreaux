@@ -47,7 +47,7 @@ import type { z } from 'zod';
 type MemberInput = z.input<typeof boardMemberInputSchema>;
 type UsernameInput = z.input<typeof boardUsernameInputSchema>;
 
-/** What a Server Action answers, as far as running it goes: it held, or why it did not. */
+/** What a Server Action answers, as far as running it goes: it went through, or why it did not. */
 export type BoardActionAnswer =
   { success: true } | { success: false; error: string; fieldErrors?: Record<string, string[]> };
 
@@ -217,3 +217,6 @@ export const BOARD_ACTIONS = {
     refusalSaid: 'by its control',
   },
 } satisfies Record<string, BoardActionEntry<never, BoardActionAnswer>>;
+
+/** The name of each entry. A spec's table typed by it does not compile until a new entry has a row. */
+export type BoardActionName = keyof typeof BOARD_ACTIONS;

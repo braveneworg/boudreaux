@@ -75,7 +75,7 @@ const WAITING_RUNS = ROWS.filter(
   ({ readsAgain }) => readsAgain !== 'the page' && readsAgain !== 'nothing'
 );
 
-const HELD = { success: true, data: {} };
+const ANSWERED_WELL = { success: true, data: {} };
 const REFUSED = { success: false, error: 'That is not allowed.', code: 'FORBIDDEN' };
 
 /** Open the page with a control on it, and count the page's own re-read with its three reads. */
@@ -91,7 +91,7 @@ beforeEach(() => {
 
 describe('useBoardAction: what a run reads again', () => {
   it.each(ROWS)('$label reads again $readsAgain, once it answers well', async (row) => {
-    vi.mocked(row.action).mockResolvedValueOnce(HELD);
+    vi.mocked(row.action).mockResolvedValueOnce(ANSWERED_WELL);
     const { control, readAgain } = await openPage(row);
 
     await act(() => control.current.run());
@@ -119,7 +119,7 @@ describe('useBoardAction: what a run reads again', () => {
   });
 
   it.each(WAITING_RUNS)('$label resolves only once $readsAgain has answered again', async (row) => {
-    vi.mocked(row.action).mockResolvedValueOnce(HELD);
+    vi.mocked(row.action).mockResolvedValueOnce(ANSWERED_WELL);
     const { control, readAgain, holdReReads } = await openPage(row);
     const answer = holdReReads();
 
