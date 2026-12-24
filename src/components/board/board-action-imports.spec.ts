@@ -15,8 +15,17 @@ import { lineOf } from '@/test-utils/repository-sources';
  * path is found: reword it.
  */
 
-/** `boardActionCalls`' module, as a path from `src`. */
-const SEAM = 'components/board/board-action-calls.ts';
+/**
+ * `boardActionCalls`' module, as a path from `src`, and the entries that
+ * take its place: both import the actions while the controls move from one
+ * to the other.
+ */
+const SEAMS = [
+  'components/board/board-action-calls.ts',
+  'components/board/board-action-entries.ts',
+];
+/** `useBoardAction`'s module, which says a failure in a toast for the controls that have moved. */
+const RUN = 'components/board/use-board-action.ts';
 const BOARD_COMPONENTS = 'components/board/';
 
 /** The directive that makes a module's exports Server Actions. */
@@ -97,15 +106,21 @@ describe('how the scans read a source', () => {
 describe('the Server Actions the board calls', () => {
   const sources = appSources();
   const everyActionModule = names(actionSources(sources));
-  const seam = sources.find(({ path }) => path === SEAM)?.source ?? '';
-  /** The modules of Server Actions `boardActionCalls` imports. */
-  const held = [...new Set(namingsOf(seam, everyActionModule).map(({ module }) => module))];
+  const seams = sources.filter(({ path }) => SEAMS.includes(path));
+  /** The modules of Server Actions `boardActionCalls` and the entries import. */
+  const held = [
+    ...new Set(
+      seams
+        .flatMap(({ source }) => namingsOf(source, everyActionModule))
+        .map(({ module }) => module)
+    ),
+  ];
   /** The board's own: marked `'use server'` and named `board-*`, directly under `lib/actions`. */
   const boardsOwn = names(
     actionSources(sources).filter(({ path }) => BOARD_ACTION_MODULE_PATH.test(path))
   );
   const boardComponents = sources.filter(
-    ({ path }) => path.startsWith(BOARD_COMPONENTS) && path !== SEAM
+    ({ path }) => path.startsWith(BOARD_COMPONENTS) && !SEAMS.includes(path)
   );
 
   it('include the two modules of the board’s own actions the scan knows by name', () => {
@@ -123,7 +138,7 @@ describe('the Server Actions the board calls', () => {
 
   it('are named by no other source, for the modules boardActionCalls imports', () => {
     const elsewhere = sources
-      .filter(({ path }) => path !== SEAM)
+      .filter(({ path }) => !SEAMS.includes(path))
       .flatMap(({ path, source }) =>
         namingsOf(source, held).map(({ module, line }) => `${path}:${line} names ${module}`)
       );
@@ -142,9 +157,11 @@ describe('the Server Actions the board calls', () => {
   });
 
   it('have their failures said by toastBoardFailure: no board component hands toast.error anything but one plain string', () => {
-    const raw = boardComponents.flatMap(({ path, source }) =>
-      linesOf(source, FAILURE_IN_A_RAW_TOAST).map((line) => `${path}:${line}`)
-    );
+    const raw = boardComponents
+      .filter(({ path }) => path !== RUN)
+      .flatMap(({ path, source }) =>
+        linesOf(source, FAILURE_IN_A_RAW_TOAST).map((line) => `${path}:${line}`)
+      );
 
     expect(raw, 'Say a failure with toastBoardFailure.').toEqual([]);
   });
