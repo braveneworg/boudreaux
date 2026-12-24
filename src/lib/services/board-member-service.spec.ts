@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
@@ -26,6 +27,11 @@ vi.mock('@/lib/repositories/board-moderation-repository', () => ({
 }));
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findRoleByUsername: vi.fn() },
+}));
+// The draft module is the real one: here nobody holds a draft. What a change
+// does to one is in `board-attachment-holder-transitions.spec.ts`.
+vi.mock('@/lib/repositories/board-attachment-repository', () => ({
+  BoardAttachmentRepository: { findDraftOf: vi.fn(async () => null) },
 }));
 vi.mock('./board-attachment-moderation', () => ({
   withBoardAttachmentsRepublished: vi.fn(async (_userId: string, restore: () => Promise<void>) =>
@@ -133,6 +139,8 @@ describe('BoardMemberService.removeModerator', () => {
     await BoardMemberService.removeModerator('fan');
 
     expect(vi.mocked(BoardMemberRepository.setRole).mock.calls).toEqual([[USER_ID, 'MEMBER']]);
+    // The draft module's work is caught and logged: only the read shows it ran.
+    expect(vi.mocked(BoardAttachmentRepository.findDraftOf).mock.calls).toEqual([[USER_ID]]);
   });
 
   it('refuses a user who is not a moderator', async () => {

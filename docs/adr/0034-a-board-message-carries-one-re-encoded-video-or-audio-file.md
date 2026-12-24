@@ -68,6 +68,9 @@ message is public.**
   callback and progress routes. The limits are ADR-0026's: audio up to
   50 MB, a video up to 500 MB and ten minutes, kept at 720p. An upload
   counts against the same hundred-a-day allowance as a submission's.
+  Amended 2026-12-24: the allowance is spent when an upload address is
+  issued, after everything else that can refuse the request, so a request
+  that is refused costs nothing.
 - **The files follow who may see the message**, as ADR-0027 has them
   follow a submission's approval. They are published before a public
   message is stored and before a held one is approved, and taken back if
@@ -78,6 +81,15 @@ message is public.**
   from the board, discards their draft, unless it is still being
   processed: its files are still being written, so it stays, unposted,
   until its author removes it.
+  - Amended 2026-12-24: any change that leaves a member unable to attach
+    discards their draft, returning a moderator to a plain member
+    included, and it is decided from the member as stored once the change
+    is written, so a member who can still attach keeps theirs.
+  - Amended 2026-12-24: a draft still being processed then is no longer
+    left for its author: it is discarded when its re-encode settles, ready
+    or failed, unless its holder can attach again by then. A re-encode
+    that never answers never settles, so that draft still stays until its
+    author removes it.
 - **A message that is not public plays from a board address.**
   `GET /api/board/attachments/[id]/file` sends whoever may see the message
   on to the file: a short-lived signed link to the private copy, or the CDN

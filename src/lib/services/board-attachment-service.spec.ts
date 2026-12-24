@@ -19,6 +19,10 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
+// The day's allowance is in `board-attachment-service-allowance.spec.ts`.
+vi.mock('@/lib/utils/submission-allowances', () => ({
+  allowAttachmentUpload: vi.fn(async () => true),
+}));
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
   BoardAttachmentRepository: { createDraft: vi.fn(), findDraftOf: vi.fn(async () => null) },
 }));

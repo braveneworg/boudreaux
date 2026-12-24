@@ -9,10 +9,8 @@ import { after } from 'next/server';
 
 import { gateAction } from '@/lib/auth/action-gate';
 import { BoardAttachmentService } from '@/lib/services/board-attachment-service';
-import { BoardRuleError } from '@/lib/services/board-rules';
 import type { BoardActionResult } from '@/lib/types/domain/board';
 import type { AttachmentUploadTarget } from '@/lib/types/domain/board-attachment';
-import { allowAttachmentUpload } from '@/lib/utils/submission-allowances';
 import {
   confirmBoardUploadSchema,
   removeBoardDraftSchema,
@@ -36,15 +34,13 @@ import { runBoardAction } from './board-action-helpers';
 const REQUEST_FAILED = 'We could not start that upload. Please try again.';
 const CONFIRM_FAILED = 'We could not add that file. Please try again.';
 const REMOVE_FAILED = 'We could not remove that attachment. Please try again.';
-const DAILY_LIMIT_MESSAGE = 'You have added a lot of files today. Try again tomorrow.';
 
 type DraftResult = BoardActionResult<{ attachmentId: string }>;
 
 /**
  * Ask for somewhere to upload one file. The answer is a presigned URL that
- * accepts exactly the declared size and type. Every upload runs a re-encode,
- * so each is counted against the member's day, which a submission's uploads
- * share.
+ * accepts exactly the declared size and type. The attachment service counts
+ * each address it issues against the member's day.
  */
 export const requestBoardUploadAction = async (
   input: unknown
@@ -55,13 +51,7 @@ export const requestBoardUploadAction = async (
   return runBoardAction(
     gate.session,
     { schema: requestBoardUploadSchema, input, fallback: REQUEST_FAILED, signalsChange: false },
-    async (viewer, data) => {
-      if (!(await allowAttachmentUpload(viewer.id))) {
-        throw new BoardRuleError('LIMIT_EXCEEDED', DAILY_LIMIT_MESSAGE);
-      }
-
-      return BoardAttachmentService.requestUpload(viewer, data);
-    }
+    (viewer, data) => BoardAttachmentService.requestUpload(viewer, data)
   );
 };
 
