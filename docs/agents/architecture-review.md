@@ -43,10 +43,11 @@ their design merit alone.
   shape card.
 - A grilling question that states a fact about the code carries the same
   duty as a card: the session re-reads the cited lines at `HEAD` before it
-  asks. On 2026-12-23 a question said six board read routes "do not agree"
-  on what a banned account is answered, when all six answered not found,
-  and the owner approved a change of behaviour on that premise before the
-  builder's brief caught it.
+  asks, and a question that cites none finds them first. On 2026-12-23 a
+  question said six board read routes "do not agree" on what a banned
+  account is answered, when all six answered not found, and the owner
+  approved a change of behaviour on that premise before the builder's
+  brief caught it.
 
 ## Why
 
