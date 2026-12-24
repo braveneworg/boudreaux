@@ -20,6 +20,7 @@ import type { BoardViewer } from '@/lib/types/domain/board';
 import type {
   BoardDraftCreate,
   BoardDraftState,
+  BoardUploadConfirm,
   AttachmentUploadTarget,
 } from '@/lib/types/domain/board-attachment';
 import { plainFileName } from '@/lib/utils/plain-file-name';
@@ -125,13 +126,17 @@ export class BoardAttachmentService {
    * declared. An upload that is refused is deleted. Confirming one upload
    * twice answers the same draft, and starts its re-encode once.
    *
+   * @returns The draft's id, and whether this confirm started its re-encode:
+   *   the caller runs it only then. A draft found already made keeps the
+   *   re-encode it has, finished or failed, so confirming again retries
+   *   nothing.
    * @throws BoardRuleError naming the broken rule.
    */
   static async confirmUpload(
     viewer: BoardViewer,
     { uploadKey, fileName }: ConfirmBoardUploadInput,
     now: Date = new Date()
-  ): Promise<{ attachmentId: string }> {
+  ): Promise<BoardUploadConfirm> {
     assertMayAttach(viewer);
 
     if (!uploadKey.startsWith(attachmentUploadPrefix(viewer.id))) {
@@ -162,15 +167,17 @@ export class BoardAttachmentService {
     }
 
     if (created.status === 'taken') {
-      return { attachmentId: await draftAlreadyMadeFrom(viewer.id, uploadKey) };
+      const attachmentId = await draftAlreadyMadeFrom(viewer.id, uploadKey);
+
+      return { attachmentId, reencodeStarted: false };
     }
 
     // From here the upload is the draft's: a draft whose re-encode could not
     // be started reads as failed, and removing it deletes the upload.
     const { id: attachmentId } = created.attachment;
-    await jobRunner.trigger(boardReencodeJob, attachmentId);
+    const triggered = await jobRunner.trigger(boardReencodeJob, attachmentId);
 
-    return { attachmentId };
+    return { attachmentId, reencodeStarted: triggered.success && triggered.data.started };
   }
 
   /** Run an attachment's re-encode through the job runner. Never throws: it runs in `after()`. */
