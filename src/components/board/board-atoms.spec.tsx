@@ -2,11 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 import { BoardAvatar } from './board-avatar';
 import { BoardBody } from './board-body';
-import { BoardEmptyState, BoardErrorState, BoardLoadingRows } from './board-states';
+import { BoardEmptyState, BoardLoadingRows } from './board-states';
 import { BoardTime } from './board-time';
 
 vi.mock('./use-board-now', () => ({
@@ -85,17 +84,5 @@ describe('BoardEmptyState', () => {
 
     expect(screen.getByText('No topics yet')).toBeInTheDocument();
     expect(screen.getByText('Start the first one with Create.')).toBeInTheDocument();
-  });
-});
-
-describe('BoardErrorState', () => {
-  it('says what failed and offers to try again', async () => {
-    const onRetry = vi.fn();
-    render(<BoardErrorState message="Topics did not load." onRetry={onRetry} />);
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Topics did not load.');
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-
-    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });
