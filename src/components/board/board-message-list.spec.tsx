@@ -4,7 +4,6 @@
 import type { ReactNode } from 'react';
 
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
 import type { BoardMessageView } from '@/lib/types/domain/board';
@@ -24,8 +23,6 @@ vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({}) }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
 const query = vi.mocked(useInfiniteBoardMessagesQuery);
-const refetch = vi.fn();
-
 const message = (index: number, overrides: Partial<BoardMessageView> = {}): BoardMessageView =>
   boardMessageFixture({
     id: index.toString(16).padStart(24, '0'),
@@ -33,15 +30,15 @@ const message = (index: number, overrides: Partial<BoardMessageView> = {}): Boar
     ...overrides,
   });
 
+/** What the read answers. With no `data` it has read nothing yet. */
 const answer = (state: object): void => {
   query.mockReturnValue({
     data: undefined,
-    isPending: false,
     isError: false,
     hasNextPage: false,
     isFetchingNextPage: false,
     fetchNextPage: vi.fn(),
-    refetch,
+    refetch: vi.fn(),
     ...state,
   } as never);
 };
@@ -65,7 +62,6 @@ const renderList = (header?: ReactNode) =>
 
 beforeEach(() => {
   query.mockReset();
-  refetch.mockReset();
 });
 
 describe('BoardMessageList', () => {
@@ -108,7 +104,7 @@ describe('BoardMessageList', () => {
   });
 
   it('keeps what it is handed on screen while the messages load', () => {
-    answer({ isPending: true });
+    answer({ data: undefined });
 
     renderList(<h2>Flexi discs</h2>);
 
@@ -134,7 +130,7 @@ describe('BoardMessageList', () => {
   });
 
   it('says the messages are loading', () => {
-    answer({ isPending: true });
+    answer({ data: undefined });
 
     renderList();
 
@@ -150,33 +146,26 @@ describe('BoardMessageList', () => {
     expect(screen.getByText('Write the first one below.')).toBeInTheDocument();
   });
 
-  it('says the messages did not load, and asks again on request', async () => {
+  it('says the messages did not load', () => {
     answer({ isError: true });
 
     renderList();
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Messages did not load.');
-    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the messages it has when a refresh fails, and says new ones are not loading', () => {
-    answer({ ...pages([message(1)]), isError: true });
+  it('says under the list that new messages are not loading, and that it is trying again', () => {
+    // A topic read with nothing in it, and then a read that failed.
+    answer({ ...pages([]), isError: true });
 
-    renderList();
+    renderList(<h2>Flexi discs</h2>);
 
-    expect(screen.getByText('Message 1')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'New messages are not loading right now. Trying again.'
-    );
-  });
-
-  it('says nothing about loading while its refreshes work', () => {
-    answer(pages([message(1)]));
-
-    renderList();
-
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    const line = screen.getByRole('status');
+    expect(line.textContent).toBe('New messages are not loading right now. Trying again.');
+    expect(screen.getByText('No messages yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    // Outside the list that scrolls, so it shows wherever the reader is in it.
+    const scroller = screen.getByRole('heading', { name: 'Flexi discs' }).parentElement;
+    expect(scroller).not.toContainElement(line);
   });
 });
