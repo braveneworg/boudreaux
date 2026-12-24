@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { useEditor } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
@@ -56,14 +56,15 @@ interface BoardFieldEditorOptions {
  * same place.
  *
  * While a body is on its way the editor is read-only, so nothing typed
- * meanwhile is lost with it. It is emptied once the body is posted and left
- * as written when refused, and the caret goes back into it either way, for
- * the next message or the fix.
+ * meanwhile is lost with it. Once the send has ended the editor shows what
+ * the composer still holds for the place: nothing when the body was posted,
+ * the words as written when it was not. The caret goes back into it either
+ * way, for the next message or the fix.
  *
  * @returns The editor; `null` until it is ready.
  */
 export const useBoardFieldEditor = (
-  { written, write, sending, refusal }: BoardComposerField,
+  { written, write, sending }: BoardComposerField,
   { label, className }: BoardFieldEditorOptions
 ): Editor | null => {
   const [startsWith] = useState(written);
@@ -85,6 +86,8 @@ export const useBoardFieldEditor = (
     },
   });
 
+  // Read when a send ends, and no reason of its own to follow the send again.
+  const holdsNothing = useEffectEvent(() => written() === '');
   useEffect(() => {
     if (editor === null) {
       return;
@@ -92,13 +95,13 @@ export const useBoardFieldEditor = (
 
     editor.setEditable(!sending, false);
     if (wasSending.current && !sending) {
-      if (refusal === null) {
+      if (holdsNothing()) {
         editor.commands.clearContent();
       }
       editor.commands.focus();
     }
     wasSending.current = sending;
-  }, [editor, sending, refusal]);
+  }, [editor, sending]);
 
   return editor;
 };
