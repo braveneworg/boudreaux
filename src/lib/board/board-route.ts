@@ -135,10 +135,10 @@ type BoardCaller = { banned: true } | { banned: false; user: BoardSessionUser | 
 /**
  * Who is calling the board: what the board reads of the session's user, a
  * guest, or a suspended account. It says so and never refuses, because the
- * two that ask answer a suspended account differently: the routes with the
- * board's not found, through {@link boardCallerRoute}, and the page with
- * its own. A route never asks this itself; `board-caller-reads.spec.ts`
- * fails on one that does.
+ * two that ask each answer a suspended account not found in a form of
+ * their own: the routes as JSON, through {@link boardCallerRoute}, and the
+ * page as the site's not-found page. A route never asks this itself;
+ * `board-caller-seam.spec.ts` fails on one that does.
  */
 export const boardCaller = async (): Promise<BoardCaller> => {
   const session = await auth();
@@ -172,10 +172,10 @@ type BoardCallerHandler<TParams> = (
 /**
  * A public, rate-limited read of the board whose answer depends on who
  * asks. This is the seam where a suspended account is refused, once for
- * every such route: it is answered not found, the way the page answers it,
- * and the read never runs. So the read holds a user or a guest, never a
- * caller who might be suspended, and no route has a check of its own to
- * forget.
+ * every such route: it is answered not found, as the page answers it in
+ * its own form, and the read never runs. So the read holds a user or a
+ * guest, never a caller who might be suspended, and no route has a check
+ * of its own to forget.
  *
  * The handler runs first and knows nothing of the caller. What it answers
  * there is answered to everyone, and no session is read for it. The limit

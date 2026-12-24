@@ -23,11 +23,13 @@ import { BOARD_MEMBER_VIEWER } from '@/test-utils/board-record-fixtures';
  * answers a suspended account, a guest and a member, for a request it can
  * read and for one it cannot. One table for the six, so that a change to
  * where the caller is decided shows as a changed row and not as six diffs.
- * Each route's own spec says what it reads; this one says only who is
- * refused, and with what.
+ * Each route's own spec says what it reads, and that a member is read as
+ * themselves; this one says only who is refused, with what, and before or
+ * after the session is read.
  *
  * The table is checked against the sources: a board route that names
- * `boardCallerRoute` and has no row here fails the last case.
+ * `boardCallerRoute`, in an import or a comment too, and has no row here
+ * fails the last case.
  */
 
 vi.mock('server-only', () => ({}));
@@ -99,7 +101,7 @@ const everyone = (answer: string): Record<Caller, string> => ({
 });
 
 /** The board's rule: a suspended account is answered not found, everyone else the read. */
-const readers = (answer: string): Record<Caller, string> => ({
+const allButSuspended = (answer: string): Record<Caller, string> => ({
   ...everyone(answer),
   'a suspended account': NOT_FOUND,
 });
@@ -114,7 +116,7 @@ const TABLE: Array<{
     route: 'messages',
     asked: 'a topic’s page',
     get: ask(messages, `messages?topic=${ID}`),
-    answers: readers('200'),
+    answers: allButSuspended('200'),
   },
   {
     route: 'messages',
@@ -126,7 +128,7 @@ const TABLE: Array<{
     route: 'messages/search',
     asked: 'a term',
     get: ask(search, 'messages/search?q=flexi'),
-    answers: readers('200'),
+    answers: allButSuspended('200'),
   },
   {
     route: 'messages/search',
@@ -138,7 +140,7 @@ const TABLE: Array<{
     route: 'messages/[id]/replies',
     asked: 'a message’s replies',
     get: ask(replies, `messages/${ID}/replies`, ID),
-    answers: readers('200'),
+    answers: allButSuspended('200'),
   },
   {
     route: 'messages/[id]/replies',
@@ -146,13 +148,23 @@ const TABLE: Array<{
     get: ask(replies, 'messages/first/replies', 'first'),
     answers: everyone(NOT_FOUND),
   },
-  { route: 'viewer', asked: 'who is looking', get: ask(viewer, 'viewer'), answers: readers('200') },
-  { route: 'events', asked: 'the stream', get: ask(events, 'events'), answers: readers('200') },
+  {
+    route: 'viewer',
+    asked: 'who is looking',
+    get: ask(viewer, 'viewer'),
+    answers: allButSuspended('200'),
+  },
+  {
+    route: 'events',
+    asked: 'the stream',
+    get: ask(events, 'events'),
+    answers: allButSuspended('200'),
+  },
   {
     route: 'attachments/[id]/file',
     asked: 'a part of a file',
     get: ask(attachmentFile, `attachments/${ID}/file?part=copy`, ID),
-    answers: readers('302'),
+    answers: allButSuspended('302'),
   },
   {
     route: 'attachments/[id]/file',
@@ -179,8 +191,11 @@ const CASES = TABLE.flatMap(({ route, asked, get, answers }) =>
   Object.entries(answers).map(([caller, answer]) => ({ route, asked, get, caller, answer }))
 );
 
-/** A route handler of the board, and where it is under `/api/board`. */
-const BOARD_ROUTE = /^app\/api\/board\/(.+)\/route\.ts$/;
+/** Where the board's route handlers are, and what a route handler's file is called. */
+const BOARD_ROUTES = 'app/api/board/';
+const ROUTE_FILE = '/route.ts';
+/** The seam by name, as a whole word. */
+const CALLER_ROUTE = /\bboardCallerRoute\b/;
 
 const session = vi.mocked(auth);
 
@@ -214,12 +229,25 @@ describe.each(Object.entries(SESSIONS))('%s', (caller, signedIn) => {
   );
 });
 
+describe('a request a route refuses before its read', () => {
+  it.each(TABLE.filter(({ answers }) => answers['a guest'] === INVALID_QUERY))(
+    'asking $route for $asked reads no session',
+    async ({ get }) => {
+      await get();
+
+      expect(session).not.toHaveBeenCalled();
+    }
+  );
+});
+
 describe('the table', () => {
   it('has a row for every board route that names boardCallerRoute, and for no other', () => {
-    const built = appSources()
-      .filter(({ source }) => source.includes('boardCallerRoute'))
-      .flatMap(({ path }) => BOARD_ROUTE.exec(path)?.[1] ?? []);
+    const named = appSources()
+      .filter(({ path }) => path.startsWith(BOARD_ROUTES) && path.endsWith(ROUTE_FILE))
+      .filter(({ source }) => CALLER_ROUTE.test(source))
+      .map(({ path }) => path.slice(BOARD_ROUTES.length, -ROUTE_FILE.length))
+      .sort();
 
-    expect([...new Set(TABLE.map(({ route }) => route))].sort()).toEqual(built.sort());
+    expect([...new Set(TABLE.map(({ route }) => route))].sort()).toEqual(named);
   });
 });
