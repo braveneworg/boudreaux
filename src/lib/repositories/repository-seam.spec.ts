@@ -42,7 +42,6 @@ const NOT_YET_DECLARED = [
   '/tours/venue-repository.ts',
   '/user-download-quota-repository.ts',
   '/user-repository.ts',
-  '/video-enrichment-suggestion-repository.ts',
   '/visitor-identity-repository.ts',
 ];
 

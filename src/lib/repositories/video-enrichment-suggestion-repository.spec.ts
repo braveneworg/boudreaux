@@ -2,7 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { CreateSuggestionRow } from '@/lib/types/domain/video-enrichment';
-import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import {
+  FAKE_SESSION,
+  fakeModel,
+  fakeQuery,
+  NO_SERVER,
+  useFakeModels,
+} from '@/test-utils/fake-data-model';
 
 import { VideoEnrichmentSuggestionRepository } from './video-enrichment-suggestion-repository';
 
@@ -136,6 +142,14 @@ describe('VideoEnrichmentSuggestionRepository', () => {
       expect(await VideoEnrichmentSuggestionRepository.markApplied(SUGGESTION_ID, ADMIN_ID)).toBe(
         false
       );
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      suggestions.updateOne.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(
+        VideoEnrichmentSuggestionRepository.markApplied(SUGGESTION_ID, ADMIN_ID)
+      ).rejects.toMatchObject({ name: 'DataError', code: 'UNAVAILABLE' });
     });
   });
 
