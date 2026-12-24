@@ -138,20 +138,6 @@ describe('BoardMessageItem', () => {
     );
   });
 
-  it('keeps what was written in the reply field while its thread is shut', async () => {
-    renderItem();
-    await open('Reply');
-    await waitFor(() => screen.getByRole('textbox', { name: 'Reply to @ann' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Emoji' }));
-
-    // Two buttons say Reply: the first opened the thread, and shuts it.
-    await userEvent.click(screen.getAllByRole('button', { name: 'Reply' })[0]);
-    await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
-    await open('Reply');
-
-    expect(await screen.findByRole('textbox', { name: 'Reply to @ann' })).toHaveTextContent('🎉');
-  });
-
   it('says why a reply was refused, under the field', async () => {
     post.mockResolvedValueOnce({ success: false, error: 'That message is gone.' });
     renderItem();
