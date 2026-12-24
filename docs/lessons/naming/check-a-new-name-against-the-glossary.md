@@ -22,6 +22,19 @@ Rules:
   the action that marks announcements read was the tell.
 - Rename as soon as the clash is seen. The cost grows with every file.
 
+It happened again on 2026-12-24. The module that declares a repository
+(ADR-0037) called a repository's functions its "members", in a type, a
+parameter and the text of a type error, and the word went into four files
+and three commits before the glossary was searched. A **member** is a
+person on the board, and `board-member-repository.ts` sits in the same
+directory. The repositories' own comments already said "methods".
+
+- A word taken from a brief or a prototype is a new name too. Search the
+  glossary and the directory for it before the first file is written, not
+  when the docs are.
+- Look at what the code beside it already calls the thing. The word in use
+  wins over the one in the task's description.
+
 It happened again on 2026-12-24. `boardReadOnScreen` took a `withheld`
 option for what a view says when its read is not asked for, and the held
 queue passed it: `withheld` two lines from **held message**, which

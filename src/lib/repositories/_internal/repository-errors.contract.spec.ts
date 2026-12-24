@@ -6,11 +6,15 @@ import { randomUUID } from 'node:crypto';
 import { DataError } from '@/lib/types/domain/errors';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
+import { ArtistRepository } from '../artist-repository';
+import { ProducerRepository } from '../producer-repository';
 import { ReleaseRepository } from '../release-repository';
 
 // Contract: a real MongoDB failure leaves a repository as a `DataError` with
 // the mapped code (ADR-0001). `map-mongo-error.contract.spec.ts` proves the
-// mapping; this proves the repositories go through it. Runs only under
+// mapping; this proves the repositories go through it: one that wraps each
+// query itself, and one declared through `repository()`, whose failures are
+// translated at its edge and nowhere below it (ADR-0037). Runs only under
 // `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
@@ -47,6 +51,29 @@ describe('a repository’s failure (Docker Mongo contract)', () => {
 
   it('a malformed id surfaces as DataError VALIDATION', async () => {
     const rejection = ReleaseRepository.findById('not-an-object-id');
+
+    await expect(rejection).rejects.toBeInstanceOf(DataError);
+    await expect(rejection).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('a declared repository’s failure (Docker Mongo contract)', () => {
+  it('a malformed id surfaces as DataError VALIDATION', async () => {
+    const rejection = ArtistRepository.findById('not-an-object-id');
+
+    await expect(rejection).rejects.toBeInstanceOf(DataError);
+    await expect(rejection).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('an update of a missing row surfaces as DataError NOT_FOUND', async () => {
+    const rejection = ArtistRepository.update(MISSING_ID, { displayName: `${prefix}never` });
+
+    await expect(rejection).rejects.toBeInstanceOf(DataError);
+    await expect(rejection).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('a malformed id in a read of two queries surfaces as DataError VALIDATION', async () => {
+    const rejection = ProducerRepository.findByVideoId('not-an-object-id');
 
     await expect(rejection).rejects.toBeInstanceOf(DataError);
     await expect(rejection).rejects.toMatchObject({ code: 'VALIDATION' });

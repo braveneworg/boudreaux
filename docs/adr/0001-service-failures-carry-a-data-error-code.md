@@ -76,7 +76,10 @@ overridden per call site; `code` is the stable fact callers branch on.
   (500) instead of `UNAVAILABLE` (503). Amended 2026-12-21: Prisma and its
   extension are gone (ADR-0036). A repository method wraps its work in
   `runQuery` or `runTransaction` again, which translate what Mongoose and the
-  MongoDB driver throw (`_internal/map-mongo-error.ts`).
+  MongoDB driver throw (`_internal/map-mongo-error.ts`). Amended 2026-12-24:
+  the translation moves to the repository's edge, one group of repositories
+  at a time
+  ([ADR-0037](0037-a-repository-translates-its-failures-at-its-edge.md)).
 
 ## Alternatives considered
 

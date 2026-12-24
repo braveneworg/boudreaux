@@ -48,6 +48,8 @@ _Defined in_ `src/lib/actions/form-state-helpers.ts`.
 enforced by `no-restricted-imports` in `.oxlintrc.json` with a small infra
 allowlist. That library is Mongoose
 ([ADR-0036](docs/adr/0036-mongoose-replaces-prisma.md)). Owns query construction, compare-and-swap claims, and race guards.
+Its failures leave as **DataError**s, translated at its edge
+([ADR-0037](docs/adr/0037-a-repository-translates-its-failures-at-its-edge.md)).
 _In_ `src/lib/repositories/`.
 
 **delete rule** — what happens to the rows that point at a record when that

@@ -21,7 +21,6 @@ import type { AsyncJobStatus } from '@/utils/async-job-lifecycle';
 import { mayBeginRunFilter } from './async-job-filter';
 import { bioLinkFilter } from './bio-media-filter';
 import { jobWrites } from './job-writes';
-import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow } from './stored-rows';
 
 const BIO_STATE_FIELDS = [
@@ -184,42 +183,40 @@ export const artistJobs = {
     ),
 
   /** The images-from-links job columns plus the slug, for revalidation; null for no artist. */
-  getImageLinksJobState: async (artistId: string): Promise<ImageLinksJobStateRecord | null> =>
-    runQuery(async () => {
-      const artist = await dataModel('artist')
-        .findById(artistId, projectionOf(IMAGE_LINKS_STATE_FIELDS))
-        .lean();
-      if (!artist) return null;
-      return toPartialRow('artist', artist, IMAGE_LINKS_STATE_FIELDS);
-    }),
+  getImageLinksJobState: async (artistId: string): Promise<ImageLinksJobStateRecord | null> => {
+    const artist = await dataModel('artist')
+      .findById(artistId, projectionOf(IMAGE_LINKS_STATE_FIELDS))
+      .lean();
+    if (!artist) return null;
+    return toPartialRow('artist', artist, IMAGE_LINKS_STATE_FIELDS);
+  },
 
   /**
    * The async bio-generation state plus the persisted bio content, so the
    * status endpoint can report progress and hand back the finished bio for
    * the admin form to populate; null for no artist.
    */
-  getBioGenerationState: async (artistId: string): Promise<BioGenerationStateRecord | null> =>
-    runQuery(async () => {
-      const artist = await dataModel('artist')
-        .findById(artistId, projectionOf(BIO_STATE_FIELDS))
-        .lean();
-      if (!artist) return null;
-      const [images, links] = await Promise.all([
-        dataModel('artistBioImage')
-          .find({ artistId }, projectionOf(BIO_STATE_IMAGE_FIELDS))
-          .sort({ sortOrder: 1 })
-          .lean(),
-        dataModel('artistBioLink')
-          .find({ artistId, ...bioLinkFilter.reference }, projectionOf(BIO_STATE_LINK_FIELDS))
-          .sort({ sortOrder: 1 })
-          .lean(),
-      ]);
-      return {
-        ...toPartialRow('artist', artist, BIO_STATE_FIELDS),
-        bioImages: images.map((image) =>
-          toPartialRow('artistBioImage', image, BIO_STATE_IMAGE_FIELDS)
-        ),
-        bioLinks: links.map((link) => toPartialRow('artistBioLink', link, BIO_STATE_LINK_FIELDS)),
-      };
-    }),
+  getBioGenerationState: async (artistId: string): Promise<BioGenerationStateRecord | null> => {
+    const artist = await dataModel('artist')
+      .findById(artistId, projectionOf(BIO_STATE_FIELDS))
+      .lean();
+    if (!artist) return null;
+    const [images, links] = await Promise.all([
+      dataModel('artistBioImage')
+        .find({ artistId }, projectionOf(BIO_STATE_IMAGE_FIELDS))
+        .sort({ sortOrder: 1 })
+        .lean(),
+      dataModel('artistBioLink')
+        .find({ artistId, ...bioLinkFilter.reference }, projectionOf(BIO_STATE_LINK_FIELDS))
+        .sort({ sortOrder: 1 })
+        .lean(),
+    ]);
+    return {
+      ...toPartialRow('artist', artist, BIO_STATE_FIELDS),
+      bioImages: images.map((image) =>
+        toPartialRow('artistBioImage', image, BIO_STATE_IMAGE_FIELDS)
+      ),
+      bioLinks: links.map((link) => toPartialRow('artistBioLink', link, BIO_STATE_LINK_FIELDS)),
+    };
+  },
 };
