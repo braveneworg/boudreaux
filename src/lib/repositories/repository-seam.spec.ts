@@ -37,7 +37,6 @@ const NOT_YET_DECLARED = [
   '/featured-artist-repository.ts',
   '/image-repository.ts',
   '/playlist-repository.ts',
-  '/purchase-repository.ts',
   '/release-digital-format-file-repository.ts',
   '/release-digital-format-repository.ts',
   '/site-settings-repository.ts',
