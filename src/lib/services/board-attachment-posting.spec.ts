@@ -7,6 +7,7 @@ import { BoardMessageRepository } from '@/lib/repositories/board-message-reposit
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
+import { DataError } from '@/lib/types/domain/errors';
 import {
   BOARD_MEMBER_VIEWER,
   boardAttachmentRecord,
@@ -125,6 +126,19 @@ describe('storeBoardMessage', () => {
 
     await expect(storeBoardMessage(data, draft)).rejects.toThrow('database down');
     expect(store.unpublish.mock.calls).toEqual([[KEYS]]);
+  });
+
+  // The message's own transaction refuses a member removed while the post
+  // was on its way, after the files were published for it.
+  it('takes the files back when the author was removed before the message was stored', async () => {
+    const refusal = new DataError(
+      'INVALID_INPUT',
+      'You were removed from the message board. You can still read it.'
+    );
+    create.mockRejectedValueOnce(refusal);
+
+    await expect(storeBoardMessage(data, draft)).rejects.toBe(refusal);
+    expect([store.publish.mock.calls, store.unpublish.mock.calls]).toEqual([[[KEYS]], [[KEYS]]]);
   });
 
   it('leaves the files of a draft another request posted first', async () => {

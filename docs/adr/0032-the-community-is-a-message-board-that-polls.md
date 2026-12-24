@@ -57,6 +57,21 @@ address, keeps itself current by polling, and has a moderation of its own.**
   answered stays as a placeholder with no author and no words, so the
   answers keep their place. An admin can let the member back, and
   everything returns.
+  - Amended 2026-12-23: a new message, a new topic and a vote each write
+    their member's row first, inside their own transaction, and are refused
+    there when it says removed. Before, a write was checked only against
+    the member as read before it began, and shared no row with a removal:
+    one already on its way was stored after the removal had hidden the
+    rest, and stayed on the board. Now the two conflict and run in turn: a
+    write that runs second is refused, and a message or topic that ran
+    first is hidden by the removal with the rest. It costs one more write
+    for each message, topic and vote, and two writes by one member at once
+    run one after the other. Every member who writes now has a row. The
+    admin's list of moderators and removed members put the row written
+    last first, which would have moved a moderator up each time they
+    wrote. It now lists the removed members first, the most recently
+    removed at the top, then the moderators by username, and nothing a
+    member writes themselves moves them.
 - **A message is stored as sanitized HTML.** Paragraphs, bold, italic and
   `https` links that open in a new tab with
   `rel="noopener noreferrer nofollow"`; nothing else survives the write. A

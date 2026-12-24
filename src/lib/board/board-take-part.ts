@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { BOARD_MEMBER_REMOVED_MESSAGE } from '@/lib/constants/board';
 import type { BoardViewer } from '@/lib/types/domain/board';
 
 import { BOARD_PATH } from './board-paths';
@@ -32,7 +33,7 @@ export const boardTakePartRefusal = (viewer: BoardViewer | null): BoardTakePartR
   }
 
   if (viewer.isRemoved) {
-    return { message: 'You were removed from the message board. You can still read it.' };
+    return { message: BOARD_MEMBER_REMOVED_MESSAGE };
   }
 
   return viewer.username === null
