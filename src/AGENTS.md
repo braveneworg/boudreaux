@@ -86,6 +86,10 @@ also governs `src/components/`),
 - Deterministic and independent of network, time, and ordering. Remove
   orphaned tests when code is deleted, and orphaned code when tests are
   removed.
+- Unit specs have no database. Every unit project runs with `DATABASE_URL`
+  set to `UNIT_DATABASE_URL` (`vitest.config.ts`, `localhost:1`), whatever
+  the shell exports, so a spec that leaves a repository real times out
+  locally as it does in CI; stand in for the repository at its boundary.
 - Contract specs (`*.contract.spec.ts`, Docker Mongo) seed and check rows
   through `src/test-utils/contract-db`, never the repositories; see
   `docs/lessons/testing/contract-specs-seed-through-the-driver.md`.

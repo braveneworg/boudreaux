@@ -4,7 +4,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import config, { DB_CONTRACT_SPECS, SHELL_SCRIPT_SPECS } from './vitest.config';
+import packageJson from './package.json' with { type: 'json' };
+import config, { DB_CONTRACT_SPECS, SHELL_SCRIPT_SPECS, UNIT_DATABASE_URL } from './vitest.config';
+
+type EnvShape = Record<string, string | undefined>;
 
 interface ProjectShape {
   test?: {
@@ -14,19 +17,37 @@ interface ProjectShape {
     pool?: string;
     globalSetup?: string[];
     setupFiles?: string[];
+    env?: EnvShape;
   };
+}
+
+/** The config's root `test` block: what every project inherits (`extends: true`), and the projects. */
+interface RootTestShape {
+  env?: EnvShape;
+  projects?: ProjectShape[];
 }
 
 const SHELL_PROJECT = 'shell-scripts';
 const DB_PROJECT = 'db-contract';
 
 /** Evaluate the config factory under the current (stubbed) environment. */
-const resolveProjects = async (): Promise<ProjectShape[]> => {
+const resolveRootTest = async (): Promise<RootTestShape> => {
   const resolved = await (typeof config === 'function'
     ? config({ command: 'serve', mode: 'test' })
     : config);
-  const { projects = [] } = resolved.test ?? {};
-  return projects as ProjectShape[];
+  // Safe: the config writes every project inline as an object, and this reads
+  // only the fields the specs below assert on, each through `?.`.
+  return (resolved.test ?? {}) as RootTestShape;
+};
+
+const resolveProjects = async (): Promise<ProjectShape[]> =>
+  (await resolveRootTest()).projects ?? [];
+
+/** A plain local run: not CI, and neither the shell nor the database specs asked for. */
+const stubPlainLocalRun = (): void => {
+  vi.stubEnv('CI', '');
+  vi.stubEnv('VITEST_SHELL_SPECS', '');
+  vi.stubEnv('VITEST_DB_SPECS', '');
 };
 
 const projectNames = (projects: ProjectShape[]): string[] =>
@@ -42,11 +63,7 @@ const withLocalImports = (spec: string): string => {
 };
 
 describe('vitest.config — shell-script specs', () => {
-  beforeEach(() => {
-    vi.stubEnv('CI', '');
-    vi.stubEnv('VITEST_SHELL_SPECS', '');
-    vi.stubEnv('VITEST_DB_SPECS', '');
-  });
+  beforeEach(stubPlainLocalRun);
 
   it.each(SHELL_SCRIPT_SPECS)('%s exists', (spec) => {
     expect(existsSync(spec)).toBe(true);
@@ -84,11 +101,7 @@ describe('vitest.config — shell-script specs', () => {
 });
 
 describe('vitest.config — db-contract specs', () => {
-  beforeEach(() => {
-    vi.stubEnv('CI', '');
-    vi.stubEnv('VITEST_SHELL_SPECS', '');
-    vi.stubEnv('VITEST_DB_SPECS', '');
-  });
+  beforeEach(stubPlainLocalRun);
 
   it('leaves contract specs out of every project in a plain local run', async () => {
     const projects = await resolveProjects();
@@ -132,5 +145,62 @@ describe('vitest.config — db-contract specs', () => {
     expect(db?.test?.pool).toBe('forks');
     expect(db?.test?.setupFiles).toEqual(['./setupTests.db.ts']);
     expect(db?.test?.globalSetup).toEqual(['./setupIndexes.db.ts']);
+  });
+});
+
+describe('vitest.config — the unit specs’ database address', () => {
+  beforeEach(stubPlainLocalRun);
+
+  it('is on localhost port 1, where nothing listens', () => {
+    const { protocol, hostname, port } = new URL(UNIT_DATABASE_URL);
+
+    expect({ protocol, hostname, port }).toEqual({
+      protocol: 'mongodb:',
+      hostname: 'localhost',
+      port: '1',
+    });
+  });
+
+  it('is given to every project but db-contract', async () => {
+    vi.stubEnv('CI', 'true');
+    vi.stubEnv('VITEST_DB_SPECS', '1');
+
+    const projects = await resolveProjects();
+    const addresses = projects.map(({ test }) => [test?.name, test?.env?.DATABASE_URL]);
+
+    expect(addresses).toEqual([
+      ['node', UNIT_DATABASE_URL],
+      ['jsdom', UNIT_DATABASE_URL],
+      ['jsdom-forks', UNIT_DATABASE_URL],
+      ['node-forks', UNIT_DATABASE_URL],
+      [SHELL_PROJECT, UNIT_DATABASE_URL],
+      [DB_PROJECT, undefined],
+    ]);
+  });
+
+  // `vitest.config.exported-address.spec.ts` runs this case by its title from
+  // a shell that exports another address. Compared here and not by the
+  // matcher: a failure must not print an address the shell exported.
+  it('is what this spec, a unit spec, runs on', () => {
+    expect(process.env.DATABASE_URL === UNIT_DATABASE_URL).toBe(true);
+  });
+
+  it('is not in the root `env`, which `extends: true` would hand to db-contract', async () => {
+    vi.stubEnv('VITEST_DB_SPECS', '1');
+
+    const { env, projects = [] } = await resolveRootTest();
+
+    expect({
+      inherits: projectNames(projects).includes(DB_PROJECT),
+      rootAddress: env?.DATABASE_URL,
+    }).toEqual({ inherits: true, rootAddress: undefined });
+  });
+
+  // A guard, not a result of this config: db-contract gets its address from
+  // the command, so the command has to go on naming the Docker one.
+  it('is not what test:db runs on: its command still names the Docker address', () => {
+    expect(packageJson.scripts['test:db']).toContain(
+      "DATABASE_URL='mongodb://localhost:27018/boudreaux-contract?replicaSet=rs0' VITEST_DB_SPECS=1 "
+    );
   });
 });
