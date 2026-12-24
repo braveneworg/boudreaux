@@ -39,6 +39,12 @@ const draft = boardAttachmentRecord({
 
 const findDraftOf = vi.mocked(BoardAttachmentRepository.findDraftOf);
 
+// Whether a re-encode is still in flight is read off the clock.
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW });
+});
+afterEach(() => vi.useRealTimers());
+
 describe('BoardAttachmentService.postable', () => {
   it.each([
     ['a member whose attachments are held', HELD_MEMBER],
@@ -103,12 +109,10 @@ describe('BoardAttachmentService.postable', () => {
       'The attachment could not be processed. Remove it, then post.',
     ],
   ])('refuses a draft %s', async (_what, over, message) => {
-    vi.useFakeTimers({ now: NOW });
     findDraftOf.mockResolvedValueOnce({ ...draft, ...over });
 
     await expect(
       boardFailureOf(BoardAttachmentService.postable(MODERATOR, ATTACHMENT_ID, null))
     ).resolves.toEqual({ code: 'INVALID_INPUT', message });
-    vi.useRealTimers();
   });
 });

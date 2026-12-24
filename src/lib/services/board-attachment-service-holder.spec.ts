@@ -6,6 +6,7 @@ import { BoardMemberRepository } from '@/lib/repositories/board-member-repositor
 import { UserRepository } from '@/lib/repositories/user-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
+import { loggers } from '@/lib/utils/logger';
 import { boardAttachmentRecord, boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
 import { BoardAttachmentService } from './board-attachment-service';
@@ -57,6 +58,8 @@ const inFlight = {
 const allowed = { attachAllowedAt: AT, attachAllowedBy: 'u9' };
 
 const repository = vi.mocked(BoardAttachmentRepository);
+// A failure in what follows a write is logged, not thrown: the log is where it would show.
+const logError = vi.mocked(loggers.board.error);
 const findUser = vi.mocked(UserRepository.findById);
 const findMember = vi.mocked(BoardMemberRepository.findByUserId);
 const store = vi.mocked(attachmentStore);
@@ -74,12 +77,16 @@ const holds = (
 
 describe('BoardAttachmentService.discardIfHolderCannotAttach', () => {
   it.each([
-    ['whose leave to attach was taken back', boardMemberRecord()],
-    ['removed from the board, whatever leave their row still shows', { removedAt: AT, ...allowed }],
-    ['returned from moderator to a plain member no moderator let attach', { role: 'MEMBER' }],
+    // Stored the same whether their leave was taken back or they were
+    // returned from moderator: a plain member no moderator lets attach.
+    ['no moderator lets attach', boardMemberRecord()],
+    [
+      'removed from the board, whatever leave their row still shows',
+      boardMemberRecord({ removedAt: AT, ...allowed }),
+    ],
     ['with no member row', null],
-  ] as const)('discards the draft of a member %s', async (_standing, member) => {
-    holds(draft, member === null ? null : boardMemberRecord(member));
+  ])('discards the draft of a member %s', async (_standing, member) => {
+    holds(draft, member);
 
     await BoardAttachmentService.discardIfHolderCannotAttach(USER_ID);
 
@@ -139,10 +146,14 @@ describe('BoardAttachmentService.discardIfHolderCannotAttach', () => {
     expect([findUser.mock.calls, repository.removeDraft.mock.calls]).toEqual([[], []]);
   });
 
-  it('reads no member for someone who holds no draft', async () => {
+  it('reads no member for someone who holds no draft, and fails at nothing', async () => {
     await BoardAttachmentService.discardIfHolderCannotAttach(USER_ID);
 
-    expect([findUser.mock.calls, repository.removeDraft.mock.calls]).toEqual([[], []]);
+    expect([findUser.mock.calls, repository.removeDraft.mock.calls, logError.mock.calls]).toEqual([
+      [],
+      [],
+      [],
+    ]);
   });
 
   it.each([

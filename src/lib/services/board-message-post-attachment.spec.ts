@@ -163,8 +163,36 @@ describe('BoardMessageService.post, with an attachment', () => {
     expect([view.status, store.publish.mock.calls]).toEqual(['HELD', []]);
   });
 
-  // Which draft a message may claim is the draft module's rule, proved in
-  // `board-attachment-service-claim.spec.ts`. Here: a refusal stores nothing.
+  it('refuses an attachment on a reply', async () => {
+    vi.mocked(BoardMessageRepository.countByAuthorSince).mockResolvedValueOnce(0);
+    vi.mocked(BoardTopicRepository.findListedById).mockResolvedValueOnce({ id: 't1' } as never);
+    vi.mocked(BoardMessageRepository.findById).mockResolvedValueOnce(boardMessageRecord('m1'));
+
+    await expect(
+      boardFailureOf(BoardMessageService.post(MODERATOR, { ...input, parentId: 'm1' }, NOW))
+    ).resolves.toEqual({
+      code: 'INVALID_INPUT',
+      message: 'A reply can’t carry an attachment. Start a new message in the topic.',
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a member whose leave to attach was taken back since they uploaded', async () => {
+    vi.mocked(BoardMessageRepository.countByAuthorSince).mockResolvedValueOnce(0);
+    vi.mocked(BoardTopicRepository.findListedById).mockResolvedValueOnce({ id: 't1' } as never);
+
+    await expect(
+      boardFailureOf(BoardMessageService.post(BOARD_MEMBER_VIEWER, input, NOW))
+    ).resolves.toEqual({
+      code: 'INVALID_INPUT',
+      message: 'A moderator has to let you attach video and audio first.',
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  // Which draft a message may claim is the draft module's rule, proved case
+  // by case in `board-attachment-service-claim.spec.ts`. Here: what the post
+  // hands that rule, and that a refusal stores nothing.
   it('stores no message when the draft may not be posted', async () => {
     ready(null);
 

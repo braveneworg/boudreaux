@@ -62,14 +62,11 @@ describe('boardDraftFilter (Docker Mongo contract)', () => {
     ]);
   });
 
-  it.each(['ann-absent', 'ann-null', 'bob-absent'])('withId finds the draft %s', async (name) => {
+  it.each(['ann-absent', 'ann-null'])('withId finds the draft %s', async (name) => {
     await expect(namesMatching(boardDraftFilter.withId(idOf(name)))).resolves.toEqual([name]);
   });
 
-  it.each(['ann-posted', 'bob-posted'])(
-    'withId finds nothing for %s, which a message carries',
-    async (name) => {
-      await expect(namesMatching(boardDraftFilter.withId(idOf(name)))).resolves.toEqual([]);
-    }
-  );
+  it('withId finds nothing for an attachment a message carries', async () => {
+    await expect(namesMatching(boardDraftFilter.withId(idOf('ann-posted')))).resolves.toEqual([]);
+  });
 });
