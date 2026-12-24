@@ -5,6 +5,7 @@ import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-r
 import { jobRunner } from '@/lib/services/job-runner/job-runner';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
+import { loggers } from '@/lib/utils/logger';
 import {
   BOARD_MEMBER_VIEWER,
   boardAttachmentRecord,
@@ -56,6 +57,7 @@ const confirmed = { uploadKey: UPLOAD_KEY, fileName: 'take.mp3' };
 
 const repository = vi.mocked(BoardAttachmentRepository);
 const store = vi.mocked(attachmentStore);
+const logError = vi.mocked(loggers.board.error);
 
 /** Stand in for the file the store holds under the confirmed key. */
 const uploaded = (contentType = 'audio/mpeg', bytes = 2048): void => {
@@ -221,7 +223,7 @@ describe('BoardAttachmentService.confirmUpload', () => {
     await expect(BoardAttachmentService.confirmUpload(MEMBER, confirmed, NOW)).rejects.toThrow(
       'database down'
     );
-    expect(store.deletePrivate).not.toHaveBeenCalled();
+    expect([store.deletePrivate.mock.calls, logError.mock.calls]).toEqual([[], []]);
   });
 
   it('deletes the upload when a confirm fails and no attachment was made from it', async () => {

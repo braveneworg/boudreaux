@@ -43,7 +43,7 @@ describe('BoardAttachmentRepository, for a row marked discarded', () => {
     ]);
   });
 
-  it('finds a row marked discarded by its id, and nothing for any other', async () => {
+  it('finds a row marked discarded by its id, and nothing when none is stored', async () => {
     attachments.findOne.mockReturnValueOnce(fakeQuery(STORED)).mockReturnValueOnce(fakeQuery(null));
 
     const found = [

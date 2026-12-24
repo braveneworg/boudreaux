@@ -91,13 +91,6 @@ const seedRemovedInFlight = async () => {
   };
 };
 
-/** A confirm that must be refused: the code it was refused with, or what it made. */
-const refusalOf = (confirm: Promise<unknown>): Promise<unknown> =>
-  confirm.then(
-    (made) => ({ made }),
-    (error: unknown) => (error instanceof Error && 'code' in error ? error.code : error)
-  );
-
 afterAll(removeScene);
 
 describe('a confirm of an upload whose draft was removed while it re-encodes (Docker Mongo contract)', () => {
@@ -105,7 +98,7 @@ describe('a confirm of an upload whose draft was removed while it re-encodes (Do
     const { attachmentId, uploadKey, files, confirm, storedIds, settle } =
       await seedRemovedInFlight();
 
-    const refused = await refusalOf(confirm(uploadKey));
+    const { code: refused } = await boardFailureOf(confirm(uploadKey));
     const whileInFlight = { stored: await storedIds(), deleted: [...deletePrivate.mock.calls] };
     await settle();
 

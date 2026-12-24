@@ -194,7 +194,7 @@ describe('BoardAttachmentService.removeDraft, for a draft still re-encoding', ()
 
     await BoardAttachmentService.removeDraft(MEMBER, ATTACHMENT_ID);
 
-    expect(store.deletePrivate).not.toHaveBeenCalled();
+    expect([store.deletePrivate.mock.calls, logError.mock.calls]).toEqual([[], []]);
   });
 
   it('is removed all the same when the marked row could not be read after', async () => {
