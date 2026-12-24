@@ -25,7 +25,12 @@ vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findUploadAgreementVersion: vi.fn(), acceptUploadAgreement: vi.fn() },
 }));
 vi.mock('@/lib/services/attachment-reencode', () => ({ attachmentsAvailable: vi.fn(() => true) }));
-vi.mock('@/lib/services/job-runner/job-runner', () => ({ jobRunner: { trigger: vi.fn() } }));
+// What the runner answers for a draft whose re-encode has never been started.
+vi.mock('@/lib/services/job-runner/job-runner', () => ({
+  jobRunner: {
+    trigger: vi.fn(async () => ({ success: true, data: { status: 'pending', started: true } })),
+  },
+}));
 vi.mock('@/lib/services/submission-attachment-store', () => ({
   attachmentStore: {
     presignUpload: vi.fn(async () => 'https://signed.example/put'),
@@ -63,6 +68,7 @@ describe('BoardAttachmentService.confirmUpload', () => {
 
     await expect(BoardAttachmentService.confirmUpload(MEMBER, confirmed, NOW)).resolves.toEqual({
       attachmentId: ATTACHMENT_ID,
+      reencodeStarted: true,
     });
     expect(repository.createDraft.mock.calls).toEqual([
       [
@@ -170,6 +176,7 @@ describe('BoardAttachmentService.confirmUpload', () => {
 
     await expect(BoardAttachmentService.confirmUpload(MEMBER, confirmed, NOW)).resolves.toEqual({
       attachmentId: ATTACHMENT_ID,
+      reencodeStarted: false,
     });
   });
 
