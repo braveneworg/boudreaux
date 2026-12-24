@@ -44,7 +44,6 @@ const NOT_YET_DECLARED = [
   '/user-repository.ts',
   '/video-artist-repository.ts',
   '/video-enrichment-suggestion-repository.ts',
-  '/video-repository.ts',
   '/visitor-identity-repository.ts',
 ];
 

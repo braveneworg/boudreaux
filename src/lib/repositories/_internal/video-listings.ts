@@ -12,7 +12,6 @@ import { dataModel } from '@/lib/mongoose';
 import type { Video, VideoCountFilters, VideoListFilters } from '@/lib/types/domain/video';
 
 import { containsText } from './filter-kit';
-import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow, toRow } from './stored-rows';
 import { liveVideoFilter, publicVideoFilter, videoFilter } from './video-filter';
 import { publicArtist } from './visibility';
@@ -103,7 +102,7 @@ export const videoListings = {
    * Defaults: skip 0, take 5.
    */
   findMany: async (filters: VideoListFilters): Promise<Video[]> =>
-    runQuery(async () => readPage(await listFilter(filters), filters)),
+    readPage(await listFilter(filters), filters),
 
   /**
    * A page of the public `/videos` listing: published, visible now and not
@@ -114,40 +113,38 @@ export const videoListings = {
    */
   findPublished: async (
     filters: Pick<VideoListFilters, 'sort' | 'skip' | 'take' | 'search' | 'artist'>
-  ): Promise<Video[]> => runQuery(async () => readPage(await publishedFilter(filters), filters)),
+  ): Promise<Video[]> => readPage(await publishedFilter(filters), filters),
 
   /** Count every video `findPublished` would page through for the same `search` and `artist`. */
   countPublished: async (filters: Pick<VideoListFilters, 'search' | 'artist'>): Promise<number> =>
-    runQuery(async () => dataModel('video').countDocuments(await publishedFilter(filters))),
+    dataModel('video').countDocuments(await publishedFilter(filters)),
 
   /**
    * The public videos among these ids, as summaries. Used by the playlist
    * service to resolve playlist-item video references — unpublished,
    * archived, or future-scheduled videos resolve as missing.
    */
-  findManyByIds: async (ids: string[]): Promise<VideoSummary[]> =>
-    runQuery(async () => {
-      const stored = await dataModel('video')
-        .find({ ...publicVideoFilter(new Date()), _id: { $in: ids } }, projectionOf(SUMMARY_FIELDS))
-        .lean();
-      return stored.map(toSummary);
-    }),
+  findManyByIds: async (ids: string[]): Promise<VideoSummary[]> => {
+    const stored = await dataModel('video')
+      .find({ ...publicVideoFilter(new Date()), _id: { $in: ids } }, projectionOf(SUMMARY_FIELDS))
+      .lean();
+    return stored.map(toSummary);
+  },
 
   /**
    * Search the public videos by title/artist (case-insensitive substring),
    * ordered by title asc. Used by the playlist media-search endpoint.
    */
-  searchPublished: async (q: string, take: number): Promise<VideoSummary[]> =>
-    runQuery(async () => {
-      // MongoDB reads a limit of 0 as no limit.
-      if (take === 0) return [];
-      const stored = await dataModel('video')
-        .find(await publishedFilter({ search: q }), projectionOf(SUMMARY_FIELDS))
-        .sort({ title: 1 })
-        .limit(take)
-        .lean();
-      return stored.map(toSummary);
-    }),
+  searchPublished: async (q: string, take: number): Promise<VideoSummary[]> => {
+    // MongoDB reads a limit of 0 as no limit.
+    if (take === 0) return [];
+    const stored = await dataModel('video')
+      .find(await publishedFilter({ search: q }), projectionOf(SUMMARY_FIELDS))
+      .sort({ title: 1 })
+      .limit(take)
+      .lean();
+    return stored.map(toSummary);
+  },
 
   /**
    * Count videos matching an optional published filter (admin dashboard).
@@ -156,9 +153,7 @@ export const videoListings = {
    * false` counts drafts alone.
    */
   count: async ({ published }: VideoCountFilters = {}): Promise<number> =>
-    runQuery(async () =>
-      dataModel('video').countDocuments(
-        publishClause(published ? { visibleAt: new Date() } : { published })
-      )
+    dataModel('video').countDocuments(
+      publishClause(published ? { visibleAt: new Date() } : { published })
     ),
 };
