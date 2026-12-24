@@ -123,7 +123,7 @@ Versions track `package.json` — update this block when they change.
   upload); better-auth (magic-link + social OAuth, admin plugin); Stripe 21
   (payment-mode checkout, PWYW); AWS SES.
 - shadcn/ui (Radix), Tailwind v4, lucide-react, Jost font; RHF 7 + Zod 4;
-  TanStack Query 5; Vitest 4 + Playwright; oxlint 1 (`.oxlintrc.json`, with
+  TanStack Query 5; Vitest 5 + Playwright; oxlint 1 (`.oxlintrc.json`, with
   ESLint plugins oxlint lacks bridged through `jsPlugins`) + Prettier.
 
 Shipped: digital formats + S3 presigned up/download + freemium quota; Stripe
