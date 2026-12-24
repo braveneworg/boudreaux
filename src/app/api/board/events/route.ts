@@ -4,7 +4,7 @@
 import { NextResponse } from 'next/server';
 
 import { onBoardChange } from '@/lib/board/board-change-signal';
-import { boardCaller, boardNotFound, boardReadRoute } from '@/lib/board/board-route';
+import { boardCallerRoute } from '@/lib/board/board-route';
 import { BOARD_STREAM_HEARTBEAT_MS } from '@/lib/constants/board';
 
 export const dynamic = 'force-dynamic';
@@ -77,10 +77,9 @@ const changeStream = (browserLeft: AbortSignal): ReadableStream<Uint8Array> => {
  * route ninety seconds between writes, does not take a quiet stream for a
  * dead one.
  */
-export const GET = boardReadRoute('Board changes', async ({ signal }) => {
-  const caller = await boardCaller();
-
-  return caller.banned
-    ? boardNotFound()
-    : new NextResponse(changeStream(signal), { headers: STREAM_HEADERS });
-});
+export const GET = boardCallerRoute(
+  'Board changes',
+  ({ signal }) =>
+    async () =>
+      new NextResponse(changeStream(signal), { headers: STREAM_HEADERS })
+);

@@ -15,6 +15,7 @@ import { auth } from '@/auth';
 import { boardAttachmentFileUrl } from '@/lib/services/board-attachment-file';
 import { BoardMessageService } from '@/lib/services/board-message-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
+import { appSources } from '@/test-utils/app-sources';
 import { BOARD_MEMBER_VIEWER } from '@/test-utils/board-record-fixtures';
 
 /**
@@ -24,6 +25,9 @@ import { BOARD_MEMBER_VIEWER } from '@/test-utils/board-record-fixtures';
  * where the caller is decided shows as a changed row and not as six diffs.
  * Each route's own spec says what it reads; this one says only who is
  * refused, and with what.
+ *
+ * The table is checked against the sources: a board route that names
+ * `boardCallerRoute` and has no row here fails the last case.
  */
 
 vi.mock('server-only', () => ({}));
@@ -175,6 +179,9 @@ const CASES = TABLE.flatMap(({ route, asked, get, answers }) =>
   Object.entries(answers).map(([caller, answer]) => ({ route, asked, get, caller, answer }))
 );
 
+/** A route handler of the board, and where it is under `/api/board`. */
+const BOARD_ROUTE = /^app\/api\/board\/(.+)\/route\.ts$/;
+
 const session = vi.mocked(auth);
 
 beforeEach(() => {
@@ -205,4 +212,14 @@ describe.each(Object.entries(SESSIONS))('%s', (caller, signedIn) => {
       await expect(get()).resolves.toBe(answer);
     }
   );
+});
+
+describe('the table', () => {
+  it('has a row for every board route that names boardCallerRoute, and for no other', () => {
+    const built = appSources()
+      .filter(({ source }) => source.includes('boardCallerRoute'))
+      .flatMap(({ path }) => BOARD_ROUTE.exec(path)?.[1] ?? []);
+
+    expect([...new Set(TABLE.map(({ route }) => route))].sort()).toEqual(built.sort());
+  });
 });

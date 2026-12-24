@@ -1,13 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import {
-  boardCaller,
-  boardInvalidQuery,
-  boardJson,
-  boardNotFound,
-  boardReadRoute,
-} from '@/lib/board/board-route';
+import { boardCallerRoute, boardInvalidQuery, boardJson } from '@/lib/board/board-route';
 import { BOARD_MESSAGE_PAGE_SIZE } from '@/lib/constants/board';
 import { BoardMessageService } from '@/lib/services/board-message-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
@@ -28,7 +22,7 @@ export const dynamic = 'force-dynamic';
  *   at, id – the cursor a page left: the moment and id of its oldest
  *            message. Both or neither.
  */
-export const GET = boardReadRoute('Board messages', async (request) => {
+export const GET = boardCallerRoute('Board messages', (request) => {
   const parsed = boardMessagePageQuerySchema.safeParse(
     Object.fromEntries(request.nextUrl.searchParams)
   );
@@ -36,14 +30,14 @@ export const GET = boardReadRoute('Board messages', async (request) => {
     return boardInvalidQuery();
   }
 
-  const caller = await boardCaller();
-  if (caller.banned) {
-    return boardNotFound();
-  }
-
   const { topic, at, id } = parsed.data;
-  const viewer = caller.user && (await BoardViewerService.resolve(caller.user));
   const before = at !== undefined && id !== undefined ? { at, id } : undefined;
 
-  return boardJson(await BoardMessageService.page(topic, viewer, BOARD_MESSAGE_PAGE_SIZE, before));
+  return async (user) => {
+    const viewer = user && (await BoardViewerService.resolve(user));
+
+    return boardJson(
+      await BoardMessageService.page(topic, viewer, BOARD_MESSAGE_PAGE_SIZE, before)
+    );
+  };
 });

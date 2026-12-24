@@ -1,13 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import {
-  boardCaller,
-  boardInvalidQuery,
-  boardJson,
-  boardNotFound,
-  boardReadRoute,
-} from '@/lib/board/board-route';
+import { boardCallerRoute, boardInvalidQuery, boardJson } from '@/lib/board/board-route';
 import { BoardMessageService } from '@/lib/services/board-message-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
 import { boardMessageSearchQuerySchema } from '@/lib/validation/board-schema';
@@ -28,9 +22,9 @@ export const dynamic = 'force-dynamic';
  *       finds a message by its words, its author's username, or its
  *       topic's title, tag or category.
  */
-export const GET = boardReadRoute(
+export const GET = boardCallerRoute(
   'Board message search',
-  async (request) => {
+  (request) => {
     const parsed = boardMessageSearchQuerySchema.safeParse(
       Object.fromEntries(request.nextUrl.searchParams)
     );
@@ -38,14 +32,13 @@ export const GET = boardReadRoute(
       return boardInvalidQuery();
     }
 
-    const caller = await boardCaller();
-    if (caller.banned) {
-      return boardNotFound();
-    }
+    const { q } = parsed.data;
 
-    const viewer = caller.user && (await BoardViewerService.resolve(caller.user));
+    return async (user) => {
+      const viewer = user && (await BoardViewerService.resolve(user));
 
-    return boardJson(await BoardMessageService.search(parsed.data.q, viewer));
+      return boardJson(await BoardMessageService.search(q, viewer));
+    };
   },
   'search'
 );

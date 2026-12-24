@@ -5,10 +5,9 @@ import { z } from 'zod';
 
 import { BOARD_ATTACHMENT_PARTS } from '@/lib/board/board-paths';
 import {
-  boardCaller,
+  boardCallerRoute,
   boardInvalidQuery,
   boardNotFound,
-  boardReadRoute,
   boardRedirect,
 } from '@/lib/board/board-route';
 import { boardAttachmentFileUrl } from '@/lib/services/board-attachment-file';
@@ -28,7 +27,7 @@ const querySchema = z.object({ part: z.enum(BOARD_ATTACHMENT_PARTS) });
  * public. Everyone else, and every id that names nothing, is answered not
  * found. Rate limited, and never cached: who may see a message changes.
  */
-export const GET = boardReadRoute<{ id: string }>(
+export const GET = boardCallerRoute<{ id: string }>(
   'Board attachment file',
   async (request, { params }) => {
     const { id } = await params;
@@ -37,14 +36,17 @@ export const GET = boardReadRoute<{ id: string }>(
       return boardInvalidQuery();
     }
 
-    const caller = await boardCaller();
-    if (caller.banned || !objectId.safeParse(id).success) {
-      return boardNotFound();
-    }
+    const { part } = query.data;
 
-    const viewer = caller.user && (await BoardViewerService.resolve(caller.user));
-    const url = await boardAttachmentFileUrl(viewer, id, query.data.part);
+    return async (user) => {
+      if (!objectId.safeParse(id).success) {
+        return boardNotFound();
+      }
 
-    return url === null ? boardNotFound() : boardRedirect(url);
+      const viewer = user && (await BoardViewerService.resolve(user));
+      const url = await boardAttachmentFileUrl(viewer, id, part);
+
+      return url === null ? boardNotFound() : boardRedirect(url);
+    };
   }
 );
