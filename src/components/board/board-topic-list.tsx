@@ -43,7 +43,7 @@ export const BoardTopicList = ({ sort, search, openTopicId }: BoardTopicListProp
     read,
     loading: { label: 'Loading topics', rows: 6 },
     failed: 'Topics did not load.',
-    things: 'topics',
+    newOnes: 'topics',
     // Polled every thirty seconds, and read again when the board's stream says so.
     asksAgain: 'by itself',
     rows: ({ pages }) => {

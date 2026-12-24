@@ -40,10 +40,10 @@ export const BoardSearchResults = ({ q, viewer, topicId }: BoardSearchResultsPro
     read,
     loading: { label: 'Searching messages', rows: 3 },
     failed: 'The search did not run. Wait a moment and try again.',
-    things: 'matches',
+    newOnes: 'matches',
     // Asked once per term and never polled: the route counts against the search limit.
     asksAgain: 'on request',
-    withheld:
+    notAsked:
       q === '' ? (
         <p className="m-0 px-5 py-6 text-base text-zinc-950">
           Type what to look for in the search above.

@@ -89,11 +89,11 @@ export const BoardAnnouncementsView = ({ viewerState, topicId }: BoardAnnounceme
     read,
     loading: { label: 'Loading announcements', rows: 3 },
     failed: 'Announcements did not load.',
-    things: 'announcements',
+    newOnes: 'announcements',
     // Read on no timer, and not by the board's stream: only when asked.
     asksAgain: 'on request',
     viewerKnown: viewerState !== undefined,
-    withheld: isSignedIn ? undefined : (
+    notAsked: isSignedIn ? undefined : (
       <BoardTakePartNotice refusal={SIGN_IN} className="px-5 py-6" />
     ),
     rows: (announcements) =>

@@ -66,7 +66,7 @@ export const BoardTopicPane = ({ topicQuery, viewer, mentionNames }: BoardTopicP
     read: topicQuery,
     loading: { label: 'Loading the topic', rows: 5 },
     failed: 'The topic did not load.',
-    things: 'changes to the topic',
+    newOnes: 'changes to the topic',
     // Polled every thirty seconds.
     asksAgain: 'by itself',
     rows: (topic) =>

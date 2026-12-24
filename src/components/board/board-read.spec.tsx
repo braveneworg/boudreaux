@@ -107,7 +107,7 @@ describe('boardReadOnScreen', () => {
     });
   });
 
-  describe('when the read is not made', () => {
+  describe('when the read is not asked for', () => {
     const REFUSAL = 'Only moderators can see the things.';
 
     it('shows the loading rows while who is reading is not known yet, and reads nothing', () => {
@@ -118,7 +118,7 @@ describe('boardReadOnScreen', () => {
     });
 
     it('refuses nobody before it knows who is reading', () => {
-      renderBoardReadPane({ viewerKnown: false, withheld: <p>{REFUSAL}</p> });
+      renderBoardReadPane({ viewerKnown: false, notAsked: <p>{REFUSAL}</p> });
 
       expect(screen.getByRole('status', { name: LOADING_THINGS })).toBeInTheDocument();
       expect(screen.queryByText(REFUSAL)).not.toBeInTheDocument();
@@ -136,20 +136,20 @@ describe('boardReadOnScreen', () => {
     });
 
     it('shows what the view says in the read’s place', () => {
-      renderBoardReadPane({ withheld: <p>{REFUSAL}</p> });
+      renderBoardReadPane({ notAsked: <p>{REFUSAL}</p> });
 
       expect(screen.getByText(REFUSAL)).toBeInTheDocument();
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
-    it('shows neither the rows nor the line of a read made before it was withheld', async () => {
+    it('shows neither the rows nor the line of a read made before it stopped being asked for', async () => {
       readThings.mockResolvedValueOnce(['one']).mockRejectedValueOnce(OFFLINE);
       const { rerenderPane } = renderBoardReadPane();
       await screen.findByRole('listitem');
       await readThingsAgain();
       expect(await screen.findByRole('status')).toHaveTextContent(THINGS_NOT_LOADING);
 
-      rerenderPane({ withheld: <p>{REFUSAL}</p> });
+      rerenderPane({ notAsked: <p>{REFUSAL}</p> });
 
       expect(screen.getByText(REFUSAL)).toBeInTheDocument();
       expect(screen.queryByRole('listitem')).not.toBeInTheDocument();

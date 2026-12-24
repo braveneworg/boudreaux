@@ -32,12 +32,12 @@ export const BoardHeldQueue = ({ viewerState, topicId }: BoardHeldQueueProps) =>
     read,
     loading: { label: 'Loading held messages', rows: 3 },
     failed: 'Held messages did not load.',
-    things: 'held messages',
+    newOnes: 'held messages',
     // Polled every ten seconds, and read again when the board's stream says so.
     asksAgain: 'by itself',
     viewerKnown: viewerState !== undefined,
     // Nothing is read for anyone but a moderator.
-    withheld: isModerator ? undefined : (
+    notAsked: isModerator ? undefined : (
       <p className="m-0 px-5 py-6 text-base text-zinc-950">
         Only moderators can see the messages awaiting approval.
       </p>

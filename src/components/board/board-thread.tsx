@@ -83,7 +83,7 @@ export const BoardThread = ({ parent, viewer, mentionNames, repliesQuery }: Boar
     read: repliesQuery,
     loading: { label: 'Loading replies', rows: 1 },
     failed: 'Replies did not load.',
-    things: 'replies',
+    newOnes: 'replies',
     // Polled every ten seconds while the thread is open, and read again when the board's stream says so.
     asksAgain: 'by itself',
     className: 'p-0',

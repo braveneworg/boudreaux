@@ -26,15 +26,22 @@ export interface BoardReadResult<Data> {
   refetch: () => unknown;
 }
 
+/** The loading rows a view asks for. */
+interface BoardReadLoadingRows {
+  /** What they say to a screen reader: "Loading topics". */
+  label: string;
+  /** How many to draw. */
+  rows: number;
+}
+
 /** A view's side of the interface: its read, its rows and its words. */
-interface BoardReadView<Data> {
+export interface BoardReadView<Data> {
   read: BoardReadResult<Data>;
-  /** The loading rows: what they say to a screen reader, and how many to draw. */
-  loading: { label: string; rows: number };
+  loading: BoardReadLoadingRows;
   /** Said in the view's place when nothing was ever read: "Topics did not load." */
   failed: string;
-  /** What the line says is not loading: "messages", for "New messages are not loading right now." */
-  things: string;
+  /** The new ones the line says are not loading: "messages", for "New messages are not loading right now." */
+  newOnes: string;
   /**
    * Whether anything asks for this read again with nobody pressing: a poll,
    * or the board's stream. The line promises another try only then. A read
@@ -49,10 +56,10 @@ interface BoardReadView<Data> {
    */
   viewerKnown?: boolean;
   /**
-   * What the view says in the read's place when the read is not made:
+   * What the view says in the read's place when the read is not asked for:
    * it is not this reader's to make, or there is nothing to ask for.
    */
-  withheld?: ReactElement;
+  notAsked?: ReactElement;
   /** For the loading rows and the failure, where the view's own padding will not do. */
   className?: string;
   /** For the line, where it does not sit at the foot of a pane. */
@@ -71,12 +78,16 @@ interface BoardReadOnScreen {
   line: ReactNode;
 }
 
+interface TryAgainProps {
+  read: Pick<BoardReadResult<unknown>, 'isFetching' | 'refetch'>;
+}
+
 /**
  * Asks for the read again. Busy, and deaf to a second press, for as long as
  * a read is in flight: the board's convention for a button whose work is on
  * its way, as the composer's Send is.
  */
-const TryAgain = ({ read }: { read: Pick<BoardReadResult<unknown>, 'isFetching' | 'refetch'> }) => (
+const TryAgain = ({ read }: TryAgainProps) => (
   <Button
     type="button"
     variant="outline"
@@ -91,7 +102,7 @@ const TryAgain = ({ read }: { read: Pick<BoardReadResult<unknown>, 'isFetching' 
 
 /**
  * What one read of the board puts on screen. This is the one place that
- * decides it, for every view that reads:
+ * decides it, for every view that hands it a read:
  *
  * 1. Nothing read yet: the loading rows.
  * 2. Failed with nothing ever read: the failure stands in the view's place,
@@ -100,8 +111,8 @@ const TryAgain = ({ read }: { read: Pick<BoardReadResult<unknown>, 'isFetching' 
  *    included, and a line says new things are not loading. It says it is
  *    trying again only where the read asks again by itself, and has a button
  *    where it does not.
- * 4. Not made: the loading rows while who is reading is not known, else
- *    what the view says in the read's place. Either way, no line.
+ * 4. Not asked for: the loading rows while who is reading is not known,
+ *    else what the view says in the read's place. Either way, no line.
  *
  * The line is there for as long as the last read failed, and no longer. A
  * further failure leaves it as it is, so a screen reader hears it once and
@@ -117,11 +128,11 @@ export const boardReadOnScreen = <Data,>({
   read,
   loading,
   failed,
-  things,
+  newOnes,
   asksAgain,
   rows,
   viewerKnown = true,
-  withheld,
+  notAsked,
   className,
   lineClassName,
 }: BoardReadView<Data>): BoardReadOnScreen => {
@@ -129,8 +140,8 @@ export const boardReadOnScreen = <Data,>({
     <BoardLoadingRows label={loading.label} rows={loading.rows} className={className} />
   );
 
-  if (!viewerKnown || withheld !== undefined) {
-    return { inPlace: viewerKnown ? withheld : loadingRows, line: null };
+  if (!viewerKnown || notAsked !== undefined) {
+    return { inPlace: viewerKnown ? notAsked : loadingRows, line: null };
   }
 
   if (read.data === undefined) {
@@ -159,7 +170,7 @@ export const boardReadOnScreen = <Data,>({
         )}
       >
         <p role="status" className="m-0 text-sm">
-          New {things} are not loading right now.{asksAgain === 'by itself' && ' Trying again.'}
+          New {newOnes} are not loading right now.{asksAgain === 'by itself' && ' Trying again.'}
         </p>
         {asksAgain === 'on request' && <TryAgain read={read} />}
       </div>

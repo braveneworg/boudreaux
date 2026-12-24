@@ -21,3 +21,10 @@ Rules:
 - A flag reads next to every call it is passed at. `announces: false` on
   the action that marks announcements read was the tell.
 - Rename as soon as the clash is seen. The cost grows with every file.
+
+It happened again on 2026-12-24. `boardReadOnScreen` took a `withheld`
+option for what a view says when its read is not asked for, and the held
+queue passed it: `withheld` two lines from **held message**, which
+`CONTEXT.md` defines. Review caught it after eight views used it; it is
+`notAsked` now. Searching the directory for a feature that owns the word
+would have found the held queue, the view the option was written for.

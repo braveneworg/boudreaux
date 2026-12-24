@@ -127,7 +127,7 @@ export const BoardMessageList = ({
     read,
     loading: { label: 'Loading messages', rows: 4 },
     failed: 'Messages did not load.',
-    things: 'messages',
+    newOnes: 'messages',
     // Polled every ten seconds, and read again when the board's stream says so.
     asksAgain: 'by itself',
     rows: () =>

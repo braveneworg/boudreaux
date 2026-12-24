@@ -7,6 +7,7 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 
 import { boardReadOnScreen } from '@/components/board/board-read';
+import type { BoardReadView } from '@/components/board/board-read';
 
 import { createQueryClient } from './create-query-wrapper';
 
@@ -28,36 +29,35 @@ export const OFFLINE = new Error('offline');
 /** The read, standing in for the route: each case queues what it answers. */
 export const readThings = vi.fn<() => Promise<Things>>();
 
-export interface BoardReadPaneProps {
-  asksAgain?: 'by itself' | 'on request';
-  viewerKnown?: boolean;
-  withheld?: ReactElement;
-  /** Set by a view that is not a pane, as a thread is not. */
-  className?: string;
-  lineClassName?: string;
-}
+/** What a case can say of the pane: the rest of the view's side is the same in every case. */
+export type BoardReadPaneProps = Partial<
+  Pick<
+    BoardReadView<Things>,
+    'asksAgain' | 'viewerKnown' | 'notAsked' | 'className' | 'lineClassName'
+  >
+>;
 
 /** Its rows in the part that scrolls, the line under it. */
 const Pane = ({
   asksAgain = 'by itself',
   viewerKnown,
-  withheld,
+  notAsked,
   className,
   lineClassName,
 }: BoardReadPaneProps) => {
   const query = useQuery({
     queryKey: ['things'],
     queryFn: () => readThings(),
-    enabled: viewerKnown !== false && withheld === undefined,
+    enabled: viewerKnown !== false && notAsked === undefined,
   });
   const { inPlace, line } = boardReadOnScreen({
     read: query,
     loading: { label: LOADING_THINGS, rows: 2 },
     failed: THINGS_FAILED,
-    things: 'things',
+    newOnes: 'things',
     asksAgain,
     viewerKnown,
-    withheld,
+    notAsked,
     className,
     lineClassName,
     rows: (things) => {
@@ -91,7 +91,7 @@ export const startBoardRead = (): void => {
   client = createQueryClient();
 };
 
-const pane = (props: BoardReadPaneProps): ReactElement => (
+const paneOverTheQuery = (props: BoardReadPaneProps): ReactElement => (
   <QueryClientProvider client={client}>
     <Pane {...props} />
   </QueryClientProvider>
@@ -103,9 +103,9 @@ interface RenderedBoardReadPane extends RenderResult {
 }
 
 export const renderBoardReadPane = (props: BoardReadPaneProps = {}): RenderedBoardReadPane => {
-  const rendered = render(pane(props));
+  const rendered = render(paneOverTheQuery(props));
 
-  return { ...rendered, rerenderPane: (next) => rendered.rerender(pane(next)) };
+  return { ...rendered, rerenderPane: (next) => rendered.rerender(paneOverTheQuery(next)) };
 };
 
 /** Read again, as a poll or the board's stream would have it done. Resolves once the read settled. */

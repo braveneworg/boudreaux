@@ -80,12 +80,12 @@ export const BoardAttachingView = ({ viewerState, topicId }: BoardAttachingViewP
     read,
     loading: { label: 'Loading who can attach', rows: 3 },
     failed: 'Who can attach did not load.',
-    things: 'changes to who can attach',
+    newOnes: 'changes to who can attach',
     // Read on no timer, and not by the board's stream: only when asked.
     asksAgain: 'on request',
     viewerKnown: viewerState !== undefined,
     // Nothing is read for anyone but a moderator.
-    withheld: isModerator ? undefined : (
+    notAsked: isModerator ? undefined : (
       <p className="m-0 px-5 py-6 text-base text-zinc-950">
         Only moderators can see who can attach.
       </p>
