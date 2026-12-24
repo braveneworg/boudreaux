@@ -46,6 +46,7 @@ export interface BoardReadView<Data> {
    * Whether anything asks for this read again with nobody pressing: a poll,
    * or the board's stream. The line promises another try only then. A read
    * asked for only on request gets a button in the line instead.
+   * `board-read-asks-again.spec.ts` holds each view to what its hook does.
    */
   asksAgain: 'by itself' | 'on request';
   /** What the view shows for what was read, its empty state included. */
