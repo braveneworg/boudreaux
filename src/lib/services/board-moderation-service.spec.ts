@@ -18,6 +18,10 @@ vi.mock('@/lib/repositories/board-member-repository', () => ({
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findById: vi.fn() },
 }));
+// The draft module is the real one: here nobody holds a draft.
+vi.mock('@/lib/repositories/board-attachment-repository', () => ({
+  BoardAttachmentRepository: { findDraftOf: vi.fn(async () => null) },
+}));
 // What moderation does to attachments has a spec of its own.
 vi.mock('./board-attachment-moderation', () => ({
   boardAttachmentOf: vi.fn(async () => null),

@@ -23,6 +23,7 @@ import {
   withBoardAttachmentPublished,
   withdrawBoardAttachmentsOf,
 } from './board-attachment-moderation';
+import { BoardAttachmentService } from './board-attachment-service';
 import { boardAttachmentViewOf, boardAttachmentViewsFor } from './board-attachment-views';
 import { assertModerator, BoardRuleError } from './board-rules';
 
@@ -102,9 +103,9 @@ export class BoardModerationService {
   /**
    * Remove a member from the board: they can still read it, they take no
    * part, and every message of theirs is hidden, so the files of their
-   * attachments come off the CDN. Refuses the moderator themselves, an admin
-   * and another moderator. Removing a member who is already removed changes
-   * nothing.
+   * attachments come off the CDN, and the draft they can no longer post is
+   * discarded. Refuses the moderator themselves, an admin and another
+   * moderator. Removing a member who is already removed changes nothing.
    */
   static async kick(viewer: BoardViewer, userId: string, now: Date = new Date()): Promise<void> {
     assertModerator(viewer);
@@ -131,5 +132,6 @@ export class BoardModerationService {
 
     await BoardModerationRepository.removeMember(userId, viewer.id, now);
     await withdrawBoardAttachmentsOf(userId);
+    await BoardAttachmentService.discardDraftOf(userId);
   }
 }

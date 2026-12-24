@@ -7,21 +7,18 @@ import { randomUUID } from 'node:crypto';
 
 import { attachmentUploadPrefix, bareContentType } from '@fakefour/job-contract';
 
-import { boardAttachmentKindOrRefusal } from '@/lib/board/board-attachment-rules';
-import { attachmentFileKeys, attachmentStateOf } from '@/lib/community/attachment-state';
-import type { BoardAttachmentKind } from '@/lib/constants/board-attachments';
 import { UPLOAD_AGREEMENT_VERSION } from '@/lib/constants/board-attachments';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
-import { attachmentsAvailable } from '@/lib/services/attachment-reencode';
 import { jobRunner } from '@/lib/services/job-runner/job-runner';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import type {
+  AttachmentUploadTarget,
+  BoardAttachmentRecord,
   BoardDraftCreate,
   BoardDraftState,
   BoardUploadConfirm,
-  AttachmentUploadTarget,
 } from '@/lib/types/domain/board-attachment';
 import { plainFileName } from '@/lib/utils/plain-file-name';
 import type {
@@ -30,55 +27,39 @@ import type {
 } from '@/lib/validation/board-attachment-schema';
 
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
-import { MAY_NOT_ATTACH_MESSAGE } from './board-attachment-posting';
 import {
+  discardBoardDraft,
+  heldBoardDraft,
+  isBoardDraftInFlight,
+  postableBoardDraft,
+} from './board-attachment-draft';
+import {
+  acceptedKindOf,
+  allowedUploadRequest,
+  assertMayAttach,
   deleteUploadUnlessDrafted,
-  DRAFT_TAKEN_MESSAGE,
   draftAlreadyMadeFrom,
+  draftRefusal,
 } from './board-attachment-uploads';
 import { boardDraftViewOf } from './board-attachment-views';
 import { boardReencodeJob } from './board-reencode-job';
-import { assertCanTakePart, BoardRuleError } from './board-rules';
+import { BoardRuleError } from './board-rules';
 
-const NOT_SET_UP_MESSAGE = 'Attaching is not set up yet.';
-const AGREEMENT_MESSAGE = 'Accept the upload agreement to attach a file.';
 const WRONG_KEY_MESSAGE = 'That upload is not yours.';
 const NOT_UPLOADED_MESSAGE = 'That upload did not arrive. Try the file again.';
 const NOT_FOUND_MESSAGE = 'Attachment not found.';
 const STILL_PROCESSING_MESSAGE =
   'This attachment is still processing. Remove it once it has finished.';
 
-const refusal = (message: string): BoardRuleError => new BoardRuleError('INVALID_INPUT', message);
-
-/** Refuse anyone who may not attach right now, and everyone while attaching is not set up. */
-const assertMayAttach = (viewer: BoardViewer): void => {
-  assertCanTakePart(viewer);
-
-  if (viewer.attaches === 'never') {
-    throw refusal(MAY_NOT_ATTACH_MESSAGE);
-  }
-
-  if (!attachmentsAvailable()) {
-    throw refusal(NOT_SET_UP_MESSAGE);
-  }
-};
-
-/** The kind an upload of this type and size is accepted as. Throws the rule it breaks. */
-const acceptedKindOf = (contentType: string, bytes: number): BoardAttachmentKind => {
-  const accepted = boardAttachmentKindOrRefusal(contentType, bytes);
-  if ('refusal' in accepted) {
-    throw refusal(accepted.refusal);
-  }
-
-  return accepted.kind;
-};
-
 /**
- * A member's draft: the one video or audio file they uploaded and have not
- * posted with a message (ADR-0034). It is uploaded straight to the private
- * bucket and re-encoded before it can be posted, by the pipeline a
- * submission's attachments use. Messages here are written for the member
- * and shown as is.
+ * A member's draft attachment: the one video or audio file they uploaded
+ * and have not posted with a message (ADR-0034). This module owns it from
+ * the moment an upload address is asked for until a message claims it or it
+ * is discarded, and this class is the module's whole interface: the
+ * repository, the file store and the job runner sit behind it. It is
+ * uploaded straight to the private bucket and re-encoded before it can be
+ * posted, by the pipeline a submission's attachments use. Messages here are
+ * written for the member and shown as is.
  */
 export class BoardAttachmentService {
   /**
@@ -90,31 +71,19 @@ export class BoardAttachmentService {
    */
   static async requestUpload(
     viewer: BoardViewer,
-    { contentType, fileSize, acceptAgreement }: RequestBoardUploadInput,
+    input: RequestBoardUploadInput,
     now: Date = new Date()
   ): Promise<AttachmentUploadTarget> {
-    assertMayAttach(viewer);
-    acceptedKindOf(contentType, fileSize);
-
-    // A courtesy before the upload; the rule itself is held when the row is made.
-    if ((await BoardAttachmentRepository.findDraftOf(viewer.id)) !== null) {
-      throw refusal(DRAFT_TAKEN_MESSAGE);
-    }
-
-    const accepted = await UserRepository.findUploadAgreementVersion(viewer.id);
-    if (accepted !== UPLOAD_AGREEMENT_VERSION) {
-      if (!acceptAgreement) {
-        throw refusal(AGREEMENT_MESSAGE);
-      }
-
+    const { acceptsAgreement } = await allowedUploadRequest(viewer, input);
+    if (acceptsAgreement) {
       await UserRepository.acceptUploadAgreement(viewer.id, UPLOAD_AGREEMENT_VERSION, now);
     }
 
     const uploadKey = `${attachmentUploadPrefix(viewer.id)}${randomUUID()}`;
     const uploadUrl = await attachmentStore.presignUpload({
       key: uploadKey,
-      contentType: bareContentType(contentType),
-      contentLength: fileSize,
+      contentType: bareContentType(input.contentType),
+      contentLength: input.fileSize,
     });
 
     return { uploadUrl, uploadKey };
@@ -140,12 +109,12 @@ export class BoardAttachmentService {
     assertMayAttach(viewer);
 
     if (!uploadKey.startsWith(attachmentUploadPrefix(viewer.id))) {
-      throw refusal(WRONG_KEY_MESSAGE);
+      throw draftRefusal(WRONG_KEY_MESSAGE);
     }
 
     const upload = await attachmentStore.headUpload(uploadKey);
     if (!upload) {
-      throw refusal(NOT_UPLOADED_MESSAGE);
+      throw draftRefusal(NOT_UPLOADED_MESSAGE);
     }
 
     let created: BoardDraftCreate;
@@ -185,35 +154,6 @@ export class BoardAttachmentService {
     await jobRunner.run(boardReencodeJob, attachmentId, undefined);
   }
 
-  /**
-   * Remove the member's draft and its files. Refused while its re-encode is
-   * in flight. A member who may no longer attach can still clear theirs. A
-   * draft a message claimed while this ran is that message's attachment now:
-   * it is not found, and its files stay.
-   *
-   * @throws BoardRuleError naming the broken rule.
-   */
-  static async removeDraft({ id: viewerId }: BoardViewer, attachmentId: string): Promise<void> {
-    const attachment = await BoardAttachmentRepository.findById(attachmentId);
-    if (!attachment || attachment.authorId !== viewerId || attachment.messageId !== null) {
-      throw new BoardRuleError('NOT_FOUND', NOT_FOUND_MESSAGE);
-    }
-
-    if (attachmentStateOf(attachment).state === 'processing') {
-      throw refusal(STILL_PROCESSING_MESSAGE);
-    }
-
-    if (!(await BoardAttachmentRepository.removeDraft(attachmentId))) {
-      throw new BoardRuleError('NOT_FOUND', NOT_FOUND_MESSAGE);
-    }
-
-    await boardAttachmentCleanup(
-      () =>
-        attachmentStore.deletePrivate([...attachmentFileKeys(attachment), attachment.uploadKey]),
-      'deleting a removed draft’s files'
-    );
-  }
-
   /** The member's draft as the composer shows it, and whether they accepted the agreement. */
   static async draft({ id: viewerId }: BoardViewer): Promise<BoardDraftState> {
     const [attachment, accepted] = await Promise.all([
@@ -225,5 +165,61 @@ export class BoardAttachmentService {
       draft: attachment === null ? null : boardDraftViewOf(attachment),
       agreed: accepted === UPLOAD_AGREEMENT_VERSION,
     };
+  }
+
+  /**
+   * The draft a member may post with a message: the one they hold, once it
+   * is re-encoded. Only a message that starts a thread carries one. The
+   * write that stores the message claims the draft; this is the read before
+   * it.
+   *
+   * @throws BoardRuleError naming the broken rule.
+   */
+  static postable(
+    viewer: BoardViewer,
+    attachmentId: string,
+    parentId: string | null
+  ): Promise<BoardAttachmentRecord> {
+    return postableBoardDraft(viewer, attachmentId, parentId);
+  }
+
+  /**
+   * Remove the member's draft and its files. Refused while its re-encode is
+   * in flight. A member who may no longer attach can still clear theirs. A
+   * draft a message claimed while this ran is that message's attachment now:
+   * it is not found, and its files stay.
+   *
+   * @throws BoardRuleError naming the broken rule.
+   */
+  static async removeDraft({ id: viewerId }: BoardViewer, attachmentId: string): Promise<void> {
+    const draft = await heldBoardDraft(viewerId, attachmentId);
+    if (draft === null) {
+      throw new BoardRuleError('NOT_FOUND', NOT_FOUND_MESSAGE);
+    }
+
+    if (isBoardDraftInFlight(draft)) {
+      throw draftRefusal(STILL_PROCESSING_MESSAGE);
+    }
+
+    if (!(await discardBoardDraft(draft))) {
+      throw new BoardRuleError('NOT_FOUND', NOT_FOUND_MESSAGE);
+    }
+  }
+
+  /**
+   * Discard the draft a member holds, if any: they can no longer post it. A
+   * draft whose re-encode is in flight is left, since its files are still
+   * being written and would outlive it; it cannot be posted either, and its
+   * author can remove it once it has settled. A draft a message claimed in
+   * the meantime is that message's attachment now, and keeps its files.
+   * Never throws: it follows a write that already holds.
+   */
+  static async discardDraftOf(holderId: string): Promise<void> {
+    await boardAttachmentCleanup(async () => {
+      const draft = await BoardAttachmentRepository.findDraftOf(holderId);
+      if (draft !== null && !isBoardDraftInFlight(draft)) {
+        await discardBoardDraft(draft);
+      }
+    }, 'discarding a member’s draft');
   }
 }

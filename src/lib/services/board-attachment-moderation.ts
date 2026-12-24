@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { attachmentFileKeys, attachmentStateOf } from '@/lib/community/attachment-state';
+import { attachmentFileKeys } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { canSeeBoardMessage } from '@/lib/repositories/board-message-repository';
@@ -82,36 +82,15 @@ export const discardBoardAttachment = (attachment: BoardAttachmentRecord): Promi
   }, 'discarding an attachment');
 
 /**
- * Discard the draft a member holds, if any: they can no longer post it. A
- * draft whose re-encode is in flight is left, since its files are still
- * being written and would outlive it; it cannot be posted either, and its
- * author can remove it once it has settled. A draft a message claimed in
- * the meantime is that message's attachment now, and keeps its files.
- */
-export const discardBoardDraftOf = (userId: string): Promise<void> =>
-  boardAttachmentCleanup(async () => {
-    const draft = await BoardAttachmentRepository.findDraftOf(userId);
-    if (draft === null || attachmentStateOf(draft).state === 'processing') {
-      return;
-    }
-
-    if (await BoardAttachmentRepository.removeDraft(draft.id)) {
-      await attachmentStore.deletePrivate([...attachmentFileKeys(draft), draft.uploadKey]);
-    }
-  }, 'discarding a member’s draft');
-
-/**
  * What follows removing a member from the board: the files of their
- * messages come off the CDN, since the messages are hidden, and their draft
- * is discarded.
+ * messages come off the CDN, since the messages are hidden. Their draft is
+ * the draft module's to discard (`BoardAttachmentService`).
  */
-export const withdrawBoardAttachmentsOf = async (userId: string): Promise<void> => {
-  await boardAttachmentCleanup(async () => {
+export const withdrawBoardAttachmentsOf = (userId: string): Promise<void> =>
+  boardAttachmentCleanup(async () => {
     const attachments = await BoardAttachmentRepository.findApprovedByAuthor(userId);
     await attachmentStore.unpublish(keysOf(attachments));
   }, 'taking a removed member’s files off the CDN');
-  await discardBoardDraftOf(userId);
-};
 
 /** Whether the member is, as stored now, on the board and not removed from it. */
 const isOnTheBoard = async (userId: string): Promise<boolean> => {

@@ -9,7 +9,7 @@ import type { BoardAttachingMemberRecord } from '@/lib/types/domain/board-record
 import { DataError } from '@/lib/types/domain/errors';
 import { isAdminRole } from '@/lib/utils/roles';
 
-import { discardBoardDraftOf } from './board-attachment-moderation';
+import { BoardAttachmentService } from './board-attachment-service';
 import { assertModerator, BoardForbiddenError } from './board-rules';
 import { requireBoardUser } from './board-user-lookup';
 
@@ -105,7 +105,7 @@ export class BoardAttachingService {
     }
 
     await BoardMemberRepository.disallowAttaching(user.id);
-    await discardBoardDraftOf(user.id);
+    await BoardAttachmentService.discardDraftOf(user.id);
   }
 
   /**

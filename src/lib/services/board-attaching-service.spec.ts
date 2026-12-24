@@ -1,17 +1,18 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import {
   BOARD_MEMBER_VIEWER,
+  boardAttachmentRecord,
   boardFailureOf,
   boardMemberRecord,
 } from '@/test-utils/board-record-fixtures';
 
 import { BoardAttachingService } from './board-attaching-service';
-import { discardBoardDraftOf } from './board-attachment-moderation';
 import { BoardForbiddenError } from './board-rules';
 
 vi.mock('server-only', () => ({}));
@@ -27,9 +28,11 @@ vi.mock('@/lib/repositories/board-member-repository', () => ({
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: { findRoleByUsername: vi.fn() },
 }));
-vi.mock('./board-attachment-moderation', () => ({
-  discardBoardDraftOf: vi.fn(async () => undefined),
+// The draft module is the real one, over a stubbed repository and file store.
+vi.mock('@/lib/repositories/board-attachment-repository', () => ({
+  BoardAttachmentRepository: { findDraftOf: vi.fn(async () => null), removeDraft: vi.fn() },
 }));
+vi.mock('@/lib/services/submission-attachment-store', () => ({ attachmentStore: {} }));
 
 const USER_ID = 'a'.repeat(24);
 const AT = new Date('2026-12-10T00:00:00.000Z');
@@ -47,6 +50,7 @@ const found = (over: { role?: string | null; banned?: boolean | null } = {}) => 
 });
 
 const allowed = boardMemberRecord({ attachAllowedAt: AT, attachAllowedBy: 'u9' });
+const { findDraftOf, removeDraft } = vi.mocked(BoardAttachmentRepository);
 
 /** Stand in for the user a username names, and for their member row. */
 const named = (user: ReturnType<typeof found> | null, member = boardMemberRecord()): void => {
@@ -173,12 +177,13 @@ describe('BoardAttachingService.disallow', () => {
     expect(vi.mocked(BoardMemberRepository.disallowAttaching).mock.calls).toEqual([[USER_ID]]);
   });
 
-  it('discards the draft the member can no longer post', async () => {
+  it('discards the draft the member can no longer post, once their leave is taken back', async () => {
     named(found(), allowed);
+    findDraftOf.mockResolvedValueOnce(boardAttachmentRecord({ id: 'd1', authorId: USER_ID }));
 
     await BoardAttachingService.disallow(MODERATOR, 'fan');
 
-    expect(vi.mocked(discardBoardDraftOf).mock.calls).toEqual([[USER_ID]]);
+    expect([findDraftOf.mock.calls, removeDraft.mock.calls]).toEqual([[[USER_ID]], [['d1']]]);
   });
 
   it('refuses a member who is not a moderator', async () => {
@@ -199,7 +204,7 @@ describe('BoardAttachingService.disallow', () => {
     );
     expect([
       vi.mocked(BoardMemberRepository.disallowAttaching).mock.calls,
-      vi.mocked(discardBoardDraftOf).mock.calls,
+      findDraftOf.mock.calls,
     ]).toEqual([[], []]);
   });
 });

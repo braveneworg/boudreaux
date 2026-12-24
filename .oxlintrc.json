@@ -689,7 +689,9 @@
         "src/test-utils/artist-admin-rows.ts",
         "src/test-utils/artist-public-rows.ts",
         // Fails a step of a write's transaction, for the rollback specs.
-        "src/test-utils/contract-db/failing-step.ts"
+        "src/test-utils/contract-db/failing-step.ts",
+        // Places one request before a write's delete, for the specs of a lock.
+        "src/test-utils/contract-db/placed-request.ts"
       ],
       "rules": {
         "no-restricted-imports": "off"

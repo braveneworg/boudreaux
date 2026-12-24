@@ -28,11 +28,8 @@ import type {
 import type { BoardMessageMatch } from '@/lib/types/domain/board-records';
 import type { PostBoardMessageInput } from '@/lib/validation/board-schema';
 
-import {
-  isBoardMessageHeld,
-  postableBoardDraft,
-  storeBoardMessage,
-} from './board-attachment-posting';
+import { isBoardMessageHeld, storeBoardMessage } from './board-attachment-posting';
+import { BoardAttachmentService } from './board-attachment-service';
 import { boardAttachmentViewOf } from './board-attachment-views';
 import { storedBoardBodyOf } from './board-message-body';
 import {
@@ -168,7 +165,9 @@ export class BoardMessageService {
     }
 
     const draft =
-      attachmentId === null ? null : await postableBoardDraft(viewer, attachmentId, parentId);
+      attachmentId === null
+        ? null
+        : await BoardAttachmentService.postable(viewer, attachmentId, parentId);
     const body = await storedBoardBodyOf(bodyHtml);
     const isHeld = isBoardMessageHeld(viewer, body.hasLink, draft !== null);
     const message = await storeBoardMessage(

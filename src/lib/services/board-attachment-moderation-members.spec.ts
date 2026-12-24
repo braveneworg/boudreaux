@@ -8,7 +8,6 @@ import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import { boardAttachmentRecord, boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
 import {
-  discardBoardDraftOf,
   withBoardAttachmentsRepublished,
   withdrawBoardAttachmentsOf,
 } from './board-attachment-moderation';
@@ -21,8 +20,6 @@ vi.mock('@/lib/repositories/board-attachment-repository', () => ({
   BoardAttachmentRepository: {
     findByMessageIds: vi.fn(async () => []),
     findApprovedByAuthor: vi.fn(async () => []),
-    findDraftOf: vi.fn(async () => null),
-    removeDraft: vi.fn(async () => true),
   },
 }));
 vi.mock('@/lib/repositories/board-member-repository', () => ({
@@ -40,7 +37,6 @@ vi.mock('@/lib/services/submission-attachment-store', () => ({
   attachmentStore: {
     publish: vi.fn(async () => undefined),
     unpublish: vi.fn(async () => undefined),
-    deletePrivate: vi.fn(async () => undefined),
   },
 }));
 
@@ -57,8 +53,6 @@ const posted = (id: string) =>
 const one = posted('one');
 const two = posted('two');
 
-const draft = { ...one, messageId: null };
-
 const repository = vi.mocked(BoardAttachmentRepository);
 const findMember = vi.mocked(BoardMemberRepository.findByUserId);
 const store = vi.mocked(attachmentStore);
@@ -68,63 +62,6 @@ beforeEach(() => {
   findMember.mockReset().mockResolvedValue(boardMemberRecord({ removedAt: new Date(0) }));
 });
 
-describe('discardBoardDraftOf', () => {
-  it('removes the draft a member holds', async () => {
-    repository.findDraftOf.mockResolvedValueOnce(draft);
-
-    await discardBoardDraftOf(USER_ID);
-
-    expect([repository.findDraftOf.mock.calls, repository.removeDraft.mock.calls]).toEqual([
-      [[USER_ID]],
-      [['one']],
-    ]);
-  });
-
-  it('deletes the copies of the draft it removed, and the file it was uploaded as', async () => {
-    repository.findDraftOf.mockResolvedValueOnce(draft);
-
-    await discardBoardDraftOf(USER_ID);
-
-    expect(store.deletePrivate.mock.calls).toEqual([
-      [[...keysOf('one'), `uploads/${USER_ID}/one-upload`]],
-    ]);
-  });
-
-  it('deletes no file of a draft that a message claimed first', async () => {
-    repository.findDraftOf.mockResolvedValueOnce(draft);
-    repository.removeDraft.mockResolvedValueOnce(false);
-
-    await discardBoardDraftOf(USER_ID);
-
-    expect(store.deletePrivate).not.toHaveBeenCalled();
-  });
-
-  it('leaves a draft that is still being processed, whose files are still being written', async () => {
-    repository.findDraftOf.mockResolvedValueOnce({
-      ...draft,
-      copyKey: null,
-      reencodeStatus: 'processing',
-      reencodeStartedAt: new Date(),
-    });
-
-    await discardBoardDraftOf(USER_ID);
-
-    expect(repository.removeDraft).not.toHaveBeenCalled();
-  });
-
-  it('does nothing for a member who holds none', async () => {
-    await discardBoardDraftOf(USER_ID);
-
-    expect(repository.removeDraft).not.toHaveBeenCalled();
-  });
-
-  it('never fails what it follows when the draft could not be read', async () => {
-    repository.findDraftOf.mockRejectedValueOnce(new Error('down'));
-
-    await expect(discardBoardDraftOf(USER_ID)).resolves.toBeUndefined();
-  });
-});
-
 describe('withdrawBoardAttachmentsOf', () => {
   it('takes the files of every approved message of the member’s off the CDN', async () => {
     repository.findApprovedByAuthor.mockResolvedValueOnce([one, two]);
@@ -132,14 +69,6 @@ describe('withdrawBoardAttachmentsOf', () => {
     await withdrawBoardAttachmentsOf(USER_ID);
 
     expect(store.unpublish.mock.calls).toEqual([[[...keysOf('one'), ...keysOf('two')]]]);
-  });
-
-  it('discards the draft the member holds', async () => {
-    repository.findDraftOf.mockResolvedValueOnce(draft);
-
-    await withdrawBoardAttachmentsOf(USER_ID);
-
-    expect(repository.removeDraft.mock.calls).toEqual([['one']]);
   });
 
   it('never fails the removal it follows', async () => {
