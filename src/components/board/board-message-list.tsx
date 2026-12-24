@@ -11,7 +11,7 @@ import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
-import { useBoardPosted } from './board-composer';
+import { useBoardPostedCount } from './board-composer';
 import { BoardMessageItem } from './board-message-item';
 import { BoardEmptyState, BoardErrorState, BoardLoadingRows } from './board-states';
 import { useBoardScroll } from './use-board-scroll';
@@ -104,8 +104,8 @@ export const BoardMessageList = ({
   className,
 }: BoardMessageListProps) => {
   const sentinel = useRef<HTMLDivElement>(null);
-  // Counts the reader's own posts here: a new value scrolls the list to the newest message.
-  const jumpToken = useBoardPosted(topicId);
+  // How many messages the reader has posted here: a new value scrolls the list to the newest.
+  const jumpToken = useBoardPostedCount(topicId);
   const { data, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
     useInfiniteBoardMessagesQuery(topicId);
   // The query holds the newest page first; each page is oldest first inside.

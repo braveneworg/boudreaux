@@ -18,7 +18,7 @@ import type { BoardComposerField } from './board-composer';
 import type { Editor } from '@tiptap/react';
 
 export interface BoardEditorProps {
-  /** `composer`: the bar under the board. `reply`: the smaller one inside a thread. */
+  /** `composer`: the field in the bar under the board. `reply`: the smaller one inside a thread. */
   variant: 'composer' | 'reply';
   /** The field's name for assistive technology: "Message", "Reply to @ann". */
   label: string;
@@ -81,9 +81,10 @@ const REPLY = {
 } as const;
 
 /**
- * The board's rich-text editor: the composer under the board and the reply
- * field inside a thread are the same editor at two sizes. Enter starts a
- * new paragraph; Command+Enter or Control+Enter sends, as the button does.
+ * The board's rich-text editor: the field in the bar under the board and
+ * the reply field inside a thread are the same editor at two sizes. Enter
+ * starts a new paragraph; Command+Enter or Control+Enter sends, as the
+ * button does.
  *
  * It holds nothing of its own: the words, whether they are on their way and
  * why they were refused are the composer's, handed in as `field`.

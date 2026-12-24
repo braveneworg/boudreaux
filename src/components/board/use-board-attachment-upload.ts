@@ -22,7 +22,7 @@ const NOT_FINISHED = 'The upload did not finish. Try the file again.';
 
 /** What a member is told when the file on its way was cancelled because they can no longer attach. */
 const cancelledWithTheLeave = (fileName: string): string =>
-  `You can no longer attach video and audio. The upload of ${fileName} was cancelled.`;
+  `You can no longer attach video and audio, so the upload of ${fileName} was cancelled.`;
 
 /** A file on its way to becoming the member's draft. */
 export interface BoardUploadInFlight {
@@ -31,9 +31,9 @@ export interface BoardUploadInFlight {
   fraction: number;
 }
 
-export interface BoardAttachmentUpload {
+interface BoardAttachmentUpload {
   /** The file on its way; `null` when none is. */
-  upload: BoardUploadInFlight | null;
+  onItsWay: BoardUploadInFlight | null;
   /** Why the last file did not become a draft; `null` when it did, or none was tried. */
   error: string | null;
   /**
@@ -42,9 +42,9 @@ export interface BoardAttachmentUpload {
    *
    * @param acceptAgreement - Whether the member accepts the upload agreement with it.
    */
-  start: (file: File, acceptAgreement: boolean) => Promise<void>;
+  attach: (file: File, acceptAgreement: boolean) => Promise<void>;
   /** Cancel the file on its way, and clear what was said about the last one. */
-  dismiss: () => void;
+  cancel: () => void;
 }
 
 /** The type a file is uploaded as, or why the board does not take it. */
@@ -125,7 +125,7 @@ const sendBoardUpload = async ({
  */
 export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpload => {
   const queryClient = useQueryClient();
-  const [upload, setUpload] = useState<BoardUploadInFlight | null>(null);
+  const [onItsWay, setOnItsWay] = useState<BoardUploadInFlight | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef<{ controller: AbortController; fileName: string } | null>(null);
 
@@ -143,7 +143,7 @@ export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpl
     toast.message(cancelledWithTheLeave(sending.fileName));
   }, [mayAttach]);
 
-  const start = async (file: File, acceptAgreement: boolean): Promise<void> => {
+  const attach = async (file: File, acceptAgreement: boolean): Promise<void> => {
     if (inFlight.current !== null) {
       return;
     }
@@ -157,7 +157,7 @@ export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpl
     const controller = new AbortController();
     inFlight.current = { controller, fileName: file.name };
     setError(null);
-    setUpload({ fileName: file.name, fraction: 0 });
+    setOnItsWay({ fileName: file.name, fraction: 0 });
 
     try {
       const stopped = await sendBoardUpload({
@@ -165,21 +165,21 @@ export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpl
         contentType: accepted.contentType,
         acceptAgreement,
         signal: controller.signal,
-        onProgress: (fraction) => setUpload({ fileName: file.name, fraction }),
+        onProgress: (fraction) => setOnItsWay({ fileName: file.name, fraction }),
       });
       setError(stopped);
       // Whatever happened, the server may know more now: a draft, an accepted agreement.
       await queryClient.invalidateQueries({ queryKey: queryKeys.board.draftAttachment() });
     } finally {
       inFlight.current = null;
-      setUpload(null);
+      setOnItsWay(null);
     }
   };
 
-  const dismiss = (): void => {
+  const cancel = (): void => {
     inFlight.current?.controller.abort();
     setError(null);
   };
 
-  return { upload, error, start, dismiss };
+  return { onItsWay, error, attach, cancel };
 };

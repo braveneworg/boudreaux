@@ -17,7 +17,7 @@ import {
 } from '@/test-utils/board-composer-scene';
 import { installBoardScrollLayout } from '@/test-utils/board-scroll-harness';
 
-import { useBoardComposerField, useBoardPosted } from './board-composer';
+import { useBoardComposerField, useBoardPostedCount } from './board-composer';
 import { MESSAGE_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
 import { BoardMessageList } from './board-message-list';
 
@@ -27,8 +27,6 @@ vi.mock('@/lib/actions/board-moderation-actions', () => ({}));
 vi.mock('@/lib/actions/board-attaching-actions', () => ({}));
 vi.mock('@/lib/actions/board-attachment-actions', () => ({}));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({}));
-// The clock is the browser's: a message's time is not what is looked at here.
-vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
 const post = vi.mocked(postBoardMessageAction);
 const POSTED = { success: true as const, data: boardMessageFixture() };
@@ -38,7 +36,7 @@ const MEMBER = memberWhoAttaches('never');
 
 /** How many of their own messages the composer says the member posted, in each topic. */
 const Posted = () => (
-  <output>{`${useBoardPosted(FLEXI.id)} in Flexi discs, ${useBoardPosted(ZINES.id)} in Zine swap`}</output>
+  <output>{`${useBoardPostedCount(FLEXI.id)} in Flexi discs, ${useBoardPostedCount(ZINES.id)} in Zine swap`}</output>
 );
 
 /** A reply written and sent through the composer's interface, as a thread's reply field does. */

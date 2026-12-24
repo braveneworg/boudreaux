@@ -32,7 +32,10 @@ const CONTROLS = cn(
 );
 
 interface BoardAttachmentRowProps {
-  /** What the composer holds for the member: their draft, the file on its way, and what to do with them. */
+  /**
+   * What the composer holds for the member: their draft attachment, the
+   * file on its way, and what can be done with them.
+   */
   attachment: BoardComposerAttachment;
 }
 

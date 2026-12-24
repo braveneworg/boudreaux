@@ -21,7 +21,8 @@ const calls = boardActionCalls();
 
 /**
  * What `board-composer` hands whoever attaches: `null` for a reader who
- * cannot, `undefined` where no composer is mounted.
+ * cannot. `undefined` where no composer is mounted, as in each of the
+ * composer's contexts.
  */
 export const BoardComposerAttachmentContext = createContext<
   BoardComposerAttachment | null | undefined
@@ -39,8 +40,8 @@ interface BoardComposerAttachmentPartProps {
  * on its way to becoming one. Both are the member's and neither is a
  * topic's, so they are held here, above every bar that shows them.
  *
- * The draft is read only for a member who can attach, and asked for again
- * on a timer while it is processing, whether or not a bar is on screen.
+ * It is read only for a member who can attach, and asked for again on a
+ * timer while it is processing, whether or not a bar is on screen.
  */
 export const BoardComposerAttachmentPart = ({
   attaches,
@@ -49,7 +50,7 @@ export const BoardComposerAttachmentPart = ({
   const mayAttach = attaches !== 'never';
   const queryClient = useQueryClient();
   const { data: state, isError, refetch } = useBoardDraftAttachmentQuery({ enabled: mayAttach });
-  const { upload, error, start, dismiss } = useBoardAttachmentUpload(mayAttach);
+  const { onItsWay, error, attach, cancel } = useBoardAttachmentUpload(mayAttach);
   const [removing, setRemoving] = useState(false);
 
   const remove = async (): Promise<void> => {
@@ -64,7 +65,7 @@ export const BoardComposerAttachmentPart = ({
       if (!result.success) {
         toastBoardFailure(result);
       }
-      // Read again either way: a draft that could not be removed may be gone already.
+      // Read again either way: one that could not be removed may be gone already.
       await queryClient.invalidateQueries({ queryKey: queryKeys.board.draftAttachment() });
     } finally {
       setRemoving(false);
@@ -76,12 +77,12 @@ export const BoardComposerAttachmentPart = ({
         state,
         readFailed: isError,
         readAgain: () => void refetch(),
-        onItsWay: upload,
+        onItsWay,
         error,
         isHeld: attaches === 'held',
         removing,
-        attach: (file, acceptAgreement) => void start(file, acceptAgreement),
-        cancel: dismiss,
+        attach: (file, acceptAgreement) => void attach(file, acceptAgreement),
+        cancel,
         remove: () => void remove(),
       }
     : null;

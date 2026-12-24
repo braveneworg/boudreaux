@@ -26,7 +26,7 @@ import {
 import {
   useBoardComposerAttachment,
   useBoardComposerField,
-  useBoardPosted,
+  useBoardPostedCount,
 } from './board-composer';
 import { MESSAGE_ID } from './board-fixtures';
 
@@ -171,7 +171,7 @@ describe('a file on its way', () => {
 
     expect(putSignal()?.aborted).toBe(true);
     expect(vi.mocked(toast.message).mock.calls).toEqual([
-      ['You can no longer attach video and audio. The upload of demo.mp3 was cancelled.'],
+      ['You can no longer attach video and audio, so the upload of demo.mp3 was cancelled.'],
     ]);
   });
 
@@ -200,7 +200,7 @@ describe('the composer, read where the board has not mounted it', () => {
   const NOT_MOUNTED = 'The board’s composer is read outside BoardComposerProvider.';
   const Field = () => <>{useBoardComposerField({ topicId: FLEXI.id, parentId: null }).refusal}</>;
   const Attachment = () => <>{useBoardComposerAttachment()?.error}</>;
-  const Posted = () => <>{useBoardPosted(FLEXI.id)}</>;
+  const Posted = () => <>{useBoardPostedCount(FLEXI.id)}</>;
 
   it.each([
     ['a field', Field],

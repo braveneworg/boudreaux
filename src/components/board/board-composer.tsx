@@ -99,8 +99,8 @@ interface BoardComposerProviderProps {
  * nothing is kept past a reload, and leaving the board cancels a file on
  * its way.
  *
- * Its two halves keep their own state, so a file's progress renders the
- * attachment row and nothing else.
+ * Its two halves keep their own state, so a file's progress draws the bar
+ * again and leaves the messages and every reply field as they are.
  */
 export const BoardComposerProvider = ({ viewerState, children }: BoardComposerProviderProps) => {
   const attaches = viewerState?.viewer?.attaches ?? 'never';
@@ -114,6 +114,15 @@ export const BoardComposerProvider = ({ viewerState, children }: BoardComposerPr
 
 const NOT_MOUNTED = 'The board’s composer is read outside BoardComposerProvider.';
 
+/** What one of the composer's contexts holds, or a throw where the board has not mounted it. */
+const mounted = <Held,>(held: Held | undefined): Held => {
+  if (held === undefined) {
+    throw new Error(NOT_MOUNTED);
+  }
+
+  return held;
+};
+
 /**
  * The composer's field at a place: what the member has written there, and
  * the way to send it. What is written stays with the place while the board
@@ -122,14 +131,8 @@ const NOT_MOUNTED = 'The board’s composer is read outside BoardComposerProvide
  * @param place - The topic, and the message answered when it is a reply.
  * @throws Error when no {@link BoardComposerProvider} is mounted above.
  */
-export const useBoardComposerField = (place: BoardComposerPlace): BoardComposerField => {
-  const fields = useContext(BoardComposerFieldsContext);
-  if (fields === null) {
-    throw new Error(NOT_MOUNTED);
-  }
-
-  return fields.fieldAt(place);
-};
+export const useBoardComposerField = (place: BoardComposerPlace): BoardComposerField =>
+  mounted(useContext(BoardComposerFieldsContext)).fieldAt(place);
 
 /**
  * What the composer hands a member who can attach (ADR-0034): their draft
@@ -138,14 +141,8 @@ export const useBoardComposerField = (place: BoardComposerPlace): BoardComposerF
  * @returns `null` for a reader who cannot attach.
  * @throws Error when no {@link BoardComposerProvider} is mounted above.
  */
-export const useBoardComposerAttachment = (): BoardComposerAttachment | null => {
-  const attachment = useContext(BoardComposerAttachmentContext);
-  if (attachment === undefined) {
-    throw new Error(NOT_MOUNTED);
-  }
-
-  return attachment;
-};
+export const useBoardComposerAttachment = (): BoardComposerAttachment | null =>
+  mounted(useContext(BoardComposerAttachmentContext));
 
 /**
  * How many messages of the topic's own the member has posted in a topic
@@ -154,11 +151,5 @@ export const useBoardComposerAttachment = (): BoardComposerAttachment | null => 
  *
  * @throws Error when no {@link BoardComposerProvider} is mounted above.
  */
-export const useBoardPosted = (topicId: string): number => {
-  const posted = useContext(BoardComposerPostedContext);
-  if (posted === null) {
-    throw new Error(NOT_MOUNTED);
-  }
-
-  return posted.get(topicId) ?? 0;
-};
+export const useBoardPostedCount = (topicId: string): number =>
+  mounted(useContext(BoardComposerPostedContext)).get(topicId) ?? 0;
