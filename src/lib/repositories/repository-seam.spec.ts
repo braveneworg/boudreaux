@@ -35,7 +35,6 @@ const NOT_YET_DECLARED = [
   '/site-settings-repository.ts',
   '/sms-blast-repository.ts',
   '/user-download-quota-repository.ts',
-  '/user-repository.ts',
   '/visitor-identity-repository.ts',
 ];
 
