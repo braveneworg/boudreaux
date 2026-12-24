@@ -12,6 +12,7 @@ import type {
   BoardMemberWithUserRecord,
 } from '@/lib/types/domain/board-records';
 
+import { inModeratorListOrder } from './_internal/board-member-order';
 import { findAuthors } from './_internal/board-rows';
 import { containsText, inTexts, isPresent } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
@@ -65,7 +66,9 @@ const updateMember = async (userId: string, fields: Partial<BoardMemberRecord>):
  * Data-access layer for the `BoardMember` model (ADR-0032): what the board
  * knows of a user beyond their account. A row is written the first time
  * there is something to say (a role, a removal, or the moment they last
- * opened the announcements), so a user with no row is a plain member.
+ * opened the announcements) and the first time they write to the board,
+ * which claims it (`_internal/board-member-claim.ts`). So a user with no
+ * row, or with one that says nothing, is a plain member.
  * Removing and restoring a member live in `BoardModerationRepository`.
  */
 export class BoardMemberRepository {
@@ -87,15 +90,21 @@ export class BoardMemberRepository {
     await upsertMember(userId, { role });
   }
 
-  /** Every moderator and every removed member, the most recently changed first. */
+  /**
+   * Every moderator and every removed member: the removed first, the most
+   * recently removed at the top, then the moderators by username. A
+   * moderator who is removed is listed once, with the removed. Nothing a
+   * member writes themselves moves them (`inModeratorListOrder`).
+   */
   static async findModeratorsAndRemoved(): Promise<BoardMemberWithUserRecord[]> {
     return runQuery(async () =>
-      withUsers(
-        await dataModel('boardMember')
-          .find({ $or: [{ role: 'MODERATOR' }, isPresent('removedAt')] })
-          .sort({ updatedAt: -1 })
-          .lean(),
-        ['username']
+      inModeratorListOrder(
+        await withUsers(
+          await dataModel('boardMember')
+            .find({ $or: [{ role: 'MODERATOR' }, isPresent('removedAt')] })
+            .lean(),
+          ['username']
+        )
       )
     );
   }

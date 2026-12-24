@@ -3,12 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { deleteRows } from '@/test-utils/contract-db/contract-database';
 import { itUndoesEach, type RollbackCase } from '@/test-utils/contract-db/failing-write';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
 import { BoardAttachmentRepository } from './board-attachment-repository';
 import { BoardMessageRepository } from './board-message-repository';
 import { BoardModerationRepository } from './board-moderation-repository';
+import { BoardTopicRepository } from './board-topic-repository';
 import { BoardVoteRepository } from './board-vote-repository';
 
 // Contract: a board write that fails at a late step leaves every row as it
@@ -20,11 +22,19 @@ const { seed, removeSeeded } = sampleSeeder(prefix);
 
 const NOW = new Date('2026-12-20T12:00:00.000Z');
 
+const writerIds: string[] = [];
+/** A user whose write claims their member row, which a broken rollback would leave. */
+const seedWriter = async (): Promise<string> => {
+  const userId = await seed('user');
+  writerIds.push(userId);
+  return userId;
+};
+
 const CASES: RollbackCase[] = [
   {
     name: 'a draft that fails after its author has a member row',
     prepare: async () => {
-      const authorId = await seed('user');
+      const authorId = await seedWriter();
       return {
         step: { model: 'boardAttachment', operation: 'create' },
         places: [
@@ -49,13 +59,14 @@ const CASES: RollbackCase[] = [
   {
     name: 'a reply with an attachment that fails at its last count',
     prepare: async () => {
-      const authorId = await seed('user');
+      const authorId = await seedWriter();
       const topicId = await seed('boardTopic');
       const parentId = await seed('boardMessage', { topicId, parentId: null });
       const draftId = await seed('boardAttachment', { authorId, messageId: null });
       return {
         step: { model: 'boardMessage', operation: 'update' },
         places: [
+          { model: 'boardMember', match: { userId: authorId } },
           { model: 'boardTopic', match: { id: topicId } },
           { model: 'boardMessage', match: { topicId } },
           { model: 'boardAttachment', match: { authorId } },
@@ -73,6 +84,28 @@ const CASES: RollbackCase[] = [
             },
             draftId
           ),
+      };
+    },
+  },
+  {
+    name: 'a topic that fails after its creator has a member row',
+    prepare: async () => {
+      const creatorId = await seedWriter();
+      return {
+        step: { model: 'boardTopic', operation: 'create' },
+        places: [
+          { model: 'boardMember', match: { userId: creatorId } },
+          { model: 'boardTopic', match: { creatorId } },
+        ],
+        write: () =>
+          BoardTopicRepository.create({
+            creatorId,
+            title: `${prefix}topic`,
+            description: '',
+            category: 'GENERAL',
+            tags: [],
+            accent: 'pink',
+          }),
       };
     },
   },
@@ -140,10 +173,11 @@ const CASES: RollbackCase[] = [
     prepare: async () => {
       const topicId = await seed('boardTopic');
       const messageId = await seed('boardMessage', { topicId, parentId: null });
-      const userId = await seed('user');
+      const userId = await seedWriter();
       return {
         step: { model: 'boardVote', operation: 'count' },
         places: [
+          { model: 'boardMember', match: { userId } },
           { model: 'boardMessage', match: { topicId } },
           { model: 'boardVote', match: { messageId } },
         ],
@@ -153,7 +187,13 @@ const CASES: RollbackCase[] = [
   },
 ];
 
-afterAll(removeSeeded);
+afterAll(async () => {
+  await deleteRows('boardVote', { userId: writerIds });
+  await deleteRows('boardMessage', { authorId: writerIds });
+  await deleteRows('boardTopic', { creatorId: writerIds });
+  await deleteRows('boardMember', { userId: writerIds });
+  await removeSeeded();
+});
 
 describe('a board write that fails part-way (Docker Mongo contract)', () => {
   itUndoesEach(CASES);

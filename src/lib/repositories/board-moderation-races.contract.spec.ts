@@ -21,7 +21,8 @@ import { BoardModerationRepository } from './board-moderation-repository';
 //
 // A member removed while others post in the same topic has no case: at no
 // timing tried (1 to 6 ms apart) did one fail without the transaction, so it
-// would have proved nothing.
+// would have proved nothing. A member removed while their own write is on
+// its way is in `services/board-removed-member-writes.contract.spec.ts`.
 
 const prefix = `__contract:${randomUUID()}:`;
 const { seed, removeSeeded } = sampleSeeder(prefix);

@@ -17,7 +17,7 @@ import {
   videoCredits,
   videos,
 } from '@/test-utils/artist-public-rows';
-import { fakeQuery } from '@/test-utils/fake-data-model';
+import { fakeQuery, NO_SERVER } from '@/test-utils/fake-data-model';
 
 import { bioImageFilter } from './_internal/bio-media-filter';
 import { publicArtist } from './_internal/visibility';
@@ -207,6 +207,16 @@ describe('ArtistRepository.listListed', () => {
       memberOf: [],
       releases: [{ release: { id: idOf(10), digitalFormats: [], artistReleases: [] } }],
       videoArtists: [],
+    });
+  });
+
+  // The index answers 503 to an outage only when the failure carries the code.
+  it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+    artists.find.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+    await expect(ArtistRepository.listListed(EVERYTHING)).rejects.toMatchObject({
+      name: 'DataError',
+      code: 'UNAVAILABLE',
     });
   });
 });

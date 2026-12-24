@@ -73,6 +73,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await deleteRows('boardTopic', { creatorId: [starterId, ABSENT] });
+  // A stored topic leaves its creator the member row it claimed.
+  await deleteRows('boardMember', { userId: [starterId, ABSENT] });
   await removeSeeded();
 });
 
@@ -102,6 +104,8 @@ describe('BoardTopicRepository (Docker Mongo contract)', () => {
     await expect(BoardTopicRepository.create(topicBy(ABSENT, 'nobody'))).rejects.toMatchObject({
       name: 'DataError',
     });
+    // The member row its transaction made for the creator went with it.
+    expect(await countRows('boardMember', { userId: ABSENT })).toBe(0);
   });
 
   it('answers a topic’s absent tags as an empty list', async () => {

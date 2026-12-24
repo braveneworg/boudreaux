@@ -2,7 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { CreateBoardTopicData } from '@/lib/types/domain/board-records';
-import { fakeModel, fakeQuery, useFakeModels, type FakeQuery } from '@/test-utils/fake-data-model';
+import {
+  FAKE_SESSION,
+  fakeModel,
+  fakeQuery,
+  useFakeModels,
+  type FakeQuery,
+} from '@/test-utils/fake-data-model';
 
 import {
   boardTopicAbout,
@@ -43,6 +49,7 @@ const TOPIC = {
 
 const topics = fakeModel();
 const users = fakeModel();
+const members = fakeModel();
 
 /** Have the next read of topics answer these. */
 const topicsAre = (...stored: object[]): FakeQuery => {
@@ -55,17 +62,23 @@ const RUN = { newestFirst: true, skip: 0, take: 21 };
 
 describe('BoardTopicRepository', () => {
   beforeEach(() => {
-    useFakeModels({ boardTopic: topics, user: users });
+    useFakeModels({ boardTopic: topics, user: users, boardMember: members });
+    // The creator's member row is claimed first, and says nothing of a removal.
+    members.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
+    members.countDocuments.mockImplementation(() => fakeQuery(0));
     users.find.mockImplementation(() => fakeQuery([STORED_CREATOR]));
   });
 
   describe('create', () => {
     it('stores the topic and answers it with its creator', async () => {
-      topics.create.mockResolvedValueOnce({ toObject: () => STORED });
+      const reading = fakeQuery([STORED_CREATOR]);
+      users.find.mockReturnValueOnce(reading);
+      topics.create.mockResolvedValueOnce([{ toObject: () => STORED }]);
 
       await expect(BoardTopicRepository.create(createData)).resolves.toEqual(TOPIC);
-      expect(topics.create.mock.calls).toEqual([[createData]]);
+      expect(topics.create.mock.calls).toEqual([[[createData], { session: FAKE_SESSION }]]);
       expect(users.find.mock.calls).toEqual([[{ _id: CREATOR_ID }, AUTHOR_FIELDS]]);
+      expect(reading.chain).toEqual([['session', FAKE_SESSION], ['lean']]);
     });
 
     it('stores nothing when the creator is not stored', async () => {

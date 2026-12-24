@@ -108,6 +108,17 @@ describe('ProducerRepository', () => {
         cause: failure,
       });
     });
+
+    it("fails as a DataError with the create's own code when no one else stored the name", async () => {
+      lookupsAnswer(null, null);
+      const timedOut = Object.assign(new Error('operation exceeded time limit'), { code: 50 });
+      producers.create.mockRejectedValueOnce(timedOut);
+
+      await expect(ProducerRepository.findOrCreateByName('Ghost')).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'TIMEOUT',
+      });
+    });
   });
 
   describe('replaceForVideo', () => {

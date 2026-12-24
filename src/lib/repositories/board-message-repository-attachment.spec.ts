@@ -29,10 +29,19 @@ const createData: CreateBoardMessageData = {
 const messages = fakeModel();
 const attachments = fakeModel();
 const users = fakeModel();
+const members = fakeModel();
 
 describe('BoardMessageRepository.create, with a draft', () => {
   beforeEach(() => {
-    useFakeModels({ boardMessage: messages, boardAttachment: attachments, user: users });
+    useFakeModels({
+      boardMessage: messages,
+      boardAttachment: attachments,
+      user: users,
+      boardMember: members,
+    });
+    // The author's member row is claimed first, and says nothing of a removal.
+    members.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
+    members.countDocuments.mockImplementation(() => fakeQuery(0));
     users.find.mockImplementation(() => fakeQuery([{ ...BOARD_ANN, _id: AUTHOR_ID }]));
     messages.create.mockImplementation(async () => [
       { toObject: () => ({ _id: MESSAGE_ID, ...createData }) },

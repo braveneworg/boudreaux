@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { BOARD_MEMBER_REMOVED_MESSAGE } from '@/lib/constants/board';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import { DataError } from '@/lib/types/domain/errors';
 
@@ -36,7 +37,6 @@ export class BoardForbiddenError extends Error {
   }
 }
 
-const REMOVED_MESSAGE = 'You were removed from the message board. You can still read it.';
 const NAMELESS_MESSAGE = 'Choose a username on your profile before you post.';
 
 /**
@@ -46,7 +46,7 @@ const NAMELESS_MESSAGE = 'Choose a username on your profile before you post.';
  */
 export const assertCanTakePart = ({ isRemoved, username }: BoardViewer): void => {
   if (isRemoved) {
-    throw new BoardRuleError('INVALID_INPUT', REMOVED_MESSAGE);
+    throw new BoardRuleError('INVALID_INPUT', BOARD_MEMBER_REMOVED_MESSAGE);
   }
 
   if (username === null) {

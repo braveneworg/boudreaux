@@ -5,6 +5,7 @@ import type * as BoardMessageFilter from '@/lib/repositories/_internal/board-mes
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
 import type { BoardVoteOutcome } from '@/lib/types/domain/board';
+import { DataError } from '@/lib/types/domain/errors';
 import {
   BOARD_FIXTURE_NOW,
   BOARD_MEMBER_VIEWER,
@@ -160,5 +161,16 @@ describe('BoardMessageService.vote', () => {
       message: 'That message is no longer here.',
     });
     expect(BoardVoteRepository.cast).not.toHaveBeenCalled();
+  });
+
+  it('passes on what the vote’s own transaction refused a removed member with', async () => {
+    const refusal = new DataError(
+      'INVALID_INPUT',
+      'You were removed from the message board. You can still read it.'
+    );
+    vi.mocked(BoardMessageRepository.findById).mockResolvedValueOnce(message('m1'));
+    vi.mocked(BoardVoteRepository.cast).mockRejectedValueOnce(refusal);
+
+    await expect(BoardMessageService.vote(viewer, 'm1', 1)).rejects.toBe(refusal);
   });
 });

@@ -53,6 +53,9 @@ export const fakeQuery = (result: unknown, failure?: Error): FakeQuery => {
 /** What a query with `orFail()` rejects with when it matches nothing: `fakeQuery(null, NO_DOCUMENT)`. */
 export const NO_DOCUMENT = Object.assign(new Error('none'), { name: 'DocumentNotFoundError' });
 
+/** What a query rejects with when no database server can be reached: `fakeQuery(null, NO_SERVER)`. */
+export const NO_SERVER = Object.assign(new Error('down'), { name: 'MongoServerSelectionError' });
+
 const MODEL_METHODS = [
   'aggregate',
   'bulkWrite',
