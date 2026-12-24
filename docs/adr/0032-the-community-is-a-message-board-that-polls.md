@@ -66,9 +66,12 @@ address, keeps itself current by polling, and has a moderation of its own.**
     write that runs second is refused, and a message or topic that ran
     first is hidden by the removal with the rest. It costs one more write
     for each message, topic and vote, and two writes by one member at once
-    run one after the other. Every member who writes now has a row, and
-    the admin's list of moderators and removed members, which puts the row
-    written last first, moves a moderator up each time they write.
+    run one after the other. Every member who writes now has a row. The
+    admin's list of moderators and removed members put the row written
+    last first, which would have moved a moderator up each time they
+    wrote. It now lists the removed members first, the most recently
+    removed at the top, then the moderators by username, and nothing a
+    member writes themselves moves them.
 - **A message is stored as sanitized HTML.** Paragraphs, bold, italic and
   `https` links that open in a new tab with
   `rel="noopener noreferrer nofollow"`; nothing else survives the write. A

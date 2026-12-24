@@ -12,6 +12,7 @@ import type {
   BoardMemberWithUserRecord,
 } from '@/lib/types/domain/board-records';
 
+import { inModeratorListOrder } from './_internal/board-member-order';
 import { findAuthors } from './_internal/board-rows';
 import { containsText, inTexts, isPresent } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
@@ -90,19 +91,20 @@ export class BoardMemberRepository {
   }
 
   /**
-   * Every moderator and every removed member, the one whose row was written
-   * last first. Whatever writes the row counts: a role, a removal, and what
-   * the member does themselves (a message, a topic, a vote, an upload,
-   * opening the announcements).
+   * Every moderator and every removed member: the removed first, the most
+   * recently removed at the top, then the moderators by username. A
+   * moderator who is removed is listed once, with the removed. Nothing a
+   * member writes themselves moves them (`inModeratorListOrder`).
    */
   static async findModeratorsAndRemoved(): Promise<BoardMemberWithUserRecord[]> {
     return runQuery(async () =>
-      withUsers(
-        await dataModel('boardMember')
-          .find({ $or: [{ role: 'MODERATOR' }, isPresent('removedAt')] })
-          .sort({ updatedAt: -1 })
-          .lean(),
-        ['username']
+      inModeratorListOrder(
+        await withUsers(
+          await dataModel('boardMember')
+            .find({ $or: [{ role: 'MODERATOR' }, isPresent('removedAt')] })
+            .lean(),
+          ['username']
+        )
       )
     );
   }

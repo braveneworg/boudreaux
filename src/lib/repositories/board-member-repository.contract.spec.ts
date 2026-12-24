@@ -103,7 +103,7 @@ describe('BoardMemberRepository (Docker Mongo contract)', () => {
     expect(rows.map(({ updatedAt }) => updatedAt > LONG_AGO)).toEqual([true]);
   });
 
-  it('lists moderators and removed members with a name alone, the last changed first', async () => {
+  it('lists moderators and removed members with a name alone, the removed first', async () => {
     const mine = new Set([users.moderator, users.removed, users.plain]);
 
     const listed = await BoardMemberRepository.findModeratorsAndRemoved();

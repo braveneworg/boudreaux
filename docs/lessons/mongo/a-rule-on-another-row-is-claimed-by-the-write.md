@@ -39,3 +39,7 @@ messages still stayed.
   (`testing/a-race-spec-is-proved-by-removing-the-lock.md`).
 - It costs one more write for each guarded write, and one owner's guarded
   writes run in turn. Say so where the decision is recorded.
+- The claim moves the row's `updatedAt`. Before adding one, find every read
+  that sorts or filters on that stamp: the admin's list of moderators was
+  sorted by it, and a moderator would have moved up each time they wrote.
+  The list now has an order of its own (`inModeratorListOrder`).
