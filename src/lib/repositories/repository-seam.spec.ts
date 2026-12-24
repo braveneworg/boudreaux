@@ -27,7 +27,6 @@ const NOT_YET_DECLARED = [
   '/artist-bio-image-repository.ts',
   '/artist-bio-link-repository.ts',
   '/artist-credit-repository.ts',
-  '/artist-repository.ts',
   '/banned-identity-repository.ts',
   '/banner-notification-repository.ts',
   '/board-attachment-repository.ts',
@@ -140,29 +139,17 @@ const importsOfAny = (modules: string[], { path, source }: RepositorySource): st
     .filter(({ 1: named = '' }) => modules.includes(`/${named.replace(/\.ts$/, '')}.ts`))
     .map(({ 1: named, index }) => `${path}:${lineOf(source, index)}: ${named}`);
 
-const SAMPLE: RepositorySource[] = [
-  {
-    path: '/artist-repository.ts',
-    source:
-      "import { reads } from './_internal/artist-reads';\nexport const A = repository(reads);",
-  },
-  {
-    path: '/tours/venue-repository.ts',
-    source:
-      "import { rows } from '../_internal/rows';\nimport { own } from '@/lib/repositories/_internal/venue-reads';\nexport const V = repository<Members>(own);",
-  },
-  {
-    path: '/release-repository.ts',
-    source: "import { rows } from './_internal/rows';\nexport class ReleaseRepository {}",
-  },
-  {
-    path: '/_internal/artist-reads.ts',
-    source: "import { filter } from './artist-filter';\ndataModel('artist')",
-  },
-  { path: '/_internal/artist-filter.ts', source: 'export const filter = {};' },
-  { path: '/_internal/venue-reads.ts', source: "dataModel('venue')" },
-  { path: '/_internal/rows.ts', source: 'export const rows = [];' },
-];
+/** Two declared repositories, one of them in a folder, and one that is still a class. */
+const SAMPLE: RepositorySource[] = Object.entries({
+  '/artist-repository.ts': "import './_internal/artist-reads';\nexport const A = repository({});",
+  '/tours/venue-repository.ts':
+    "import '../_internal/rows';\nimport '@/lib/repositories/_internal/venue-reads';\nexport const V = repository<Members>({});",
+  '/release-repository.ts': "import './_internal/rows';\nexport class ReleaseRepository {}",
+  '/_internal/artist-reads.ts': "import './artist-filter';\ndataModel('artist')",
+  '/_internal/artist-filter.ts': 'export const filter = {};',
+  '/_internal/venue-reads.ts': "dataModel('venue')",
+  '/_internal/rows.ts': 'export const rows = [];',
+}).map(([path, source]) => ({ path, source }));
 
 describe('the repository seam', () => {
   it('tells a declared repository from a class, and from one that exports a value beside it', () => {

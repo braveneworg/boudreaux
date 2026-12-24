@@ -12,7 +12,6 @@ import { dataModel } from '@/lib/mongoose';
 
 import { bioMediaFilter } from './bio-media-filter';
 import { isUnsetOr } from './filter-kit';
-import { runQuery } from './map-mongo-error';
 import { runTransaction } from './transaction';
 
 import type { ClientSession } from 'mongoose';
@@ -109,44 +108,42 @@ export const replaceBioContent = async (
   artistId: string,
   content: BioContentReplacement
 ): Promise<void> => {
-  await runQuery(() =>
-    runTransaction(async (session) => {
-      // One operation at a time: a transaction's operations share one session.
-      const keptImages = await dataModel('artistBioImage')
-        .find({ artistId, origin: { $in: ['custom', 'linked'] } }, { url: 1 })
-        .session(session)
-        .lean();
-      const keptLinks = await dataModel('artistBioLink')
-        .find({ artistId, ...bioMediaFilter.custom }, { url: 1 })
-        .session(session)
-        .lean();
-      const replaced = { artistId, ...bioMediaFilter.generatedOrLegacy };
-      await dataModel('artistBioImage').deleteMany(replaced).session(session);
-      await dataModel('artistBioLink').deleteMany(replaced).session(session);
-      const { shortBio, bio, altBio, bioModel } = content;
-      await dataModel('artist')
-        .updateOne(
-          { _id: artistId },
-          { $set: { shortBio, bio, altBio, bioModel, bioGeneratedAt: new Date() } }
-        )
-        .session(session)
-        .orFail();
-      const keptImageUrls = urlKeysOf(keptImages);
-      const generated = { artistId, origin: 'generated' };
-      await dataModel('artistBioImage').insertMany(
-        content.images
-          .filter(({ url }) => !keptImageUrls.has(url.toLowerCase()))
-          .map((image) => ({ ...image, ...generated })),
-        { session }
-      );
-      await dataModel('artistBioLink').insertMany(
-        generatedLinks(content.links, urlKeysOf(keptLinks)).map((link) => ({
-          ...link,
-          ...generated,
-        })),
-        { session }
-      );
-      await fillBlankGenres(artistId, content.genres, session);
-    })
-  );
+  await runTransaction(async (session) => {
+    // One operation at a time: a transaction's operations share one session.
+    const keptImages = await dataModel('artistBioImage')
+      .find({ artistId, origin: { $in: ['custom', 'linked'] } }, { url: 1 })
+      .session(session)
+      .lean();
+    const keptLinks = await dataModel('artistBioLink')
+      .find({ artistId, ...bioMediaFilter.custom }, { url: 1 })
+      .session(session)
+      .lean();
+    const replaced = { artistId, ...bioMediaFilter.generatedOrLegacy };
+    await dataModel('artistBioImage').deleteMany(replaced).session(session);
+    await dataModel('artistBioLink').deleteMany(replaced).session(session);
+    const { shortBio, bio, altBio, bioModel } = content;
+    await dataModel('artist')
+      .updateOne(
+        { _id: artistId },
+        { $set: { shortBio, bio, altBio, bioModel, bioGeneratedAt: new Date() } }
+      )
+      .session(session)
+      .orFail();
+    const keptImageUrls = urlKeysOf(keptImages);
+    const generated = { artistId, origin: 'generated' };
+    await dataModel('artistBioImage').insertMany(
+      content.images
+        .filter(({ url }) => !keptImageUrls.has(url.toLowerCase()))
+        .map((image) => ({ ...image, ...generated })),
+      { session }
+    );
+    await dataModel('artistBioLink').insertMany(
+      generatedLinks(content.links, urlKeysOf(keptLinks)).map((link) => ({
+        ...link,
+        ...generated,
+      })),
+      { session }
+    );
+    await fillBlankGenres(artistId, content.genres, session);
+  });
 };
