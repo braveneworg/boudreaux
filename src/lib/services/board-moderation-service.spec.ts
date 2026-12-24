@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
@@ -149,6 +150,8 @@ describe('BoardModerationService.kick', () => {
     expect(vi.mocked(BoardModerationRepository.removeMember).mock.calls).toEqual([
       ['u2', 'u1', NOW],
     ]);
+    // The draft module's work is caught and logged: only the read shows it ran.
+    expect(vi.mocked(BoardAttachmentRepository.findDraftOf).mock.calls).toEqual([['u2']]);
   });
 
   it('refuses anyone but a moderator', async () => {

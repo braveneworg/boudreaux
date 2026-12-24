@@ -174,6 +174,8 @@ describe('BoardAttachingService.disallow', () => {
     await BoardAttachingService.disallow(MODERATOR, 'fan');
 
     expect(vi.mocked(BoardMemberRepository.disallowAttaching).mock.calls).toEqual([[USER_ID]]);
+    // The draft module's work is caught and logged: only the read shows it ran.
+    expect(findDraftOf.mock.calls).toEqual([[USER_ID]]);
   });
 
   it('refuses a member who is not a moderator', async () => {

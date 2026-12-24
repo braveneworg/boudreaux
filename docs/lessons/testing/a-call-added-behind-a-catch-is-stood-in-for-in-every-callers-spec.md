@@ -33,6 +33,24 @@ Rules:
   # for; restore the file afterwards
   ```
 
+- A path that never throws needs its spec to assert that the work
+  happened. "Nobody holds a draft" is an arrangement, not a result: the
+  case asserts that the draft was asked for
+  (`findDraftOf.mock.calls` equal to `[[USER_ID]]`), so a failure the
+  catch swallowed can no longer pass as success.
+- CI's unit job sets a database URL that nothing answers on, and a local
+  run has none, so the two fail differently. Before pushing a change that
+  adds a read behind a catch, run the unit suite once the way CI does,
+  with an address that cannot be reached and cannot be a real database,
+  on the command and never exported:
+
+  ```bash
+  DATABASE_URL='mongodb://localhost:1/test-placeholder' pnpm run test:run
+  ```
+
+  CI stops at the first failure (`bail: 1`), so one timeout there can hide
+  others. This run does not stop.
+
 - A spec that grows past the line limit is split. It is not put back.
 
 See `docs/lessons/testing/not-tothrow-proves-nothing-where-errors-are-caught.md`.

@@ -201,6 +201,8 @@ describe('BoardModerationService.kick, of a member with attachments', () => {
     await BoardModerationService.kick(moderator, 'u2', NOW);
 
     expect(vi.mocked(withdrawBoardAttachmentsOf).mock.calls).toEqual([['u2']]);
+    // The draft module's work is caught and logged: only the read shows it ran.
+    expect(findDraftOf.mock.calls).toEqual([['u2']]);
     expect(
       vi.mocked(BoardModerationRepository.removeMember).mock.invocationCallOrder[0]
     ).toBeLessThan(vi.mocked(withdrawBoardAttachmentsOf).mock.invocationCallOrder[0] ?? 0);
