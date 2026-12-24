@@ -204,24 +204,34 @@ describe('a draft removed while it re-encodes, whose re-encode settles meanwhile
     });
     let posting: Promise<BoardFailure> | undefined;
     let posted: BoardFailure | undefined;
+    let removed: BoardFailure | undefined;
 
-    const removed = await withRequestBeforeUpdate(
-      'boardAttachment',
-      async () => {
-        await meeting.settle();
-        posting = meeting.post();
-        await publishing.promise;
-      },
-      () =>
-        withRequestBeforeDelete(
-          'boardAttachment',
-          async () => {
-            marked.resolve();
-            posted = await posting;
-          },
-          meeting.remove
-        )
-    );
+    try {
+      removed = await withRequestBeforeUpdate(
+        'boardAttachment',
+        async () => {
+          await meeting.settle();
+          posting = meeting.post();
+          await publishing.promise;
+        },
+        () =>
+          withRequestBeforeDelete(
+            'boardAttachment',
+            async () => {
+              marked.resolve();
+              posted = await posting;
+            },
+            meeting.remove
+          )
+      );
+    } finally {
+      // A removal that sends no mark never starts the post, and one that
+      // sends no delete never lets it go on. Neither the stand-in nor the
+      // post is left waiting for the case that runs next.
+      store.publish.mockReset();
+      marked.resolve();
+      await posting;
+    }
 
     expect({
       posted,
