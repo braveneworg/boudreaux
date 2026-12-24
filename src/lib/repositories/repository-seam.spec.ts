@@ -8,13 +8,11 @@ import { lineOf, repositorySources } from '@/test-utils/repository-sources';
 import type { RepositorySource } from '@/test-utils/repository-sources';
 
 // A repository's failure leaves as a `DataError` because the repository is
-// declared through `repository()` (`_internal/repository.ts`, ADR-0037),
-// which translates every method; nothing below that edge translates. This
-// spec is the seam: a repository declared any other way fails here, and so
-// does a query wrapped by hand behind a declared one.
-//
-// It is also where "which files are repositories" lives: every
-// `*-repository.ts` under `src/lib/repositories`, at any depth.
+// declared through `repository()` (`_internal/repository.ts`, ADR-0037), which
+// translates every method; a module only declared repositories reach translates
+// nothing. This spec is the seam: it fails on a repository declared any other
+// way, and on a query wrapped by hand in such a module. It is also where "which
+// files are repositories" lives: every `*-repository.ts` here, at any depth.
 const IS_REPOSITORY = /-repository\.ts$/;
 
 /**
@@ -58,15 +56,17 @@ const NOT_YET_DECLARED = [
   '/visitor-identity-repository.ts',
 ];
 
-/** A value a source declares and exports: not a type, and not a re-export. */
-const EXPORTED_VALUE = /^export (?!type\b|interface\b|\{|\*)[^\n]*/gm;
+/** A value a source exports, its own or another module's. A type is not one. */
+const EXPORTED_VALUE = /^export (?!type\b|interface\b)[^\n]*/gm;
 
 /**
- * An export declared through the edge. It asks for the name alone, so a call
- * with type arguments, `repository<Methods>(`, counts too
+ * An export declared through the edge: a call of it, with type arguments or without
  * (`docs/lessons/testing/a-search-for-a-call-misses-the-call-with-type-arguments.md`).
  */
-const DECLARED = /^export const \w+ = repository\b/;
+const DECLARED = /^export const \w+ = repository\s*[<(]/;
+
+/** The edge brought in from its own module, so `repository` is not another function. */
+const EDGE_IMPORT = /^import \{ repository \} from '[^'\n]*\/_internal\/repository';$/m;
 
 /** What wraps one query by hand. The name alone: an import or a comment counts. */
 const HAND_WRAP = /\brunQuery\b/g;
@@ -78,14 +78,17 @@ const TOUCHES_DATABASE = /\bdataModel\b|\bdataConnection\b/;
 const QUOTED_PATH = /(['"`])(\.{1,2}\/[^'"`\s]*|@\/lib\/repositories\/[^'"`\s]*)\1/g;
 
 /** An import of something under `repositories/`, from anywhere in the app. */
-const REPOSITORIES_IMPORT = /\b(?:from|import)\s*\(?\s*['"][^'"\s]*\/repositories\/([^'"\s]+)['"]/g;
+const REPOSITORIES_IMPORT =
+  /\b(?:from|import)\s*\(?\s*['"`][^'"`\s]*\/repositories\/([^'"`\s]+)['"`]/g;
 
 const ALIAS = '@/lib/repositories';
 
 /** Whether every value a repository's source exports is declared through the edge. */
 const isDeclared = (source: string): boolean => {
   const exported = source.match(EXPORTED_VALUE) ?? [];
-  return exported.length > 0 && exported.every((line) => DECLARED.test(line));
+  return (
+    EDGE_IMPORT.test(source) && exported.length > 0 && exported.every((line) => DECLARED.test(line))
+  );
 };
 
 /** The path a quoted path names, as `repositorySources` spells it. */
@@ -138,11 +141,13 @@ const importsOfAny = (modules: string[], { path, source }: RepositorySource): st
     .filter(({ 1: named = '' }) => modules.includes(`/${named.replace(/\.ts$/, '')}.ts`))
     .map(({ 1: named, index }) => `${path}:${lineOf(source, index)}: ${named}`);
 
+/** The line that brings the edge into a repository's source. */
+const EDGE = "import { repository } from '@/lib/repositories/_internal/repository';\n";
+
 /** Two declared repositories, one of them in a folder, and one that is still a class. */
 const SAMPLE: RepositorySource[] = Object.entries({
-  '/artist-repository.ts': "import './_internal/artist-reads';\nexport const A = repository({});",
-  '/tours/venue-repository.ts':
-    "import '../_internal/rows';\nimport '@/lib/repositories/_internal/venue-reads';\nexport const V = repository<Methods>({});",
+  '/artist-repository.ts': `${EDGE}import './_internal/artist-reads';\nexport const A = repository({});`,
+  '/tours/venue-repository.ts': `${EDGE}import '../_internal/rows';\nimport '@/lib/repositories/_internal/venue-reads';\nexport const V = repository<Methods>({});`,
   '/release-repository.ts': "import './_internal/rows';\nexport class ReleaseRepository {}",
   '/_internal/artist-reads.ts': "import './artist-filter';\ndataModel('artist')",
   '/_internal/artist-filter.ts': 'export const filter = {};',
@@ -152,18 +157,23 @@ const SAMPLE: RepositorySource[] = Object.entries({
 
 describe('the repository seam', () => {
   it('tells a declared repository from a class, and from one that exports a value beside it', () => {
-    const declared = 'export const ArtistRepository = repository({';
+    const declared = `${EDGE}export const ArtistRepository = repository({`;
 
     expect(
       [
         declared,
-        'export const ArtistRepository = repository<Methods>({',
-        `export type { Artist } from './types';\nexport { helper } from './helper';\n${declared}`,
+        `${EDGE}export const ArtistRepository = repository<Methods>({`,
+        `export type { Artist } from './types';\n${declared}`,
         'export class ArtistRepository {',
         `${declared}\nexport const findArtist = async () => null;`,
+        `${declared}\nexport { helper } from './helper';`,
+        `${declared}\nconst raw = async () => null;\nexport { raw };`,
+        `${declared}\nexport * from './helper';`,
+        `${EDGE}export const ArtistRepository = repository;`,
+        'const repository = (methods) => methods;\nexport const ArtistRepository = repository({',
         "export type { Artist } from './types';",
       ].map(isDeclared)
-    ).toEqual([true, true, true, false, false, false]);
+    ).toEqual([true, true, true, false, false, false, false, false, false, false, false]);
   });
 
   it('finds the undeclared, what only the declared reach, and what reaches the database', () => {
@@ -187,12 +197,14 @@ describe('the repository seam', () => {
       "const lazy = await import('@/lib/repositories/_internal/artist-reads');",
       "import { filter } from '@/lib/repositories/_internal/artist-filter';",
       "import { ArtistRepository } from '@/lib/repositories/artist-repository';",
+      'const spelled = await import(`@/lib/repositories/_internal/artist-reads`);',
     ].join('\n');
 
     expect(importsOfAny(['/_internal/artist-reads.ts'], { path: 'lib/x.ts', source })).toEqual([
       'lib/x.ts:1: _internal/artist-reads',
       'lib/x.ts:2: _internal/artist-reads.ts',
       'lib/x.ts:3: _internal/artist-reads',
+      'lib/x.ts:6: _internal/artist-reads',
     ]);
   });
 
