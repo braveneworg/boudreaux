@@ -142,3 +142,24 @@ export const boardFailureOf = async (promise: Promise<unknown>): Promise<BoardFa
       ...(field !== undefined && { field }),
     })
   );
+
+/** What a refused change was refused with: the error's class by its name, its code and its words. */
+export interface BoardRefusal {
+  name?: string;
+  code?: string;
+  message?: string;
+}
+
+/** Read a rejected call as the refusal it was raised as. */
+export const boardRefusalOf = async (promise: Promise<unknown>): Promise<BoardRefusal> =>
+  promise.then(
+    () => ({}),
+    ({ name, code, message }: BoardRefusal) => ({ name, code, message })
+  );
+
+/** A board rule's refusal, in words written for whoever asked. */
+export const boardRuleRefusal = (message: string, code = 'INVALID_INPUT'): BoardRefusal => ({
+  name: 'BoardRuleError',
+  code,
+  message,
+});

@@ -142,3 +142,57 @@ export const boardViewerOf = (
  */
 export const isBoardAdmin = ({ isAdmin, isModerator }: BoardViewer): boolean =>
   isAdmin && isModerator;
+
+/**
+ * A change that gives a member something, or removes them, which their
+ * standing may not admit. Taking a leave or a role back is not one: that
+ * asks what the row holds, and anyone's row may hold it.
+ */
+export type BoardStandingChange = 'allow-attaching' | 'grant-moderator' | 'remove-member';
+
+const ALREADY_ATTACHES = 'That user can already attach.';
+
+/**
+ * The one table of refusals that follow from a standing: for each change,
+ * the standings that do not admit it, in words written for whoever asked.
+ * A standing a change does not name admits it.
+ */
+const REFUSALS: ReadonlyMap<BoardStandingChange, ReadonlyMap<BoardStanding, string>> = new Map([
+  [
+    'allow-attaching',
+    new Map<BoardStanding, string>([
+      ['removed', 'That user was removed from the board. An admin has to let them back first.'],
+      ['admin', 'That user is an admin, who can already attach.'],
+      ['moderator', 'That user is a moderator, who can already attach.'],
+      ['exempt', ALREADY_ATTACHES],
+      ['attaching', ALREADY_ATTACHES],
+    ]),
+  ],
+  [
+    'grant-moderator',
+    new Map<BoardStanding, string>([
+      ['removed', 'That user was removed from the board. Let them back first.'],
+      ['admin', 'That user is an admin, who can already moderate the board.'],
+      ['moderator', 'That user is already a moderator.'],
+    ]),
+  ],
+  [
+    'remove-member',
+    new Map<BoardStanding, string>([
+      ['admin', 'An admin can’t be removed from the board.'],
+      [
+        'moderator',
+        'A moderator can’t be removed from the board. An admin has to take the role away first.',
+      ],
+    ]),
+  ],
+]);
+
+/**
+ * Why a change cannot be made to one of this standing, in words to show as
+ * they are, or `null` when it can.
+ */
+export const boardStandingRefusal = (
+  change: BoardStandingChange,
+  standing: BoardStanding
+): string | null => REFUSALS.get(change)?.get(standing) ?? null;

@@ -8,6 +8,7 @@ import { BOARD_MEMBER_VIEWER, boardMemberRecord } from '@/test-utils/board-recor
 import {
   boardAttachesOf,
   boardStandingOf,
+  boardStandingRefusal,
   boardViewerOf,
   holdsLeaveToAttach,
   holdsModeratorRole,
@@ -150,5 +151,36 @@ describe('isBoardAdmin', () => {
     ['a plain member', {}],
   ])('does not find %s', (_who, over) => {
     expect(isBoardAdmin({ ...BOARD_MEMBER_VIEWER, ...over })).toBe(false);
+  });
+});
+
+describe('boardStandingRefusal', () => {
+  const REMOVED_ATTACH =
+    'That user was removed from the board. An admin has to let them back first.';
+  const MODERATOR_REMOVE =
+    'A moderator can’t be removed from the board. An admin has to take the role away first.';
+
+  it.each([
+    ['allow-attaching', 'removed', REMOVED_ATTACH],
+    ['allow-attaching', 'admin', 'That user is an admin, who can already attach.'],
+    ['allow-attaching', 'moderator', 'That user is a moderator, who can already attach.'],
+    ['allow-attaching', 'exempt', 'That user can already attach.'],
+    ['allow-attaching', 'attaching', 'That user can already attach.'],
+    ['allow-attaching', 'plain', null],
+    ['grant-moderator', 'removed', 'That user was removed from the board. Let them back first.'],
+    ['grant-moderator', 'admin', 'That user is an admin, who can already moderate the board.'],
+    ['grant-moderator', 'moderator', 'That user is already a moderator.'],
+    ['grant-moderator', 'exempt', null],
+    ['grant-moderator', 'attaching', null],
+    ['grant-moderator', 'plain', null],
+    // Removing a removed member again is refused nothing: it changes nothing.
+    ['remove-member', 'removed', null],
+    ['remove-member', 'admin', 'An admin can’t be removed from the board.'],
+    ['remove-member', 'moderator', MODERATOR_REMOVE],
+    ['remove-member', 'exempt', null],
+    ['remove-member', 'attaching', null],
+    ['remove-member', 'plain', null],
+  ] as const)('answers %s of one who is %s with %j', (change, standing, refusal) => {
+    expect(boardStandingRefusal(change, standing)).toBe(refusal);
   });
 });

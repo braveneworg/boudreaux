@@ -3,7 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
-import { boardFailureOf, boardMemberRecord } from '@/test-utils/board-record-fixtures';
+import {
+  boardMemberRecord,
+  boardRefusalOf,
+  boardRuleRefusal,
+} from '@/test-utils/board-record-fixtures';
 
 import { requireBoardUser, storedBoardStandingOf } from './board-user-lookup';
 
@@ -58,10 +62,9 @@ describe('requireBoardUser', () => {
   it('refuses a username nobody has, in words for whoever typed it', async () => {
     findNamed.mockResolvedValueOnce(null);
 
-    await expect(boardFailureOf(requireBoardUser('ghost'))).resolves.toEqual({
-      code: 'NOT_FOUND',
-      message: 'No user has that username.',
-    });
+    await expect(boardRefusalOf(requireBoardUser('ghost'))).resolves.toEqual(
+      boardRuleRefusal('No user has that username.', 'NOT_FOUND')
+    );
     expect(findMember).not.toHaveBeenCalled();
   });
 });

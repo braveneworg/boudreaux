@@ -11,9 +11,8 @@ import { findRowIds } from '@/test-utils/contract-db/contract-database';
 import type { SeedRow } from '@/test-utils/contract-db/documents';
 import { withRequestBeforeDelete } from '@/test-utils/contract-db/placed-request';
 
-import { BoardAttachingService } from './board-attaching-service';
-import { BoardMemberService } from './board-member-service';
 import { BoardMessageService } from './board-message-service';
+import { BoardStandingService } from './board-standing-service';
 import { BoardViewerService } from './board-viewer-service';
 
 // Contract: a draft is posted or discarded on a real MongoDB, never both,
@@ -73,7 +72,7 @@ const seedMeeting = async (memberRow: Partial<SeedRow<'boardMember'>> = {}) => {
         })
       ),
     /** The moderator's write: the member's leave to attach is taken back. */
-    disallow: () => BoardAttachingService.disallow(DRAFT_SCENE_MODERATOR, holder.username),
+    disallow: () => BoardStandingService.disallowAttaching(DRAFT_SCENE_MODERATOR, holder.username),
     /** What is left: the member's messages, what carries their attachments, and file deletes. */
     left: async () => {
       const messageIds = await findRowIds('boardMessage', { authorId: holder.userId });
@@ -177,7 +176,7 @@ describe('a draft whose holder is returned from moderator to a plain member (Doc
     const holder = await seedHolder({ role: 'MODERATOR', ...leave });
     await seedAttachment(holder.userId);
 
-    await BoardMemberService.removeModerator(holder.username);
+    await BoardStandingService.removeModerator(holder.username);
 
     expect((await attachmentsOf(holder)).map(({ messageId }) => messageId)).toEqual(carriedBy);
   });

@@ -8,8 +8,9 @@ import type { BoardStanding } from '@/lib/board/board-standing';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
-import { DataError } from '@/lib/types/domain/errors';
 import type { UserRoleRecord } from '@/lib/types/domain/user';
+
+import { BoardRuleError } from './board-rules';
 
 const NO_SUCH_USER_MESSAGE = 'No user has that username.';
 
@@ -26,7 +27,7 @@ export interface NamedBoardUser {
 export const requireBoardUser = async (username: string): Promise<NamedBoardUser> => {
   const user = await UserRepository.findRoleByUsername(username);
   if (!user) {
-    throw new DataError('NOT_FOUND', NO_SUCH_USER_MESSAGE);
+    throw new BoardRuleError('NOT_FOUND', NO_SUCH_USER_MESSAGE);
   }
 
   return { user, member: await BoardMemberRepository.findByUserId(user.id) };

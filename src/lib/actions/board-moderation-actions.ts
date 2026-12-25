@@ -9,8 +9,8 @@ import { revalidatePath } from 'next/cache';
 
 import { gateAction } from '@/lib/auth/action-gate';
 import { BOARD_MODERATORS_PATH } from '@/lib/board/board-paths';
-import { BoardMemberService } from '@/lib/services/board-member-service';
 import { BoardModerationService } from '@/lib/services/board-moderation-service';
+import { BoardStandingService } from '@/lib/services/board-standing-service';
 import type { BoardActionResult, BoardMessageView } from '@/lib/types/domain/board';
 import {
   boardDecisionInputSchema,
@@ -25,9 +25,9 @@ import { onBoardUsername, runBoardAction, runValidatedBoardAction } from './boar
  * crosses the action gate in its own body.
  *
  * - A moderator's actions cross as `'signed-in'`: a moderator is a board
- *   role, which the site's gate does not know. The moderation service
- *   refuses everyone who is neither a moderator nor an admin, and the action
- *   answers `FORBIDDEN`.
+ *   role, which the site's gate does not know. The service the action
+ *   calls refuses everyone who is neither a moderator nor an admin, and the
+ *   action answers `FORBIDDEN`.
  * - Granting or removing the moderator role, and letting a removed member
  *   back, cross as `'admin'`.
  */
@@ -68,7 +68,7 @@ export const kickBoardMemberAction = async (
     gate.session,
     { schema: boardMemberInputSchema, input, fallback: KICK_FAILED, signalsChange: true },
     async (viewer, { userId }) => {
-      await BoardModerationService.kick(viewer, userId);
+      await BoardStandingService.removeMember(viewer, userId);
       revalidatePath(BOARD_MODERATORS_PATH);
 
       return { userId };
@@ -100,7 +100,7 @@ export const grantBoardModeratorAction = async (
   const gate = await gateAction('admin');
   if (!gate.success) return gate;
 
-  return changeModerator(input, (username) => BoardMemberService.grantModerator(username));
+  return changeModerator(input, (username) => BoardStandingService.grantModerator(username));
 };
 
 /** Return the moderator with a username to a plain member. Admins only. */
@@ -110,7 +110,7 @@ export const removeBoardModeratorAction = async (
   const gate = await gateAction('admin');
   if (!gate.success) return gate;
 
-  return changeModerator(input, (username) => BoardMemberService.removeModerator(username));
+  return changeModerator(input, (username) => BoardStandingService.removeModerator(username));
 };
 
 /**
@@ -126,7 +126,7 @@ export const restoreBoardMemberAction = async (
   return runValidatedBoardAction(
     { schema: boardMemberInputSchema, input, fallback: RESTORE_FAILED, signalsChange: true },
     async ({ userId }) => {
-      await BoardMemberService.restore(userId);
+      await BoardStandingService.restoreMember(userId);
       revalidatePath(BOARD_MODERATORS_PATH);
 
       return { userId };
