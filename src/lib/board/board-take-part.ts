@@ -16,25 +16,52 @@ export interface BoardTakePartRefusal {
   linkLabel?: string;
 }
 
-/**
- * What bars a signed-in member from taking part, though they may read. A
- * removal bars them whatever else is true of them.
- */
-export type BoardTakePartBar = 'removed' | 'nameless';
+/** What stops a signed-in user from taking part, though they may read. */
+type Impediment = 'removed' | 'nameless';
 
 /**
- * The rule for who may take part, stated once: what bars a member, or
- * `null` when nothing does. The page reads it to say so before the member
- * writes, and every write asks it again (`assertCanTakePart`), in its own
- * words. One a moderator removed is barred, and so is one with no username
- * for their messages to carry.
+ * The rule for who may take part, stated once: what stops a signed-in user,
+ * or `null` when nothing does. One a moderator removed is stopped whatever
+ * else is true of them, and so is one with no username for their messages
+ * to carry.
  */
-export const boardTakePartBar = ({ isRemoved, username }: BoardViewer): BoardTakePartBar | null => {
+const impedimentOf = ({ isRemoved, username }: BoardViewer): Impediment | null => {
   if (isRemoved) {
     return 'removed';
   }
 
   return username === null ? 'nameless' : null;
+};
+
+/** What one impediment is told as: on the page before a write, and by a write that was refused. */
+interface ImpedimentWords {
+  onPage: BoardTakePartRefusal;
+  onWrite: string;
+}
+
+const wordsFor = (impediment: Impediment): ImpedimentWords => {
+  switch (impediment) {
+    case 'removed':
+      return {
+        onPage: { message: BOARD_MEMBER_REMOVED_MESSAGE },
+        onWrite: BOARD_MEMBER_REMOVED_MESSAGE,
+      };
+    case 'nameless':
+      return {
+        onPage: {
+          message: 'Choose a username on your profile to take part.',
+          href: '/profile',
+          linkLabel: 'Open your profile',
+        },
+        onWrite: 'Choose a username on your profile before you post.',
+      };
+    default: {
+      // Unreachable while every impediment has a case above; a new one
+      // stops this assignment compiling.
+      const unhandled: never = impediment;
+      return unhandled;
+    }
+  }
 };
 
 const SIGN_IN: BoardTakePartRefusal = {
@@ -43,24 +70,11 @@ const SIGN_IN: BoardTakePartRefusal = {
   linkLabel: 'Sign in',
 };
 
-/** What the page tells a member of what bars them, and where they can put it right. */
-const barRefusal = (bar: BoardTakePartBar): BoardTakePartRefusal => {
-  switch (bar) {
-    case 'removed':
-      return { message: BOARD_MEMBER_REMOVED_MESSAGE };
-    case 'nameless':
-      return {
-        message: 'Choose a username on your profile to take part.',
-        href: '/profile',
-        linkLabel: 'Open your profile',
-      };
-  }
-};
-
 /**
  * Why a reader cannot take part on the board, or `null` when they can. The
- * page reads it to say so before the reader writes a message: the services
- * apply the same rule on every call, and theirs is the one that counts.
+ * page reads it to say so before the reader writes a message: every write
+ * asks the same rule again (`boardTakePartWriteRefusal`), and its answer is
+ * the one that counts.
  *
  * @param viewer - The reader as the board sees them; `null` for a guest.
  */
@@ -69,7 +83,18 @@ export const boardTakePartRefusal = (viewer: BoardViewer | null): BoardTakePartR
     return SIGN_IN;
   }
 
-  const bar = boardTakePartBar(viewer);
+  const impediment = impedimentOf(viewer);
 
-  return bar === null ? null : barRefusal(bar);
+  return impediment === null ? null : wordsFor(impediment).onPage;
+};
+
+/**
+ * What a write by a signed-in user is refused with, or `null` when they may
+ * take part. The rule is the page's (`boardTakePartRefusal`); only the
+ * words differ.
+ */
+export const boardTakePartWriteRefusal = (viewer: BoardViewer): string | null => {
+  const impediment = impedimentOf(viewer);
+
+  return impediment === null ? null : wordsFor(impediment).onWrite;
 };

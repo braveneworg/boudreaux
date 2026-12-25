@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardViewer } from '@/lib/types/domain/board';
 
-import { boardTakePartBar, boardTakePartRefusal } from './board-take-part';
+import { boardTakePartRefusal, boardTakePartWriteRefusal } from './board-take-part';
 
 const member: BoardViewer = {
   id: 'u1',
@@ -48,17 +48,23 @@ describe('boardTakePartRefusal', () => {
   });
 });
 
-describe('boardTakePartBar', () => {
+describe('boardTakePartWriteRefusal', () => {
+  const REMOVED = 'You were removed from the message board. You can still read it.';
+
   it.each([
-    ['nothing bars a member who is named and on the board', {}, null],
-    ['a removal bars a removed member', { isRemoved: true }, 'removed'],
-    ['no username bars a member who has not chosen one', { username: null }, 'nameless'],
+    ['refuses nobody who is named and on the board', {}, null],
+    ['tells a removed member so', { isRemoved: true }, REMOVED],
     [
-      'a removal bars a removed member before their missing username does',
-      { isRemoved: true, username: null },
-      'removed',
+      'asks a user with no username to choose one first',
+      { username: null },
+      'Choose a username on your profile before you post.',
     ],
-  ])('%s', (_what, over, bar) => {
-    expect(boardTakePartBar({ ...member, ...over })).toBe(bar);
+    [
+      'tells a removed member so before asking them for a username',
+      { isRemoved: true, username: null },
+      REMOVED,
+    ],
+  ])('%s', (_what, over, refusal) => {
+    expect(boardTakePartWriteRefusal({ ...member, ...over })).toBe(refusal);
   });
 });

@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardViewer } from '@/lib/types/domain/board';
-import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
 import { BOARD_MEMBER_VIEWER, boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
 import {
@@ -24,18 +23,16 @@ const EXEMPT = { ...ALLOWED, attachExemptAt: AT, attachExemptBy: 'u8' };
 const MODERATOR = { role: 'MODERATOR' as const };
 const REMOVED = { removedAt: AT, removedBy: 'u7' };
 
-const row = (over: Partial<BoardMemberRecord> = {}): BoardMemberRecord => boardMemberRecord(over);
-
 describe('boardStandingOf', () => {
   // Each row holds everything the standings after it hold too, so the answer
   // is the one that outranks the rest and nothing below it.
   it.each([
-    ['removed', 'admin', row({ ...REMOVED, ...MODERATOR, ...EXEMPT })],
-    ['admin', 'admin', row({ ...MODERATOR, ...EXEMPT })],
-    ['moderator', 'user', row({ ...MODERATOR, ...EXEMPT })],
-    ['exempt', 'user', row(EXEMPT)],
-    ['attaching', 'user', row(ALLOWED)],
-    ['plain', 'user', row()],
+    ['removed', 'admin', boardMemberRecord({ ...REMOVED, ...MODERATOR, ...EXEMPT })],
+    ['admin', 'admin', boardMemberRecord({ ...MODERATOR, ...EXEMPT })],
+    ['moderator', 'user', boardMemberRecord({ ...MODERATOR, ...EXEMPT })],
+    ['exempt', 'user', boardMemberRecord(EXEMPT)],
+    ['attaching', 'user', boardMemberRecord(ALLOWED)],
+    ['plain', 'user', boardMemberRecord()],
   ] as const)(
     'answers %s for one who is that and everything it outranks',
     (standing, role, member) => {
@@ -44,20 +41,23 @@ describe('boardStandingOf', () => {
   );
 
   it.each([
-    ['who holds the moderator role', row({ ...REMOVED, ...MODERATOR })],
-    ['who can attach', row({ ...REMOVED, ...ALLOWED })],
-    ['who is exempt from approval', row({ ...REMOVED, ...EXEMPT })],
-    ['with nothing else on their row', row(REMOVED)],
+    ['who holds the moderator role', boardMemberRecord({ ...REMOVED, ...MODERATOR })],
+    ['who can attach', boardMemberRecord({ ...REMOVED, ...ALLOWED })],
+    ['who is exempt from approval', boardMemberRecord({ ...REMOVED, ...EXEMPT })],
+    ['with nothing else on their row', boardMemberRecord(REMOVED)],
   ])('answers removed, and nothing else, for a removed member %s', (_what, member) => {
     expect(boardStandingOf({ role: 'user' }, member)).toBe('removed');
   });
 
   it.each([
     ['a user with no member row', 'user', null],
-    ['a manager, whose site role moderates nothing here', 'manager', null],
+    ['a user with a site role other than admin', 'staff', null],
     ['a user with no site role', null, null],
-    ['a member let back, whose row keeps the removal as null', 'user', row({ removedAt: null })],
-    ['a member with an exemption and no leave to attach', 'user', row({ attachExemptAt: AT })],
+    [
+      'a member with an exemption and no leave to attach',
+      'user',
+      boardMemberRecord({ attachExemptAt: AT }),
+    ],
   ])('answers plain for %s', (_who, role, member) => {
     expect(boardStandingOf({ role }, member)).toBe('plain');
   });
@@ -69,9 +69,9 @@ describe('boardStandingOf', () => {
 
 describe('what a member’s row holds, whatever outranks it', () => {
   it.each([
-    ['a removal', isRemovedFromBoard, row(REMOVED)],
-    ['the moderator role', holdsModeratorRole, row({ ...REMOVED, ...MODERATOR })],
-    ['a leave to attach', holdsLeaveToAttach, row({ ...REMOVED, ...ALLOWED })],
+    ['a removal', isRemovedFromBoard, boardMemberRecord(REMOVED)],
+    ['the moderator role', holdsModeratorRole, boardMemberRecord({ ...REMOVED, ...MODERATOR })],
+    ['a leave to attach', holdsLeaveToAttach, boardMemberRecord({ ...REMOVED, ...ALLOWED })],
   ])('finds %s on a row that holds it', (_what, holds, member) => {
     expect(holds(member)).toBe(true);
   });
@@ -81,7 +81,7 @@ describe('what a member’s row holds, whatever outranks it', () => {
     ['the moderator role', holdsModeratorRole],
     ['a leave to attach', holdsLeaveToAttach],
   ])('finds %s neither on a row that says nothing nor where there is no row', (_what, holds) => {
-    expect([holds(row()), holds(null)]).toEqual([false, false]);
+    expect([holds(boardMemberRecord()), holds(null)]).toEqual([false, false]);
   });
 });
 
@@ -111,16 +111,21 @@ describe('boardViewerOf', () => {
     [
       'a board moderator',
       'user',
-      row(MODERATOR),
+      boardMemberRecord(MODERATOR),
       viewer({ isModerator: true, attaches: 'freely' }),
     ],
     ['an admin', 'admin', null, viewer({ isAdmin: true, isModerator: true, attaches: 'freely' })],
-    ['a member who can attach', 'user', row(ALLOWED), viewer({ attaches: 'held' })],
-    ['a member exempt from approval', 'user', row(EXEMPT), viewer({ attaches: 'freely' })],
+    ['a member who can attach', 'user', boardMemberRecord(ALLOWED), viewer({ attaches: 'held' })],
+    [
+      'a member exempt from approval',
+      'user',
+      boardMemberRecord(EXEMPT),
+      viewer({ attaches: 'freely' }),
+    ],
     [
       'a removed member, whatever their row still holds',
       'user',
-      row({ ...REMOVED, ...MODERATOR, ...EXEMPT }),
+      boardMemberRecord({ ...REMOVED, ...MODERATOR, ...EXEMPT }),
       viewer({ isRemoved: true }),
     ],
   ])('reads %s', (_who, role, member, expected) => {
@@ -130,7 +135,7 @@ describe('boardViewerOf', () => {
   // The admin pages are the site's, gated by the site role: the board still
   // links a removed admin to them, and lets them do nothing of its own.
   it('keeps a removed admin’s site role, and nothing the board gives an admin', () => {
-    expect(boardViewerOf({ ...user, role: 'admin' }, row(REMOVED))).toEqual(
+    expect(boardViewerOf({ ...user, role: 'admin' }, boardMemberRecord(REMOVED))).toEqual(
       viewer({ isAdmin: true, isRemoved: true })
     );
   });
@@ -173,7 +178,7 @@ describe('boardStandingRefusal', () => {
     ['grant-moderator', 'exempt', null],
     ['grant-moderator', 'attaching', null],
     ['grant-moderator', 'plain', null],
-    // Removing a removed member again is refused nothing: it changes nothing.
+    // A removed member can be removed again: that runs the removal anew.
     ['remove-member', 'removed', null],
     ['remove-member', 'admin', 'An admin can’t be removed from the board.'],
     ['remove-member', 'moderator', MODERATOR_REMOVE],

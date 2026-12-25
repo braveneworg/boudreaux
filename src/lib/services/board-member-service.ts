@@ -8,10 +8,9 @@ import type { BoardMemberRow } from '@/lib/types/domain/board';
 
 /**
  * Who moderates the board and who was removed from it (ADR-0032), as an
- * admin reads them. A moderator is a board role, apart from the site role:
- * a manager can hold it too. The action gate decides that it is an admin
- * who reads; `BoardStandingService` makes each change to a role or a
- * removal.
+ * admin reads them. A moderator is a board role, apart from the site role.
+ * The action gate decides that it is an admin who reads;
+ * `BoardStandingService` makes each change to a role or a removal.
  */
 export class BoardMemberService {
   /** Every moderator and every removed member: the removed first, then the moderators by name. */

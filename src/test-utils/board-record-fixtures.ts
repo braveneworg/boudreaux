@@ -132,32 +132,29 @@ export interface BoardFailure {
   field?: string;
 }
 
-/** What a rejected call failed with: its code, its message, and its field when it names one. */
-export const boardFailureOf = async (promise: Promise<unknown>): Promise<BoardFailure> =>
-  promise.then(
-    () => ({}),
-    ({ code, message, field }: BoardFailure) => ({
-      code,
-      message,
-      ...(field !== undefined && { field }),
-    })
-  );
-
-/** What a refused change was refused with: the error's class by its name, its code and its words. */
-export interface BoardRefusal {
+/** A refusal with the class it was raised as, by its name. */
+export interface BoardRefusal extends BoardFailure {
   name?: string;
-  code?: string;
-  message?: string;
 }
 
-/** Read a rejected call as the refusal it was raised as. */
+const failureFields = ({ code, message, field }: BoardFailure): BoardFailure => ({
+  code,
+  message,
+  ...(field !== undefined && { field }),
+});
+
+/** What a rejected call failed with: its code, its message, and its field when it names one. */
+export const boardFailureOf = async (promise: Promise<unknown>): Promise<BoardFailure> =>
+  promise.then(() => ({}), failureFields);
+
+/** What a rejected call failed with, as {@link boardFailureOf} reads it, and the error's class by its name. */
 export const boardRefusalOf = async (promise: Promise<unknown>): Promise<BoardRefusal> =>
   promise.then(
     () => ({}),
-    ({ name, code, message }: BoardRefusal) => ({ name, code, message })
+    (error: BoardRefusal) => ({ name: error.name, ...failureFields(error) })
   );
 
-/** A board rule's refusal, in words written for whoever asked. */
+/** A board rule's refusal that names no field, in words written for whoever asked. */
 export const boardRuleRefusal = (message: string, code = 'INVALID_INPUT'): BoardRefusal => ({
   name: 'BoardRuleError',
   code,

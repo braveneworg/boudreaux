@@ -21,7 +21,7 @@ import { isAdminRole } from '@/lib/utils/roles';
 
 /**
  * What a user is to the board. Each outranks the ones after it, and the
- * order is stated once, in `RUNGS`:
+ * order is stated once, in `PRECEDENCE`:
  *
  * - `removed`: a removed member. They read, and take no part.
  * - `admin`: an admin, by their site role. They moderate and attach without
@@ -44,31 +44,31 @@ export interface BoardSessionUser extends BoardAccount {
   username?: string | null;
 }
 
-/** A user's member row; `null` for one who never needed a row. */
-type MemberRow = BoardMemberRecord | null;
+/** A user's member row as stored; `null` for one who never needed a row. */
+type StoredMember = BoardMemberRecord | null;
 
 /**
  * Whether a member's row says a moderator removed them. It outranks
  * everything else their account and row say.
  */
-export const isRemovedFromBoard = (member: MemberRow): boolean =>
+export const isRemovedFromBoard = (member: StoredMember): boolean =>
   member !== null && member.removedAt !== null;
 
 /**
  * Whether a member's row holds the board's moderator role, whatever
  * outranks it: an admin can only take back a role the row holds.
  */
-export const holdsModeratorRole = (member: MemberRow): boolean => member?.role === 'MODERATOR';
+export const holdsModeratorRole = (member: StoredMember): boolean => member?.role === 'MODERATOR';
 
 /**
  * Whether a member's row holds a moderator's leave to attach, whatever
  * outranks it: a moderator can only take back a leave the row holds.
  */
-export const holdsLeaveToAttach = (member: MemberRow): boolean =>
+export const holdsLeaveToAttach = (member: StoredMember): boolean =>
   member !== null && member.attachAllowedAt !== null;
 
 /** An exemption counts only on a leave to attach: alone it lets them attach nothing. */
-const holdsExemption = (member: MemberRow): boolean =>
+const holdsExemption = (member: StoredMember): boolean =>
   holdsLeaveToAttach(member) && member?.attachExemptAt !== null;
 
 /**
@@ -77,8 +77,8 @@ const holdsExemption = (member: MemberRow): boolean =>
  * leaves of a removed member stay on their row, and return when an admin
  * lets them back.
  */
-const RUNGS: ReadonlyArray<
-  readonly [BoardStanding, (account: BoardAccount, member: MemberRow) => boolean]
+const PRECEDENCE: ReadonlyArray<
+  readonly [BoardStanding, (account: BoardAccount, member: StoredMember) => boolean]
 > = [
   ['removed', (_account, member) => isRemovedFromBoard(member)],
   ['admin', ({ role }) => isAdminRole(role)],
@@ -93,8 +93,8 @@ const RUNGS: ReadonlyArray<
  * @param member - Their member row, as read at the moment that counts;
  *   `null` for a user who never needed one.
  */
-export const boardStandingOf = (account: BoardAccount, member: MemberRow): BoardStanding =>
-  RUNGS.find(([, holds]) => holds(account, member))?.[0] ?? 'plain';
+export const boardStandingOf = (account: BoardAccount, member: StoredMember): BoardStanding =>
+  PRECEDENCE.find(([, holds]) => holds(account, member))?.[0] ?? 'plain';
 
 /** Whether one of this standing attaches, and whether what they attach is held. */
 export const boardAttachesOf = (standing: BoardStanding): BoardAttaches => {
@@ -108,6 +108,12 @@ export const boardAttachesOf = (standing: BoardStanding): BoardAttaches => {
     case 'removed':
     case 'plain':
       return 'never';
+    default: {
+      // Unreachable while every standing has a case above; a new one stops
+      // this assignment compiling.
+      const unhandled: never = standing;
+      return unhandled;
+    }
   }
 };
 
@@ -116,7 +122,7 @@ const MODERATES: ReadonlySet<BoardStanding> = new Set(['admin', 'moderator']);
 
 /**
  * The session's user as the board sees them: their standing, in the flags a
- * page and the services read. A manager approves nothing here.
+ * page and the services read. No site role but admin moderates here.
  *
  * `isAdmin` is the account's site role and not a standing: it links the
  * site's admin pages, which the site gates. What the board lets an admin do
@@ -124,7 +130,7 @@ const MODERATES: ReadonlySet<BoardStanding> = new Set(['admin', 'moderator']);
  */
 export const boardViewerOf = (
   { id, username, role }: BoardSessionUser,
-  member: MemberRow
+  member: StoredMember
 ): BoardViewer => {
   const standing = boardStandingOf({ role }, member);
 

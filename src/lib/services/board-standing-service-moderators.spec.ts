@@ -4,10 +4,11 @@
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
+import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
 import {
   boardMemberRecord,
-  boardRefusalOf as refusalOf,
-  boardRuleRefusal as rule,
+  boardRefusalOf,
+  boardRuleRefusal,
 } from '@/test-utils/board-record-fixtures';
 
 import { withdrawBoardAttachmentsOf } from './board-attachment-moderation';
@@ -51,7 +52,7 @@ const members = vi.mocked(BoardMemberRepository);
 const { findDraftOf } = vi.mocked(BoardAttachmentRepository);
 
 /** Stand in for the user a username names, and for their member row. */
-const named = (user: ReturnType<typeof found>, member = boardMemberRecord()): void => {
+const named = (user: ReturnType<typeof found>, member: BoardMemberRecord | null): void => {
   vi.mocked(UserRepository.findRoleByUsername).mockResolvedValueOnce(user);
   members.findByUserId.mockResolvedValueOnce(member);
 };
@@ -69,8 +70,8 @@ describe('BoardStandingService.grantModerator', () => {
   it('refuses a username nobody has', async () => {
     vi.mocked(UserRepository.findRoleByUsername).mockResolvedValueOnce(null);
 
-    await expect(refusalOf(BoardStandingService.grantModerator('ghost'))).resolves.toEqual(
-      rule('No user has that username.', 'NOT_FOUND')
+    await expect(boardRefusalOf(BoardStandingService.grantModerator('ghost'))).resolves.toEqual(
+      boardRuleRefusal('No user has that username.', 'NOT_FOUND')
     );
   });
 
@@ -78,13 +79,13 @@ describe('BoardStandingService.grantModerator', () => {
     [
       'a suspended account',
       found({ banned: true }),
-      boardMemberRecord(),
+      null,
       'That account is suspended, so it cannot be made a moderator.',
     ],
     [
       'an admin',
       found({ role: 'admin' }),
-      boardMemberRecord(),
+      null,
       'That user is an admin, who can already moderate the board.',
     ],
     [
@@ -109,8 +110,8 @@ describe('BoardStandingService.grantModerator', () => {
   ])('refuses %s', async (_name, user, member, message) => {
     named(user, member);
 
-    await expect(refusalOf(BoardStandingService.grantModerator('fan'))).resolves.toEqual(
-      rule(message)
+    await expect(boardRefusalOf(BoardStandingService.grantModerator('fan'))).resolves.toEqual(
+      boardRuleRefusal(message)
     );
     expect(members.setRole).not.toHaveBeenCalled();
   });
@@ -132,8 +133,8 @@ describe('BoardStandingService.removeModerator', () => {
     vi.mocked(UserRepository.findRoleByUsername).mockResolvedValueOnce(found());
     members.findByUserId.mockResolvedValueOnce(null);
 
-    await expect(refusalOf(BoardStandingService.removeModerator('fan'))).resolves.toEqual(
-      rule('That user is not a moderator.')
+    await expect(boardRefusalOf(BoardStandingService.removeModerator('fan'))).resolves.toEqual(
+      boardRuleRefusal('That user is not a moderator.')
     );
     expect([members.setRole.mock.calls, findDraftOf.mock.calls]).toEqual([[], []]);
   });

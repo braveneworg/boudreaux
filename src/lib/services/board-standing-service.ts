@@ -24,14 +24,14 @@ import { BoardAttachmentService } from './board-attachment-service';
 import { assertModerator, BoardForbiddenError, BoardRuleError } from './board-rules';
 import { requireBoardUser, storedBoardStandingOf } from './board-user-lookup';
 
-const SUSPENDED_ATTACH = 'That account is suspended, so it cannot be let attach.';
-const SUSPENDED_MODERATOR = 'That account is suspended, so it cannot be made a moderator.';
-const NO_LEAVE = 'No moderator has let that user attach.';
-const LEAVE_FIRST = 'Let that user attach first.';
-const NOT_MODERATOR = 'That user is not a moderator.';
-const NOT_REMOVED = 'That member is not removed from the board.';
-const SELF = 'You can’t remove yourself from the board.';
-const MEMBER_GONE = 'That member is no longer here.';
+const SUSPENDED_ATTACH_MESSAGE = 'That account is suspended, so it cannot be let attach.';
+const SUSPENDED_MODERATOR_MESSAGE = 'That account is suspended, so it cannot be made a moderator.';
+const NO_LEAVE_MESSAGE = 'No moderator has let that user attach.';
+const LEAVE_FIRST_MESSAGE = 'Let that user attach first.';
+const NOT_MODERATOR_MESSAGE = 'That user is not a moderator.';
+const NOT_REMOVED_MESSAGE = 'That member is not removed from the board.';
+const SELF_MESSAGE = 'You can’t remove yourself from the board.';
+const MEMBER_GONE_MESSAGE = 'That member is no longer here.';
 
 /** Refuse a change, in words written for whoever asked and shown as is. */
 const refuse = (message: string, code: 'INVALID_INPUT' | 'NOT_FOUND' = 'INVALID_INPUT'): never => {
@@ -39,7 +39,7 @@ const refuse = (message: string, code: 'INVALID_INPUT' | 'NOT_FOUND' = 'INVALID_
 };
 
 /** Refuse a change that the standing of the member it is made to does not admit. */
-const refuseBy = (change: BoardStandingChange, standing: BoardStanding): void => {
+const refuseByStanding = (change: BoardStandingChange, standing: BoardStanding): void => {
   const message = boardStandingRefusal(change, standing);
   if (message !== null) {
     refuse(message);
@@ -56,9 +56,9 @@ const refuseBy = (change: BoardStandingChange, standing: BoardStanding): void =>
  */
 const endWhatStandingNoLongerAllows = async (
   userId: string,
-  taken: 'their place on the board' | 'a leave or a role'
+  { wasRemoved }: { wasRemoved: boolean }
 ): Promise<void> => {
-  if (taken === 'their place on the board') {
+  if (wasRemoved) {
     await withdrawBoardAttachmentsOf(userId);
   }
 
@@ -96,10 +96,10 @@ export class BoardStandingService {
 
     const { user, member } = await requireBoardUser(username);
     if (user.banned === true) {
-      refuse(SUSPENDED_ATTACH);
+      refuse(SUSPENDED_ATTACH_MESSAGE);
     }
 
-    refuseBy('allow-attaching', boardStandingOf(user, member));
+    refuseByStanding('allow-attaching', boardStandingOf(user, member));
 
     await BoardMemberRepository.allowAttaching(user.id, viewer.id, now);
   }
@@ -114,11 +114,11 @@ export class BoardStandingService {
 
     const { user, member } = await requireBoardUser(username);
     if (!holdsLeaveToAttach(member)) {
-      refuse(NO_LEAVE);
+      refuse(NO_LEAVE_MESSAGE);
     }
 
     await BoardMemberRepository.disallowAttaching(user.id);
-    await endWhatStandingNoLongerAllows(user.id, 'a leave or a role');
+    await endWhatStandingNoLongerAllows(user.id, { wasRemoved: false });
   }
 
   /**
@@ -139,7 +139,7 @@ export class BoardStandingService {
 
     const { user, member } = await requireBoardUser(username);
     if (!holdsLeaveToAttach(member)) {
-      refuse(LEAVE_FIRST);
+      refuse(LEAVE_FIRST_MESSAGE);
     }
 
     await BoardMemberRepository.setAttachExempt(
@@ -155,10 +155,10 @@ export class BoardStandingService {
   static async grantModerator(username: string): Promise<void> {
     const { user, member } = await requireBoardUser(username);
     if (user.banned === true) {
-      refuse(SUSPENDED_MODERATOR);
+      refuse(SUSPENDED_MODERATOR_MESSAGE);
     }
 
-    refuseBy('grant-moderator', boardStandingOf(user, member));
+    refuseByStanding('grant-moderator', boardStandingOf(user, member));
 
     await BoardMemberRepository.setRole(user.id, 'MODERATOR');
   }
@@ -172,11 +172,11 @@ export class BoardStandingService {
   static async removeModerator(username: string): Promise<void> {
     const { user, member } = await requireBoardUser(username);
     if (!holdsModeratorRole(member)) {
-      refuse(NOT_MODERATOR);
+      refuse(NOT_MODERATOR_MESSAGE);
     }
 
     await BoardMemberRepository.setRole(user.id, 'MEMBER');
-    await endWhatStandingNoLongerAllows(user.id, 'a leave or a role');
+    await endWhatStandingNoLongerAllows(user.id, { wasRemoved: false });
   }
 
   /**
@@ -184,7 +184,9 @@ export class BoardStandingService {
    * part, and every message of theirs is hidden, so the files of their
    * attachments come off the CDN, and the draft they can no longer post is
    * discarded. Moderators only. Refuses the moderator themselves, an admin
-   * and another moderator. Removing a removed member again changes nothing.
+   * and another moderator. A removed member can be removed again: the
+   * removal is stamped anew, in this moderator's name, and all of the above
+   * runs once more.
    */
   static async removeMember(
     viewer: BoardViewer,
@@ -194,18 +196,18 @@ export class BoardStandingService {
     assertModerator(viewer);
 
     if (userId === viewer.id) {
-      refuse(SELF);
+      refuse(SELF_MESSAGE);
     }
 
     const standing = await storedBoardStandingOf(userId);
     if (standing === null) {
-      return refuse(MEMBER_GONE, 'NOT_FOUND');
+      return refuse(MEMBER_GONE_MESSAGE, 'NOT_FOUND');
     }
 
-    refuseBy('remove-member', standing);
+    refuseByStanding('remove-member', standing);
 
     await BoardModerationRepository.removeMember(userId, viewer.id, now);
-    await endWhatStandingNoLongerAllows(userId, 'their place on the board');
+    await endWhatStandingNoLongerAllows(userId, { wasRemoved: true });
   }
 
   /**
@@ -215,7 +217,7 @@ export class BoardStandingService {
    */
   static async restoreMember(userId: string): Promise<void> {
     if (!isRemovedFromBoard(await BoardMemberRepository.findByUserId(userId))) {
-      refuse(NOT_REMOVED);
+      refuse(NOT_REMOVED_MESSAGE);
     }
 
     await withBoardAttachmentsRepublished(userId, () =>

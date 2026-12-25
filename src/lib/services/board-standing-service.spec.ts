@@ -8,8 +8,8 @@ import type { BoardViewer } from '@/lib/types/domain/board';
 import {
   BOARD_MEMBER_VIEWER,
   boardMemberRecord,
-  boardRefusalOf as refusalOf,
-  boardRuleRefusal as rule,
+  boardRefusalOf,
+  boardRuleRefusal,
 } from '@/test-utils/board-record-fixtures';
 
 import { withdrawBoardAttachmentsOf } from './board-attachment-moderation';
@@ -99,8 +99,8 @@ describe('BoardStandingService.allowAttaching', () => {
     vi.mocked(UserRepository.findRoleByUsername).mockResolvedValueOnce(null);
 
     await expect(
-      refusalOf(BoardStandingService.allowAttaching(MODERATOR, 'nobody', NOW))
-    ).resolves.toEqual(rule('No user has that username.', 'NOT_FOUND'));
+      boardRefusalOf(BoardStandingService.allowAttaching(MODERATOR, 'nobody', NOW))
+    ).resolves.toEqual(boardRuleRefusal('No user has that username.', 'NOT_FOUND'));
   });
 
   it.each([
@@ -146,8 +146,8 @@ describe('BoardStandingService.allowAttaching', () => {
     named(user, member);
 
     await expect(
-      refusalOf(BoardStandingService.allowAttaching(MODERATOR, 'fan', NOW))
-    ).resolves.toEqual(rule(message));
+      boardRefusalOf(BoardStandingService.allowAttaching(MODERATOR, 'fan', NOW))
+    ).resolves.toEqual(boardRuleRefusal(message));
     expect(members.allowAttaching).not.toHaveBeenCalled();
   });
 });
@@ -193,8 +193,8 @@ describe('BoardStandingService.disallowAttaching', () => {
     members.findByUserId.mockResolvedValueOnce(member);
 
     await expect(
-      refusalOf(BoardStandingService.disallowAttaching(MODERATOR, 'fan'))
-    ).resolves.toEqual(rule('No moderator has let that user attach.'));
+      boardRefusalOf(BoardStandingService.disallowAttaching(MODERATOR, 'fan'))
+    ).resolves.toEqual(boardRuleRefusal('No moderator has let that user attach.'));
     expect([members.disallowAttaching.mock.calls, findDraftOf.mock.calls]).toEqual([[], []]);
   });
 });
@@ -234,8 +234,8 @@ describe('BoardStandingService.setAttachExempt', () => {
     named(found(), boardMemberRecord());
 
     await expect(
-      refusalOf(BoardStandingService.setAttachExempt(ADMIN, 'fan', true, NOW))
-    ).resolves.toEqual(rule('Let that user attach first.'));
+      boardRefusalOf(BoardStandingService.setAttachExempt(ADMIN, 'fan', true, NOW))
+    ).resolves.toEqual(boardRuleRefusal('Let that user attach first.'));
     expect(members.setAttachExempt).not.toHaveBeenCalled();
   });
 });

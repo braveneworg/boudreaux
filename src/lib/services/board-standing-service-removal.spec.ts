@@ -10,8 +10,8 @@ import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
 import {
   BOARD_MEMBER_VIEWER,
   boardMemberRecord,
-  boardRefusalOf as refusalOf,
-  boardRuleRefusal as rule,
+  boardRefusalOf,
+  boardRuleRefusal,
 } from '@/test-utils/board-record-fixtures';
 
 import {
@@ -100,8 +100,8 @@ describe('BoardStandingService.restoreMember', () => {
   ])('refuses %s', async (_name, member) => {
     members.findByUserId.mockResolvedValueOnce(member);
 
-    await expect(refusalOf(BoardStandingService.restoreMember(USER_ID))).resolves.toEqual(
-      rule('That member is not removed from the board.')
+    await expect(boardRefusalOf(BoardStandingService.restoreMember(USER_ID))).resolves.toEqual(
+      boardRuleRefusal('That member is not removed from the board.')
     );
     expect(moderation.restoreMember).not.toHaveBeenCalled();
   });
@@ -139,8 +139,8 @@ describe('BoardStandingService.removeMember', () => {
 
   it('refuses a moderator removing themselves', async () => {
     await expect(
-      refusalOf(BoardStandingService.removeMember(MODERATOR, 'u1', NOW))
-    ).resolves.toEqual(rule('You can’t remove yourself from the board.'));
+      boardRefusalOf(BoardStandingService.removeMember(MODERATOR, 'u1', NOW))
+    ).resolves.toEqual(boardRuleRefusal('You can’t remove yourself from the board.'));
     expect(UserRepository.findById).not.toHaveBeenCalled();
   });
 
@@ -148,8 +148,8 @@ describe('BoardStandingService.removeMember', () => {
     vi.mocked(UserRepository.findById).mockResolvedValueOnce(null);
 
     await expect(
-      refusalOf(BoardStandingService.removeMember(MODERATOR, USER_ID, NOW))
-    ).resolves.toEqual(rule('That member is no longer here.', 'NOT_FOUND'));
+      boardRefusalOf(BoardStandingService.removeMember(MODERATOR, USER_ID, NOW))
+    ).resolves.toEqual(boardRuleRefusal('That member is no longer here.', 'NOT_FOUND'));
   });
 
   it.each([
@@ -166,8 +166,8 @@ describe('BoardStandingService.removeMember', () => {
       stored(role, row);
 
       await expect(
-        refusalOf(BoardStandingService.removeMember(MODERATOR, USER_ID, NOW))
-      ).resolves.toEqual(rule(message));
+        boardRefusalOf(BoardStandingService.removeMember(MODERATOR, USER_ID, NOW))
+      ).resolves.toEqual(boardRuleRefusal(message));
       expect([
         moderation.removeMember.mock.calls,
         vi.mocked(withdrawBoardAttachmentsOf).mock.calls,
@@ -178,7 +178,7 @@ describe('BoardStandingService.removeMember', () => {
 
   // Removed outranks the rest: one who is removed is neither an admin nor a
   // moderator to the board, so removing them again is what it is for any
-  // removed member, and changes nothing.
+  // removed member: the removal runs anew.
   it.each([
     ['an admin by their site role', 'admin', boardMemberRecord({ removedAt: AT })],
     ['a moderator by their row', 'user', boardMemberRecord({ role: 'MODERATOR', removedAt: AT })],

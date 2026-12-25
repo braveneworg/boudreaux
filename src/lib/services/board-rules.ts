@@ -1,9 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { boardTakePartBar } from '@/lib/board/board-take-part';
-import type { BoardTakePartBar } from '@/lib/board/board-take-part';
-import { BOARD_MEMBER_REMOVED_MESSAGE } from '@/lib/constants/board';
+import { boardTakePartWriteRefusal } from '@/lib/board/board-take-part';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import { DataError } from '@/lib/types/domain/errors';
 
@@ -39,25 +37,15 @@ export class BoardForbiddenError extends Error {
   }
 }
 
-/** What a write is refused with, for what bars the member who asked for it. */
-const refusedWriteMessage = (bar: BoardTakePartBar): string => {
-  switch (bar) {
-    case 'removed':
-      return BOARD_MEMBER_REMOVED_MESSAGE;
-    case 'nameless':
-      return 'Choose a username on your profile before you post.';
-  }
-};
-
 /**
- * Refuse a signed-in member who may read the board and not write to it.
- * Who that is has one statement, `boardTakePartBar`, which the page reads
- * too; only the words are a write's own.
+ * Refuse a signed-in user who may read the board and not write to it. Who
+ * that is, and in what words, is `boardTakePartWriteRefusal`'s to say: the
+ * page reads the same rule before they write.
  */
 export const assertCanTakePart = (viewer: BoardViewer): void => {
-  const bar = boardTakePartBar(viewer);
-  if (bar !== null) {
-    throw new BoardRuleError('INVALID_INPUT', refusedWriteMessage(bar));
+  const refusal = boardTakePartWriteRefusal(viewer);
+  if (refusal !== null) {
+    throw new BoardRuleError('INVALID_INPUT', refusal);
   }
 };
 
