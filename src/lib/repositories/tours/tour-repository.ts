@@ -9,7 +9,7 @@ import { OBJECT_ID_REGEX } from '@/lib/utils/validation/object-id';
 
 import { deleteRecord } from '../_internal/delete-records';
 import { givenFields } from '../_internal/given-fields';
-import { runQuery } from '../_internal/map-mongo-error';
+import { repository } from '../_internal/repository';
 import { toRow } from '../_internal/stored-rows';
 import { publicTourFilter, tourFilter } from '../_internal/tour-filter';
 import { withPublicTourRelations, withTourRelations } from '../_internal/tour-graph';
@@ -68,10 +68,11 @@ const storedTour = async (id: string): Promise<unknown[]> =>
   OBJECT_ID_REGEX.test(id) ? dataModel('tour').find({ _id: id }).lean() : [];
 
 /**
- * Data access for tours. Returns hand-written domain types; failures surface
- * as a `DataError`.
+ * Data access for tours. Returns hand-written domain types. Declared
+ * through `repository()` (ADR-0037), so every method's failure leaves as a
+ * `DataError`.
  */
-export class TourRepository {
+export const TourRepository = repository({
   /**
    * Find tours, newest first, with their dates (venues and headliners) and
    * images, with optional search and pagination. Unfiltered: for admin
@@ -80,82 +81,62 @@ export class TourRepository {
    * Pagination accepts either `skip`/`take` (preferred, drives infinite
    * scroll) or legacy `page`/`limit`.
    */
-  static async findAll(params: TourQueryParams = {}): Promise<TourWithRelations[]> {
-    return runQuery(async () =>
-      withTourRelations(await listTours(await tourFilter(params.search), pagingOf(params)))
-    );
-  }
+  findAll: async (params: TourQueryParams = {}): Promise<TourWithRelations[]> =>
+    withTourRelations(await listTours(await tourFilter(params.search), pagingOf(params))),
 
   /**
    * Find a page of tours for the public: only tours, dates and headliners the
    * public may see (ADR-0015). Filtered in the database, so a hidden tour
    * never shortens a page. Pagination is skip/take.
    */
-  static async findAllPublic(
+  findAllPublic: async (
     params: Pick<TourQueryParams, 'search' | 'skip' | 'take'> = {}
-  ): Promise<TourWithRelations[]> {
-    return runQuery(async () =>
-      withPublicTourRelations(await listTours(await publicTourFilter(params.search), params))
-    );
-  }
+  ): Promise<TourWithRelations[]> =>
+    withPublicTourRelations(await listTours(await publicTourFilter(params.search), params)),
 
   /**
    * Find a single tour by id for the public. Reads as absent when every date
    * of the tour is hidden.
    */
-  static async findPublicById(id: string): Promise<TourWithRelations | null> {
-    return runQuery(async () => {
-      const [tour] = await withPublicTourRelations(await storedTour(id));
-      return tour ?? null;
-    });
-  }
+  findPublicById: async (id: string): Promise<TourWithRelations | null> => {
+    const [tour] = await withPublicTourRelations(await storedTour(id));
+    return tour ?? null;
+  },
 
   /** Find a single tour by id with all relations. Unfiltered: for admin reads. */
-  static async findById(id: string): Promise<TourWithRelations | null> {
-    return runQuery(async () => {
-      const [tour] = await withTourRelations(await storedTour(id));
-      return tour ?? null;
-    });
-  }
+  findById: async (id: string): Promise<TourWithRelations | null> => {
+    const [tour] = await withTourRelations(await storedTour(id));
+    return tour ?? null;
+  },
 
   /** Create a tour without dates; `TourDateRepository` adds those. */
-  static async create(data: TourCreateData): Promise<TourScalars> {
-    return runQuery(async () => toRow('tour', (await dataModel('tour').create(data)).toObject()));
-  }
+  create: async (data: TourCreateData): Promise<TourScalars> =>
+    toRow('tour', (await dataModel('tour').create(data)).toObject()),
 
   /**
    * Update the fields given, stamping the admin, and answer the tour whole;
    * NOT_FOUND when no tour has the id. `TourDateRepository` changes its dates.
    */
-  static async update(
-    id: string,
-    data: TourUpdateData,
-    userId: string
-  ): Promise<TourWithRelations> {
-    return runQuery(async () => {
-      const stored = await dataModel('tour')
-        .findOneAndUpdate(
-          { _id: id },
-          { $set: givenFields({ ...data, updatedBy: userId }) },
-          { returnDocument: 'after' }
-        )
-        .orFail()
-        .lean();
-      const [tour] = await withTourRelations([stored]);
-      return tour;
-    });
-  }
+  update: async (id: string, data: TourUpdateData, userId: string): Promise<TourWithRelations> => {
+    const stored = await dataModel('tour')
+      .findOneAndUpdate(
+        { _id: id },
+        { $set: givenFields({ ...data, updatedBy: userId }) },
+        { returnDocument: 'after' }
+      )
+      .orFail()
+      .lean();
+    const [tour] = await withTourRelations([stored]);
+    return tour;
+  },
 
   /**
    * Delete a tour with its dates, their headliners and images, and its own
    * images, in one transaction; NOT_FOUND when no tour has the id.
    */
-  static async delete(id: string): Promise<TourScalars> {
-    return toRow('tour', await deleteRecord('tour', id));
-  }
+  delete: async (id: string): Promise<TourScalars> => toRow('tour', await deleteRecord('tour', id)),
 
   /** Count the tours {@link findAll} finds, whatever the page. */
-  static async count(params: Pick<TourQueryParams, 'search'> = {}): Promise<number> {
-    return runQuery(async () => dataModel('tour').countDocuments(await tourFilter(params.search)));
-  }
-}
+  count: async (params: Pick<TourQueryParams, 'search'> = {}): Promise<number> =>
+    dataModel('tour').countDocuments(await tourFilter(params.search)),
+});

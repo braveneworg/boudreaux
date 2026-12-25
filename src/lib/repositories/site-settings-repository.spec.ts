@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import { fakeModel, fakeQuery, NO_SERVER, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { SiteSettingsRepository } from './site-settings-repository';
 
@@ -38,6 +38,15 @@ describe('SiteSettingsRepository', () => {
       settings.findOne.mockReturnValueOnce(fakeQuery(null));
 
       expect(await SiteSettingsRepository.findByKey('missing-key')).toBeNull();
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      settings.findOne.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(SiteSettingsRepository.findByKey('missing-key')).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 

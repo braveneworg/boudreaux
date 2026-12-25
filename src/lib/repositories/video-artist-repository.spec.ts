@@ -1,7 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { FAKE_SESSION, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import {
+  FAKE_SESSION,
+  fakeModel,
+  fakeQuery,
+  NO_SERVER,
+  useFakeModels,
+} from '@/test-utils/fake-data-model';
 
 import { VideoArtistRepository } from './video-artist-repository';
 
@@ -110,6 +116,15 @@ describe('VideoArtistRepository', () => {
       await VideoArtistRepository.deleteByVideoId(VIDEO_ID);
 
       expect(credits.deleteMany.mock.calls).toEqual([[{ videoId: VIDEO_ID }]]);
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      credits.deleteMany.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(VideoArtistRepository.deleteByVideoId(VIDEO_ID)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 });

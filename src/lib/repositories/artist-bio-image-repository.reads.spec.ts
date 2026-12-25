@@ -14,7 +14,7 @@ import {
   storedImage,
   useBioImageFakes,
 } from '@/test-utils/bio-image-rows';
-import { fakeQuery } from '@/test-utils/fake-data-model';
+import { fakeQuery, NO_SERVER } from '@/test-utils/fake-data-model';
 
 import { bioImageFilter } from './_internal/bio-media-filter';
 import { ArtistBioImageRepository } from './artist-bio-image-repository';
@@ -42,6 +42,15 @@ describe('ArtistBioImageRepository reads', () => {
       expect(images.countDocuments.mock.calls).toEqual([
         [{ artistId: ARTIST_ID, ...bioImageFilter.chosen }],
       ]);
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      images.countDocuments.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(ArtistBioImageRepository.countChosen(ARTIST_ID)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 

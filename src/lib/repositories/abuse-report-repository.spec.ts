@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import { fakeModel, fakeQuery, NO_SERVER, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { containsText } from './_internal/filter-kit';
 import { AbuseReportRepository } from './abuse-report-repository';
@@ -95,6 +95,14 @@ describe('AbuseReportRepository counts', () => {
     expect(reports.countDocuments.mock.calls).toEqual([
       [{ reporterId: REPORTER, createdAt: { $gte: new Date(NOW - 3_600_000) } }],
     ]);
+  });
+
+  it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+    reports.countDocuments.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+    await expect(
+      AbuseReportRepository.countByReporter({ reporterId: REPORTER, sinceMs: 3_600_000 })
+    ).rejects.toMatchObject({ name: 'DataError', code: 'UNAVAILABLE' });
   });
 });
 
