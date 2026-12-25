@@ -3,13 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useState } from 'react';
-
-import { useRouter } from 'next/navigation';
-
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -29,19 +24,14 @@ import type {
   BoardUsernameFormValues,
 } from '@/lib/validation/board-form-schema';
 
-import { boardActionCalls, toastBoardFailure } from './board-action-calls';
+import { BOARD_ACTIONS } from './board-action-entries';
 import { BoardModeratorList, BoardRemovedList } from './board-moderator-lists';
-
-import type { BoardCallFailure, BoardCallResult } from './board-action-calls';
+import { useBoardAction } from './use-board-action';
 
 export interface BoardModeratorControlsProps {
   /** Every moderator and every member removed from the board. */
   members: BoardMemberRow[];
 }
-
-const NOT_SENT = 'That did not go through. Check your connection and try again.';
-
-const calls = boardActionCalls(NOT_SENT);
 
 /**
  * Where an admin says who moderates the message board, and lets a member
@@ -50,52 +40,31 @@ const calls = boardActionCalls(NOT_SENT);
  * change holds from that person's next request.
  */
 export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps) => {
-  const router = useRouter();
   const form = useForm<BoardUsernameFormInput, unknown, BoardUsernameFormValues>({
     resolver: zodResolver(boardUsernameFormSchema),
     defaultValues: { username: '' },
   });
-  const [isWorking, setIsWorking] = useState(false);
+  const grantModerator = useBoardAction(BOARD_ACTIONS.grantModerator);
+  const removeModerator = useBoardAction(BOARD_ACTIONS.removeModerator);
+  const restore = useBoardAction(BOARD_ACTIONS.restore);
+  /** One change at a time: each of the three disables every button on the page. */
+  const isWorking = grantModerator.busy || removeModerator.busy || restore.busy;
   const hydrated = useHydrated();
   const moderators = members.filter(({ role }) => role === 'MODERATOR');
   const removed = members.filter(({ removedAt }) => removedAt !== null);
 
-  /**
-   * Run a change. A refusal, or a request that never arrived, goes to
-   * `refused`, saying what is wrong with the username when the action said
-   * so. A success is said and the list read again. The buttons are freed
-   * whichever way it ends.
-   */
-  const run = async <T,>(
-    change: () => Promise<BoardCallResult<T>>,
-    done: string,
-    refused: (failure: BoardCallFailure) => void
-  ): Promise<boolean> => {
-    setIsWorking(true);
-    try {
-      const result = await change();
-      if (!result.success) {
-        refused({ ...result, error: result.fieldErrors?.username?.at(0) ?? result.error });
-        return false;
-      }
-
-      toast.success(done);
-      router.refresh();
-      return true;
-    } finally {
-      setIsWorking(false);
-    }
-  };
-
+  /** Make a member a moderator. Why not is said under the field, in its words for the username. */
   const grant = async ({ username }: BoardUsernameFormValues): Promise<void> => {
-    const granted = await run(
-      () => calls.grantModerator({ username }),
-      `${username} is now a moderator.`,
-      ({ error }) => form.setError('username', { type: 'server', message: error })
+    const result = await grantModerator.run(
+      { username },
+      { done: `${username} is now a moderator.` }
     );
-    if (granted) {
-      form.reset();
+    if (!result.success) {
+      form.setError('username', { type: 'server', message: result.error });
+      return;
     }
+
+    form.reset();
   };
 
   return (
@@ -137,10 +106,9 @@ export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps)
           moderators={moderators}
           isWorking={isWorking}
           onRemove={async (username) => {
-            await run(
-              () => calls.removeModerator({ username }),
-              `${username} is no longer a moderator.`,
-              toastBoardFailure
+            await removeModerator.run(
+              { username },
+              { done: `${username} is no longer a moderator.` }
             );
           }}
         />
@@ -152,10 +120,9 @@ export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps)
           removed={removed}
           isWorking={isWorking}
           onRestore={({ userId, username }) =>
-            void run(
-              () => calls.restore({ userId }),
-              `${username ?? 'This member'} is back on the board.`,
-              toastBoardFailure
+            void restore.run(
+              { userId },
+              { done: `${username ?? 'This member'} is back on the board.` }
             )
           }
         />

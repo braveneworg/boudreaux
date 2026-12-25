@@ -6,14 +6,18 @@ import userEvent from '@testing-library/user-event';
 
 import { useInfiniteBoardTopicsQuery } from '@/hooks/queries/use-infinite-board-topics-query';
 import type { BoardViewerState } from '@/lib/types/domain/board';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 
 import { BoardTopicsPanel } from './board-topics-panel';
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/hooks/queries/use-infinite-board-topics-query', () => ({
   useInfiniteBoardTopicsQuery: vi.fn(),
 }));
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({ createTopic: vi.fn() }) }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
 const TOPIC_ID = 'c'.repeat(24);
@@ -55,7 +59,8 @@ const renderPanel = (
       topicId={TOPIC_ID}
       openTopicId={TOPIC_ID}
       view={view}
-    />
+    />,
+    { wrapper: createQueryWrapper() }
   );
 
 beforeEach(() => {

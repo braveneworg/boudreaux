@@ -3,14 +3,21 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 
+import { createBoardTopicAction } from '@/lib/actions/board-actions';
 import type { BoardViewer } from '@/lib/types/domain/board';
+import { boardReReadsPage } from '@/test-utils/board-re-reads';
+import { fakeAction } from '@/test-utils/fake-action';
+import { pendingAction } from '@/test-utils/press-and-confirm';
 
 import { BoardCreateTopicDialog } from './board-create-topic-dialog';
 
-const createTopic = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/actions/board-actions', () => ({ createBoardTopicAction: vi.fn() }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({ createTopic }) }));
+const createTopic = fakeAction(createBoardTopicAction);
+const NOT_REACHED = 'We could not reach the board. Check your connection and try again.';
 
 const TOPIC_ID = 'c'.repeat(24);
 const member: BoardViewer = {
@@ -24,15 +31,21 @@ const member: BoardViewer = {
 const onOpenChange = vi.fn();
 const onCreated = vi.fn();
 
-const renderDialog = (viewer: BoardViewer | null = member) =>
+/** Open the dialog, and say what it asks to have read again. */
+const renderDialog = (viewer: BoardViewer | null = member): (() => unknown[]) => {
+  const { wrapper, reReads } = boardReReadsPage();
   render(
     <BoardCreateTopicDialog
       open
       viewer={viewer}
       onOpenChange={onOpenChange}
       onCreated={onCreated}
-    />
+    />,
+    { wrapper }
   );
+
+  return reReads;
+};
 
 const fill = async (title: string, tags = ''): Promise<void> => {
   await userEvent.type(screen.getByLabelText('Title'), title);
@@ -44,6 +57,7 @@ const submit = (): Promise<void> =>
 
 beforeEach(() => {
   createTopic.mockReset();
+  vi.mocked(toast.error).mockReset();
 });
 
 describe('BoardCreateTopicDialog', () => {
@@ -113,6 +127,46 @@ describe('BoardCreateTopicDialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You can start 5 topics a day. Try again tomorrow.'
     );
+  });
+
+  it('says the board could not be reached, above the buttons and in no toast', async () => {
+    createTopic.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderDialog();
+
+    await fill('Flexi discs');
+    await submit();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOT_REACHED);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('holds the form and says Creating while the topic is on its way', async () => {
+    const { running, settle } = pendingAction();
+    createTopic.mockReturnValueOnce(
+      running.then(() => ({ success: false, error: 'No.', code: 'UNKNOWN' }))
+    );
+    renderDialog();
+    await fill('Flexi discs');
+
+    await submit();
+    const onItsWay = [
+      screen.getByRole('button', { name: 'Creating…' }).hasAttribute('disabled'),
+      screen.getByLabelText('Title').hasAttribute('disabled'),
+    ];
+    settle();
+
+    expect(await screen.findByRole('button', { name: 'Create topic' })).toBeEnabled();
+    expect(onItsWay).toEqual([true, true]);
+  });
+
+  it('reads the board again once the topic is started', async () => {
+    createTopic.mockResolvedValueOnce({ success: true, data: { id: TOPIC_ID } });
+    const reReads = renderDialog();
+
+    await fill('Flexi discs');
+    await submit();
+
+    await waitFor(() => expect(reReads()).toEqual([['board']]));
   });
 
   it('shows a guest the way to sign in instead of the form', () => {

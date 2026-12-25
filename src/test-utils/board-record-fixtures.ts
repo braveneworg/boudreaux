@@ -76,6 +76,7 @@ export const boardAttachmentRecord = (
   reencodeStartedAt: null,
   reencodeJobToken: null,
   reencodeProgress: null,
+  discardedAt: null,
   createdAt: BOARD_FIXTURE_NOW,
   ...over,
 });
@@ -125,7 +126,7 @@ export const boardTopicRecord = (
   ...over,
 });
 
-interface BoardFailure {
+export interface BoardFailure {
   code?: string;
   message?: string;
   field?: string;

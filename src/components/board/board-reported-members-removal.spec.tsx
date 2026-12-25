@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { useInfiniteReportedUsersQuery } from '@/hooks/queries/use-infinite-reported-users-query';
 import { kickBoardMemberAction } from '@/lib/actions/board-moderation-actions';
 import type { ReportedUserDto } from '@/lib/validation/abuse-report-schema';
-import { boardQuestion, pressAndConfirm } from '@/test-utils/press-and-confirm';
+import { boardQuestion, pendingAction, pressAndConfirm } from '@/test-utils/press-and-confirm';
 
 import { reportedMemberFixture as reported, reportedMembersLoadedFixture } from './board-fixtures';
 import { BoardReportedMembers } from './board-reported-members';
@@ -107,6 +107,28 @@ describe('BoardReportedMembers, an admin removing a reported member', () => {
         [[{ queryKey: ['abuseReports'] }]],
       ])
     );
+  });
+
+  it('says the member is removed while the list is read again, and holds the button until it is', async () => {
+    const { running, settle } = pendingAction();
+    invalidateQueries.mockReturnValueOnce(running);
+    vi.mocked(kickBoardMemberAction).mockResolvedValueOnce({
+      success: true,
+      data: { userId: USER_ID },
+    });
+    render(<BoardReportedMembers />);
+
+    await pressAndConfirm(REMOVE_ROWDY, YES);
+    await waitFor(() => expect(invalidateQueries).toHaveBeenCalledTimes(1));
+    const whileReading = [
+      vi.mocked(toast.success).mock.calls.length,
+      // Asked for hidden: the question waits on the list too, and hides the page behind it.
+      screen.getByRole('button', { name: REMOVE_ROWDY, hidden: true }).hasAttribute('disabled'),
+    ];
+    settle();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: REMOVE_ROWDY })).toBeEnabled());
+    expect(whileReading).toEqual([1, true]);
   });
 
   it('shows why a removal was refused, and leaves the list as it was', async () => {

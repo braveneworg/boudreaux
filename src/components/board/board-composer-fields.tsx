@@ -13,7 +13,8 @@ import type { BoardAttaches } from '@/lib/constants/board-attachments';
 import { queryKeys } from '@/lib/query-keys';
 import type { BoardDraftState } from '@/lib/types/domain/board-attachment';
 
-import { useBoardActions } from './use-board-actions';
+import { BOARD_ACTIONS } from './board-action-entries';
+import { useBoardAction } from './use-board-action';
 
 import type { BoardComposerField, BoardComposerPlace } from './board-composer';
 
@@ -57,7 +58,7 @@ interface BoardComposerFieldsPartProps {
  */
 export const BoardComposerFieldsPart = ({ attaches, children }: BoardComposerFieldsPartProps) => {
   const queryClient = useQueryClient();
-  const { post } = useBoardActions();
+  const post = useBoardAction(BOARD_ACTIONS.post);
   // Not state: only a field shows what is written, and it holds its own copy
   // while it is on screen. A send reads this, so it never sends a stale render's words.
   const written = useRef(new Map<string, string>());
@@ -85,7 +86,7 @@ export const BoardComposerFieldsPart = ({ attaches, children }: BoardComposerFie
   const postTo = async (place: BoardComposerPlace, bodyHtml: string): Promise<string | null> => {
     const { topicId, parentId } = place;
     const attachmentId = attachmentFor(place);
-    const result = await post({
+    const result = await post.run({
       topicId,
       parentId,
       bodyHtml,

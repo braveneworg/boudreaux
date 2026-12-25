@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button';
 import type { BoardAuthor } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
-import { toastBoardFailure } from './board-action-calls';
+import { BOARD_ACTIONS } from './board-action-entries';
 import { BoardConfirm, removalQuestion } from './board-confirm';
-import { useBoardActions } from './use-board-actions';
+import { useBoardAction } from './use-board-action';
 
 interface BoardKickButtonProps {
   /** The member the button removes. */
@@ -26,15 +26,14 @@ interface BoardKickButtonProps {
  * a refusal included, is said in a toast.
  */
 export const BoardKickButton = ({ author, className }: BoardKickButtonProps) => {
-  const { kick } = useBoardActions();
+  const kick = useBoardAction(BOARD_ACTIONS.kick);
   const name = author.username ?? 'this member';
 
   const remove = async (): Promise<void> => {
-    const result = await kick(author.id);
+    const result = await kick.run({ userId: author.id });
+    // Said here and not by the run: by now the board has been read again, and the member's messages are gone.
     if (result.success) {
       toast.success(`${name} was removed from the board.`);
-    } else {
-      toastBoardFailure(result);
     }
   };
 

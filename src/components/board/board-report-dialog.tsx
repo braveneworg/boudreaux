@@ -32,19 +32,16 @@ import type {
   BoardUsernameFormValues,
 } from '@/lib/validation/board-form-schema';
 
-import { boardActionCalls } from './board-action-calls';
+import { BOARD_ACTIONS, REPORT_NOT_SENT } from './board-action-entries';
 import { BoardConfirm } from './board-confirm';
+import { useBoardAction } from './use-board-action';
 
-import type { AbuseReportRefusal } from './board-action-calls';
+import type { AbuseReportRefusal } from './board-action-entries';
 
 interface BoardReportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
-
-const NOT_SENT = 'The report was not sent. Try again.';
-
-const calls = boardActionCalls(NOT_SENT);
 
 /** Why a report was refused, in the reader's words. */
 const refusalMessage = ({ error, retryAfterSeconds, fieldErrors }: AbuseReportRefusal): string => {
@@ -56,7 +53,7 @@ const refusalMessage = ({ error, retryAfterSeconds, fieldErrors }: AbuseReportRe
     ['invalid', fieldErrors?.reportedUsername?.[0] ?? 'Enter a username.'],
   ]);
 
-  return messages.get(error) ?? NOT_SENT;
+  return messages.get(error) ?? REPORT_NOT_SENT;
 };
 
 /**
@@ -84,7 +81,8 @@ export const BoardReportDialog = ({ open, onOpenChange }: BoardReportDialogProps
    * its reader closes it: the form then takes no other report until this one
    * is answered, or the answer would land on a question about someone else.
    */
-  const [isSending, setIsSending] = useState(false);
+  const report = useBoardAction(BOARD_ACTIONS.reportAbuse);
+  const isSending = report.busy;
   const sendRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -121,20 +119,16 @@ export const BoardReportDialog = ({ open, onOpenChange }: BoardReportDialogProps
   const refuse = (message: string): void => form.setError('username', { type: 'server', message });
 
   const send = async (): Promise<void> => {
-    setIsSending(true);
-    try {
-      const result = await calls.reportAbuse({ reportedUsername: reported });
-      if (result.success) {
-        setSent(true);
-        return;
-      }
-
-      // A call that threw comes back already in words, a stale page's with
-      // the toast that reloads it. The report's own refusals are worded here.
-      refuse('code' in result ? result.error : refusalMessage(result));
-    } finally {
-      setIsSending(false);
+    const result = await report.run({ reportedUsername: reported });
+    if (result.success) {
+      setSent(true);
+      return;
     }
+
+    // A request that never arrived comes back already in words, a stale
+    // page's with the toast that reloads it. The report's own refusals are
+    // worded here.
+    refuse('code' in result ? result.error : refusalMessage(result));
   };
 
   return (

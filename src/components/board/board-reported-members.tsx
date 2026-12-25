@@ -5,28 +5,21 @@
 
 import { useRef, useState } from 'react';
 
-import { useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
-
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useInfiniteReportedUsersQuery } from '@/hooks/queries/use-infinite-reported-users-query';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
-import { queryKeys } from '@/lib/query-keys';
 import {
   REPORTED_USERS_SEARCH_MAX,
   type ReportedUserDto,
 } from '@/lib/validation/abuse-report-schema';
 
-import { boardActionCalls, toastBoardFailure } from './board-action-calls';
+import { BOARD_ACTIONS } from './board-action-entries';
 import { BoardConfirm, removalQuestion } from './board-confirm';
 import { BoardTime } from './board-time';
-
-const NOT_SENT = 'That did not go through. Check your connection and try again.';
-
-const calls = boardActionCalls(NOT_SENT);
+import { useBoardAction } from './use-board-action';
 
 interface ReportedMemberRowProps {
   member: ReportedUserDto;
@@ -122,9 +115,10 @@ const ReportedMemberList = ({ members, sought, isWorking, onChange }: ReportedMe
  */
 export const BoardReportedMembers = () => {
   const [search, setSearch] = useState('');
-  const [isWorking, setIsWorking] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const queryClient = useQueryClient();
+  const kick = useBoardAction(BOARD_ACTIONS.kick, { at: 'reportedMembers' });
+  const restore = useBoardAction(BOARD_ACTIONS.restore, { at: 'reportedMembers' });
+  const isWorking = kick.busy || restore.busy;
   const hydrated = useHydrated();
   const sought = useDebounce(search);
   const { data, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
@@ -132,24 +126,12 @@ export const BoardReportedMembers = () => {
 
   useInfiniteScroll(sentinelRef, { hasNextPage, isFetchingNextPage, fetchNextPage });
 
-  /** Remove a member or let them back. The buttons are freed whichever way it ends. */
+  /** Remove a member or let them back, and say so before the list is read again. */
   const change = async ({ userId, username, removedFromBoard }: ReportedUserDto): Promise<void> => {
     const name = username ?? 'This member';
-    setIsWorking(true);
-    try {
-      const result = await (removedFromBoard ? calls.restore({ userId }) : calls.kick({ userId }));
-      if (!result.success) {
-        toastBoardFailure(result);
-        return;
-      }
-
-      toast.success(
-        removedFromBoard ? `${name} is back on the board.` : `${name} is removed from the board.`
-      );
-      await queryClient.invalidateQueries({ queryKey: queryKeys.abuseReports.all });
-    } finally {
-      setIsWorking(false);
-    }
+    await (removedFromBoard
+      ? restore.run({ userId }, { done: `${name} is back on the board.` })
+      : kick.run({ userId }, { done: `${name} is removed from the board.` }));
   };
 
   return (
