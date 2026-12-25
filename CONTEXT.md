@@ -655,8 +655,9 @@ _Avoid_: trusted, whitelisted, auto-approved.
 **draft attachment** — the one file a **member** has uploaded and not yet
 posted. It is re-encoded while it waits, and goes with the first **message**
 that starts a thread they post once it is ready; one posted sooner goes
-without it. It is gone if they remove it or can no longer attach. A member
-holds one at a time.
+without it. A member can remove it at any time, while it is still being
+re-encoded too. It is gone if they remove it or can no longer attach. A
+member holds one at a time.
 _Avoid_: pending upload, draft on its own (a Video row not yet published is
 a **draft**).
 
@@ -672,6 +673,14 @@ wrote is hidden from everyone else, its **attachments** with it: a
 **message** others replied to stays as a placeholder with no author and no
 words. An admin can let them back, and everything returns.
 _Avoid_: banned (a suspended account, site-wide), kicked, blocked.
+
+**standing** — what a **member** may do on the **message board** right now:
+whether they are a **removed member**, a **board moderator**, **can
+attach**, or are **exempt from approval**. It is read at the moment they
+act. A change to it ends what it no longer allows: a **draft attachment** is
+discarded, a removed member's **messages** are hidden.
+_Avoid_: status (a **message**'s, or a file's), role (the moderator's
+alone), permissions, access level.
 
 **abuse report** — a complaint a **member** files against another member, by
 username, from the **message board**. It writes to every admin and changes

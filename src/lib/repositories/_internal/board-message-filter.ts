@@ -13,13 +13,6 @@ import { isUnset } from './filter-kit';
  * `board-message-filter.contract.spec.ts`.
  */
 
-/** The fields {@link canSeeBoardMessage} reads from a loaded message. */
-export interface BoardMessageStanding {
-  authorId: string;
-  status: string;
-  hiddenAt: Date | null;
-}
-
 /** Hidden while its author is removed from the board: from everyone, its author included. */
 const notHidden = isUnset('hiddenAt');
 
@@ -34,6 +27,9 @@ export const boardMessageFilter = {
  * The messages one reader may see. Everyone sees the public ones. A signed-in
  * reader also sees their own while they are held, and after a moderator
  * removed them. A moderator also sees everyone's held ones.
+ *
+ * The same rule for a message already read is `canSeeBoardMessage`
+ * (`@/lib/board/board-see-message`). The contract spec proves the two agree.
  */
 export const boardMessagesVisibleTo = (viewer: BoardMessageReader | null): object => {
   if (viewer === null) {
@@ -45,29 +41,6 @@ export const boardMessagesVisibleTo = (viewer: BoardMessageReader | null): objec
   return {
     $or: [boardMessageFilter.public, own, ...(viewer.isModerator ? [boardMessageFilter.held] : [])],
   };
-};
-
-/**
- * Whether a reader may see a loaded message: the predicate form of
- * {@link boardMessagesVisibleTo}. The contract spec proves the two agree.
- */
-export const canSeeBoardMessage = (
-  { authorId, status, hiddenAt }: BoardMessageStanding,
-  viewer: BoardMessageReader | null
-): boolean => {
-  if (hiddenAt !== null) {
-    return false;
-  }
-
-  if (status === 'APPROVED') {
-    return true;
-  }
-
-  if (viewer === null) {
-    return false;
-  }
-
-  return viewer.id === authorId || (status === 'HELD' && viewer.isModerator);
 };
 
 /**

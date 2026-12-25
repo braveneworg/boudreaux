@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { boardMemberRecord } from '@/test-utils/board-record-fixtures';
-import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import { fakeModel, fakeQuery, NO_SERVER, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { containsText, inTexts, isPresent } from './_internal/filter-kit';
 import { BoardMemberRepository } from './board-member-repository';
@@ -41,6 +41,15 @@ describe('BoardMemberRepository', () => {
       members.findOne.mockReturnValueOnce(fakeQuery(STORED));
 
       await expect(BoardMemberRepository.findByUserId(USER_ID)).resolves.toEqual(MEMBER);
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      members.findOne.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(BoardMemberRepository.findByUserId(USER_ID)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 

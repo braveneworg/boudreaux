@@ -208,9 +208,9 @@ export class BoardAttachmentService {
    * longer post it. Whatever changes a member so that they may have lost
    * that calls this once its own write holds: taking their leave to attach
    * back, removing them from the board, returning a moderator to a plain
-   * member. The module decides from the member as stored now, by the rule
-   * the viewer's `attaches` is derived from, so a member who can still
-   * attach keeps their draft.
+   * member. The module decides from the member's standing as stored now,
+   * which the viewer's `attaches` is derived from too, so a member who can
+   * still attach keeps their draft.
    *
    * A draft whose re-encode is in flight is left, since its files are still
    * being written and would outlive it; it cannot be posted either, and the

@@ -16,7 +16,7 @@ import { countByTopic } from './_internal/board-activity';
 import { recountVotes } from './_internal/board-counts';
 import { claimWritingMember } from './_internal/board-member-claim';
 import { claimRow } from './_internal/claim-row';
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { projectionOf, toPartialRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
@@ -64,9 +64,11 @@ const writeVote = async (
 /**
  * Data-access layer for the votes on board messages (ADR-0032). A member
  * holds at most one vote on a message (a unique index on the message and the
- * member), and the message carries the count each way.
+ * member), and the message carries the count each way. Declared through
+ * `repository()` (ADR-0037), so every method's failure leaves as a
+ * `DataError`.
  */
-export class BoardVoteRepository {
+export const BoardVoteRepository = repository({
   /**
    * Cast a vote: a first one is stored, the same one again is taken back, the
    * other one switches. The message's counts are rewritten in the same
@@ -80,33 +82,29 @@ export class BoardVoteRepository {
    *   `INVALID_INPUT`, in words written for them, when the voter was removed
    *   from the board.
    */
-  static async cast(vote: CastBoardVoteData): Promise<BoardVoteOutcome> {
-    return runTransaction(async (session) => {
+  cast: async (vote: CastBoardVoteData): Promise<BoardVoteOutcome> =>
+    runTransaction(async (session) => {
       await claimWritingMember(vote.userId, session);
       await claimRow('boardMessage', { _id: vote.messageId }, new Date(), session).orFail();
       const myVote = await writeVote(vote, session);
       const counts = await recountVotes(vote.messageId, session);
 
       return { ...counts, myVote };
-    });
-  }
+    }),
 
   /** One member's votes on the named messages. */
-  static async findByUser(userId: string, messageIds: string[]): Promise<BoardVoteRecord[]> {
+  findByUser: async (userId: string, messageIds: string[]): Promise<BoardVoteRecord[]> => {
     if (messageIds.length === 0) {
       return [];
     }
 
-    return runQuery(async () => {
-      const stored = await dataModel('boardVote')
-        .find({ userId, messageId: { $in: messageIds } }, projectionOf(VOTE_FIELDS))
-        .lean();
-      return stored.map((vote) => toPartialRow('boardVote', vote, VOTE_FIELDS));
-    });
-  }
+    const stored = await dataModel('boardVote')
+      .find({ userId, messageId: { $in: messageIds } }, projectionOf(VOTE_FIELDS))
+      .lean();
+    return stored.map((vote) => toPartialRow('boardVote', vote, VOTE_FIELDS));
+  },
 
   /** How many votes were cast in each topic since a moment. */
-  static async countByTopicSince(since: Date): Promise<BoardTopicActivity[]> {
-    return runQuery(async () => countByTopic('boardVote', { createdAt: { $gte: since } }));
-  }
-}
+  countByTopicSince: async (since: Date): Promise<BoardTopicActivity[]> =>
+    countByTopic('boardVote', { createdAt: { $gte: since } }),
+});

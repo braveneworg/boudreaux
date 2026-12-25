@@ -8,7 +8,7 @@ import { dataModel } from '@/lib/mongoose';
 import type { TourDateImageScalars } from '@/lib/types/tours';
 
 import { claimRow } from '../_internal/claim-row';
-import { runQuery } from '../_internal/map-mongo-error';
+import { repository } from '../_internal/repository';
 import { toRow, type Row } from '../_internal/stored-rows';
 import { runTransaction } from '../_internal/transaction';
 
@@ -53,28 +53,21 @@ const setDisplayOrder = async (
 
 /**
  * Data access for a tour date's images. An image is no delete rule's parent, so
- * it is deleted directly. Failures surface as a `DataError`.
+ * it is deleted directly. Declared through `repository()` (ADR-0037), so
+ * every method's failure leaves as a `DataError`.
  */
-export class TourDateImageRepository {
+export const TourDateImageRepository = repository({
   /** The images of a tour date, in display order. */
-  static async findByTourDateId(tourDateId: string): Promise<TourDateImageScalars[]> {
-    return runQuery(async () =>
-      (
-        await dataModel('tourDateImage')
-          .find({ tourDateId })
-          .sort({ displayOrder: 1, _id: 1 })
-          .lean()
-      ).map((image) => toRow('tourDateImage', image))
-    );
-  }
+  findByTourDateId: async (tourDateId: string): Promise<TourDateImageScalars[]> =>
+    (
+      await dataModel('tourDateImage').find({ tourDateId }).sort({ displayOrder: 1, _id: 1 }).lean()
+    ).map((image) => toRow('tourDateImage', image)),
 
   /** Find a single image by id, or null. */
-  static async findById(id: string): Promise<TourDateImageScalars | null> {
-    return runQuery(async () => {
-      const stored = await dataModel('tourDateImage').findById(id).lean();
-      return stored && toRow('tourDateImage', stored);
-    });
-  }
+  findById: async (id: string): Promise<TourDateImageScalars | null> => {
+    const stored = await dataModel('tourDateImage').findById(id).lean();
+    return stored && toRow('tourDateImage', stored);
+  },
 
   /**
    * Record a new image as the tour date's last, unless it already holds
@@ -86,10 +79,10 @@ export class TourDateImageRepository {
    * image. A tour date that does not exist fails `NOT_FOUND` instead of gaining
    * an orphaned image.
    */
-  static async createWithinCap(
+  createWithinCap: async (
     data: CreateTourDateImageInput,
     maxImages: number
-  ): Promise<TourDateImageScalars | null> {
+  ): Promise<TourDateImageScalars | null> => {
     const { tourDateId } = data;
     return runTransaction(async (session) => {
       await claimRow('tourDate', { _id: tourDateId }, new Date(), session).orFail();
@@ -102,46 +95,36 @@ export class TourDateImageRepository {
       });
       return toRow('tourDateImage', created.toObject());
     });
-  }
+  },
 
   /** Delete an image, answering it; NOT_FOUND when no image has the id. */
-  static async delete(id: string): Promise<TourDateImageScalars> {
-    return runQuery(async () =>
-      toRow(
-        'tourDateImage',
-        await dataModel('tourDateImage').findOneAndDelete({ _id: id }).orFail().lean()
-      )
-    );
-  }
+  delete: async (id: string): Promise<TourDateImageScalars> =>
+    toRow(
+      'tourDateImage',
+      await dataModel('tourDateImage').findOneAndDelete({ _id: id }).orFail().lean()
+    ),
 
   /** Delete every image of a tour date, answering how many went. */
-  static async deleteByTourDateId(tourDateId: string): Promise<number> {
-    const { deletedCount } = await runQuery(() =>
-      dataModel('tourDateImage').deleteMany({ tourDateId }).exec()
-    );
+  deleteByTourDateId: async (tourDateId: string): Promise<number> => {
+    const { deletedCount } = await dataModel('tourDateImage').deleteMany({ tourDateId }).exec();
     return deletedCount;
-  }
+  },
 
   /** Move a single image. */
-  static async updateDisplayOrder(id: string, displayOrder: number): Promise<TourDateImageScalars> {
-    return runQuery(() => setDisplayOrder({ id, displayOrder }));
-  }
+  updateDisplayOrder: async (id: string, displayOrder: number): Promise<TourDateImageScalars> =>
+    setDisplayOrder({ id, displayOrder }),
 
   /** Move several images in one transaction, answering them in the order given. */
-  static async reorderImages(
-    imageOrders: TourDateImageOrderUpdate[]
-  ): Promise<TourDateImageScalars[]> {
-    return runTransaction(async (session) => {
+  reorderImages: async (imageOrders: TourDateImageOrderUpdate[]): Promise<TourDateImageScalars[]> =>
+    runTransaction(async (session) => {
       const moved: TourDateImageScalars[] = [];
       for (const order of imageOrders) {
         moved.push(await setDisplayOrder(order, session));
       }
       return moved;
-    });
-  }
+    }),
 
   /** Count the images of a tour date. */
-  static async count(tourDateId: string): Promise<number> {
-    return runQuery(async () => dataModel('tourDateImage').countDocuments({ tourDateId }));
-  }
-}
+  count: async (tourDateId: string): Promise<number> =>
+    dataModel('tourDateImage').countDocuments({ tourDateId }),
+});

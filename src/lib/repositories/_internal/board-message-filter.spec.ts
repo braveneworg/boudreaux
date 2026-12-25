@@ -6,7 +6,6 @@ import {
   boardMessagesBefore,
   boardMessagesVisibleTo,
   boardThreadStartersFor,
-  canSeeBoardMessage,
 } from './board-message-filter';
 
 describe('boardMessageFilter', () => {
@@ -40,44 +39,6 @@ describe('boardMessagesVisibleTo', () => {
     expect(boardMessagesVisibleTo({ id: 'user-1', isModerator: true })).toEqual({
       $or: [boardMessageFilter.public, own, boardMessageFilter.held],
     });
-  });
-});
-
-describe('canSeeBoardMessage', () => {
-  const message = { authorId: 'author', status: 'APPROVED', hiddenAt: null } as const;
-  const member = { id: 'reader', isModerator: false };
-  const moderator = { id: 'reader', isModerator: true };
-  const author = { id: 'author', isModerator: false };
-
-  it('lets a guest see a public message', () => {
-    expect(canSeeBoardMessage(message, null)).toBe(true);
-  });
-
-  it.each([
-    ['a guest', null],
-    ['another member', member],
-    ['a moderator', moderator],
-    ['its author', author],
-  ])('hides a hidden message from %s', (_name, viewer) => {
-    expect(canSeeBoardMessage({ ...message, hiddenAt: new Date(0) }, viewer)).toBe(false);
-  });
-
-  it.each([
-    ['its author', author, true],
-    ['a moderator', moderator, true],
-    ['another member', member, false],
-    ['a guest', null, false],
-  ])('shows a held message to %s: %s', (_name, viewer, expected) => {
-    expect(canSeeBoardMessage({ ...message, status: 'HELD' }, viewer)).toBe(expected);
-  });
-
-  it.each([
-    ['its author', author, true],
-    ['a moderator', moderator, false],
-    ['another member', member, false],
-    ['a guest', null, false],
-  ])('shows a removed message to %s: %s', (_name, viewer, expected) => {
-    expect(canSeeBoardMessage({ ...message, status: 'REMOVED' }, viewer)).toBe(expected);
   });
 });
 

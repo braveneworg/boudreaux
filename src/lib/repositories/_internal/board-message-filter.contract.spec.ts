@@ -3,16 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { canSeeBoardMessage } from '@/lib/board/board-see-message';
 import { dataModel } from '@/lib/mongoose';
 import type { BoardMessageReader } from '@/lib/types/domain/board-records';
 import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 import type { RowMatch, SeedRow } from '@/test-utils/contract-db/documents';
 
-import {
-  boardMessageFilter,
-  boardMessagesVisibleTo,
-  canSeeBoardMessage,
-} from './board-message-filter';
+import { boardMessageFilter, boardMessagesVisibleTo } from './board-message-filter';
 import { toRow, type Row } from './stored-rows';
 
 // Contract: the board's message filters match exactly the rows the rule says on a

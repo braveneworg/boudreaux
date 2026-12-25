@@ -3,10 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { canSeeBoardMessage } from '@/lib/board/board-see-message';
+import { isRemovedFromBoard } from '@/lib/board/board-standing';
 import { attachmentFileKeys } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
-import { canSeeBoardMessage } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
 import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
@@ -96,7 +97,7 @@ export const withdrawBoardAttachmentsOf = (userId: string): Promise<void> =>
 const isOnTheBoard = async (userId: string): Promise<boolean> => {
   const member = await BoardMemberRepository.findByUserId(userId);
 
-  return member !== null && member.removedAt === null;
+  return member !== null && !isRemovedFromBoard(member);
 };
 
 /**

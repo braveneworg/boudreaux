@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { Types } from 'mongoose';
 
-import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import { fakeModel, fakeQuery, NO_SERVER, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { ArtistCreditRepository } from './artist-credit-repository';
 
@@ -155,6 +155,14 @@ describe('ArtistCreditRepository', () => {
       const found = await ArtistCreditRepository.findThatStayHiddenAmong([]);
 
       expect({ found, calls: artists.find.mock.calls }).toEqual({ found: [], calls: [] });
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      artists.find.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(
+        ArtistCreditRepository.findThatStayHiddenAmong([hex(ARTIST)])
+      ).rejects.toMatchObject({ name: 'DataError', code: 'UNAVAILABLE' });
     });
   });
 

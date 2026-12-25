@@ -4,9 +4,9 @@
 import 'server-only';
 
 import { dataModel } from '@/lib/mongoose';
-import { isDataErrorWithCode } from '@/lib/types/domain/errors';
 
-import { runQuery } from './_internal/map-mongo-error';
+import { toDataError } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { toRow, type Row } from './_internal/stored-rows';
 
 /** One setting: its key, its value as text, and when it was last written. */
@@ -15,33 +15,29 @@ export type SiteSetting = Row<'siteSettings'>;
 /**
  * Data access for the site's key/value settings. Methods return the stored
  * setting; parsing, validation, and ServiceResponse wrapping stay in the
- * calling service.
+ * calling service. Declared through `repository()` (ADR-0037), so every
+ * method's failure leaves as a `DataError`.
  */
-export class SiteSettingsRepository {
+export const SiteSettingsRepository = repository({
   /**
    * Find a single setting by its unique `key`, or null when absent.
    */
-  static async findByKey(key: string): Promise<SiteSetting | null> {
-    return runQuery(async () => {
-      const stored = await dataModel('siteSettings').findOne({ key }).lean();
-      return stored && toRow('siteSettings', stored);
-    });
-  }
+  findByKey: async (key: string): Promise<SiteSetting | null> => {
+    const stored = await dataModel('siteSettings').findOne({ key }).lean();
+    return stored && toRow('siteSettings', stored);
+  },
 
   /**
    * Upsert a setting's `value` keyed by its unique `key`.
    */
-  static async upsertByKey(key: string, value: string): Promise<SiteSetting> {
-    return runQuery(async () =>
-      toRow(
-        'siteSettings',
-        await dataModel('siteSettings')
-          .findOneAndUpdate({ key }, { $set: { value } }, { upsert: true, returnDocument: 'after' })
-          .orFail()
-          .lean()
-      )
-    );
-  }
+  upsertByKey: async (key: string, value: string): Promise<SiteSetting> =>
+    toRow(
+      'siteSettings',
+      await dataModel('siteSettings')
+        .findOneAndUpdate({ key }, { $set: { value } }, { upsert: true, returnDocument: 'after' })
+        .orFail()
+        .lean()
+    ),
 
   /**
    * Claim `value` for `key`, once: `true` for the one caller that moves the
@@ -53,22 +49,25 @@ export class SiteSettingsRepository {
    * nobody has written is created, and the unique index on `key` refuses all
    * but one of the callers that race to create it.
    */
-  static async claimValue(key: string, value: string): Promise<boolean> {
-    const { matchedCount } = await runQuery(async () =>
-      dataModel('siteSettings').updateOne({ key, value: { $ne: value } }, { $set: { value } })
+  claimValue: async (key: string, value: string): Promise<boolean> => {
+    const { matchedCount } = await dataModel('siteSettings').updateOne(
+      { key, value: { $ne: value } },
+      { $set: { value } }
     );
     if (matchedCount > 0) {
       return true;
     }
 
     try {
-      await runQuery(() => dataModel('siteSettings').create({ key, value }));
+      await dataModel('siteSettings').create({ key, value });
       return true;
     } catch (error) {
-      if (isDataErrorWithCode(error, 'DUPLICATE')) {
+      // Translated here, since the create's failure has not reached the edge yet.
+      const failure = toDataError(error);
+      if (failure.code === 'DUPLICATE') {
         return false;
       }
-      throw error;
+      throw failure;
     }
-  }
-}
+  },
+});

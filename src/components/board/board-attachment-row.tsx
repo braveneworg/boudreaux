@@ -39,24 +39,31 @@ interface BoardAttachmentRowProps {
   attachment: BoardComposerAttachment;
 }
 
-/** A file on its way: how much has been sent, and the way to stop it. */
+/**
+ * A file on its way: how much has been sent, and the way to stop it. One
+ * the member cancelled says so until the composer has finished with it,
+ * which may be after its removal as a draft attachment.
+ */
 const Uploading = ({
-  upload: { fileName, fraction },
+  upload: { fileName, fraction, cancelled },
   onCancel,
 }: {
   upload: BoardUploadInFlight;
   onCancel: () => void;
-}) => (
-  <>
-    <span>{`Uploading ${fileName}`}</span>
-    <progress aria-label="Uploaded" max={1} value={fraction} className="h-2 w-32" />
-    <span aria-hidden="true">{`${Math.round(fraction * 100)}%`}</span>
-    <Button type="button" variant="ghost" className={SMALL_BUTTON} onClick={onCancel}>
-      Cancel upload
-    </Button>
-    <span>{GOES_WITHOUT}</span>
-  </>
-);
+}) =>
+  cancelled ? (
+    <span role="status">{`Cancelling the upload of ${fileName}.`}</span>
+  ) : (
+    <>
+      <span>{`Uploading ${fileName}`}</span>
+      <progress aria-label="Uploaded" max={1} value={fraction} className="h-2 w-32" />
+      <span aria-hidden="true">{`${Math.round(fraction * 100)}%`}</span>
+      <Button type="button" variant="ghost" className={SMALL_BUTTON} onClick={onCancel}>
+        Cancel upload
+      </Button>
+      <span>{GOES_WITHOUT}</span>
+    </>
+  );
 
 /** Where the member's draft stands, in words. A failed one says why, as an alert. */
 const DraftStatus = ({ draft, isHeld }: { draft: BoardDraftAttachment; isHeld: boolean }) => {
@@ -91,7 +98,8 @@ const DraftStatus = ({ draft, isHeld }: { draft: BoardDraftAttachment; isHeld: b
  * gives way to whatever is attached.
  *
  * A file goes with a message only once it is ready, and the row says so
- * while it is not. A draft can be removed once its re-encode has settled.
+ * while it is not. A draft can be removed at any time, while it is still
+ * being re-encoded too.
  * A draft that could not be read is said to be, with a way to read it again:
  * nothing can be attached until the row knows whether one is waiting.
  *
@@ -124,18 +132,16 @@ export const BoardAttachmentRow = ({
       return (
         <>
           <DraftStatus draft={draft} isHeld={isHeld} />
-          {draft.state !== 'processing' && (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={removing}
-              aria-label={`Remove ${draft.fileName}`}
-              className={SMALL_BUTTON}
-              onClick={remove}
-            >
-              Remove
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={removing}
+            aria-label={`Remove ${draft.fileName}`}
+            className={SMALL_BUTTON}
+            onClick={remove}
+          >
+            Remove
+          </Button>
         </>
       );
     }

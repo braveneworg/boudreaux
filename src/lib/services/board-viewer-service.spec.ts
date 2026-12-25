@@ -215,6 +215,15 @@ describe('assertCanTakePart', () => {
       new BoardRuleError('INVALID_INPUT', 'Choose a username on your profile before you post.')
     );
   });
+
+  it('tells a removed member so before asking them for a username', () => {
+    expect(() => assertCanTakePart(viewer({ isRemoved: true, username: null }))).toThrow(
+      new BoardRuleError(
+        'INVALID_INPUT',
+        'You were removed from the message board. You can still read it.'
+      )
+    );
+  });
 });
 
 describe('assertModerator', () => {

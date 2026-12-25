@@ -16,7 +16,7 @@ import { inModeratorListOrder } from './_internal/board-member-order';
 import { findAuthors } from './_internal/board-rows';
 import { containsText, inTexts, isPresent } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 import type { AssertExact } from './_internal/drift';
@@ -50,16 +50,12 @@ const withUsers = async <F extends ShownUserField>(
 
 /** Write to a user's member row, making it when they have none. */
 const upsertMember = async (userId: string, fields: Partial<BoardMemberRecord>): Promise<void> => {
-  await runQuery(async () => {
-    await dataModel('boardMember').updateOne({ userId }, { $set: fields }, { upsert: true });
-  });
+  await dataModel('boardMember').updateOne({ userId }, { $set: fields }, { upsert: true });
 };
 
 /** Write to a user's member row, if they have one. */
 const updateMember = async (userId: string, fields: Partial<BoardMemberRecord>): Promise<void> => {
-  await runQuery(async () => {
-    await dataModel('boardMember').updateOne({ userId }, { $set: fields });
-  });
+  await dataModel('boardMember').updateOne({ userId }, { $set: fields });
 };
 
 /**
@@ -70,25 +66,23 @@ const updateMember = async (userId: string, fields: Partial<BoardMemberRecord>):
  * which claims it (`_internal/board-member-claim.ts`). So a user with no
  * row, or with one that says nothing, is a plain member.
  * Removing and restoring a member live in `BoardModerationRepository`.
+ * Declared through `repository()` (ADR-0037), so every method's failure
+ * leaves as a `DataError`.
  */
-export class BoardMemberRepository {
+export const BoardMemberRepository = repository({
   /** The member row of a user. Returns `null` for one who never needed a row. */
-  static async findByUserId(userId: string): Promise<BoardMemberRecord | null> {
-    return runQuery(async () => {
-      const stored = await dataModel('boardMember').findOne({ userId }).lean();
-      return stored && toRow('boardMember', stored);
-    });
-  }
+  findByUserId: async (userId: string): Promise<BoardMemberRecord | null> => {
+    const stored = await dataModel('boardMember').findOne({ userId }).lean();
+    return stored && toRow('boardMember', stored);
+  },
 
   /** Record that a member opened the announcements at `at`. */
-  static async markAnnouncementsRead(userId: string, at: Date): Promise<void> {
-    await upsertMember(userId, { announcementsReadAt: at });
-  }
+  markAnnouncementsRead: async (userId: string, at: Date): Promise<void> =>
+    upsertMember(userId, { announcementsReadAt: at }),
 
   /** Make a user a moderator, or a plain member again. */
-  static async setRole(userId: string, role: BoardMemberRole): Promise<void> {
-    await upsertMember(userId, { role });
-  }
+  setRole: async (userId: string, role: BoardMemberRole): Promise<void> =>
+    upsertMember(userId, { role }),
 
   /**
    * Every moderator and every removed member: the removed first, the most
@@ -96,82 +90,69 @@ export class BoardMemberRepository {
    * moderator who is removed is listed once, with the removed. Nothing a
    * member writes themselves moves them (`inModeratorListOrder`).
    */
-  static async findModeratorsAndRemoved(): Promise<BoardMemberWithUserRecord[]> {
-    return runQuery(async () =>
-      inModeratorListOrder(
-        await withUsers(
-          await dataModel('boardMember')
-            .find({ $or: [{ role: 'MODERATOR' }, isPresent('removedAt')] })
-            .lean(),
-          ['username']
-        )
+  findModeratorsAndRemoved: async (): Promise<BoardMemberWithUserRecord[]> =>
+    inModeratorListOrder(
+      await withUsers(
+        await dataModel('boardMember')
+          .find({ $or: [{ role: 'MODERATOR' }, isPresent('removedAt')] })
+          .lean(),
+        ['username']
       )
-    );
-  }
+    ),
 
   /**
    * Every member a moderator let attach video and audio, the most recently
    * let first, with their site role: the leave stays on the row of a member
    * who is removed, or who has since become a moderator or an admin.
    */
-  static async findAllowedToAttach(): Promise<BoardAttachingMemberRecord[]> {
-    return runQuery(async () =>
-      withUsers(
-        await dataModel('boardMember')
-          .find(isPresent('attachAllowedAt'))
-          .sort({ attachAllowedAt: -1 })
-          .lean(),
-        ['username', 'role']
-      )
-    );
-  }
+  findAllowedToAttach: async (): Promise<BoardAttachingMemberRecord[]> =>
+    withUsers(
+      await dataModel('boardMember')
+        .find(isPresent('attachAllowedAt'))
+        .sort({ attachAllowedAt: -1 })
+        .lean(),
+      ['username', 'role']
+    ),
 
   /** Let a user attach video and audio to their messages. */
-  static async allowAttaching(userId: string, by: string, at: Date): Promise<void> {
-    await upsertMember(userId, { attachAllowedAt: at, attachAllowedBy: by });
-  }
+  allowAttaching: async (userId: string, by: string, at: Date): Promise<void> =>
+    upsertMember(userId, { attachAllowedAt: at, attachAllowedBy: by }),
 
   /** Take a user's leave to attach back, and with it any exemption from approval. */
-  static async disallowAttaching(userId: string): Promise<void> {
-    await updateMember(userId, {
+  disallowAttaching: async (userId: string): Promise<void> =>
+    updateMember(userId, {
       attachAllowedAt: null,
       attachAllowedBy: null,
       attachExemptAt: null,
       attachExemptBy: null,
-    });
-  }
+    }),
 
   /** Exempt a member's attachments from approval, or with `null` stop exempting them. */
-  static async setAttachExempt(
-    userId: string,
-    exempt: { by: string; at: Date } | null
-  ): Promise<void> {
-    await updateMember(userId, {
+  setAttachExempt: async (userId: string, exempt: { by: string; at: Date } | null): Promise<void> =>
+    updateMember(userId, {
       attachExemptAt: exempt?.at ?? null,
       attachExemptBy: exempt?.by ?? null,
-    });
-  }
+    }),
 
   /** What a board row shows of each named user, in no promised order. */
-  static async findAuthorsByIds(ids: string[]): Promise<BoardAuthorRecord[]> {
+  findAuthorsByIds: async (ids: string[]): Promise<BoardAuthorRecord[]> => {
     if (ids.length === 0) {
       return [];
     }
 
-    return runQuery(() => findAuthors({ _id: { $in: ids } }));
-  }
+    return findAuthors({ _id: { $in: ids } });
+  },
 
   /** The users who hold the named usernames, whatever the case they were typed in. */
-  static async findAuthorsByUsernames(usernames: string[]): Promise<BoardAuthorRecord[]> {
+  findAuthorsByUsernames: async (usernames: string[]): Promise<BoardAuthorRecord[]> => {
     if (usernames.length === 0) {
       return [];
     }
 
-    return runQuery(() => findAuthors({ username: inTexts(usernames) }));
-  }
+    return findAuthors({ username: inTexts(usernames) });
+  },
 
   /** The users whose username holds the text, whatever the case: part of a name finds them. */
-  static async findAuthorsByUsernameContaining(text: string): Promise<BoardAuthorRecord[]> {
-    return runQuery(() => findAuthors({ username: containsText(text) }));
-  }
-}
+  findAuthorsByUsernameContaining: async (text: string): Promise<BoardAuthorRecord[]> =>
+    findAuthors({ username: containsText(text) }),
+});
