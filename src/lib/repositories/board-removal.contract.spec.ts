@@ -3,10 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { canSeeBoardMessage } from '@/lib/board/board-see-message';
 import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
 import { deleteRows, insertRow, readRow } from '@/test-utils/contract-db/contract-database';
 
-import { BoardMessageRepository, canSeeBoardMessage } from './board-message-repository';
+import { BoardMessageRepository } from './board-message-repository';
 import { BoardModerationRepository } from './board-moderation-repository';
 import { BoardTopicRepository } from './board-topic-repository';
 

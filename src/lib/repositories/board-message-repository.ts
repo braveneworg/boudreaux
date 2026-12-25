@@ -42,8 +42,6 @@ import { runTransaction } from './_internal/transaction';
 
 import type { ClientSession } from 'mongoose';
 
-export { canSeeBoardMessage } from './_internal/board-message-filter';
-
 const DRAFT_GONE_MESSAGE = 'That attachment is no longer waiting.';
 
 /**

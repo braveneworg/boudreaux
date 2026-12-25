@@ -1,7 +1,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type * as BoardMessageFilter from '@/lib/repositories/_internal/board-message-filter';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
 import type { BoardVoteOutcome } from '@/lib/types/domain/board';
@@ -18,23 +17,16 @@ import { BoardMessageService } from './board-message-service';
 vi.mock('server-only', () => ({}));
 // The repository is stubbed; the rule for who may see a message is the real
 // one, so a change to it reaches these cases.
-vi.mock('@/lib/repositories/board-message-repository', async () => {
-  const { canSeeBoardMessage } = await vi.importActual<typeof BoardMessageFilter>(
-    '@/lib/repositories/_internal/board-message-filter'
-  );
-
-  return {
-    canSeeBoardMessage,
-    BoardMessageRepository: {
-      create: vi.fn(),
-      findById: vi.fn(),
-      findPage: vi.fn(),
-      findReplies: vi.fn(),
-      countByAuthorSince: vi.fn(),
-      search: vi.fn(),
-    },
-  };
-});
+vi.mock('@/lib/repositories/board-message-repository', () => ({
+  BoardMessageRepository: {
+    create: vi.fn(),
+    findById: vi.fn(),
+    findPage: vi.fn(),
+    findReplies: vi.fn(),
+    countByAuthorSince: vi.fn(),
+    search: vi.fn(),
+  },
+}));
 vi.mock('@/lib/repositories/board-topic-repository', () => ({
   BoardTopicRepository: { findListedById: vi.fn(), findIdsAbout: vi.fn() },
 }));
