@@ -72,6 +72,19 @@ address, keeps itself current by polling, and has a moderation of its own.**
     wrote. It now lists the removed members first, the most recently
     removed at the top, then the moderators by username, and nothing a
     member writes themselves moves them.
+  - Amended 2026-12-25: removed outranks the rest. What a user is to the
+    board is one value, their standing (`CONTEXT.md`), derived in one
+    module (`board-standing.ts`) from their account and their member row,
+    for the reader of a page and for a member someone names alike. A
+    removed member is removed and nothing else, whatever their row and
+    their site role still say. Before, four answers read the admin role or
+    the moderator role first: a removed admin was refused a leave to
+    attach and the moderator role as "an admin, who can already", could
+    not be removed again, as any other removed member can, and could still
+    exempt a member from approval. What the row holds stays on it and
+    decides again once an admin lets the member back, and taking a leave
+    or the moderator role back still acts on what the row holds, removed
+    or not.
 - **A message is stored as sanitized HTML.** Paragraphs, bold, italic and
   `https` links that open in a new tab with
   `rel="noopener noreferrer nofollow"`; nothing else survives the write. A

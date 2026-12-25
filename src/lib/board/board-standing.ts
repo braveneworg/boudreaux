@@ -14,7 +14,9 @@ import { isAdminRole } from '@/lib/utils/roles';
  *
  * Nothing here reads or writes: `BoardViewerService` reads the session's
  * user, `storedBoardStandingOf` a stored one, and `BoardStandingService`
- * makes every change of standing.
+ * makes every change of standing. A write asks whether its member is
+ * removed once more, inside its own transaction (`claimWritingMember`),
+ * since a row read before it began may be out of date by then.
  */
 
 /**
