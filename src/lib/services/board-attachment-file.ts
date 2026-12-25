@@ -4,7 +4,7 @@
 import 'server-only';
 
 import type { BoardAttachmentPart } from '@/lib/board/board-paths';
-import { canSeeBoardMessage } from '@/lib/board/board-see-message';
+import { canSeeBoardMessage, isBoardMessagePublic } from '@/lib/board/board-see-message';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
@@ -53,7 +53,7 @@ export const boardAttachmentFileUrl = async (
     return null;
   }
 
-  return canSeeBoardMessage(message, null)
+  return isBoardMessagePublic(message)
     ? attachmentStore.publicUrl(file.key)
     : attachmentStore.previewUrl(file.key);
 };

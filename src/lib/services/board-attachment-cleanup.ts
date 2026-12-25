@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { canSeeBoardMessage } from '@/lib/board/board-see-message';
+import { isBoardMessagePublic } from '@/lib/board/board-see-message';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
@@ -63,7 +63,7 @@ const isOnAPublicMessage = async (attachmentId: string): Promise<boolean> => {
 
   const message = await BoardMessageRepository.findById(attachment.messageId);
 
-  return message !== null && canSeeBoardMessage(message, null);
+  return message !== null && isBoardMessagePublic(message);
 };
 
 /**

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { canSeeBoardMessage } from '@/lib/board/board-see-message';
+import { isBoardMessagePublic } from '@/lib/board/board-see-message';
 import { toBoardMessageView } from '@/lib/board/board-views';
 import {
   BOARD_MESSAGES_PER_MINUTE,
@@ -52,7 +52,7 @@ const assertCanReplyTo = async (parentId: string, topicId: string): Promise<void
     parent !== null &&
     parent.topicId === topicId &&
     parent.parentId === null &&
-    canSeeBoardMessage(parent, null);
+    isBoardMessagePublic(parent);
   if (!open) {
     throw new BoardRuleError('NOT_FOUND', NO_REPLY_MESSAGE);
   }
@@ -189,7 +189,7 @@ export class BoardMessageService {
     assertCanTakePart(viewer);
 
     const message = await BoardMessageRepository.findById(messageId);
-    if (message === null || !canSeeBoardMessage(message, null)) {
+    if (message === null || !isBoardMessagePublic(message)) {
       throw new BoardRuleError('NOT_FOUND', MESSAGE_GONE_MESSAGE);
     }
 

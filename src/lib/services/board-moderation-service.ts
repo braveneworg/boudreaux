@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { canSeeBoardMessage } from '@/lib/board/board-see-message';
+import { isBoardMessagePublic } from '@/lib/board/board-see-message';
 import { toBoardMessageInTopicView, toBoardMessageView } from '@/lib/board/board-views';
 import { BOARD_HELD_LIMIT } from '@/lib/constants/board';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
@@ -84,9 +84,7 @@ export class BoardModerationService {
     return toBoardMessageView(
       message,
       0,
-      attachment === null
-        ? null
-        : boardAttachmentViewOf(attachment, canSeeBoardMessage(message, null))
+      attachment === null ? null : boardAttachmentViewOf(attachment, isBoardMessagePublic(message))
     );
   }
 }

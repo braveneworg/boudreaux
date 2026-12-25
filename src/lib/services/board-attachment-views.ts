@@ -4,7 +4,7 @@
 import 'server-only';
 
 import { boardAttachmentFilePath } from '@/lib/board/board-paths';
-import { canSeeBoardMessage } from '@/lib/board/board-see-message';
+import { isBoardMessagePublic } from '@/lib/board/board-see-message';
 import { attachmentStateOf } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
@@ -91,7 +91,7 @@ export const boardAttachmentViewsFor = async (
       const view =
         message === undefined
           ? null
-          : boardAttachmentViewOf(attachment, canSeeBoardMessage(message, null));
+          : boardAttachmentViewOf(attachment, isBoardMessagePublic(message));
 
       return message === undefined || view === null ? [] : [[message.id, view]];
     })
