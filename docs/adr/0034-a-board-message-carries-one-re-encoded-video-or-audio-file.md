@@ -105,11 +105,14 @@ message is public.**
     and not handled: the account is suspended, an admin's site role is
     lowered, the account is deleted. Each is made through the auth
     library's admin plugin, which no application code calls, so nothing of
-    the board's runs when one happens and the draft is not discarded. A
-    former admin whom no moderator let attach is refused when they post
-    it, and can still remove it. The draft of a deleted account stays in
-    the private bucket, unless its re-encode had yet to settle: that still
-    discards it, since an account that is not stored cannot attach.
+    the board's runs when one happens and the draft is not discarded then.
+    A suspension is no part of a member's standing, so a suspended
+    account's draft is kept through it. A former admin whom no moderator
+    let attach is refused when they post theirs, and can still remove it.
+    The draft of a deleted account stays in the private bucket. One
+    exception: a draft of a former admin or of a deleted account that was
+    still being processed is discarded when its re-encode settles, as any
+    draft is whose holder cannot attach by then.
 - **A message that is not public plays from a board address.**
   `GET /api/board/attachments/[id]/file` sends whoever may see the message
   on to the file: a short-lived signed link to the private copy, or the CDN

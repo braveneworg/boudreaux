@@ -76,15 +76,20 @@ address, keeps itself current by polling, and has a moderation of its own.**
     board is one value, their standing (`CONTEXT.md`), derived in one
     module (`board-standing.ts`) from their account and their member row,
     for the reader of a page and for a member someone names alike. A
-    removed member is removed and nothing else, whatever their row and
-    their site role still say. Before, four answers read the admin role or
-    the moderator role first: a removed admin was refused a leave to
-    attach and the moderator role as "an admin, who can already", could
-    not be removed again, as any other removed member can, and could still
-    exempt a member from approval. What the row holds stays on it and
-    decides again once an admin lets the member back, and taking a leave
-    or the moderator role back still acts on what the row holds, removed
-    or not.
+    removed member's standing is removed and nothing else, whatever their
+    row and their site role still say. Before, five answers read the admin
+    role or the moderator role first. A removed admin was refused a leave
+    to attach, and the moderator role, as "an admin, who can already". A
+    removed member who is an admin, or whose row still holds the moderator
+    role, could not be removed again, as any other removed member can. A
+    removed admin could still exempt a member from approval. What the row
+    holds stays on it and decides again once an admin lets the member
+    back, and taking a leave or the moderator role back still acts on what
+    the row holds, removed or not. One thing standing does not decide:
+    giving and taking the moderator role and letting a member back are an
+    admin's, and the site's action gate decides who is one by the site
+    role alone, so an admin who was removed from the board can still do
+    all three, and let themselves back.
 - **A message is stored as sanitized HTML.** Paragraphs, bold, italic and
   `https` links that open in a new tab with
   `rel="noopener noreferrer nofollow"`; nothing else survives the write. A
