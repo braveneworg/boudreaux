@@ -95,6 +95,14 @@ describe('BoardAttachmentFiles.messageApproved', () => {
     ]);
   });
 
+  it('shows nothing for an attachment with no re-encoded copy', async () => {
+    repository.findByMessageIds.mockResolvedValueOnce([{ ...one, copyKey: null }]);
+
+    const decided = await BoardAttachmentFiles.messageApproved('m-one', approves());
+
+    expect(decided.attachment).toBeNull();
+  });
+
   it('writes no approval when the files could not be published', async () => {
     store.publish.mockRejectedValueOnce(new Error('S3 is down'));
     const approve = approves();
@@ -169,10 +177,9 @@ describe('BoardAttachmentFiles.messageApproved', () => {
   it('just runs the approval of a message with no attachment', async () => {
     repository.findByMessageIds.mockResolvedValueOnce([]);
 
-    await expect(BoardAttachmentFiles.messageApproved('m-one', approves())).resolves.toEqual({
-      message: approved,
-      attachment: null,
-    });
-    expect(store.publish.mock.calls).toEqual([]);
+    const decided = await BoardAttachmentFiles.messageApproved('m-one', approves());
+
+    expect(decided.message).toBe(approved);
+    expect([decided.attachment, store.publish.mock.calls]).toEqual([null, []]);
   });
 });

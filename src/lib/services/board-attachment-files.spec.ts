@@ -75,11 +75,14 @@ describe('BoardAttachmentFiles.messagePosted', () => {
   it('stores a message with no draft as it always was', async () => {
     create.mockResolvedValueOnce(stored);
 
-    await expect(BoardAttachmentFiles.messagePosted(data, null)).resolves.toEqual({
-      message: stored,
-      attachment: null,
-    });
-    expect([create.mock.calls, store.publish.mock.calls]).toEqual([[[data]], []]);
+    const posted = await BoardAttachmentFiles.messagePosted(data, null);
+
+    expect(posted.message).toBe(stored);
+    expect([posted.attachment, create.mock.calls, store.publish.mock.calls]).toEqual([
+      null,
+      [[data]],
+      [],
+    ]);
   });
 
   it('publishes a public message’s files before it is stored with its draft', async () => {
@@ -122,14 +125,6 @@ describe('BoardAttachmentFiles.messagePosted', () => {
       [[KEYS]],
       '/api/board/attachments/a1/file?part=copy',
     ]);
-  });
-
-  it('shows nothing for an attachment with no re-encoded copy', async () => {
-    create.mockResolvedValueOnce(storedHeld);
-
-    const posted = await BoardAttachmentFiles.messagePosted(held, { ...draft, copyKey: null });
-
-    expect(posted.attachment).toBeNull();
   });
 
   it('stores nothing when the files could not be published', async () => {
