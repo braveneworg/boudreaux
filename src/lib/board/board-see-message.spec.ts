@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { canSeeBoardMessage } from './board-see-message';
+import { canSeeBoardMessage, isBoardMessagePublic } from './board-see-message';
 
 describe('canSeeBoardMessage', () => {
   const message = { authorId: 'author', status: 'APPROVED', hiddenAt: null } as const;
@@ -38,5 +38,18 @@ describe('canSeeBoardMessage', () => {
     ['a guest', null, false],
   ])('shows a removed message to %s: %s', (_name, viewer, expected) => {
     expect(canSeeBoardMessage({ ...message, status: 'REMOVED' }, viewer)).toBe(expected);
+  });
+});
+
+describe('isBoardMessagePublic', () => {
+  const approved = { authorId: 'author', status: 'APPROVED', hiddenAt: null } as const;
+
+  it.each([
+    ['an approved message', approved, true],
+    ['a held message', { ...approved, status: 'HELD' }, false],
+    ['a message a moderator removed', { ...approved, status: 'REMOVED' }, false],
+    ['an approved message hidden with its author', { ...approved, hiddenAt: new Date(0) }, false],
+  ])('answers for %s', (_what, message, isPublic) => {
+    expect(isBoardMessagePublic(message)).toBe(isPublic);
   });
 });

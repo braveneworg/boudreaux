@@ -42,3 +42,12 @@ export const canSeeBoardMessage = (
 
   return viewer.id === authorId || (status === 'HELD' && viewer.isModerator);
 };
+
+/**
+ * Whether a loaded message is public: anyone may see it, a guest included.
+ * It asks {@link canSeeBoardMessage} for a guest, so the two cannot
+ * disagree. An attachment's files are on the CDN only while its message is
+ * public (ADR-0034).
+ */
+export const isBoardMessagePublic = (message: BoardMessageStanding): boolean =>
+  canSeeBoardMessage(message, null);

@@ -10,19 +10,15 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/repositories/board-moderation-repository', () => ({
   BoardModerationRepository: { findHeld: vi.fn(), decide: vi.fn() },
 }));
-// What moderation does to attachments has a spec of its own. Removing a
-// member is `BoardStandingService`'s, in `board-standing-service-removal.spec.ts`.
-vi.mock('./board-attachment-moderation', () => ({
-  boardAttachmentOf: vi.fn(async () => null),
-  withBoardAttachmentPublished: vi.fn(async (_attachment: unknown, approve: () => unknown) =>
-    approve()
-  ),
-  discardBoardAttachment: vi.fn(),
+// Here no message carries an attachment: what a decision does to one is in
+// `board-moderation-attachments.spec.ts`. Removing a member is
+// `BoardStandingService`'s, in `board-standing-service-removal.spec.ts`.
+vi.mock('@/lib/repositories/board-attachment-repository', () => ({
+  BoardAttachmentRepository: { findByMessageIds: vi.fn(async () => []) },
 }));
-vi.mock('./board-attachment-views', () => ({
-  boardAttachmentViewOf: vi.fn(),
-  boardAttachmentViewsFor: vi.fn(async () => new Map()),
-}));
+vi.mock('@/lib/repositories/board-message-repository', () => ({ BoardMessageRepository: {} }));
+vi.mock('@/lib/repositories/board-member-repository', () => ({ BoardMemberRepository: {} }));
+vi.mock('@/lib/services/submission-attachment-store', () => ({ attachmentStore: {} }));
 
 const NOW = new Date('2026-12-17T12:00:00.000Z');
 const bob = { id: 'u2', username: 'bob', email: 'bob@example.com' };

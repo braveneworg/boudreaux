@@ -4,6 +4,7 @@
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
+import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import {
   BOARD_MEMBER_VIEWER,
@@ -12,7 +13,6 @@ import {
   boardRuleRefusal,
 } from '@/test-utils/board-record-fixtures';
 
-import { withdrawBoardAttachmentsOf } from './board-attachment-moderation';
 import { BoardForbiddenError } from './board-rules';
 import { BoardStandingService } from './board-standing-service';
 
@@ -38,11 +38,18 @@ vi.mock('@/lib/repositories/user-repository', () => ({
 // The draft module is the real one: here nobody holds a draft. What a change
 // does to one is in `board-attachment-holder-transitions.spec.ts`.
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
-  BoardAttachmentRepository: { findDraftOf: vi.fn(async () => null) },
+  BoardAttachmentRepository: {
+    findDraftOf: vi.fn(async () => null),
+    findApprovedByAuthor: vi.fn(async () => []),
+  },
 }));
+vi.mock('@/lib/repositories/board-message-repository', () => ({ BoardMessageRepository: {} }));
 // Only a removal takes a member's files off the CDN: a leave or a role taken
-// back leaves what they posted where it is.
-vi.mock('./board-attachment-moderation', () => ({ withdrawBoardAttachmentsOf: vi.fn() }));
+// back leaves what they posted where it is. The attachment files module is
+// the real one: a file it took off would show in this stand-in.
+vi.mock('@/lib/services/submission-attachment-store', () => ({
+  attachmentStore: { unpublish: vi.fn() },
+}));
 
 const USER_ID = 'a'.repeat(24);
 const AT = new Date('2026-12-10T00:00:00.000Z');
@@ -62,7 +69,8 @@ const found = (over: { role?: string | null; banned?: boolean | null } = {}) => 
 const leave = { attachAllowedAt: AT, attachAllowedBy: 'u9' };
 const allowed = boardMemberRecord(leave);
 const members = vi.mocked(BoardMemberRepository);
-const { findDraftOf } = vi.mocked(BoardAttachmentRepository);
+const { findDraftOf, findApprovedByAuthor } = vi.mocked(BoardAttachmentRepository);
+const store = vi.mocked(attachmentStore);
 
 /** Stand in for the user a username names, and for their member row. */
 const named = (user: ReturnType<typeof found> | null, member = boardMemberRecord()): void => {
@@ -161,7 +169,7 @@ describe('BoardStandingService.disallowAttaching', () => {
     expect(members.disallowAttaching.mock.calls).toEqual([[USER_ID]]);
     // The draft module's work is caught and logged: only the read shows it ran.
     expect(findDraftOf.mock.calls).toEqual([[USER_ID]]);
-    expect(withdrawBoardAttachmentsOf).not.toHaveBeenCalled();
+    expect([findApprovedByAuthor.mock.calls, store.unpublish.mock.calls]).toEqual([[], []]);
   });
 
   // Taking back asks what the row holds, not the standing: a leave that

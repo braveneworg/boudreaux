@@ -3,7 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { canSeeBoardMessage } from '@/lib/board/board-see-message';
 import { toBoardMessageInTopicView, toBoardMessageView } from '@/lib/board/board-views';
 import { BOARD_HELD_LIMIT } from '@/lib/constants/board';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
@@ -14,12 +13,7 @@ import type {
 } from '@/lib/types/domain/board';
 import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
 
-import {
-  boardAttachmentOf,
-  discardBoardAttachment,
-  withBoardAttachmentPublished,
-} from './board-attachment-moderation';
-import { boardAttachmentViewOf, boardAttachmentViewsFor } from './board-attachment-views';
+import { BoardAttachmentFiles } from './board-attachment-files';
 import { assertModerator, BoardRuleError } from './board-rules';
 
 const DECIDED_MESSAGE = 'That message is not awaiting approval any more.';
@@ -38,7 +32,7 @@ export class BoardModerationService {
 
     const messages = await BoardModerationRepository.findHeld(BOARD_HELD_LIMIT);
 
-    const attachments = await boardAttachmentViewsFor(messages);
+    const attachments = await BoardAttachmentFiles.viewsFor(messages);
 
     return messages.map((message) =>
       toBoardMessageInTopicView(message, 0, attachments.get(message.id) ?? null)
@@ -50,9 +44,9 @@ export class BoardModerationService {
    * leaves it to its author alone. Refuses a message another moderator
    * already decided.
    *
-   * An approved message's attachment is on the CDN before the approval is
-   * written, and comes off again if the message did not become public. A
-   * removed message's attachment is deleted.
+   * What the decision does to the message's attachment is
+   * `BoardAttachmentFiles`'s: an approved message's is on the CDN before
+   * the approval is written, and a removed message's is deleted.
    */
   static async decide(
     viewer: BoardViewer,
@@ -62,31 +56,20 @@ export class BoardModerationService {
   ): Promise<BoardMessageView> {
     assertModerator(viewer);
 
-    const attachment = await boardAttachmentOf(messageId);
     const write = (): Promise<BoardMessageWithAuthorRecord | null> =>
       BoardModerationRepository.decide(messageId, {
         status,
         decidedBy: viewer.id,
         decidedAt: now,
       });
-    const message =
-      status === 'APPROVED' ? await withBoardAttachmentPublished(attachment, write) : await write();
+    const { message, attachment } =
+      status === 'APPROVED'
+        ? await BoardAttachmentFiles.messageApproved(messageId, write)
+        : await BoardAttachmentFiles.messageRemoved(messageId, write);
     if (message === null) {
       throw new BoardRuleError('NOT_FOUND', DECIDED_MESSAGE);
     }
 
-    if (status === 'REMOVED' && attachment !== null) {
-      await discardBoardAttachment(attachment);
-
-      return toBoardMessageView(message, 0, null);
-    }
-
-    return toBoardMessageView(
-      message,
-      0,
-      attachment === null
-        ? null
-        : boardAttachmentViewOf(attachment, canSeeBoardMessage(message, null))
-    );
+    return toBoardMessageView(message, 0, attachment);
   }
 }

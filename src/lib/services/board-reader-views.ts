@@ -23,7 +23,7 @@ import type {
   BoardMessageWithAuthorRecord,
 } from '@/lib/types/domain/board-records';
 
-import { boardAttachmentViewsFor } from './board-attachment-views';
+import { BoardAttachmentFiles } from './board-attachment-files';
 
 /**
  * Messages as one reader is sent them (ADR-0032): each with the reader's own
@@ -62,7 +62,7 @@ export const boardMessageViewsFor = async (
   const reader = boardReaderOf(viewer);
   const [mine, attachments] = await Promise.all([
     votesOf(messages, viewer),
-    boardAttachmentViewsFor(messages),
+    BoardAttachmentFiles.viewsFor(messages),
   ]);
 
   return messages.map((message) =>
@@ -84,7 +84,7 @@ export const boardMessagesInTopicViewsFor = async (
 ): Promise<BoardMessageInTopicView[]> => {
   const [mine, attachments] = await Promise.all([
     votesOf(messages, viewer),
-    boardAttachmentViewsFor(messages),
+    BoardAttachmentFiles.viewsFor(messages),
   ]);
 
   return messages.map((message) =>

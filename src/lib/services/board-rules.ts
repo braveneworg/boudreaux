@@ -6,8 +6,9 @@ import type { BoardViewer } from '@/lib/types/domain/board';
 import { DataError } from '@/lib/types/domain/errors';
 
 /**
- * The rules every board service shares (ADR-0032): who may take part, who
- * may moderate, and the two errors a refusal is raised as.
+ * Rules shared across the board (ADR-0032, ADR-0034): who may take part,
+ * who may moderate, which message is held, and the two errors a refusal is
+ * raised as.
  */
 
 /**
@@ -55,3 +56,13 @@ export const assertModerator = ({ isModerator }: BoardViewer): void => {
     throw new BoardForbiddenError();
   }
 };
+
+/**
+ * Whether a message waits for a moderator: one with a link that no moderator
+ * wrote, and one with an attachment whose author's attachments are held.
+ */
+export const isBoardMessageHeld = (
+  { isModerator, attaches }: BoardViewer,
+  hasLink: boolean,
+  hasAttachment: boolean
+): boolean => (hasLink && !isModerator) || (hasAttachment && attaches === 'held');

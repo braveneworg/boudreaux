@@ -10,6 +10,7 @@ import { BoardMessageRepository } from '@/lib/repositories/board-message-reposit
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
 
+import { boardAttachmentCdnUrl } from './board-attachment-views';
 import { boardReaderOf } from './board-reader-views';
 
 /**
@@ -19,6 +20,10 @@ import { boardReaderOf } from './board-reader-views';
  * Whoever may see the message may have its files. A public message's are on
  * the CDN; any other's are answered as a short-lived link to the private
  * copy. A draft has no message, so it has no readers.
+ *
+ * It is the attachment files module's (`BoardAttachmentFiles`): which
+ * address is the CDN's is decided where a message's view decides it
+ * (`boardAttachmentCdnUrl`).
  */
 
 /** The file asked for and the message it was posted with, or `null` when either is missing. */
@@ -53,7 +58,5 @@ export const boardAttachmentFileUrl = async (
     return null;
   }
 
-  return canSeeBoardMessage(message, null)
-    ? attachmentStore.publicUrl(file.key)
-    : attachmentStore.previewUrl(file.key);
+  return boardAttachmentCdnUrl(message, file.key) ?? attachmentStore.previewUrl(file.key);
 };

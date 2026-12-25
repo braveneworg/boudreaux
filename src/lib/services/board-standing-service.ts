@@ -16,10 +16,7 @@ import { BoardMemberRepository } from '@/lib/repositories/board-member-repositor
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
 
-import {
-  withBoardAttachmentsRepublished,
-  withdrawBoardAttachmentsOf,
-} from './board-attachment-moderation';
+import { BoardAttachmentFiles } from './board-attachment-files';
 import { BoardAttachmentService } from './board-attachment-service';
 import { assertModerator, BoardForbiddenError, BoardRuleError } from './board-rules';
 import { requireBoardUser, storedBoardStandingOf } from './board-user-lookup';
@@ -47,30 +44,16 @@ const refuseByStanding = (change: BoardStandingChange, standing: BoardStanding):
 };
 
 /**
- * What a change that takes something from a member ends. The messages of a
- * removed member are hidden by the removal's own write; the files of their
- * attachments come off the CDN here. Whatever was taken, the draft
- * attachment of one who can attach no more is discarded: the draft module
- * asks their standing as it is stored after the change, so one who can
- * still attach keeps theirs.
- */
-const endWhatStandingNoLongerAllows = async (
-  userId: string,
-  { wasRemoved }: { wasRemoved: boolean }
-): Promise<void> => {
-  if (wasRemoved) {
-    await withdrawBoardAttachmentsOf(userId);
-  }
-
-  await BoardAttachmentService.discardIfHolderCannotAttach(userId);
-};
-
-/**
  * The one home of a change to a member's standing (`CONTEXT.md`): who can
  * attach (ADR-0034), who moderates and who is removed (ADR-0032). Each
  * method reads the member as stored at that moment, refuses what their
  * standing does not admit, writes, and ends what the new standing no longer
- * allows.
+ * allows. A change that takes something from a member discards the draft
+ * attachment of one who can attach no more: the draft module asks their
+ * standing as it is stored after the change, so one who can still attach
+ * keeps theirs. The messages of a removed member are hidden by the
+ * removal's own write, and where the files of their attachments are, then
+ * and when they are let back, is `BoardAttachmentFiles`'s to decide.
  *
  * Giving asks the standing, so removed outranks the rest. Taking back asks
  * what the member's row holds, whatever outranks it: a leave or a role that
@@ -118,7 +101,7 @@ export class BoardStandingService {
     }
 
     await BoardMemberRepository.disallowAttaching(user.id);
-    await endWhatStandingNoLongerAllows(user.id, { wasRemoved: false });
+    await BoardAttachmentService.discardIfHolderCannotAttach(user.id);
   }
 
   /**
@@ -176,7 +159,7 @@ export class BoardStandingService {
     }
 
     await BoardMemberRepository.setRole(user.id, 'MEMBER');
-    await endWhatStandingNoLongerAllows(user.id, { wasRemoved: false });
+    await BoardAttachmentService.discardIfHolderCannotAttach(user.id);
   }
 
   /**
@@ -206,8 +189,10 @@ export class BoardStandingService {
 
     refuseByStanding('remove-member', standing);
 
-    await BoardModerationRepository.removeMember(userId, viewer.id, now);
-    await endWhatStandingNoLongerAllows(userId, { wasRemoved: true });
+    await BoardAttachmentFiles.memberRemoved(userId, () =>
+      BoardModerationRepository.removeMember(userId, viewer.id, now)
+    );
+    await BoardAttachmentService.discardIfHolderCannotAttach(userId);
   }
 
   /**
@@ -220,7 +205,7 @@ export class BoardStandingService {
       refuse(NOT_REMOVED_MESSAGE);
     }
 
-    await withBoardAttachmentsRepublished(userId, () =>
+    await BoardAttachmentFiles.memberLetBack(userId, () =>
       BoardModerationRepository.restoreMember(userId)
     );
   }

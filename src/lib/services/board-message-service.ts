@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { canSeeBoardMessage } from '@/lib/board/board-see-message';
+import { isBoardMessagePublic } from '@/lib/board/board-see-message';
 import { toBoardMessageView } from '@/lib/board/board-views';
 import {
   BOARD_MESSAGES_PER_MINUTE,
@@ -26,16 +26,15 @@ import type {
 import type { BoardMessageMatch } from '@/lib/types/domain/board-records';
 import type { PostBoardMessageInput } from '@/lib/validation/board-schema';
 
-import { isBoardMessageHeld, storeBoardMessage } from './board-attachment-posting';
+import { BoardAttachmentFiles } from './board-attachment-files';
 import { BoardAttachmentService } from './board-attachment-service';
-import { boardAttachmentViewOf } from './board-attachment-views';
 import { storedBoardBodyOf } from './board-message-body';
 import {
   boardMessagesInTopicViewsFor,
   boardMessageViewsFor,
   boardReaderOf,
 } from './board-reader-views';
-import { assertCanTakePart, BoardRuleError } from './board-rules';
+import { assertCanTakePart, BoardRuleError, isBoardMessageHeld } from './board-rules';
 
 const MINUTE_MS = 60_000;
 
@@ -52,7 +51,7 @@ const assertCanReplyTo = async (parentId: string, topicId: string): Promise<void
     parent !== null &&
     parent.topicId === topicId &&
     parent.parentId === null &&
-    canSeeBoardMessage(parent, null);
+    isBoardMessagePublic(parent);
   if (!open) {
     throw new BoardRuleError('NOT_FOUND', NO_REPLY_MESSAGE);
   }
@@ -137,7 +136,8 @@ export class BoardMessageService {
    * Post a message, or a reply when `parentId` is given, with the author's
    * draft when `attachmentId` names one. A message is held for a moderator
    * when it carries a link and no moderator wrote it, and when it carries
-   * an attachment whose author's attachments are held.
+   * an attachment whose author's attachments are held. Where the files of
+   * its attachment are is `BoardAttachmentFiles`'s to decide.
    *
    * @param now - The moment the posting limit is counted back from.
    */
@@ -168,16 +168,12 @@ export class BoardMessageService {
         : await BoardAttachmentService.postable(viewer, attachmentId, parentId);
     const body = await storedBoardBodyOf(bodyHtml);
     const isHeld = isBoardMessageHeld(viewer, body.hasLink, draft !== null);
-    const message = await storeBoardMessage(
+    const { message, attachment } = await BoardAttachmentFiles.messagePosted(
       { topicId, authorId: viewer.id, parentId, ...body, status: isHeld ? 'HELD' : 'APPROVED' },
       draft
     );
 
-    return toBoardMessageView(
-      message,
-      0,
-      draft === null ? null : boardAttachmentViewOf(draft, !isHeld)
-    );
+    return toBoardMessageView(message, 0, attachment);
   }
 
   /** Cast, take back or switch the member's vote on a public message. */
@@ -189,7 +185,7 @@ export class BoardMessageService {
     assertCanTakePart(viewer);
 
     const message = await BoardMessageRepository.findById(messageId);
-    if (message === null || !canSeeBoardMessage(message, null)) {
+    if (message === null || !isBoardMessagePublic(message)) {
       throw new BoardRuleError('NOT_FOUND', MESSAGE_GONE_MESSAGE);
     }
 
