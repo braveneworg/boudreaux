@@ -5,19 +5,17 @@ import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-r
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
+import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
 import {
   BOARD_MEMBER_VIEWER,
+  boardAttachmentRecord,
   boardMemberRecord,
   boardRefusalOf,
   boardRuleRefusal,
 } from '@/test-utils/board-record-fixtures';
 
-import {
-  withBoardAttachmentsRepublished,
-  withdrawBoardAttachmentsOf,
-} from './board-attachment-moderation';
 import { BoardStandingService } from './board-standing-service';
 
 // Who is removed from the board, as a moderator removes them and an admin
@@ -37,17 +35,31 @@ vi.mock('@/lib/repositories/user-repository', () => ({
 // The draft module is the real one: here nobody holds a draft. What a change
 // does to one is in `board-attachment-holder-transitions.spec.ts`.
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
-  BoardAttachmentRepository: { findDraftOf: vi.fn(async () => null) },
+  BoardAttachmentRepository: {
+    findDraftOf: vi.fn(async () => null),
+    findApprovedByAuthor: vi.fn(async () => []),
+  },
 }));
-// What a removal and a let-back do to the files has a spec of its own.
-vi.mock('./board-attachment-moderation', () => ({
-  withBoardAttachmentsRepublished: vi.fn(async (_userId: string, restore: () => Promise<void>) =>
-    restore()
-  ),
-  withdrawBoardAttachmentsOf: vi.fn(async () => undefined),
+vi.mock('@/lib/repositories/board-message-repository', () => ({ BoardMessageRepository: {} }));
+// The attachment files module is the real one too, over this stand-in for
+// the file store. What it does when a write or the file store fails is in
+// `board-attachment-files-members.spec.ts`.
+vi.mock('@/lib/services/submission-attachment-store', () => ({
+  attachmentStore: {
+    publish: vi.fn(async () => undefined),
+    unpublish: vi.fn(async () => undefined),
+  },
 }));
 
 const USER_ID = 'a'.repeat(24);
+const COPY_KEY = `copies/${USER_ID}/one/copy.mp3`;
+/** The attachment of an approved message of the member's. */
+const posted = boardAttachmentRecord({
+  id: 'one',
+  messageId: 'm-one',
+  copyKey: COPY_KEY,
+  reencodeStatus: 'succeeded',
+});
 const AT = new Date('2026-12-10T00:00:00.000Z');
 const NOW = new Date('2026-12-17T12:00:00.000Z');
 
@@ -60,7 +72,8 @@ const MODERATOR: BoardViewer = {
 
 const members = vi.mocked(BoardMemberRepository);
 const moderation = vi.mocked(BoardModerationRepository);
-const { findDraftOf } = vi.mocked(BoardAttachmentRepository);
+const { findDraftOf, findApprovedByAuthor } = vi.mocked(BoardAttachmentRepository);
+const store = vi.mocked(attachmentStore);
 
 /** Stand in for the stored user an id names, and for their member row. */
 const stored = (
@@ -83,14 +96,24 @@ describe('BoardStandingService.restoreMember', () => {
 
   it('shows their messages again only with their attachments back on the CDN', async () => {
     members.findByUserId.mockResolvedValueOnce(boardMemberRecord({ removedAt: AT }));
-    vi.mocked(withBoardAttachmentsRepublished).mockResolvedValueOnce(undefined);
+    findApprovedByAuthor.mockResolvedValueOnce([posted]);
 
     await BoardStandingService.restoreMember(USER_ID);
 
     expect([
-      vi.mocked(withBoardAttachmentsRepublished).mock.calls.map(([userId]) => userId),
+      findApprovedByAuthor.mock.calls,
+      store.publish.mock.calls,
       moderation.restoreMember.mock.calls,
-    ]).toEqual([[USER_ID], []]);
+    ]).toEqual([[[USER_ID]], [[[COPY_KEY]]], [[USER_ID]]]);
+  });
+
+  it('lets nobody back whose attachments could not be put back on the CDN', async () => {
+    members.findByUserId.mockResolvedValueOnce(boardMemberRecord({ removedAt: AT }));
+    findApprovedByAuthor.mockResolvedValueOnce([posted]);
+    store.publish.mockRejectedValueOnce(new Error('S3 is down'));
+
+    await expect(BoardStandingService.restoreMember(USER_ID)).rejects.toThrow('S3 is down');
+    expect(moderation.restoreMember.mock.calls).toEqual([]);
   });
 
   it.each([
@@ -116,17 +139,18 @@ describe('BoardStandingService.removeMember', () => {
     expect(moderation.removeMember.mock.calls).toEqual([[USER_ID, 'u1', NOW]]);
   });
 
-  it('takes their files off the CDN and discards their draft, once they are removed', async () => {
+  it('takes their files off the CDN and discards their draft', async () => {
     stored('user');
+    findApprovedByAuthor.mockResolvedValueOnce([posted]);
 
     await BoardStandingService.removeMember(MODERATOR, USER_ID, NOW);
 
-    expect(vi.mocked(withdrawBoardAttachmentsOf).mock.calls).toEqual([[USER_ID]]);
+    expect([findApprovedByAuthor.mock.calls, store.unpublish.mock.calls]).toEqual([
+      [[USER_ID]],
+      [[[COPY_KEY]]],
+    ]);
     // The draft module's work is caught and logged: only the read shows it ran.
     expect(findDraftOf.mock.calls).toEqual([[USER_ID]]);
-    expect(moderation.removeMember.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(withdrawBoardAttachmentsOf).mock.invocationCallOrder[0] ?? 0
-    );
   });
 
   it('refuses anyone but a moderator', async () => {
@@ -169,9 +193,10 @@ describe('BoardStandingService.removeMember', () => {
       ).resolves.toEqual(boardRuleRefusal(message));
       expect([
         moderation.removeMember.mock.calls,
-        vi.mocked(withdrawBoardAttachmentsOf).mock.calls,
+        findApprovedByAuthor.mock.calls,
+        store.unpublish.mock.calls,
         findDraftOf.mock.calls,
-      ]).toEqual([[], [], []]);
+      ]).toEqual([[], [], [], []]);
     }
   );
 

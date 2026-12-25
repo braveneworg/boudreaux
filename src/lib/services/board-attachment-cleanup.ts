@@ -3,10 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { isBoardMessagePublic } from '@/lib/board/board-see-message';
-import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
-import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
-import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import { loggers } from '@/lib/utils/logger';
 
 const logger = loggers.board;
@@ -53,33 +49,3 @@ export const answeredYes = async (
     return false;
   }
 };
-
-/** Whether the attachment is, as stored now, on a message anyone can see. */
-const isOnAPublicMessage = async (attachmentId: string): Promise<boolean> => {
-  const attachment = await BoardAttachmentRepository.findById(attachmentId);
-  if (!attachment || attachment.messageId === null) {
-    return false;
-  }
-
-  const message = await BoardMessageRepository.findById(attachment.messageId);
-
-  return message !== null && isBoardMessagePublic(message);
-};
-
-/**
- * Take an attachment's files back off the CDN after a write that was to
- * make its message public and did not, unless the message is public all the
- * same: another request may have posted the draft, or approved the message,
- * first. The attachment is read afresh, since the one in hand is from
- * before that write. Never throws.
- */
-export const takeBackUnlessPublic = (attachmentId: string, keys: string[]): Promise<void> =>
-  boardAttachmentCleanup(async () => {
-    const isPublic = await answeredYes(
-      () => isOnAPublicMessage(attachmentId),
-      'reading whether an attachment’s message is public'
-    );
-    if (!isPublic) {
-      await attachmentStore.unpublish(keys);
-    }
-  }, 'taking back an attachment’s files');

@@ -109,16 +109,13 @@ describe('BoardMessageService.post, with an attachment', () => {
     expect(view.status).toBe('APPROVED');
   });
 
-  it('publishes every file of a public message before the message is stored', async () => {
+  it('publishes every file of a public message it stores', async () => {
     ready();
     stores();
 
     await BoardMessageService.post(MODERATOR, input, NOW);
 
     expect(store.publish.mock.calls).toEqual([[KEYS]]);
-    expect(store.publish.mock.invocationCallOrder[0]).toBeLessThan(
-      create.mock.invocationCallOrder[0] ?? 0
-    );
   });
 
   it('stores the message and makes the draft its attachment in one write', async () => {

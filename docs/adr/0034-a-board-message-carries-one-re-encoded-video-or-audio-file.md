@@ -118,6 +118,16 @@ message is public.**
     exception: a draft of a former admin or of a deleted account that was
     still being processed is discarded when its re-encode settles, as any
     draft is whose holder cannot attach by then.
+  - Amended 2026-12-25: the four writes that change who may see a message
+    go through one module (`BoardAttachmentFiles`): a post, a moderator's
+    decision, a member's removal and their return. A caller states which
+    it is and hands over the write. The module publishes first, runs the
+    write, and takes the files back unless the message is public once the
+    write is over, read afresh; it deletes a removed message's attachment;
+    and it decides which address a reader is sent. None of the rules above
+    changed, what is logged and what is swallowed included. The module
+    owns an attachment from the moment a message claims its draft; until
+    then it is the draft module's (`BoardAttachmentService`).
 - **A message that is not public plays from a board address.**
   `GET /api/board/attachments/[id]/file` sends whoever may see the message
   on to the file: a short-lived signed link to the private copy, or the CDN
