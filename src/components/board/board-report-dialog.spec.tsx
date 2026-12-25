@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
 import type { SubmitAbuseReportActionResult } from '@/lib/actions/submit-abuse-report-action';
 import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 import { boardQuestion, pendingAction } from '@/test-utils/press-and-confirm';
 import { reloadToastCall, staleActionError } from '@/test-utils/stale-action-error';
 
@@ -15,7 +16,7 @@ import { BoardReportDialog } from './board-report-dialog';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAction: vi.fn() }));
-// The dialog reaches the report through `boardActionCalls`, which also holds the board's own actions.
+// The dialog reaches the report through `BOARD_ACTIONS`, which also lists the board's own actions.
 vi.mock('@/lib/actions/board-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({}));
 
@@ -43,7 +44,9 @@ const onOpenChange = vi.fn();
 
 /** Type a username and press Send report: the dialog then asks before it sends. */
 const ask = async (username: string): Promise<void> => {
-  render(<BoardReportDialog open onOpenChange={onOpenChange} />);
+  render(<BoardReportDialog open onOpenChange={onOpenChange} />, {
+    wrapper: createQueryWrapper(),
+  });
   await userEvent.type(screen.getByLabelText('Username'), username);
   await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
   await screen.findByRole('alertdialog');
@@ -75,7 +78,9 @@ beforeEach(() => {
 
 describe('BoardReportDialog', () => {
   it('says the report is anonymous and goes to the label’s admins', () => {
-    render(<BoardReportDialog open onOpenChange={onOpenChange} />);
+    render(<BoardReportDialog open onOpenChange={onOpenChange} />, {
+      wrapper: createQueryWrapper(),
+    });
 
     expect(screen.getByRole('dialog', { name: 'Report abuse' })).toHaveTextContent(
       'The person you report is not told who reported them.'
@@ -181,7 +186,9 @@ describe('BoardReportDialog', () => {
   });
 
   it('asks for a username when none is typed, and sends nothing', async () => {
-    render(<BoardReportDialog open onOpenChange={onOpenChange} />);
+    render(<BoardReportDialog open onOpenChange={onOpenChange} />, {
+      wrapper: createQueryWrapper(),
+    });
 
     await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
 

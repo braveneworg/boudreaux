@@ -3,8 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useState } from 'react';
-
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -13,8 +11,8 @@ import { boardTakePartRefusal } from '@/lib/board/board-take-part';
 import type { BoardVoteValue } from '@/lib/constants/board';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 
-import { toastBoardFailure } from './board-action-calls';
-import { useBoardActions } from './use-board-actions';
+import { BOARD_ACTIONS } from './board-action-entries';
+import { useBoardAction } from './use-board-action';
 
 interface BoardVoteButtonsProps {
   message: Pick<BoardMessageView, 'id' | 'upCount' | 'downCount' | 'myVote'>;
@@ -31,8 +29,7 @@ const VOTE_CLASS =
  * one switches it.
  */
 export const BoardVoteButtons = ({ message, viewer }: BoardVoteButtonsProps) => {
-  const { vote } = useBoardActions();
-  const [casting, setCasting] = useState(false);
+  const vote = useBoardAction(BOARD_ACTIONS.vote);
   const { id, upCount, downCount, myVote } = message;
 
   const cast = async (value: BoardVoteValue): Promise<void> => {
@@ -42,14 +39,9 @@ export const BoardVoteButtons = ({ message, viewer }: BoardVoteButtonsProps) => 
       return;
     }
     // Not disabled while a vote is on its way: a disabled button drops the focus.
-    if (casting) return;
+    if (vote.busy) return;
 
-    setCasting(true);
-    const result = await vote({ messageId: id, value });
-    setCasting(false);
-    if (!result.success) {
-      toastBoardFailure(result);
-    }
+    await vote.run({ messageId: id, value });
   };
 
   return (

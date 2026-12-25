@@ -6,6 +6,7 @@ import { render, screen, within } from '@testing-library/react';
 import { useBoardHeldQuery } from '@/hooks/queries/use-board-held-query';
 import { useBoardMessageSearchQuery } from '@/hooks/queries/use-board-message-search-query';
 import type { BoardMessageInTopicView } from '@/lib/types/domain/board';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 
 import {
   TOPIC_ID,
@@ -16,12 +17,15 @@ import {
 import { BoardHeldQueue } from './board-held-queue';
 import { BoardSearchResults } from './board-search-results';
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/hooks/queries/use-board-held-query', () => ({ useBoardHeldQuery: vi.fn() }));
 vi.mock('@/hooks/queries/use-board-message-search-query', () => ({
   useBoardMessageSearchQuery: vi.fn(),
 }));
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({}) }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
 const OTHER_TOPIC = '9'.repeat(24);
@@ -68,7 +72,9 @@ beforeEach(() => {
 
 describe('BoardHeldQueue', () => {
   const renderQueue = (viewerState = moderator) =>
-    render(<BoardHeldQueue viewerState={viewerState} topicId={TOPIC_ID} />);
+    render(<BoardHeldQueue viewerState={viewerState} topicId={TOPIC_ID} />, {
+      wrapper: createQueryWrapper(),
+    });
 
   it('lists each held message with the topic it waits in and the decision on it', () => {
     held.mockReturnValue(state({ data: [row(1, { status: 'HELD', hasLink: true })] }));
@@ -109,7 +115,9 @@ describe('BoardHeldQueue', () => {
   });
 
   it('says the queue is loading while who is looking is not known yet', () => {
-    render(<BoardHeldQueue viewerState={undefined} topicId={TOPIC_ID} />);
+    render(<BoardHeldQueue viewerState={undefined} topicId={TOPIC_ID} />, {
+      wrapper: createQueryWrapper(),
+    });
 
     expect(screen.getByRole('status', { name: 'Loading held messages' })).toBeInTheDocument();
     expect(
@@ -141,7 +149,9 @@ describe('BoardHeldQueue', () => {
 
 describe('BoardSearchResults', () => {
   const renderResults = (q = 'flexi') =>
-    render(<BoardSearchResults q={q} viewer={boardViewerFixture()} topicId={TOPIC_ID} />);
+    render(<BoardSearchResults q={q} viewer={boardViewerFixture()} topicId={TOPIC_ID} />, {
+      wrapper: createQueryWrapper(),
+    });
 
   it('searches for what the address asks, and says so in its heading', () => {
     renderResults();

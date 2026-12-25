@@ -19,7 +19,6 @@ vi.mock('@/hooks/queries/use-infinite-board-messages-query', () => ({
 vi.mock('@/hooks/queries/use-board-replies-query', () => ({
   useBoardRepliesQuery: () => ({ data: undefined, isPending: true }),
 }));
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({}) }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
 const query = vi.mocked(useInfiniteBoardMessagesQuery);

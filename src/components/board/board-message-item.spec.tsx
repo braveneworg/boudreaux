@@ -8,8 +8,10 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
 import { useBoardRepliesQuery } from '@/hooks/queries/use-board-replies-query';
+import { postBoardMessageAction } from '@/lib/actions/board-actions';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
+import { fakeAction } from '@/test-utils/fake-action';
 
 import {
   BO,
@@ -20,10 +22,8 @@ import {
 } from './board-fixtures';
 import { BoardMessageItem } from './board-message-item';
 
-const post = vi.hoisted(() => vi.fn());
-
 vi.mock('@/hooks/queries/use-board-replies-query', () => ({ useBoardRepliesQuery: vi.fn() }));
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({ post }) }));
+vi.mock('@/lib/actions/board-actions', () => ({ postBoardMessageAction: vi.fn() }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() } }));
 // The real picker loads its emoji on demand; one emoji is enough to write with.
@@ -38,6 +38,7 @@ vi.mock('@/components/board/board-emoji-picker', () => ({
 }));
 
 const query = vi.mocked(useBoardRepliesQuery);
+const post = fakeAction(postBoardMessageAction);
 
 const reply = (index: number): BoardMessageView =>
   boardMessageFixture({

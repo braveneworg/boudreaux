@@ -58,7 +58,8 @@ export const requestBoardUploadAction = async (
 /**
  * Confirm a finished upload: it becomes the member's draft, and its
  * re-encode runs once this response has been sent. A confirm sent twice
- * answers the same draft and runs nothing more.
+ * answers the same draft and runs nothing more, while that draft is still
+ * theirs: once they removed or posted it, the second fails.
  */
 export const confirmBoardUploadAction = async (input: unknown): Promise<DraftResult> => {
   const gate = await gateAction('signed-in');

@@ -110,8 +110,8 @@ const persistReencode = async (
  *
  * It is the draft module's adapter at the job runner's seam: where an
  * outcome is written, the module decides what becomes of the draft
- * (`settleBoardDraft`), so one whose holder can no longer attach does not
- * outlive its re-encode.
+ * (`settleBoardDraft`), so neither one whose holder can no longer attach
+ * nor one its member removed meanwhile outlives its re-encode.
  */
 export const boardReencodeJob: JobAdapter<BoardReencodeJobTypes> = {
   kind: 'board-reencode',

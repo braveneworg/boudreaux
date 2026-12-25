@@ -25,7 +25,11 @@ import { useBoardStream } from './use-board-stream';
 
 const searchParams = vi.hoisted(() => ({ current: new URLSearchParams() }));
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => searchParams.current }));
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => searchParams.current,
+}));
 vi.mock('@/hooks/queries/use-board-announcements-query', () => ({
   useBoardAnnouncementsQuery: vi.fn(),
 }));
@@ -48,7 +52,6 @@ vi.mock('@/hooks/queries/use-infinite-board-topics-query', () => ({
 }));
 vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAction: vi.fn() }));
 vi.mock('@/components/board/board-emoji-picker', () => ({ BoardEmojiPicker: () => null }));
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({}) }));
 // The event stream is the browser's; `use-board-stream.spec.tsx` covers what the hook does.
 vi.mock('./use-board-stream', () => ({ useBoardStream: vi.fn() }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));

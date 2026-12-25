@@ -6,7 +6,7 @@ As a distinguished senior full-stack TypeScript developer with over a decade of 
 
 ## Project Context
 
-Next.js 16 app with TypeScript 6 (strict), React 19, Tailwind v4, shadcn/ui, React Hook Form 7, Zod 4, Auth.js (next-auth v5), Mongoose 9 + MongoDB, AWS S3 / SES, Stripe 21, TanStack Query 5, Vitest 4, Playwright, Docker. The project follows best practices for file structure, naming conventions, styling, and testing. Versions are sourced from `package.json`; consult `CLAUDE.md` for the canonical stack reference.
+Next.js 16 app with TypeScript 6 (strict), React 19, Tailwind v4, shadcn/ui, React Hook Form 7, Zod 4, Auth.js (next-auth v5), Mongoose 9 + MongoDB, AWS S3 / SES, Stripe 21, TanStack Query 5, Vitest 5, Playwright, Docker. The project follows best practices for file structure, naming conventions, styling, and testing. Versions are sourced from `package.json`; consult `CLAUDE.md` for the canonical stack reference.
 
 ## Key Rules
 
