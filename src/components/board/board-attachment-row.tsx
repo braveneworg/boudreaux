@@ -98,7 +98,8 @@ const DraftStatus = ({ draft, isHeld }: { draft: BoardDraftAttachment; isHeld: b
  * gives way to whatever is attached.
  *
  * A file goes with a message only once it is ready, and the row says so
- * while it is not. A draft can be removed once its re-encode has settled.
+ * while it is not. A draft can be removed at any time, while it is still
+ * being re-encoded too.
  * A draft that could not be read is said to be, with a way to read it again:
  * nothing can be attached until the row knows whether one is waiting.
  *
@@ -131,18 +132,16 @@ export const BoardAttachmentRow = ({
       return (
         <>
           <DraftStatus draft={draft} isHeld={isHeld} />
-          {draft.state !== 'processing' && (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={removing}
-              aria-label={`Remove ${draft.fileName}`}
-              className={SMALL_BUTTON}
-              onClick={remove}
-            >
-              Remove
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={removing}
+            aria-label={`Remove ${draft.fileName}`}
+            className={SMALL_BUTTON}
+            onClick={remove}
+          >
+            Remove
+          </Button>
         </>
       );
     }
