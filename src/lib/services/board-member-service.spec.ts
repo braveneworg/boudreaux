@@ -117,6 +117,13 @@ describe('BoardMemberService.grantModerator', () => {
       boardMemberRecord({ role: 'MODERATOR' }),
       'That user is already a moderator.',
     ],
+    // Removed outranks the rest: a removed member moderates nothing, admin or not.
+    [
+      'a removed member as removed, though an admin by their site role',
+      found({ role: 'admin' }),
+      boardMemberRecord({ removedAt: AT }),
+      'That user was removed from the board. Let them back first.',
+    ],
   ])('refuses %s', async (_name, user, member, message) => {
     vi.mocked(UserRepository.findRoleByUsername).mockResolvedValueOnce(user);
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(member);

@@ -6,6 +6,7 @@ import { BoardMemberRepository } from '@/lib/repositories/board-member-repositor
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
+import { boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
 import { BoardModerationService } from './board-moderation-service';
 
@@ -193,13 +194,29 @@ describe('BoardModerationService.kick', () => {
 
   it('refuses to remove another moderator', async () => {
     target();
-    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce({
-      role: 'MODERATOR',
-    } as never);
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
+      boardMemberRecord({ role: 'MODERATOR' })
+    );
 
     await expect(
       failureOf(BoardModerationService.kick(moderator, 'u2', NOW))
     ).resolves.toMatchObject({ code: 'INVALID_INPUT' });
     expect(BoardModerationRepository.removeMember).not.toHaveBeenCalled();
+  });
+
+  // Removed outranks the rest: one who is removed is neither an admin nor a
+  // moderator to the board, so removing them again is what it is for any
+  // removed member, and changes nothing.
+  it.each([
+    ['an admin by their site role', 'admin', boardMemberRecord({ removedAt: NOW })],
+    ['a moderator by their row', 'user', boardMemberRecord({ role: 'MODERATOR', removedAt: NOW })],
+  ])('removes again a removed member who is %s', async (_who, role, row) => {
+    target(role);
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(row);
+
+    await expect(BoardModerationService.kick(moderator, 'u2', NOW)).resolves.toBeUndefined();
+    expect(vi.mocked(BoardModerationRepository.removeMember).mock.calls).toEqual([
+      ['u2', 'u1', NOW],
+    ]);
   });
 });

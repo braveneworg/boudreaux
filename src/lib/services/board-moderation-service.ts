@@ -105,7 +105,8 @@ export class BoardModerationService {
    * part, and every message of theirs is hidden, so the files of their
    * attachments come off the CDN, and the draft they can no longer post is
    * discarded. Refuses the moderator themselves, an admin and another
-   * moderator. Removing a member who is already removed changes nothing.
+   * moderator. Removing a member who is already removed changes nothing,
+   * whatever else their account and row say: removed outranks the rest.
    */
   static async kick(viewer: BoardViewer, userId: string, now: Date = new Date()): Promise<void> {
     assertModerator(viewer);
@@ -122,11 +123,12 @@ export class BoardModerationService {
       throw new BoardRuleError('NOT_FOUND', MEMBER_GONE_MESSAGE);
     }
 
-    if (isAdminRole(target.role)) {
+    const isRemoved = row !== null && row.removedAt !== null;
+    if (!isRemoved && isAdminRole(target.role)) {
       throw new BoardRuleError('INVALID_INPUT', ADMIN_MESSAGE);
     }
 
-    if (row?.role === 'MODERATOR') {
+    if (!isRemoved && row?.role === 'MODERATOR') {
       throw new BoardRuleError('INVALID_INPUT', MODERATOR_MESSAGE);
     }
 

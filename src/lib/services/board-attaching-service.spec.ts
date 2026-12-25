@@ -154,6 +154,13 @@ describe('BoardAttachingService.allow', () => {
       'That user is a moderator, who can already attach.',
     ],
     ['a member who may attach already', found(), allowed, 'That user can already attach.'],
+    // Removed outranks the rest: a removed member attaches nothing, admin or not.
+    [
+      'a removed member as removed, though an admin by their site role',
+      found({ role: 'admin' }),
+      boardMemberRecord({ removedAt: AT }),
+      'That user was removed from the board. An admin has to let them back first.',
+    ],
   ])('refuses %s', async (_name, user, member, message) => {
     named(user, member);
 
@@ -223,6 +230,21 @@ describe('BoardAttachingService.setExempt', () => {
   it('refuses a moderator who is not an admin', async () => {
     await expect(
       BoardAttachingService.setExempt(MODERATOR, 'fan', true, NOW)
+    ).rejects.toBeInstanceOf(BoardForbiddenError);
+    expect(UserRepository.findRoleByUsername).not.toHaveBeenCalled();
+  });
+
+  // Removed outranks the rest: a removed member moderates nothing, admin or not.
+  it('refuses an admin who was removed from the board', async () => {
+    const removedAdmin: BoardViewer = {
+      ...ADMIN,
+      isModerator: false,
+      isRemoved: true,
+      attaches: 'never',
+    };
+
+    await expect(
+      BoardAttachingService.setExempt(removedAdmin, 'fan', true, NOW)
     ).rejects.toBeInstanceOf(BoardForbiddenError);
     expect(UserRepository.findRoleByUsername).not.toHaveBeenCalled();
   });

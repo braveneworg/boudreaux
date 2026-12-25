@@ -18,10 +18,17 @@ import type { NamedBoardUser } from './board-user-lookup';
 const NOT_ALLOWED_MESSAGE = 'No moderator has let that user attach.';
 const ALLOW_FIRST_MESSAGE = 'Let that user attach first.';
 
-/** Why a user cannot be let attach, or `null` when they can. */
+/**
+ * Why a user cannot be let attach, or `null` when they can. Removed outranks
+ * the rest: a removed member attaches nothing, an admin included.
+ */
 const allowRefusal = ({ user, member }: NamedBoardUser): string | null => {
   if (user.banned === true) {
     return 'That account is suspended, so it cannot be let attach.';
+  }
+
+  if (member !== null && member.removedAt !== null) {
+    return 'That user was removed from the board. An admin has to let them back first.';
   }
 
   if (isAdminRole(user.role)) {
@@ -30,10 +37,6 @@ const allowRefusal = ({ user, member }: NamedBoardUser): string | null => {
 
   if (member === null) {
     return null;
-  }
-
-  if (member.removedAt !== null) {
-    return 'That user was removed from the board. An admin has to let them back first.';
   }
 
   if (member.role === 'MODERATOR') {
@@ -111,7 +114,8 @@ export class BoardAttachingService {
   /**
    * Exempt a member's attachments from approval, so they are public at once,
    * or stop exempting them. Admins only: a moderator who is not an admin is
-   * refused. The member must already be let attach.
+   * refused, and so is an admin who was removed from the board. The member
+   * must already be let attach.
    */
   static async setExempt(
     viewer: BoardViewer,
@@ -119,7 +123,7 @@ export class BoardAttachingService {
     exempt: boolean,
     now: Date = new Date()
   ): Promise<void> {
-    if (!viewer.isAdmin) {
+    if (!viewer.isAdmin || viewer.isRemoved) {
       throw new BoardForbiddenError();
     }
 

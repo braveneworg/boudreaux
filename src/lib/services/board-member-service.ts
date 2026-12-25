@@ -15,18 +15,21 @@ import { requireBoardUser } from './board-user-lookup';
 
 import type { NamedBoardUser } from './board-user-lookup';
 
-/** Why a user cannot be made a moderator, or `null` when they can. */
+/**
+ * Why a user cannot be made a moderator, or `null` when they can. Removed
+ * outranks the rest: a removed member moderates nothing, an admin included.
+ */
 const grantRefusal = ({ user, member }: NamedBoardUser): string | null => {
   if (user.banned === true) {
     return 'That account is suspended, so it cannot be made a moderator.';
   }
 
-  if (isAdminRole(user.role)) {
-    return 'That user is an admin, who can already moderate the board.';
-  }
-
   if (member !== null && member.removedAt !== null) {
     return 'That user was removed from the board. Let them back first.';
+  }
+
+  if (isAdminRole(user.role)) {
+    return 'That user is an admin, who can already moderate the board.';
   }
 
   return member?.role === 'MODERATOR' ? 'That user is already a moderator.' : null;
