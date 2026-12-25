@@ -31,7 +31,7 @@ const filesStored = (stored: Array<Record<string, unknown>>): ReturnType<typeof 
 };
 
 describe('ReleaseDigitalFormatRepository reads and create', () => {
-  const repository = new ReleaseDigitalFormatRepository();
+  const repository = ReleaseDigitalFormatRepository;
 
   beforeEach(() =>
     useFakeModels({

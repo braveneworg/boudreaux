@@ -44,8 +44,6 @@ const FILE_MISSING = 'File not found in S3 storage. Upload may have failed.';
 
 const DUPLICATE_FORMAT = 'A digital format of this type already exists for this release';
 
-const formatRepository = new ReleaseDigitalFormatRepository();
-
 export interface FormatUploadDeps {
   store: FormatObjectStore;
   /** Where a received body is spooled before it is tagged and sent. */
@@ -319,7 +317,7 @@ export class FormatUpload {
   private async writeFiles({ releaseId, formatType, files }: ConfirmInput): Promise<WrittenFormat> {
     if (files.length === 1) {
       const [file] = files;
-      const format = await formatRepository.create({
+      const format = await ReleaseDigitalFormatRepository.create({
         release: { connect: { id: releaseId } },
         formatType,
         s3Key: file.s3Key,
@@ -331,7 +329,7 @@ export class FormatUpload {
       return { formatId: format.id, fileCount: 1 };
     }
 
-    const replacement = await formatRepository.replaceTracks(
+    const replacement = await ReleaseDigitalFormatRepository.replaceTracks(
       releaseId,
       formatType,
       files.map((file, index) => ({
@@ -352,7 +350,9 @@ export class FormatUpload {
     s3Keys: ReadonlyArray<string>
   ): Promise<number> {
     const candidates = [...new Set(s3Keys.filter((s3Key) => isFormatKey(s3Key, format)))];
-    const referenced = new Set(await formatRepository.findReferencedS3Keys(candidates));
+    const referenced = new Set(
+      await ReleaseDigitalFormatRepository.findReferencedS3Keys(candidates)
+    );
     const deleted = await Promise.all(
       candidates
         .filter((s3Key) => !referenced.has(s3Key))

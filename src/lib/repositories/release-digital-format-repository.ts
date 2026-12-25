@@ -17,7 +17,7 @@ import {
   type TrackFileInput,
   type TrackReplacement,
 } from './_internal/format-tracks';
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { requireStored } from './_internal/require-stored';
 import { toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
@@ -43,33 +43,35 @@ export interface CreateDigitalFormatData {
 }
 
 /** Set `fields` on the release's format of the type, answering it; NOT_FOUND when there is none. */
-const updateFormat = (
+const updateFormat = async (
   releaseId: string,
   formatType: DigitalFormatType,
   fields: Partial<Pick<ReleaseDigitalFormat, 'deletedAt' | 's3Key'>>
 ): Promise<ReleaseDigitalFormat> =>
-  runQuery(async () =>
-    toRow(
-      'releaseDigitalFormat',
-      await dataModel('releaseDigitalFormat')
-        .findOneAndUpdate({ releaseId, formatType }, { $set: fields }, { returnDocument: 'after' })
-        .orFail()
-        .lean()
-    )
+  toRow(
+    'releaseDigitalFormat',
+    await dataModel('releaseDigitalFormat')
+      .findOneAndUpdate({ releaseId, formatType }, { $set: fields }, { returnDocument: 'after' })
+      .orFail()
+      .lean()
   );
 
 /**
  * Data access for the digital formats of releases, as the format admin, the
  * upload service and the download gate use them. A hard delete goes through
- * the delete rules, taking the tracks with it; failures surface as a
+ * the delete rules, taking the tracks with it. Declared through
+ * `repository()` (ADR-0037), so every method's failure leaves as a
  * `DataError`.
  */
-export class ReleaseDigitalFormatRepository {
+export const ReleaseDigitalFormatRepository = repository({
   /**
    * Create a format on a stored release; NOT_FOUND when the release is not
    * stored, DUPLICATE when it already has a format of the type.
    */
-  async create({ release, ...fields }: CreateDigitalFormatData): Promise<ReleaseDigitalFormat> {
+  create: async ({
+    release,
+    ...fields
+  }: CreateDigitalFormatData): Promise<ReleaseDigitalFormat> => {
     const releaseId = release.connect.id;
     return runTransaction(async (session) => {
       await requireStored('release', [releaseId], session);
@@ -78,95 +80,83 @@ export class ReleaseDigitalFormatRepository {
       });
       return toRow('releaseDigitalFormat', created.toObject());
     });
-  }
+  },
 
   /** The active format of the type, with its track files in track order; null when there is none. */
-  async findByReleaseAndFormat(
+  findByReleaseAndFormat: async (
     releaseId: string,
     formatType: DigitalFormatType
-  ): Promise<ReleaseDigitalFormatWithFiles | null> {
-    return runQuery(async () => {
-      const stored = await dataModel('releaseDigitalFormat')
-        .findOne({ releaseId, formatType, ...digitalFormatFilter.active })
-        .lean();
-      if (!stored) return null;
-      const [format] = await withFiles([stored]);
-      return format;
-    });
-  }
+  ): Promise<ReleaseDigitalFormatWithFiles | null> => {
+    const stored = await dataModel('releaseDigitalFormat')
+      .findOne({ releaseId, formatType, ...digitalFormatFilter.active })
+      .lean();
+    if (!stored) return null;
+    const [format] = await withFiles([stored]);
+    return format;
+  },
 
   /**
    * The active format of the type, without its files, for the download
    * authorization flow; null when there is none.
    */
-  async findActiveByReleaseAndFormat(
+  findActiveByReleaseAndFormat: async (
     releaseId: string,
     formatType: DigitalFormatType
-  ): Promise<ReleaseDigitalFormat | null> {
-    return runQuery(async () => {
-      const stored = await dataModel('releaseDigitalFormat')
-        .findOne({ releaseId, formatType, ...digitalFormatFilter.active })
-        .lean();
-      return stored ? toRow('releaseDigitalFormat', stored) : null;
-    });
-  }
+  ): Promise<ReleaseDigitalFormat | null> => {
+    const stored = await dataModel('releaseDigitalFormat')
+      .findOne({ releaseId, formatType, ...digitalFormatFilter.active })
+      .lean();
+    return stored ? toRow('releaseDigitalFormat', stored) : null;
+  },
 
   /** The release's active formats in stored order, each with its track files in track order. */
-  async findAllByRelease(releaseId: string): Promise<ReleaseDigitalFormatWithFiles[]> {
-    return runQuery(async () =>
-      withFiles(
-        await dataModel('releaseDigitalFormat')
-          .find({ releaseId, ...digitalFormatFilter.active })
-          .sort({ _id: 1 })
-          .lean()
-      )
-    );
-  }
+  findAllByRelease: async (releaseId: string): Promise<ReleaseDigitalFormatWithFiles[]> =>
+    withFiles(
+      await dataModel('releaseDigitalFormat')
+        .find({ releaseId, ...digitalFormatFilter.active })
+        .sort({ _id: 1 })
+        .lean()
+    ),
 
   /**
    * Every digital format of a release, withdrawn ones included, with their
    * track files. The download gate reads this: whether a withdrawn format may
    * still be delivered is the gate's decision, not the query's (ADR-0018).
    */
-  async findAllByReleaseIncludingWithdrawn(
+  findAllByReleaseIncludingWithdrawn: async (
     releaseId: string
-  ): Promise<ReleaseDigitalFormatWithFiles[]> {
-    return runQuery(async () =>
-      withFiles(await dataModel('releaseDigitalFormat').find({ releaseId }).sort({ _id: 1 }).lean())
-    );
-  }
+  ): Promise<ReleaseDigitalFormatWithFiles[]> =>
+    withFiles(await dataModel('releaseDigitalFormat').find({ releaseId }).sort({ _id: 1 }).lean()),
 
   /** Withdraw a format by stamping `deletedAt`; its key is kept for restoration within the grace period. */
-  async softDelete(
+  softDelete: async (
     releaseId: string,
     formatType: DigitalFormatType
-  ): Promise<ReleaseDigitalFormat> {
-    return updateFormat(releaseId, formatType, { deletedAt: new Date() });
-  }
+  ): Promise<ReleaseDigitalFormat> =>
+    updateFormat(releaseId, formatType, { deletedAt: new Date() }),
 
   /** Move a format's key, when its file is uploaded again; NOT_FOUND when there is no such format. */
-  async updateS3Key(
+  updateS3Key: async (
     releaseId: string,
     formatType: DigitalFormatType,
     s3Key: string
-  ): Promise<ReleaseDigitalFormat> {
-    return updateFormat(releaseId, formatType, { s3Key });
-  }
+  ): Promise<ReleaseDigitalFormat> => updateFormat(releaseId, formatType, { s3Key }),
 
   /** Restore a withdrawn format within the grace period. */
-  async restore(releaseId: string, formatType: DigitalFormatType): Promise<ReleaseDigitalFormat> {
-    return updateFormat(releaseId, formatType, { deletedAt: null });
-  }
+  restore: async (
+    releaseId: string,
+    formatType: DigitalFormatType
+  ): Promise<ReleaseDigitalFormat> => updateFormat(releaseId, formatType, { deletedAt: null }),
 
   /**
    * Delete a format for good, after the grace period, with its track files
    * and any spotlight's link to it, by the delete rules; answers the format.
    */
-  async hardDelete(
+  hardDelete: async (
     releaseId: string,
     formatType: DigitalFormatType
-  ): Promise<ReleaseDigitalFormat> {
-    return runTransaction(async (session) => {
+  ): Promise<ReleaseDigitalFormat> =>
+    runTransaction(async (session) => {
       const stored = await dataModel('releaseDigitalFormat')
         .findOne({ releaseId, formatType })
         .session(session)
@@ -174,56 +164,47 @@ export class ReleaseDigitalFormatRepository {
         .lean();
       await deleteRecords('releaseDigitalFormat', { _id: stored._id }, session);
       return toRow('releaseDigitalFormat', stored);
-    });
-  }
+    }),
 
   /**
    * The formats withdrawn before `expiryDate`, for the cleanup job, in stored
    * order. `$lt` compares dates only, so an active format never matches.
    */
-  async findExpiredDeleted(expiryDate: Date): Promise<ReleaseDigitalFormat[]> {
-    return runQuery(async () =>
-      (
-        await dataModel('releaseDigitalFormat')
-          .find({ deletedAt: { $lt: expiryDate } })
-          .sort({ _id: 1 })
-          .lean()
-      ).map((format) => toRow('releaseDigitalFormat', format))
-    );
-  }
+  findExpiredDeleted: async (expiryDate: Date): Promise<ReleaseDigitalFormat[]> =>
+    (
+      await dataModel('releaseDigitalFormat')
+        .find({ deletedAt: { $lt: expiryDate } })
+        .sort({ _id: 1 })
+        .lean()
+    ).map((format) => toRow('releaseDigitalFormat', format)),
 
   /**
    * Replace a format's track files in one transaction: restore or create the
    * parent, delete its old tracks, create the new ones and recount. A failure
    * part-way leaves the previous tracks and counts.
    */
-  async replaceTracks(
+  replaceTracks: async (
     releaseId: string,
     formatType: DigitalFormatType,
     files: ReadonlyArray<TrackFileInput>
-  ): Promise<TrackReplacement> {
-    return replaceFormatTracks(releaseId, formatType, files);
-  }
+  ): Promise<TrackReplacement> => replaceFormatTracks(releaseId, formatType, files),
 
   /**
    * The keys, out of `keys`, that a format row (the legacy single-file key)
    * or a track row references. Withdrawn formats count: their files are kept
    * until the format is hard-deleted.
    */
-  async findReferencedS3Keys(keys: ReadonlyArray<string>): Promise<string[]> {
+  findReferencedS3Keys: async (keys: ReadonlyArray<string>): Promise<string[]> => {
     if (keys.length === 0) return [];
     const filter = { s3Key: { $in: [...keys] } };
-    return runQuery(async () => {
-      const [formatKeys, trackKeys]: unknown[][] = await Promise.all([
-        dataModel('releaseDigitalFormat').distinct('s3Key', filter),
-        dataModel('releaseDigitalFormatFile').distinct('s3Key', filter),
-      ]);
-      return [...new Set([...formatKeys, ...trackKeys].map(String))];
-    });
-  }
+    const [formatKeys, trackKeys]: unknown[][] = await Promise.all([
+      dataModel('releaseDigitalFormat').distinct('s3Key', filter),
+      dataModel('releaseDigitalFormatFile').distinct('s3Key', filter),
+    ]);
+    return [...new Set([...formatKeys, ...trackKeys].map(String))];
+  },
 
   /** Recalculate a format's trackCount and totalFileSize from its track files. */
-  async updateTrackCounts(formatId: string): Promise<ReleaseDigitalFormat> {
-    return runQuery(() => recountTracks(formatId));
-  }
-}
+  updateTrackCounts: async (formatId: string): Promise<ReleaseDigitalFormat> =>
+    recountTracks(formatId),
+});

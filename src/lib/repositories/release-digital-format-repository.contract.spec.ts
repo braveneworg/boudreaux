@@ -20,7 +20,7 @@ import { ReleaseDigitalFormatRepository } from './release-digital-format-reposit
 
 const prefix = `__contract:${randomUUID()}:`;
 const { seed, removeSeeded } = sampleSeeder(prefix);
-const repository = new ReleaseDigitalFormatRepository();
+const repository = ReleaseDigitalFormatRepository;
 const WITHDRAWN = new Date('2026-02-01T00:00:00.000Z');
 const LATER = new Date('2026-03-01T00:00:00.000Z');
 const FORMAT_KEYS = (

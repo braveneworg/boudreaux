@@ -23,7 +23,7 @@ const sizesStored = (sizes: bigint[]): ReturnType<typeof fakeQuery> => {
 };
 
 describe('ReleaseDigitalFormatRepository tracks', () => {
-  const repository = new ReleaseDigitalFormatRepository();
+  const repository = ReleaseDigitalFormatRepository;
 
   beforeEach(() =>
     useFakeModels({

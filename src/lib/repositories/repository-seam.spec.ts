@@ -20,10 +20,7 @@ const IS_REPOSITORY = /-repository\.ts$/;
  * of ADR-0037 declares them. The list only shrinks: a file is taken out in
  * the commit that declares it, and nothing is added.
  */
-const NOT_YET_DECLARED = [
-  '/release-digital-format-file-repository.ts',
-  '/release-digital-format-repository.ts',
-];
+const NOT_YET_DECLARED = ['/release-digital-format-file-repository.ts'];
 
 /** A value a source exports, its own or another module's. A type is not one. */
 const EXPORTED_VALUE = /^export (?!type\b|interface\b)[^\n]*/gm;
