@@ -16,7 +16,7 @@ import {
   type DownloadDateRange,
   type FormatDownloads,
 } from './_internal/download-analytics';
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 /** A logged download: who, what, under which rules, and how it went. */
@@ -35,17 +35,18 @@ const identityFilter = (identity: WindowIdentity): object =>
 
 /**
  * Data access for download events: the audit log of every download, the
- * free throttle's window, and the admin analytics. Failures surface as a
+ * free throttle's window, and the admin analytics. Declared through
+ * `repository()` (ADR-0037), so every method's failure leaves as a
  * `DataError`.
  */
-export class DownloadEventRepository {
+export const DownloadEventRepository = repository({
   /**
    * Log a download event with user, release, and format information
    *
    * @param data - Download event details
    * @returns Created download event record
    */
-  async logDownloadEvent(data: {
+  logDownloadEvent: async (data: {
     userId: string | null;
     visitorId?: string | null;
     releaseId: string;
@@ -56,48 +57,42 @@ export class DownloadEventRepository {
     mode?: DownloadMode | null;
     ipAddress: string;
     userAgent: string;
-  }): Promise<DownloadEvent> {
-    return runQuery(async () => {
-      const created = await dataModel('downloadEvent').create({
-        userId: data.userId,
-        visitorId: data.visitorId ?? null,
-        releaseId: data.releaseId,
-        formatType: data.formatType,
-        success: data.success,
-        errorCode: data.errorCode ?? null,
-        mode: data.mode ?? null,
-        ipAddress: data.ipAddress,
-        userAgent: data.userAgent,
-      });
-      return toRow('downloadEvent', created.toObject());
+  }): Promise<DownloadEvent> => {
+    const created = await dataModel('downloadEvent').create({
+      userId: data.userId,
+      visitorId: data.visitorId ?? null,
+      releaseId: data.releaseId,
+      formatType: data.formatType,
+      success: data.success,
+      errorCode: data.errorCode ?? null,
+      mode: data.mode ?? null,
+      ipAddress: data.ipAddress,
+      userAgent: data.userAgent,
     });
-  }
+    return toRow('downloadEvent', created.toObject());
+  },
 
   /** A release's successful downloads per format, within the optional bounds. */
-  async getAnalyticsByRelease(
+  getAnalyticsByRelease: async (
     releaseId: string,
     options?: DownloadDateRange
-  ): Promise<FormatDownloads[]> {
-    return formatDownloadsOf(releaseId, options);
-  }
+  ): Promise<FormatDownloads[]> => formatDownloadsOf(releaseId, options),
 
   /** A user's successful downloads, within the optional bounds. */
-  async getAnalyticsByUser(
+  getAnalyticsByUser: async (
     userId: string,
     options?: DownloadDateRange
-  ): Promise<{ totalDownloads: number }> {
-    return { totalDownloads: await userDownloadCountOf(userId, options) };
-  }
+  ): Promise<{ totalDownloads: number }> => ({
+    totalDownloads: await userDownloadCountOf(userId, options),
+  }),
 
   /** How many users made a successful download of a release; anonymous ones are left out. */
-  async getUniqueUsers(releaseId: string, options?: DownloadDateRange): Promise<number> {
-    return releaseUserCountOf(releaseId, options);
-  }
+  getUniqueUsers: async (releaseId: string, options?: DownloadDateRange): Promise<number> =>
+    releaseUserCountOf(releaseId, options),
 
   /** A release's successful downloads, within the optional bounds. */
-  async getTotalDownloads(releaseId: string, options?: DownloadDateRange): Promise<number> {
-    return releaseDownloadCountOf(releaseId, options);
-  }
+  getTotalDownloads: async (releaseId: string, options?: DownloadDateRange): Promise<number> =>
+    releaseDownloadCountOf(releaseId, options),
 
   /**
    * Count successful free-mode download events within a rolling window — the
@@ -116,9 +111,9 @@ export class DownloadEventRepository {
    * `resetsAt = oldestInWindow + windowDuration`), or `null` when no events
    * match.
    */
-  async countFreeDownloadsInWindow(
+  countFreeDownloadsInWindow: async (
     params: { releaseId: string; windowStart: Date } & WindowIdentity
-  ): Promise<{ count: number; oldestInWindow: Date | null }> {
+  ): Promise<{ count: number; oldestInWindow: Date | null }> => {
     // Treat empty visitorIds[] as "no events" without hitting the DB.
     if ('visitorIds' in params && params.visitorIds.length === 0) {
       return { count: 0, oldestInWindow: null };
@@ -133,18 +128,16 @@ export class DownloadEventRepository {
       mode: 'free',
       downloadedAt: { $gte: params.windowStart },
     };
-    return runQuery(async () => {
-      const events = dataModel('downloadEvent');
-      const [count, oldest] = await Promise.all([
-        events.countDocuments(filter).exec(),
-        events.findOne(filter, { downloadedAt: 1 }).sort({ downloadedAt: 1 }).lean(),
-      ]);
-      return {
-        count,
-        oldestInWindow: oldest
-          ? toPartialRow('downloadEvent', oldest, ['downloadedAt']).downloadedAt
-          : null,
-      };
-    });
-  }
-}
+    const events = dataModel('downloadEvent');
+    const [count, oldest] = await Promise.all([
+      events.countDocuments(filter).exec(),
+      events.findOne(filter, { downloadedAt: 1 }).sort({ downloadedAt: 1 }).lean(),
+    ]);
+    return {
+      count,
+      oldestInWindow: oldest
+        ? toPartialRow('downloadEvent', oldest, ['downloadedAt']).downloadedAt
+        : null,
+    };
+  },
+});

@@ -28,7 +28,7 @@ const storedQuota = (fields: Record<string, unknown>): Record<string, unknown> =
 });
 
 describe('UserDownloadQuotaRepository', () => {
-  const repo = new UserDownloadQuotaRepository();
+  const repo = UserDownloadQuotaRepository;
 
   beforeEach(() => useFakeModels({ userDownloadQuota: quotas }));
 

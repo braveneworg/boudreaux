@@ -35,7 +35,7 @@ export interface ResolvedVisitorIdentity {
 
 export class GuestIdentityService {
   constructor(
-    private readonly visitorIdentityRepo: VisitorIdentityRepository = new VisitorIdentityRepository(),
+    private readonly visitorIdentityRepo: typeof VisitorIdentityRepository = VisitorIdentityRepository,
     private readonly mintVisitorId: () => string = () => crypto.randomUUID()
   ) {}
 

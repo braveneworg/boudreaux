@@ -25,7 +25,7 @@ const prefix = `__contract:${randomUUID()}:`;
 const RELEASED = new Date('2026-01-01T00:00:00.000Z');
 const WITHDRAWN = new Date('2026-02-01T00:00:00.000Z');
 
-const repository = new ReleaseDigitalFormatRepository();
+const repository = ReleaseDigitalFormatRepository;
 
 /** A Release with no format yet. */
 let freshReleaseId = '';

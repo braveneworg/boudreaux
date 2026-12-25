@@ -28,8 +28,8 @@ vi.mock('@/lib/services/download-gate/download-gate', () => ({
 
 const mockFindAllByRelease = vi.fn().mockResolvedValue([]);
 vi.mock('@/lib/repositories/release-digital-format-repository', () => ({
-  ReleaseDigitalFormatRepository: class {
-    findAllByRelease = (...args: unknown[]) => mockFindAllByRelease(...args);
+  ReleaseDigitalFormatRepository: {
+    findAllByRelease: (...args: unknown[]) => mockFindAllByRelease(...args),
   },
 }));
 

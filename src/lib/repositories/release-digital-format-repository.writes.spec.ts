@@ -44,7 +44,7 @@ const updatedTo = (
 };
 
 describe('ReleaseDigitalFormatRepository writes', () => {
-  const repository = new ReleaseDigitalFormatRepository();
+  const repository = ReleaseDigitalFormatRepository;
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });

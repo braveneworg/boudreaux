@@ -7,9 +7,10 @@
  * the MongoDB driver throw is translated into a `DataError`. A repository is
  * declared through {@link repository}, so its interface is its methods and
  * every one of them is translated. A module only declared repositories
- * reach translates nothing of its own. `runTransaction`, and a module that
- * a repository not yet declared also reaches, translate theirs until the
- * last stage; the edge hands on an error already translated as it is.
+ * reach translates nothing of its own. `runTransaction`, which the one
+ * repository not yet declared also reaches, translates its own until that
+ * repository is declared; the edge hands on an error already translated as
+ * it is.
  */
 
 import { toDataError } from './map-mongo-error';
