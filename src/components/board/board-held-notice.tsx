@@ -3,18 +3,16 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useState } from 'react';
-
 import { Clock } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 
-import { toastBoardFailure } from './board-action-calls';
+import { BOARD_ACTIONS } from './board-action-entries';
 import { BoardAttachmentPlayer } from './board-attachment-player';
 import { BoardBody } from './board-body';
 import { BoardConfirm } from './board-confirm';
-import { useBoardActions } from './use-board-actions';
+import { useBoardAction } from './use-board-action';
 
 interface BoardHeldNoticeProps {
   /** A message that is not public: awaiting approval, or not approved. */
@@ -43,19 +41,13 @@ const audience = ({ author }: BoardMessageView, viewer: BoardViewer | null): str
  * alone, and says that.
  */
 export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
-  const { decide } = useBoardActions();
-  const [deciding, setDeciding] = useState(false);
+  const decide = useBoardAction(BOARD_ACTIONS.decide);
   const { id, status, bodyHtml, author, attachment } = message;
   const isHeld = status === 'HELD';
   const who = audience(message, viewer);
 
   const settle = async (decision: 'APPROVED' | 'REMOVED'): Promise<void> => {
-    setDeciding(true);
-    const result = await decide({ messageId: id, status: decision });
-    setDeciding(false);
-    if (!result.success) {
-      toastBoardFailure(result);
-    }
+    await decide.run({ messageId: id, status: decision });
   };
 
   return (
@@ -84,7 +76,7 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
               <Button
                 type="button"
                 variant="ghost"
-                disabled={deciding}
+                disabled={decide.busy}
                 className="h-8.5 border-2 border-black bg-black px-4 text-sm font-semibold text-zinc-50 hover:bg-zinc-800 hover:text-zinc-50"
               >
                 Approve
@@ -100,7 +92,7 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
               <Button
                 type="button"
                 variant="ghost"
-                disabled={deciding}
+                disabled={decide.busy}
                 className="h-8.5 border-2 border-black bg-zinc-50 px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
               >
                 Remove

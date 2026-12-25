@@ -45,6 +45,8 @@ The `finally` is what this lesson is about and it still stands. The bare
 `catch` in that snippet did not last: it blamed the connection for a page
 that was only older than the deploy, and on 2026-12-19 the page's calls
 moved to `boardActionCalls`, which never rejects, so the `catch` went.
+On 2026-12-24 the flag went too: `useBoardAction` owns it, and clears it
+in its own `finally`.
 
 ## Rules
 
@@ -54,9 +56,10 @@ moved to `boardActionCalls`, which never rejects, so the `catch` went.
   `mockRejectedValueOnce`: it asserts the control is enabled again and that
   the user is told the request did not go through.
 - Prefer one wrapper that turns a rejection into the action's failure
-  shape over a `try` at every call site. The board's is
-  `boardActionCalls`, since 2026-12-19: `useBoardActions` and the
-  moderators page both call through it
+  shape over a `try` at every call site. The board's is `useBoardAction`
+  (`src/components/board/use-board-action.ts`), since 2026-12-24: every
+  control of the board, the moderators page among them, runs its actions
+  through it, and takes `busy` from it where it has no flag of its own
   ([a caught Server Action failure may be a stale page](a-caught-server-action-failure-may-be-a-stale-page.md)).
 - React Hook Form's `isSubmitting` already ends when the submit handler
   throws or resolves. A form's own submit button can rely on it; other

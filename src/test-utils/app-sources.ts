@@ -42,7 +42,7 @@ export const moduleNamingsOf = (source: string): ModuleNaming[] =>
 /**
  * Every non-spec TypeScript source under `src`, recursively, for specs that
  * scan the app for code written outside the one module it must go through
- * (`boardActionCalls`). For the repositories alone, use `repositorySources`.
+ * (`useBoardAction`). For the repositories alone, use `repositorySources`.
  */
 export const appSources = (): AppSource[] =>
   sourcePaths(SRC_DIR, /\.tsx?$/).map((path) => ({

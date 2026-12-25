@@ -9,12 +9,13 @@ import { useBoardAnnouncementsQuery } from '@/hooks/queries/use-board-announceme
 import { boardHref } from '@/lib/board/board-paths';
 import type { BoardAnnouncement, BoardViewerState } from '@/lib/types/domain/board';
 
+import { BOARD_ACTIONS } from './board-action-entries';
 import { boardReadOnScreen } from './board-read';
 import { BoardEmptyState } from './board-states';
 import { BoardTakePartNotice } from './board-take-part-notice';
 import { BoardTime } from './board-time';
 import { BoardViewFrame } from './board-view-frame';
-import { useBoardActions } from './use-board-actions';
+import { useBoardAction } from './use-board-action';
 
 interface BoardAnnouncementsViewProps {
   /** Who is looking and their counts; `undefined` while that is loading. */
@@ -66,7 +67,7 @@ const AnnouncementList = ({ announcements, newIds }: AnnouncementListProps) => (
  * them.
  */
 export const BoardAnnouncementsView = ({ viewerState, topicId }: BoardAnnouncementsViewProps) => {
-  const { markAnnouncementsRead } = useBoardActions();
+  const markAnnouncementsRead = useBoardAction(BOARD_ACTIONS.markAnnouncementsRead);
   const isSignedIn = viewerState !== undefined && viewerState.viewer !== null;
   const read = useBoardAnnouncementsQuery({ enabled: isSignedIn });
   const { data } = read;
@@ -77,7 +78,7 @@ export const BoardAnnouncementsView = ({ viewerState, topicId }: BoardAnnounceme
     setNewIds(new Set(data.filter(({ unread }) => unread).map(({ id }) => id)));
   }
 
-  const recordVisit = useEffectEvent(() => void markAnnouncementsRead());
+  const recordVisit = useEffectEvent(() => void markAnnouncementsRead.run());
   const hasUnread = data !== undefined && (viewerState?.unreadAnnouncements ?? 0) > 0;
   useEffect(() => {
     if (hasUnread) {

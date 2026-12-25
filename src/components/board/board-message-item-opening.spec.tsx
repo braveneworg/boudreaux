@@ -20,7 +20,6 @@ import { BoardMessageItem } from './board-message-item';
  */
 
 vi.mock('@/hooks/queries/use-board-replies-query', () => ({ useBoardRepliesQuery: vi.fn() }));
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => ({ post: vi.fn() }) }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
 
 const query = vi.mocked(useBoardRepliesQuery);

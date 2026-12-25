@@ -54,29 +54,38 @@ still a `catch` of its own, because the abuse report answers a different
 shape.
 
 What shipped is a seam that holds the actions: `boardActionCalls`
-(`src/components/board/board-action-calls.ts`) imports every Server Action
-the board calls, the abuse report included, and hands each one out already
-wrapped. A call the page is too old for answers a failure with the code
-`STALE_PAGE` and raises the reload toast; `toastBoardFailure` reads the
+(`src/components/board/board-action-calls.ts`) imported every Server Action
+the board calls, the abuse report included, and handed each one out already
+wrapped. A call the page is too old for answered a failure with the code
+`STALE_PAGE` and raised the reload toast; `toastBoardFailure` read the
 code. `board-action-imports.spec.ts` searches the sources for three
 things, each by a module's file name in a quoted path: a source other than
 the seam naming a module the seam imports; a board component naming any
 module marked `'use server'`; and a `board-*` module of actions under
 `src/lib/actions` the seam does not import.
 
+Since 2026-12-24 the seam is `BOARD_ACTIONS`
+(`src/components/board/board-action-entries.ts`), which lists each action
+once, and `useBoardAction` (`src/components/board/use-board-action.ts`)
+runs an entry: it never rejects, answers the stale page the same way, and
+says a refusal in a toast for the entries that list it so.
+`boardActionCalls`, `toastBoardFailure` and `useBoardActions` are gone.
+The scans are the same three, with a fourth: no source uses an entry but
+to hand it to `useBoardAction`.
+
 ## Rules
 
-- A Server Action the board calls is called through `boardActionCalls`,
-  and no other source imports one. A new one is added to that module; its
-  spec's table is typed by the module's names, so it does not compile
-  until the new call has a row.
+- A Server Action the board calls has an entry in `BOARD_ACTIONS` and is
+  run with `useBoardAction`, and no other source imports one. A new one
+  is one entry, and one row in `src/test-utils/board-action-rows.ts`,
+  which the run's specs prove every entry by.
 - What the scan does not find: an action in a module the seam does not
   import and that is not named `board-*`, called from outside
   `src/components/board`. Name a new module of board actions `board-*`.
-- A board failure is said in an error toast with `toastBoardFailure`. The
-  scan fails on a board component that gives `toast.error` anything but
-  one plain string. It reads `toast.error` only: a failure's words handed
-  to `toast.message` would go by.
+- A board failure is said in an error toast by `useBoardAction`, for an
+  entry listed as said in a toast. The scan fails on any other board
+  component that names `toast.error`. It reads `toast.error` only: a
+  failure's words handed to `toast.message` would go by.
 - A seam that only wraps a call still lets a caller hold the unwrapped
   thing. When the rule is "nobody calls X bare", make the seam the one
   importer of X and scan for the import, by the file's name and not by

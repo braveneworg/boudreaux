@@ -5,15 +5,23 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
+import { decideBoardMessageAction } from '@/lib/actions/board-moderation-actions';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 import { boardQuestion, pendingAction, pressAndConfirm } from '@/test-utils/press-and-confirm';
 
 import { MESSAGE_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
 import { BoardHeldNotice } from './board-held-notice';
 
-const actions = vi.hoisted(() => ({ decide: vi.fn() }));
-
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => actions }));
+vi.mock('@/lib/actions/board-moderation-actions', () => ({ decideBoardMessageAction: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+
+const decide = vi.mocked(decideBoardMessageAction);
+const DECIDED = { success: true as const, data: boardMessageFixture() };
+const REFUSED = {
+  success: false as const,
+  error: 'That message is gone.',
+  code: 'NOT_FOUND' as const,
+};
 
 const moderator = boardViewerFixture({ isModerator: true });
 
@@ -22,13 +30,13 @@ const renderHeld = (): void => {
     <BoardHeldNotice
       message={boardMessageFixture({ status: 'HELD', hasLink: true })}
       viewer={moderator}
-    />
+    />,
+    { wrapper: createQueryWrapper() }
   );
 };
 
 beforeEach(() => {
-  actions.decide.mockReset();
-  actions.decide.mockResolvedValue({ success: true, data: {} });
+  decide.mockReset();
   vi.mocked(toast.error).mockReset();
 });
 
@@ -68,7 +76,7 @@ describe('BoardHeldNotice, a moderator deciding on a held message', () => {
 
     await userEvent.click(screen.getByRole('button', { name: control }));
 
-    expect(actions.decide).not.toHaveBeenCalled();
+    expect(decide).not.toHaveBeenCalled();
   });
 
   it('decides nothing when the moderator cancels', async () => {
@@ -77,28 +85,30 @@ describe('BoardHeldNotice, a moderator deciding on a held message', () => {
 
     await userEvent.click(within(boardQuestion()).getByRole('button', { name: 'Cancel' }));
 
-    expect(actions.decide).not.toHaveBeenCalled();
+    expect(decide).not.toHaveBeenCalled();
   });
 
   it('approves the message once the moderator says yes', async () => {
+    decide.mockResolvedValueOnce(DECIDED);
     renderHeld();
 
     await pressAndConfirm('Approve', 'Approve');
 
-    expect(actions.decide.mock.calls).toEqual([[{ messageId: MESSAGE_ID, status: 'APPROVED' }]]);
+    expect(decide.mock.calls).toEqual([[{ messageId: MESSAGE_ID, status: 'APPROVED' }]]);
   });
 
   it('removes the message once the moderator says yes', async () => {
+    decide.mockResolvedValueOnce(DECIDED);
     renderHeld();
 
     await pressAndConfirm('Remove', 'Remove');
 
-    expect(actions.decide.mock.calls).toEqual([[{ messageId: MESSAGE_ID, status: 'REMOVED' }]]);
+    expect(decide.mock.calls).toEqual([[{ messageId: MESSAGE_ID, status: 'REMOVED' }]]);
   });
 
   it('gives focus back to the button that asked, once a refused decision has freed it', async () => {
     const { running, settle } = pendingAction();
-    actions.decide.mockReturnValue(running.then(() => ({ success: false, error: 'Gone.' })));
+    decide.mockReturnValueOnce(running.then(() => REFUSED));
     renderHeld();
     await pressAndConfirm('Remove', 'Remove');
 
@@ -111,19 +121,22 @@ describe('BoardHeldNotice, a moderator deciding on a held message', () => {
   });
 
   it('says why a decision was refused', async () => {
-    actions.decide.mockResolvedValue({ success: false, error: 'That message is gone.' });
+    decide.mockResolvedValueOnce(REFUSED);
     renderHeld();
 
     await pressAndConfirm('Remove', 'Remove');
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('That message is gone.'));
+    await waitFor(() =>
+      expect(vi.mocked(toast.error).mock.calls).toEqual([['That message is gone.']])
+    );
   });
 });
 
 describe('BoardHeldNotice, a message a moderator did not approve', () => {
   it('says its author alone can see it, to anyone else it is still shown to', () => {
     render(
-      <BoardHeldNotice message={boardMessageFixture({ status: 'REMOVED' })} viewer={moderator} />
+      <BoardHeldNotice message={boardMessageFixture({ status: 'REMOVED' })} viewer={moderator} />,
+      { wrapper: createQueryWrapper() }
     );
 
     expect(
@@ -145,7 +158,8 @@ describe('BoardHeldNotice, a held message with an attachment', () => {
       <BoardHeldNotice
         message={boardMessageFixture({ status: 'HELD', hasLink, attachment })}
         viewer={moderator}
-      />
+      />,
+      { wrapper: createQueryWrapper() }
     );
   };
 

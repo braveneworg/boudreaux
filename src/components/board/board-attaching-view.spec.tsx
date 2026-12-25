@@ -6,22 +6,33 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
 import { useBoardAttachingQuery } from '@/hooks/queries/use-board-attaching-query';
+import {
+  allowBoardAttachingAction,
+  disallowBoardAttachingAction,
+  exemptBoardAttachingAction,
+} from '@/lib/actions/board-attaching-actions';
+import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 
 import { BoardAttachingView } from './board-attaching-view';
 import { TOPIC_ID, boardViewerFixture, boardViewerStateFixture } from './board-fixtures';
 
-const actions = vi.hoisted(() => ({
-  allowAttaching: vi.fn(),
-  disallowAttaching: vi.fn(),
-  exemptAttaching: vi.fn(),
+// The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
-
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/hooks/queries/use-board-attaching-query', () => ({ useBoardAttachingQuery: vi.fn() }));
-vi.mock('./use-board-actions', () => ({ useBoardActions: () => actions }));
+vi.mock('@/lib/actions/board-attaching-actions', () => ({
+  allowBoardAttachingAction: vi.fn(),
+  disallowBoardAttachingAction: vi.fn(),
+  exemptBoardAttachingAction: vi.fn(),
+}));
 
 const query = vi.mocked(useBoardAttachingQuery);
+const allow = vi.mocked(allowBoardAttachingAction);
+const disallow = vi.mocked(disallowBoardAttachingAction);
+const exempt = vi.mocked(exemptBoardAttachingAction);
 const DONE = { success: true as const, data: { username: 'fan' } };
 
 /** What the read answers. With no `data` it has read nothing yet. */
@@ -33,7 +44,9 @@ const moderator = boardViewerStateFixture({
 });
 
 const renderView = (viewerState = moderator) =>
-  render(<BoardAttachingView viewerState={viewerState} topicId={TOPIC_ID} />);
+  render(<BoardAttachingView viewerState={viewerState} topicId={TOPIC_ID} />, {
+    wrapper: createQueryWrapper(),
+  });
 
 /** Type a username into the form and send it. */
 const letAttach = async (username: string): Promise<void> => {
@@ -43,7 +56,7 @@ const letAttach = async (username: string): Promise<void> => {
 
 beforeEach(() => {
   query.mockReset();
-  Object.values(actions).forEach((action) => action.mockReset().mockResolvedValue(DONE));
+  [allow, disallow, exempt].forEach((action) => action.mockReset().mockResolvedValue(DONE));
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.error).mockReset();
   query.mockReturnValue(state({ data: [] }));
@@ -72,7 +85,9 @@ describe('BoardAttachingView', () => {
   });
 
   it('says the list is loading while who is looking is not known yet, and offers no form', () => {
-    render(<BoardAttachingView viewerState={undefined} topicId={TOPIC_ID} />);
+    render(<BoardAttachingView viewerState={undefined} topicId={TOPIC_ID} />, {
+      wrapper: createQueryWrapper(),
+    });
 
     expect(screen.getByRole('status', { name: 'Loading who can attach' })).toBeInTheDocument();
     expect(screen.queryByText('Only moderators can see who can attach.')).not.toBeInTheDocument();
@@ -114,7 +129,7 @@ describe('BoardAttachingView', () => {
 
     await letAttach('fan');
 
-    expect(actions.allowAttaching.mock.calls).toEqual([['fan']]);
+    expect(allow.mock.calls).toEqual([[{ username: 'fan' }]]);
     expect(vi.mocked(toast.success).mock.calls).toEqual([['fan can now attach.']]);
   });
 
@@ -123,7 +138,7 @@ describe('BoardAttachingView', () => {
 
     await letAttach('@fan');
 
-    expect(actions.allowAttaching.mock.calls).toEqual([['fan']]);
+    expect(allow.mock.calls).toEqual([[{ username: 'fan' }]]);
   });
 
   it('empties the form once the user is let attach', async () => {
@@ -140,11 +155,11 @@ describe('BoardAttachingView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Let attach' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a username.');
-    expect(actions.allowAttaching).not.toHaveBeenCalled();
+    expect(allow).not.toHaveBeenCalled();
   });
 
   it('says under the field why the named user was refused, and keeps what was typed', async () => {
-    actions.allowAttaching.mockResolvedValueOnce({
+    allow.mockResolvedValueOnce({
       success: false,
       error: 'That user can already attach.',
       code: 'INVALID_INPUT',

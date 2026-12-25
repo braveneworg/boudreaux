@@ -21,9 +21,10 @@ import type { BoardTopicRow, BoardViewer } from '@/lib/types/domain/board';
 import { boardTopicFormSchema, splitBoardTags } from '@/lib/validation/board-schema';
 import type { BoardTopicFormValues } from '@/lib/validation/board-schema';
 
+import { BOARD_ACTIONS } from './board-action-entries';
 import { BoardTakePartNotice } from './board-take-part-notice';
 import { BoardTopicFields } from './board-topic-fields';
-import { useBoardActions } from './use-board-actions';
+import { useBoardAction } from './use-board-action';
 
 interface BoardCreateTopicDialogProps {
   open: boolean;
@@ -67,7 +68,7 @@ export const BoardCreateTopicDialog = ({
   viewer,
   onCreated,
 }: BoardCreateTopicDialogProps) => {
-  const { createTopic } = useBoardActions();
+  const createTopic = useBoardAction(BOARD_ACTIONS.createTopic);
   const form = useForm<BoardTopicFormValues>({
     resolver: zodResolver(boardTopicFormSchema),
     defaultValues: EMPTY_TOPIC,
@@ -76,7 +77,7 @@ export const BoardCreateTopicDialog = ({
   const { isSubmitting, errors } = form.formState;
 
   const submit = async (values: BoardTopicFormValues): Promise<void> => {
-    const result = await createTopic({ ...values, tags: splitBoardTags(values.tags) });
+    const result = await createTopic.run({ ...values, tags: splitBoardTags(values.tags) });
     if (result.success) {
       form.reset(EMPTY_TOPIC);
       onOpenChange(false);
