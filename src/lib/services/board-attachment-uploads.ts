@@ -116,24 +116,25 @@ const draftMadeFrom = async (holderId: string, uploadKey: string): Promise<strin
   return held?.uploadKey === uploadKey ? held.id : null;
 };
 
-const deleteRefusedUpload = (uploadKey: string): Promise<void> =>
-  attachmentStore.deletePrivate([uploadKey]);
-
 /**
- * Delete an upload that became no draft. An upload the member's draft was
- * made from is left: removing that draft deletes it. Never throws.
+ * Delete an upload a confirm refused, unless an attachment was made from
+ * it: that attachment's row is what deletes it. A draft's upload goes when
+ * the draft is removed, and that of a draft removed while it re-encodes
+ * goes when the re-encode settles, never under it. Never throws; an upload
+ * it cannot ask about is left.
  */
-export const deleteUploadUnlessDrafted = (holderId: string, uploadKey: string): Promise<void> =>
+export const deleteRefusedUpload = (uploadKey: string): Promise<void> =>
   boardAttachmentCleanup(async () => {
-    if ((await draftMadeFrom(holderId, uploadKey)) === null) {
-      await deleteRefusedUpload(uploadKey);
+    if (!(await BoardAttachmentRepository.hasAttachmentMadeFrom(uploadKey))) {
+      await attachmentStore.deletePrivate([uploadKey]);
     }
   }, 'deleting a refused upload');
 
 /**
  * What a confirm answers a member who already holds a draft. A confirm sent
  * twice finds the draft the first one made from this upload, and answers
- * its id; any other upload is refused and deleted.
+ * its id; any other upload is refused, and deleted unless an attachment
+ * was made from it.
  *
  * @throws BoardRuleError when the draft they hold is another upload's.
  */
@@ -146,6 +147,6 @@ export const draftAlreadyMadeFrom = async (
     return attachmentId;
   }
 
-  await boardAttachmentCleanup(() => deleteRefusedUpload(uploadKey), 'deleting a refused upload');
+  await deleteRefusedUpload(uploadKey);
   throw draftRefusal(DRAFT_TAKEN_MESSAGE);
 };

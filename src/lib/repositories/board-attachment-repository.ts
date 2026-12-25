@@ -30,9 +30,10 @@ const toAttachment = (stored: unknown): BoardAttachmentRecord => toRow('boardAtt
  * Data-access layer for the video and audio attached to board messages
  * (ADR-0034), but for the one write that posts a draft with its message,
  * which is the message repository's. What a draft is has one definition,
- * `boardDraftFilter`, which that write is built from too. Each row is also
- * one re-encode job, so the async job lifecycle's writes are offered here
- * too.
+ * `boardDraftFilter`, which that write is built from too; a row marked
+ * discarded is no draft, and is found only by the reads named for it. Each
+ * row is also one re-encode job, so the async job lifecycle's writes are
+ * offered here too.
  */
 export class BoardAttachmentRepository {
   // The re-encode job; see `_internal/board-attachment-job.ts`.
@@ -76,6 +77,17 @@ export class BoardAttachmentRepository {
     return runQuery(async () => {
       const stored = await dataModel('boardAttachment').findOne({ _id: id }).lean();
       return stored && toAttachment(stored);
+    });
+  }
+
+  /**
+   * Whether any attachment was made from an upload: a draft, a row marked
+   * discarded, or one a message carries. The upload is that row's to delete.
+   */
+  static async hasAttachmentMadeFrom(uploadKey: string): Promise<boolean> {
+    return runQuery(async () => {
+      const made = await dataModel('boardAttachment').exists({ uploadKey });
+      return made !== null;
     });
   }
 
@@ -137,12 +149,57 @@ export class BoardAttachmentRepository {
 
   /**
    * Delete an attachment only while it is still a draft, and say whether it
-   * was deleted: one a message claimed in the meantime stays with it.
+   * was deleted: one a message claimed in the meantime stays with it, and
+   * one marked discarded in the meantime is deleted when its re-encode
+   * settles.
    */
   static async removeDraft(id: string): Promise<boolean> {
     return runQuery(async () => {
       const { deletedCount } = await dataModel('boardAttachment').deleteOne(
         boardDraftFilter.withId(id)
+      );
+
+      return deletedCount === 1;
+    });
+  }
+
+  /**
+   * Mark a draft discarded, and say whether it was marked. It is no draft
+   * from this write on: no read of a draft finds it, no message can claim
+   * it, and its author can hold another. One a message claimed in the
+   * meantime, or that is gone, is not marked.
+   *
+   * @param now - The moment written as `discardedAt`.
+   */
+  static async markDraftDiscarded(id: string, now: Date): Promise<boolean> {
+    return runQuery(async () => {
+      const { matchedCount } = await dataModel('boardAttachment').updateOne(
+        boardDraftFilter.withId(id),
+        { $set: { discardedAt: now } }
+      );
+
+      return matchedCount === 1;
+    });
+  }
+
+  /** The row with an id that was marked discarded, or `null`. */
+  static async findDiscardedById(id: string): Promise<BoardAttachmentRecord | null> {
+    return runQuery(async () => {
+      const stored = await dataModel('boardAttachment')
+        .findOne(boardDraftFilter.discardedWithId(id))
+        .lean();
+      return stored && toAttachment(stored);
+    });
+  }
+
+  /**
+   * Delete a row only while it is marked discarded, and say whether it was
+   * deleted, so of two requests that delete it one deletes its files.
+   */
+  static async removeDiscarded(id: string): Promise<boolean> {
+    return runQuery(async () => {
+      const { deletedCount } = await dataModel('boardAttachment').deleteOne(
+        boardDraftFilter.discardedWithId(id)
       );
 
       return deletedCount === 1;

@@ -12,7 +12,8 @@ import { boardAttachmentRecord, boardMemberRecord } from '@/test-utils/board-rec
 import { boardReencodeJob } from './board-reencode-job';
 
 // What becomes of a draft when its re-encode settles: the outcome is
-// written, and a draft whose holder can no longer attach is discarded then.
+// written, and then a draft whose holder can no longer attach is discarded,
+// and a row its member removed meanwhile, marked discarded, is deleted.
 // Only the repositories and the file store are stood in for.
 
 vi.mock('server-only', () => ({}));
@@ -23,6 +24,8 @@ vi.mock('@/lib/repositories/board-attachment-repository', () => ({
   BoardAttachmentRepository: {
     findDraftById: vi.fn(async () => null),
     removeDraft: vi.fn(async () => true),
+    findDiscardedById: vi.fn(async () => null),
+    removeDiscarded: vi.fn(async () => true),
     recordReencodeFailed: vi.fn(async () => undefined),
   },
 }));
@@ -118,14 +121,20 @@ describe('a draft whose re-encode settles', () => {
     }
   );
 
+  // What a message carries is no draft and is not marked: both reads answer
+  // nothing, and each is asked.
   it.each(OUTCOMES)(
     'is left alone, and fails at nothing, when it $outcome on a message that claimed it first',
     async ({ settle }) => {
       await settle();
 
-      expect([findUser.mock.calls, repository.removeDraft.mock.calls, logError.mock.calls]).toEqual(
-        [[], [], []]
-      );
+      expect([
+        findUser.mock.calls,
+        repository.removeDraft.mock.calls,
+        logError.mock.calls,
+        repository.findDiscardedById.mock.calls,
+        repository.removeDiscarded.mock.calls,
+      ]).toEqual([[], [], [], [[ATTACHMENT_ID]], []]);
     }
   );
 
@@ -136,6 +145,36 @@ describe('a draft whose re-encode settles', () => {
     await boardReencodeJob.recordSucceeded(ATTACHMENT_ID, undefined);
 
     expect(store.deletePrivate).not.toHaveBeenCalled();
+  });
+
+  // A marked row is no draft, so the read of the draft answers nothing and
+  // its holder is never asked about: whether they can still attach or not,
+  // the row is deleted, once.
+  it.each(OUTCOMES)(
+    'deletes a row marked discarded, with its files, when its re-encode $outcome',
+    async ({ draft, settle, files }) => {
+      repository.findDiscardedById.mockResolvedValueOnce({ ...draft, discardedAt: AT });
+
+      await settle();
+
+      expect([
+        repository.findDiscardedById.mock.calls,
+        repository.removeDiscarded.mock.calls,
+        store.deletePrivate.mock.calls,
+        findUser.mock.calls,
+        repository.removeDraft.mock.calls,
+        logError.mock.calls,
+      ]).toEqual([[[ATTACHMENT_ID]], [[ATTACHMENT_ID]], [[files]], [], [], []]);
+    }
+  );
+
+  it('deletes no file of a marked row that the removal which marked it deleted first', async () => {
+    repository.findDiscardedById.mockResolvedValueOnce({ ...ready, discardedAt: AT });
+    repository.removeDiscarded.mockResolvedValueOnce(false);
+
+    await boardReencodeJob.recordSucceeded(ATTACHMENT_ID, undefined);
+
+    expect([store.deletePrivate.mock.calls, logError.mock.calls]).toEqual([[], []]);
   });
 
   it('still settles when the draft could not be read after', async () => {

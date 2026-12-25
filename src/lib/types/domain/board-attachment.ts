@@ -35,6 +35,11 @@ export interface BoardAttachmentRecord {
   reencodeStartedAt: Date | null;
   reencodeJobToken: string | null;
   reencodeProgress: Json | null;
+  /**
+   * When its member removed it while it was re-encoding. From then on it is
+   * no draft; the row and its files are deleted once the re-encode settles.
+   */
+  discardedAt: Date | null;
   createdAt: Date;
 }
 

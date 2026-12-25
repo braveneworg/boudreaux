@@ -19,6 +19,7 @@ export const UNIQUE_INDEXES: readonly UniqueIndex[] = [
     fields: ['providerId', 'accountId'],
     name: 'Account_providerId_accountId_key',
   },
+  { model: 'boardAttachment', fields: ['uploadKey'], name: 'BoardAttachment_uploadKey_key' },
   { model: 'boardMember', fields: ['userId'], name: 'BoardMember_userId_key' },
   {
     model: 'playlist',

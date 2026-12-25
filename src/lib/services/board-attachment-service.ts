@@ -27,17 +27,15 @@ import type {
 } from '@/lib/validation/board-attachment-schema';
 
 import {
-  discardBoardDraft,
   discardBoardDraftIfHolderCannotAttach,
-  heldBoardDraft,
-  isBoardDraftInFlight,
   postableBoardDraft,
+  removeBoardDraft,
 } from './board-attachment-draft';
 import {
   acceptedKindOf,
   allowedUploadRequest,
   assertMayAttach,
-  deleteUploadUnlessDrafted,
+  deleteRefusedUpload,
   draftAlreadyMadeFrom,
   draftRefusal,
   spendDailyUpload,
@@ -49,8 +47,6 @@ import { BoardRuleError } from './board-rules';
 const WRONG_KEY_MESSAGE = 'That upload is not yours.';
 const NOT_UPLOADED_MESSAGE = 'That upload did not arrive. Try the file again.';
 const NOT_FOUND_MESSAGE = 'Attachment not found.';
-const STILL_PROCESSING_MESSAGE =
-  'This attachment is still processing. Remove it once it has finished.';
 
 /**
  * A member's draft attachment: the one video or audio file they uploaded
@@ -95,14 +91,17 @@ export class BoardAttachmentService {
   /**
    * Turn a finished upload into the member's draft and start its re-encode.
    * What the store holds decides the kind and the size, not what the browser
-   * declared. An upload that is refused is deleted. Confirming one upload
-   * twice answers the same draft, and starts its re-encode once.
+   * declared. An upload that is refused is deleted, unless an attachment
+   * was made from it. Confirming one upload twice answers the same draft,
+   * while it is still the member's draft, and starts its re-encode once.
    *
    * @returns The draft's id, and whether this confirm started its re-encode:
    *   the caller runs it only then. A draft found already made keeps the
    *   re-encode it has, finished or failed, so confirming again retries
    *   nothing.
    * @throws BoardRuleError naming the broken rule.
+   * @throws DataError `DUPLICATE` for an upload whose draft the member
+   *   removed while it re-encodes, or posted: one upload makes one attachment.
    */
   static async confirmUpload(
     viewer: BoardViewer,
@@ -134,7 +133,7 @@ export class BoardAttachmentService {
         now
       );
     } catch (error) {
-      await deleteUploadUnlessDrafted(viewer.id, uploadKey);
+      await deleteRefusedUpload(uploadKey);
       throw error;
     }
 
@@ -187,24 +186,19 @@ export class BoardAttachmentService {
   }
 
   /**
-   * Remove the member's draft and its files. Refused while its re-encode is
-   * in flight. A member who may no longer attach can still clear theirs. A
-   * draft a message claimed while this ran is that message's attachment now:
-   * it is not found, and its files stay.
+   * Remove the member's draft and its files, whatever state it is in. A
+   * member who may no longer attach can still clear theirs. One whose
+   * re-encode is in flight is no longer theirs from this call on: the
+   * composer's read answers none, no message can claim it and they can
+   * attach another file at once. Its files are still being written, so the
+   * module deletes them, with the row, when that re-encode settles. A draft
+   * a message claimed while this ran is that message's attachment now: it
+   * is not found, and its files stay.
    *
-   * @throws BoardRuleError naming the broken rule.
+   * @throws BoardRuleError `NOT_FOUND` when the member holds no such draft.
    */
   static async removeDraft({ id: viewerId }: BoardViewer, attachmentId: string): Promise<void> {
-    const draft = await heldBoardDraft(viewerId, attachmentId);
-    if (draft === null) {
-      throw new BoardRuleError('NOT_FOUND', NOT_FOUND_MESSAGE);
-    }
-
-    if (isBoardDraftInFlight(draft)) {
-      throw draftRefusal(STILL_PROCESSING_MESSAGE);
-    }
-
-    if (!(await discardBoardDraft(draft))) {
+    if (!(await removeBoardDraft(viewerId, attachmentId))) {
       throw new BoardRuleError('NOT_FOUND', NOT_FOUND_MESSAGE);
     }
   }

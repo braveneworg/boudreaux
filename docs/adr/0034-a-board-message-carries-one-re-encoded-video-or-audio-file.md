@@ -90,6 +90,15 @@ message is public.**
     or failed, unless its holder can attach again by then. A re-encode
     that never answers never settles, so that draft still stays until its
     author removes it.
+  - Amended 2026-12-24: the removal of a draft that is still being
+    processed is accepted, though the composer does not offer it yet. The
+    row is marked discarded (`discardedAt`; a row without it is not
+    marked) and is no draft from then on; the row and its files are
+    deleted when its re-encode settles. A marked row whose re-encode never
+    answers, or whose settle step fails, stays with what was written, and
+    nothing sweeps it: the upload expires after a day, and a re-encode
+    unanswered for seventeen minutes reads as failed, so a removal from
+    then on deletes the draft at once.
 - **A message that is not public plays from a board address.**
   `GET /api/board/attachments/[id]/file` sends whoever may see the message
   on to the file: a short-lived signed link to the private copy, or the CDN
