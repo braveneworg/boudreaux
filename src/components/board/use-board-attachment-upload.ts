@@ -68,20 +68,26 @@ interface SendOptions {
 interface BoardUploadSteps {
   /**
    * Resolves to why the file stopped, written for the member: `null` once
-   * the file is a draft, and when the member cancelled it.
+   * the file is a draft, and for a cancelled file none of whose steps failed.
    */
   send: (options: SendOptions) => Promise<string | null>;
-  /** For once the three steps have ended, however they ended. */
+  /** For once the steps have ended, however they ended. */
   readDraftAgain: () => Promise<void>;
 }
 
 /**
  * One file's three steps: ask where to put it, `PUT` it there, confirm it.
  * The first and the last are Server Actions, and run as their entries say.
+ *
+ * A file whose signal has fired was cancelled, and is not left as a draft.
+ * The `PUT` stops on the signal. No confirm is sent for a file cancelled
+ * before that; one cancelled once its confirm had gone is removed when the
+ * confirm answers well, by a Server Action that says its own refusal.
  */
 const useBoardUploadSteps = (): BoardUploadSteps => {
   const request = useBoardAction(BOARD_ACTIONS.requestUpload);
   const confirm = useBoardAction(BOARD_ACTIONS.confirmUpload);
+  const remove = useBoardAction(BOARD_ACTIONS.removeDraft);
 
   const send = async ({
     file,
@@ -106,9 +112,22 @@ const useBoardUploadSteps = (): BoardUploadSteps => {
       return error instanceof Error ? error.message : NOT_FINISHED;
     }
 
-    const confirmed = await confirm.run({ uploadKey, fileName: file.name });
+    // Cancelled with no `PUT` in flight to stop: before it began, or as it ended.
+    if (signal.aborted) {
+      return null;
+    }
 
-    return confirmed.success ? null : confirmed.error;
+    const confirmed = await confirm.run({ uploadKey, fileName: file.name });
+    if (!confirmed.success) {
+      return confirmed.error;
+    }
+
+    // Cancelled once the confirm had gone: the file is a draft nobody wants.
+    if (signal.aborted) {
+      await remove.run({ attachmentId: confirmed.data.attachmentId });
+    }
+
+    return null;
   };
 
   return { send, readDraftAgain: confirm.readAgain };
@@ -127,7 +146,8 @@ const useBoardUploadSteps = (): BoardUploadSteps => {
  * The composer holds this for as long as the board is open, so a file on
  * its way is the member's whichever topic they open. It is cancelled when
  * they leave the board, and when they can no longer attach, which they are
- * told.
+ * told. A cancelled file is not left as their draft, whichever step it had
+ * reached.
  *
  * @param mayAttach - Whether the member can attach now.
  */
