@@ -30,7 +30,8 @@ describe('GuestIdentityService', () => {
   let service: GuestIdentityService;
 
   beforeEach(() => {
-    visitorRepo = VisitorIdentityRepository;
+    // A copy, so that the spies below never land on the repository itself.
+    visitorRepo = { ...VisitorIdentityRepository };
     mintVisitorId = vi.fn(() => 'minted-uuid');
     vi.spyOn(visitorRepo, 'findByVisitorId').mockResolvedValue(null);
     vi.spyOn(visitorRepo, 'findByFingerprintHash').mockResolvedValue(null);
