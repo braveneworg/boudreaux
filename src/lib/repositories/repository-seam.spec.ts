@@ -23,7 +23,6 @@ const IS_REPOSITORY = /-repository\.ts$/;
 const NOT_YET_DECLARED = [
   '/release-digital-format-file-repository.ts',
   '/release-digital-format-repository.ts',
-  '/visitor-identity-repository.ts',
 ];
 
 /** A value a source exports, its own or another module's. A type is not one. */

@@ -25,12 +25,12 @@ describe('GuestIdentityService', () => {
   const now = new Date('2026-05-08T12:00:00Z');
   const fingerprintHash = 'a'.repeat(64);
 
-  let visitorRepo: VisitorIdentityRepository;
+  let visitorRepo: typeof VisitorIdentityRepository;
   let mintVisitorId: ReturnType<typeof vi.fn> & (() => string);
   let service: GuestIdentityService;
 
   beforeEach(() => {
-    visitorRepo = new VisitorIdentityRepository();
+    visitorRepo = VisitorIdentityRepository;
     mintVisitorId = vi.fn(() => 'minted-uuid');
     vi.spyOn(visitorRepo, 'findByVisitorId').mockResolvedValue(null);
     vi.spyOn(visitorRepo, 'findByFingerprintHash').mockResolvedValue(null);
