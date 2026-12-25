@@ -29,9 +29,9 @@ vi.mock('@/lib/repositories/download-event-repository', () => ({
   },
 }));
 vi.mock('@/lib/repositories/user-download-quota-repository', () => ({
-  UserDownloadQuotaRepository: class {
-    findReleaseIds = mockFindReleaseIds;
-    addUniqueRelease = mockAddUniqueRelease;
+  UserDownloadQuotaRepository: {
+    findReleaseIds: mockFindReleaseIds,
+    addUniqueRelease: mockAddUniqueRelease,
   },
 }));
 vi.mock('@/lib/repositories/purchase-repository', () => ({

@@ -23,7 +23,6 @@ const IS_REPOSITORY = /-repository\.ts$/;
 const NOT_YET_DECLARED = [
   '/release-digital-format-file-repository.ts',
   '/release-digital-format-repository.ts',
-  '/user-download-quota-repository.ts',
   '/visitor-identity-repository.ts',
 ];
 

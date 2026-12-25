@@ -17,7 +17,7 @@ import { UserDownloadQuotaRepository } from './user-download-quota-repository';
 
 const prefix = `__contract:${randomUUID()}:`;
 const { seed, removeSeeded } = sampleSeeder(prefix);
-const repository = new UserDownloadQuotaRepository();
+const repository = UserDownloadQuotaRepository;
 const users: string[] = [];
 const visitors: string[] = [];
 const LONG_AGO = new Date('2020-01-01T00:00:00.000Z');

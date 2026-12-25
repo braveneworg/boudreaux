@@ -59,8 +59,6 @@ export interface DownloadCounters {
   recordFailure(args: FailureArgs): Promise<void>;
 }
 
-const quotas = new UserDownloadQuotaRepository();
-
 const identityOf = (subject: DownloadSubject) =>
   isUserSubject(subject) ? { userId: subject.userId } : { visitorIds: guestVisitorIds(subject) };
 
@@ -90,7 +88,7 @@ export const storedCounters: DownloadCounters = {
 
     const [purchase, releaseIds] = await Promise.all([
       PurchaseRepository.findByUserAndRelease(subject.userId, releaseId),
-      quotas.findReleaseIds(subject),
+      UserDownloadQuotaRepository.findReleaseIds(subject),
     ]);
     const entitled = purchase !== null;
     const record = entitled
@@ -114,7 +112,7 @@ export const storedCounters: DownloadCounters = {
     const owner = auditOwner(subject);
 
     if (grant.charge.lifetime && isUserSubject(subject)) {
-      await quotas.addUniqueRelease(subject, releaseId);
+      await UserDownloadQuotaRepository.addUniqueRelease(subject, releaseId);
     }
 
     if (grant.charge.freeThrottle) {
