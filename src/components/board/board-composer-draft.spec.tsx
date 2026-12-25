@@ -122,11 +122,12 @@ describe('the composer of a member with a draft attachment', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(text);
   });
 
-  it('offers neither a second file nor a removal while it is processing', async () => {
+  it('offers its removal, and no second file, while it is processing', async () => {
     await openWith(draftOf({ state: 'processing' }));
     await screen.findByRole('status');
 
-    expect([attachButton(), removeButton()]).toEqual([null, null]);
+    expect(removeButton()).toBeEnabled();
+    expect(attachButton()).toBeNull();
   });
 
   it('says a ready one goes with the next message', async () => {
@@ -165,6 +166,20 @@ describe('the composer of a member with a draft attachment', () => {
     await waitFor(() => expect(attachButton()).toBeEnabled());
     expect(remove.mock.calls).toEqual([[{ attachmentId: DRAFT_ID }]]);
     expect(draftReads()).toBe(2);
+  });
+
+  it('removes one that is still processing', async () => {
+    remove.mockImplementationOnce(async () => {
+      serveDraft(NO_DRAFT);
+
+      return REMOVED;
+    });
+    await openWith(draftOf({ state: 'processing' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove demo.mp3' }));
+
+    await waitFor(() => expect(attachButton()).toBeEnabled());
+    expect(remove.mock.calls).toEqual([[{ attachmentId: DRAFT_ID }]]);
   });
 
   it('takes no second press while it is being removed', async () => {
