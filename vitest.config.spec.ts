@@ -10,6 +10,7 @@ import config, { DB_CONTRACT_SPECS, SHELL_SCRIPT_SPECS, UNIT_DATABASE_URL } from
 type EnvShape = Record<string, string | undefined>;
 
 interface ProjectShape {
+  extends?: boolean | string;
   test?: {
     name?: string;
     include?: string[];
@@ -24,6 +25,7 @@ interface ProjectShape {
 /** The config's root `test` block: what every project inherits (`extends: true`), and the projects. */
 interface RootTestShape {
   env?: EnvShape;
+  setupFiles?: string[];
   projects?: ProjectShape[];
 }
 
@@ -136,7 +138,7 @@ describe('vitest.config — db-contract specs', () => {
     ]);
   });
 
-  it('runs the database specs in the forks pool with the database guard, not the unit mocks', async () => {
+  it('runs the database specs in the forks pool, with the database guard as their own setup file', async () => {
     vi.stubEnv('VITEST_DB_SPECS', '1');
 
     const projects = await resolveProjects();
@@ -145,6 +147,36 @@ describe('vitest.config — db-contract specs', () => {
     expect(db?.test?.pool).toBe('forks');
     expect(db?.test?.setupFiles).toEqual(['./setupTests.db.ts']);
     expect(db?.test?.globalSetup).toEqual(['./setupIndexes.db.ts']);
+  });
+});
+
+describe('vitest.config — the setup file every project runs', () => {
+  beforeEach(stubPlainLocalRun);
+
+  // `setupTests.ts` holds the stand-in that keeps a spec from loading an env
+  // file (`scripts/check-env-file-loaders.spec.ts`). A project has it only
+  // while it runs that file: Vitest hands a project that extends the root
+  // the root's setup files, ahead of any of its own.
+  it('is the root’s, and every project extends the root', async () => {
+    vi.stubEnv('CI', 'true');
+    vi.stubEnv('VITEST_DB_SPECS', '1');
+
+    const { setupFiles, projects = [] } = await resolveRootTest();
+
+    expect({
+      setupFiles,
+      extending: projects.map((project) => [project.test?.name, project.extends]),
+    }).toEqual({
+      setupFiles: ['./setupTests.ts'],
+      extending: [
+        ['node', true],
+        ['jsdom', true],
+        ['jsdom-forks', true],
+        ['node-forks', true],
+        [SHELL_PROJECT, true],
+        [DB_PROJECT, true],
+      ],
+    });
   });
 });
 
