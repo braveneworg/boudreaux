@@ -41,8 +41,8 @@ interface BoardAttachmentRowProps {
 
 /**
  * A file on its way: how much has been sent, and the way to stop it. One
- * the member cancelled says so until its steps have ended, which may be
- * after it was removed as a draft.
+ * the member cancelled says so until the composer has finished with it,
+ * which may be after its removal as a draft attachment.
  */
 const Uploading = ({
   upload: { fileName, fraction, cancelled },

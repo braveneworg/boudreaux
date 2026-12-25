@@ -26,7 +26,7 @@ export interface BoardUploadInFlight {
   fileName: string;
   /** How much has been sent, from 0 to 1. */
   fraction: number;
-  /** Whether the member cancelled it. It is on its way until its steps have ended all the same. */
+  /** Whether the member cancelled it. It is on its way until the upload has finished with it. */
   cancelled: boolean;
 }
 
@@ -67,24 +67,40 @@ interface SendOptions {
   onProgress: (fraction: number) => void;
 }
 
-interface BoardUploadSteps {
+/** How a file's three steps ended. */
+interface BoardUploadEnd {
   /**
-   * Resolves to why the file stopped, written for the member: `null` once
-   * the file is a draft, and for a cancelled file none of whose steps failed.
+   * Why the file stopped, written for the member: `null` once it is a draft
+   * attachment, and for a cancelled file none of whose steps failed.
    */
-  send: (options: SendOptions) => Promise<string | null>;
-  /** For once the steps have ended, however they ended. */
-  readDraftAgain: () => Promise<void>;
+  stopped: string | null;
+  /** The draft attachment the file is now; `null` when it became none. */
+  draftId: string | null;
+}
+
+const stoppedWith = (stopped: string | null): BoardUploadEnd => ({ stopped, draftId: null });
+
+interface BoardUploadSteps {
+  send: (options: SendOptions) => Promise<BoardUploadEnd>;
+  /**
+   * For once the three steps have ended, however they ended: reads the draft
+   * attachment again, and asks for the removal of a file cancelled once it
+   * was one.
+   */
+  settle: (end: BoardUploadEnd, signal: AbortSignal) => Promise<void>;
 }
 
 /**
  * One file's three steps: ask where to put it, `PUT` it there, confirm it.
  * The first and the last are Server Actions, and run as their entries say.
  *
- * A file whose signal has fired was cancelled, and is not left as a draft.
- * The `PUT` stops on the signal. No confirm is sent for a file cancelled
- * before that; one cancelled once its confirm had gone is removed when the
- * confirm answers well, by a Server Action that says its own refusal.
+ * A file whose signal has fired was cancelled. The `PUT` stops on the
+ * signal, and no confirm is sent after it. A file cancelled later is a
+ * draft attachment by then, so its removal is asked for: once its confirm
+ * has answered well, or once the read that follows has answered when it was
+ * cancelled during that. The removal is a Server Action too and says its
+ * own refusal; a draft attachment it did not remove stays, and its row
+ * offers Remove.
  */
 const useBoardUploadSteps = (): BoardUploadSteps => {
   const request = useBoardAction(BOARD_ACTIONS.requestUpload);
@@ -97,10 +113,10 @@ const useBoardUploadSteps = (): BoardUploadSteps => {
     acceptAgreement,
     signal,
     onProgress,
-  }: SendOptions): Promise<string | null> => {
+  }: SendOptions): Promise<BoardUploadEnd> => {
     const requested = await request.run({ contentType, fileSize: file.size, acceptAgreement });
     if (!requested.success) {
-      return requested.error;
+      return stoppedWith(requested.error);
     }
 
     const { uploadUrl, uploadKey } = requested.data;
@@ -108,31 +124,38 @@ const useBoardUploadSteps = (): BoardUploadSteps => {
       await putWithProgress(uploadUrl, file, { contentType, onProgress, signal });
     } catch (error) {
       if (isUploadAbort(error)) {
-        return null;
+        return stoppedWith(null);
       }
 
-      return error instanceof Error ? error.message : NOT_FINISHED;
+      return stoppedWith(error instanceof Error ? error.message : NOT_FINISHED);
     }
 
-    // Cancelled with no `PUT` in flight to stop: before it began, or as it ended.
+    // A `PUT` that has ended cannot stop on the signal. The confirm follows it with
+    // nothing in between; this keeps a cancelled file unconfirmed if that changes.
     if (signal.aborted) {
-      return null;
+      return stoppedWith(null);
     }
 
     const confirmed = await confirm.run({ uploadKey, fileName: file.name });
-    if (!confirmed.success) {
-      return confirmed.error;
-    }
 
-    // Cancelled once the confirm had gone: the file is a draft nobody wants.
-    if (signal.aborted) {
-      await remove.run({ attachmentId: confirmed.data.attachmentId });
-    }
-
-    return null;
+    return confirmed.success
+      ? { stopped: null, draftId: confirmed.data.attachmentId }
+      : stoppedWith(confirmed.error);
   };
 
-  return { send, readDraftAgain: confirm.readAgain };
+  const settle = async ({ draftId }: BoardUploadEnd, signal: AbortSignal): Promise<void> => {
+    // Whatever happened, the server may know more now: a draft attachment, an accepted agreement.
+    if (draftId === null || !signal.aborted) {
+      await confirm.readAgain();
+    }
+
+    // Cancelled once it was a draft attachment, as late as during that read. Its removal reads again.
+    if (draftId !== null && signal.aborted) {
+      await remove.run({ attachmentId: draftId });
+    }
+  };
+
+  return { send, settle };
 };
 
 /**
@@ -148,13 +171,13 @@ const useBoardUploadSteps = (): BoardUploadSteps => {
  * The composer holds this for as long as the board is open, so a file on
  * its way is the member's whichever topic they open. It is cancelled when
  * they leave the board, and when they can no longer attach, which they are
- * told. A cancelled file is not left as their draft, whichever step it had
- * reached.
+ * told. A cancelled file is not confirmed, and the removal of one cancelled
+ * once it was their draft attachment is asked for.
  *
  * @param mayAttach - Whether the member can attach now.
  */
 export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpload => {
-  const { send, readDraftAgain } = useBoardUploadSteps();
+  const { send, settle } = useBoardUploadSteps();
   const [onItsWay, setOnItsWay] = useState<BoardUploadInFlight | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef<{ controller: AbortController; fileName: string } | null>(null);
@@ -190,16 +213,15 @@ export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpl
     setOnItsWay({ fileName: file.name, fraction: 0, cancelled: false });
 
     try {
-      const stopped = await send({
+      const end = await send({
         file,
         contentType: accepted.contentType,
         acceptAgreement,
         signal: controller.signal,
         onProgress: (fraction) => setOnItsWay((sending) => sending && { ...sending, fraction }),
       });
-      setError(stopped);
-      // Whatever happened, the server may know more now: a draft, an accepted agreement.
-      await readDraftAgain();
+      setError(end.stopped);
+      await settle(end, controller.signal);
     } finally {
       inFlight.current = null;
       setOnItsWay(null);

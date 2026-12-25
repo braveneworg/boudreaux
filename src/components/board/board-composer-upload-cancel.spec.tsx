@@ -3,12 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 
 import {
   confirmBoardUploadAction,
   removeBoardDraftAction,
   requestBoardUploadAction,
 } from '@/lib/actions/board-attachment-actions';
+import type { BoardDraftState } from '@/lib/types/domain/board-attachment';
 import type * as PutWithProgress from '@/lib/utils/put-with-progress';
 import { putWithProgress } from '@/lib/utils/put-with-progress';
 import {
@@ -16,14 +18,18 @@ import {
   NO_DRAFT,
   attachButton,
   draftOf,
+  draftReads,
   installBoardComposerServer,
   pickFile,
-  pickFileThatStaysOnItsWay,
   renderBoardComposer,
   serveDraft,
 } from '@/test-utils/board-composer-scene';
 
-import { useBoardComposerAttachment } from './board-composer';
+/**
+ * What the composer asks of the server for a file that was cancelled, at
+ * each point it can be. What it says meanwhile is in
+ * `board-composer-upload-cancelled.spec.tsx`.
+ */
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), message: vi.fn() } }));
 vi.mock('@/lib/actions/board-actions', () => ({ postBoardMessageAction: vi.fn() }));
@@ -49,24 +55,28 @@ const ASKED = {
   success: true as const,
   data: { uploadUrl: 'https://uploads.example/put', uploadKey: 'uploads/u1/key' },
 };
-const DRAFT = { success: true as const, data: { attachmentId: DRAFT_ID } };
+const CONFIRMED = { success: true as const, data: { attachmentId: DRAFT_ID } };
+const REMOVED = { success: true as const, data: { attachmentId: DRAFT_ID } };
 const NOT_ARRIVED = {
   success: false as const,
   error: 'That upload did not arrive. Try the file again.',
   code: 'INVALID_INPUT' as const,
 };
-
-const CANCELLING = 'Cancelling the upload of demo.mp3.';
+const NOT_REMOVED = {
+  success: false as const,
+  error: 'We could not remove that attachment. Please try again.',
+  code: 'UNKNOWN' as const,
+};
 
 type Asked = Awaited<ReturnType<typeof requestBoardUploadAction>>;
-type Answered = Awaited<ReturnType<typeof confirmBoardUploadAction>>;
+type Confirmed = Awaited<ReturnType<typeof confirmBoardUploadAction>>;
 
-/** A confirm the test answers itself, so Cancel can be pressed while it is on its way. */
-const heldConfirm = () => {
-  const held = Promise.withResolvers<Answered>();
-  confirm.mockImplementationOnce(() => held.promise);
+/** A confirm the test answers itself, so the file can be cancelled while it is on its way. */
+const confirmTheTestAnswers = () => {
+  const answer = Promise.withResolvers<Confirmed>();
+  confirm.mockImplementationOnce(() => answer.promise);
 
-  return held;
+  return answer;
 };
 
 /** Pick a file and wait until its confirm is on its way. */
@@ -79,49 +89,39 @@ const pressCancel = async (): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
 };
 
-/** The composer has finished with the file, and holds no draft attachment. */
-const finishedWithNoDraft = async (): Promise<void> => {
+/** The composer has finished with the file, and nothing is attached. */
+const finishedWithNothingAttached = async (): Promise<void> => {
   await waitFor(() => expect(attachButton()).toBeEnabled());
-};
-
-/**
- * The composer's interface, for what no control on the bar shows while a
- * file is on its way: the draft attachment it holds, and a read of it.
- */
-const Held = () => {
-  const attachment = useBoardComposerAttachment();
-  const draft = attachment?.state?.draft;
-
-  return (
-    <>
-      <button type="button" onClick={() => attachment?.readAgain()}>
-        Read the draft attachment again
-      </button>
-      <p>{draft ? `holds a ${draft.state} draft attachment` : 'holds none'}</p>
-    </>
-  );
 };
 
 installBoardComposerServer();
 
 beforeEach(() => {
   request.mockReset().mockResolvedValue(ASKED);
-  confirm.mockReset().mockResolvedValue(DRAFT);
-  remove.mockReset().mockResolvedValue(DRAFT);
+  confirm.mockReset().mockResolvedValue(CONFIRMED);
+  remove.mockReset().mockResolvedValue(REMOVED);
   put.mockReset().mockResolvedValue(undefined);
+  vi.mocked(toast.error).mockReset();
 });
 
 describe('a file cancelled before its confirm was sent', () => {
+  // Never red: the `PUT` refuses a signal that has already fired, as its own
+  // spec proves and this stand-in does. It pins what follows at the composer.
   it('is not confirmed when it was cancelled while its address was asked for', async () => {
     const asked = Promise.withResolvers<Asked>();
     request.mockImplementationOnce(() => asked.promise);
+    put.mockImplementationOnce((_url, _body, { signal }) =>
+      signal?.aborted
+        ? Promise.reject(Object.assign(new Error('Cancelled.'), { name: 'AbortError' }))
+        : Promise.resolve()
+    );
     renderBoardComposer();
     await pickFile();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel upload' }));
     await act(async () => asked.resolve(ASKED));
 
-    await finishedWithNoDraft();
+    await finishedWithNothingAttached();
     expect(confirm.mock.calls).toEqual([]);
   });
 
@@ -138,45 +138,81 @@ describe('a file cancelled before its confirm was sent', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
     });
 
-    await finishedWithNoDraft();
+    await finishedWithNothingAttached();
     expect(confirm.mock.calls).toEqual([]);
   });
 });
 
 describe('a file cancelled while its confirm was on its way', () => {
   it('is removed once the confirm has made it a draft attachment', async () => {
-    const confirmed = heldConfirm();
+    const confirmed = confirmTheTestAnswers();
     renderBoardComposer();
     await pickFileUntilItsConfirm();
 
     await pressCancel();
-    await act(async () => confirmed.resolve(DRAFT));
+    await act(async () => confirmed.resolve(CONFIRMED));
 
-    await finishedWithNoDraft();
+    await finishedWithNothingAttached();
     expect(remove.mock.calls).toEqual([[{ attachmentId: DRAFT_ID }]]);
   });
 
   it('has nothing removed when the confirm fails', async () => {
-    const confirmed = heldConfirm();
+    const confirmed = confirmTheTestAnswers();
     renderBoardComposer();
     await pickFileUntilItsConfirm();
 
     await pressCancel();
     await act(async () => confirmed.resolve(NOT_ARRIVED));
 
-    await finishedWithNoDraft();
+    await finishedWithNothingAttached();
     expect(remove.mock.calls).toEqual([]);
   });
 
   it('is removed when the member left the board instead', async () => {
-    const confirmed = heldConfirm();
+    const confirmed = confirmTheTestAnswers();
     const { leave } = renderBoardComposer();
     await pickFileUntilItsConfirm();
 
     leave();
-    await act(async () => confirmed.resolve(DRAFT));
+    await act(async () => confirmed.resolve(CONFIRMED));
 
     await waitFor(() => expect(remove.mock.calls).toEqual([[{ attachmentId: DRAFT_ID }]]));
+  });
+
+  it('says why it could not be removed, and stays with a way to remove it', async () => {
+    const confirmed = confirmTheTestAnswers();
+    remove.mockResolvedValueOnce(NOT_REMOVED);
+    renderBoardComposer();
+    await pickFileUntilItsConfirm();
+    await pressCancel();
+
+    serveDraft(draftOf({ state: 'processing' }));
+    await act(async () => confirmed.resolve(CONFIRMED));
+
+    expect(await screen.findByRole('button', { name: 'Remove demo.mp3' })).toBeEnabled();
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[NOT_REMOVED.error]]);
+  });
+});
+
+describe('a file cancelled once its confirm had answered', () => {
+  it('is removed when it was cancelled while the draft attachment was read again', async () => {
+    const read = Promise.withResolvers<BoardDraftState>();
+    remove.mockImplementationOnce(async () => {
+      serveDraft(NO_DRAFT);
+
+      return REMOVED;
+    });
+    renderBoardComposer();
+    await waitFor(() => expect(attachButton()).toBeEnabled());
+    serveDraft(read.promise);
+    await pickFile();
+    await waitFor(() => expect(draftReads()).toBe(2));
+
+    await pressCancel();
+    await act(async () => read.resolve(draftOf({ state: 'processing' })));
+
+    await waitFor(() => expect(remove.mock.calls).toEqual([[{ attachmentId: DRAFT_ID }]]));
+    await finishedWithNothingAttached();
   });
 });
 
@@ -190,41 +226,5 @@ describe('a file that was not cancelled', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Processing demo.mp3.');
     expect(remove.mock.calls).toEqual([]);
-  });
-});
-
-describe('what the composer says of a cancelled file', () => {
-  it('says it is being cancelled, in place of how much has been sent', async () => {
-    renderBoardComposer();
-    await pickFileThatStaysOnItsWay();
-
-    await pressCancel();
-
-    expect(screen.getByRole('status')).toHaveTextContent(CANCELLING);
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Cancel upload' })).not.toBeInTheDocument();
-  });
-
-  it('never says it will be posted while its removal is on its way', async () => {
-    const confirmed = heldConfirm();
-    const removed = Promise.withResolvers<Answered>();
-    remove.mockImplementationOnce(() => removed.promise);
-    renderBoardComposer({ beside: <Held /> });
-    await pickFileUntilItsConfirm();
-    await pressCancel();
-
-    // From its confirm until its removal the server has the file as a draft attachment, here a ready one.
-    serveDraft(draftOf());
-    await act(async () => confirmed.resolve(DRAFT));
-    await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
-    // Anything on the board may read it meanwhile.
-    await userEvent.click(screen.getByRole('button', { name: 'Read the draft attachment again' }));
-    await screen.findByText('holds a ready draft attachment');
-
-    expect(screen.queryByText('will be posted', { exact: false })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(CANCELLING);
-    serveDraft(NO_DRAFT);
-    await act(async () => removed.resolve(DRAFT));
-    await finishedWithNoDraft();
   });
 });
