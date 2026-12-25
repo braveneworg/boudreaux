@@ -21,7 +21,6 @@ const IS_REPOSITORY = /-repository\.ts$/;
  * the commit that declares it, and nothing is added.
  */
 const NOT_YET_DECLARED = [
-  '/board-moderation-repository.ts',
   '/board-topic-repository.ts',
   '/board-vote-repository.ts',
   '/download-event-repository.ts',
