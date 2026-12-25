@@ -18,7 +18,6 @@ import {
   withBoardAttachmentsRepublished,
   withdrawBoardAttachmentsOf,
 } from './board-attachment-moderation';
-import { BoardForbiddenError } from './board-rules';
 import { BoardStandingService } from './board-standing-service';
 
 // Who is removed from the board, as a moderator removes them and an admin
@@ -132,8 +131,8 @@ describe('BoardStandingService.removeMember', () => {
 
   it('refuses anyone but a moderator', async () => {
     await expect(
-      BoardStandingService.removeMember(BOARD_MEMBER_VIEWER, USER_ID, NOW)
-    ).rejects.toBeInstanceOf(BoardForbiddenError);
+      boardRefusalOf(BoardStandingService.removeMember(BOARD_MEMBER_VIEWER, USER_ID, NOW))
+    ).resolves.toEqual({ name: 'BoardForbiddenError', message: 'Unauthorized' });
     expect(UserRepository.findById).not.toHaveBeenCalled();
   });
 
