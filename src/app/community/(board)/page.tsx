@@ -26,8 +26,6 @@ import { readBoardLocation } from '@/lib/board/board-paths';
 import { boardCaller } from '@/lib/board/board-route';
 import { getQueryClient } from '@/lib/utils/get-query-client';
 
-import { BOARD_FRAME_CLASS } from './board-frame';
-
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -56,7 +54,7 @@ export default async function BoardPage({ searchParams }: BoardPageProps) {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <Board defaultTopicId={defaultTopicId} className={BOARD_FRAME_CLASS} />
+      <Board defaultTopicId={defaultTopicId} />
     </HydrationBoundary>
   );
 }
