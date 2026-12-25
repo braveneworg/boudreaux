@@ -41,10 +41,9 @@ interface TakeBackRule<Written> {
  * failed, or did not make public what it was to, unless that is public all
  * the same: another request may have made the same change first, and the
  * write can go through while what follows it fails. So it is read afresh,
- * since
- * what is in hand is from before the write. When it cannot be read the
- * files come off: a message that will not play is the lesser fault than a
- * file left public that nobody may see.
+ * since what is in hand is from before the write. When it cannot be read
+ * the files come off: a message that will not play is the lesser fault
+ * than a file left public that nobody may see.
  *
  * The take-back never throws. A failure of it, or of its read, is logged,
  * and the caller is answered what the write answered or failed with.
