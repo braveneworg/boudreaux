@@ -28,6 +28,13 @@ const findBody = (jsx: React.JSX.Element): React.JSX.Element => {
 const classesOf = (element: React.JSX.Element): string[] =>
   String(element.props.className ?? '').split(/\s+/);
 
+// What the body takes under the message board's page, standing in for
+// itself. What those classes are, and that they wait for the mark the
+// board's page carries, is `board-frame.spec.tsx`'s to prove.
+vi.mock('@/components/board/board-frame', () => ({
+  UNDER_BOARD_PAGE_CLASS: 'under-the-board-page',
+}));
+
 // Mock CSS imports (vitest has css: false, but explicit mocks prevent resolution errors)
 vi.mock('./globals.css', () => ({}));
 
@@ -206,21 +213,12 @@ describe('RootLayout', () => {
       expect(body.props.className).toContain('min-h-screen');
     });
 
-    // The message board's page marks itself with `data-board-page`. Its frame
-    // is as tall as the window and the site footer is under it, so below `md`
-    // the body asks for no height of its own and is the footer's colour.
-    describe('under the message board, below md', () => {
-      it('asks for the window with the toolbar showing, which the page always reaches', async () => {
-        const jsx = await RootLayout({ children: <div>Test</div> });
+    // The message board's frame is as tall as the window and the site footer
+    // is under it, so the body changes under the board's page.
+    it('takes what the board’s frame says the body is under the board’s page', async () => {
+      const jsx = await RootLayout({ children: <div>Test</div> });
 
-        expect(classesOf(findBody(jsx))).toContain('max-md:has-data-board-page:min-h-svh');
-      });
-
-      it('is the footer’s background colour, which Safari shows under its toolbar past the page’s end', async () => {
-        const jsx = await RootLayout({ children: <div>Test</div> });
-
-        expect(classesOf(findBody(jsx))).toContain('max-md:has-data-board-page:bg-zinc-950');
-      });
+      expect(classesOf(findBody(jsx))).toContain('under-the-board-page');
     });
 
     // The theme's `--font-sans` reads `--font-jost`, and Tailwind's preflight
