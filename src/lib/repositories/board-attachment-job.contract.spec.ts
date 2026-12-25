@@ -88,6 +88,7 @@ describe('a stored attachment (Docker Mongo contract)', () => {
       reencodeStartedAt: null,
       reencodeJobToken: null,
       reencodeProgress: null,
+      discardedAt: null,
       createdAt: expect.any(Date),
     });
   });

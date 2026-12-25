@@ -105,7 +105,13 @@ export const boardMessage = defineModel(
   }
 );
 
-/** A video or audio file attached to a message, and the re-encode job that copies it (ADR-0034). */
+/**
+ * A video or audio file attached to a message, and the re-encode job that
+ * copies it (ADR-0034). `discardedAt` marks a draft its member removed while
+ * it was re-encoding: the row is no draft from then on, and is deleted with
+ * its files once that re-encode settles. A row without the field is not
+ * marked.
+ */
 export const boardAttachment = defineModel(
   'BoardAttachment',
   'boardAttachments',
@@ -129,6 +135,7 @@ export const boardAttachment = defineModel(
     reencodeStartedAt: optional(Date),
     reencodeJobToken: optional(String),
     reencodeProgress: optional(Mixed),
+    discardedAt: optional(Date),
     createdAt: stampedNow,
   },
   {

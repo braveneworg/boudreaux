@@ -3,17 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { attachmentCopyPrefix } from '@fakefour/job-contract';
-
 import { jobRunner } from '@/lib/services/job-runner/job-runner';
 import type { JobResult } from '@/lib/services/job-runner/types';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import { boardFailureOf } from '@/test-utils/board-record-fixtures';
-import {
-  boardDraftScene,
-  DRAFT_SCENE_MODERATOR,
-  draftSceneKeysOf,
-} from '@/test-utils/contract-db/board-draft-scene';
+import { boardDraftScene, DRAFT_SCENE_MODERATOR } from '@/test-utils/contract-db/board-draft-scene';
 import type { DraftHolder } from '@/test-utils/contract-db/board-draft-scene';
 import { findRowIds } from '@/test-utils/contract-db/contract-database';
 import { withRequestBeforeDelete } from '@/test-utils/contract-db/placed-request';
@@ -42,10 +36,7 @@ vi.mock('@/lib/services/submission-attachment-store', () => ({
 
 const prefix = `__contract:${randomUUID()}:`;
 const AT = new Date('2026-12-24T12:00:00.000Z');
-const { seedHolder, seedAttachment, seedTopic, attachmentsOf, removeScene } = boardDraftScene(
-  prefix,
-  AT
-);
+const { seedInFlightDraft, seedTopic, attachmentsOf, removeScene } = boardDraftScene(prefix, AT);
 
 const deletePrivate = vi.mocked(attachmentStore.deletePrivate);
 
@@ -55,34 +46,15 @@ const FAILED: Outcome = { ok: false, error: 'too-long' };
 
 /** A member who holds a draft whose re-encode is in flight. */
 const seedInFlight = async () => {
-  const holder = await seedHolder();
-  const [, uploadKey = ''] = draftSceneKeysOf(holder.userId);
-  const attachmentId = await seedAttachment(holder.userId, {
-    copyKey: null,
-    reencodeStatus: 'processing',
-    reencodeStartedAt: new Date(),
-  });
-  const copyKey = `${attachmentCopyPrefix(holder.userId, attachmentId)}copy.mp3`;
-  const succeeded: Outcome = {
-    ok: true,
-    data: {
-      kind: 'AUDIO',
-      copyKey,
-      cardKey: null,
-      posterKey: null,
-      copyBytes: 1024,
-      width: null,
-      height: null,
-      durationSeconds: 5,
-    },
-  };
+  const { holder, attachmentId, uploadKey, reencoded } = await seedInFlightDraft();
+  const succeeded: Outcome = { ok: true, data: reencoded };
   deletePrivate.mockClear();
 
   return {
     holder,
     attachmentId,
     succeeded,
-    keys: { copyKey, uploadKey },
+    keys: { copyKey: reencoded.copyKey, uploadKey },
     /** The re-encode's outcome, as the callback route hands it over. */
     settle: (outcome: Outcome) =>
       jobRunner.complete(boardReencodeJob, attachmentId, outcome, { authorId: holder.userId }),
