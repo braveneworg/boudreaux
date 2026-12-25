@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { render, screen } from '@testing-library/react';
 
+import { SITE_HEADER_HEIGHT } from '@/components/header/header-height';
 import { useBoardAnnouncementsQuery } from '@/hooks/queries/use-board-announcements-query';
 import { useBoardAttachingQuery } from '@/hooks/queries/use-board-attaching-query';
 import { useBoardHeldQuery } from '@/hooks/queries/use-board-held-query';
@@ -103,6 +104,14 @@ describe('Board', () => {
     const { container } = renderBoard();
 
     expect(container.firstElementChild).toHaveAttribute('data-board');
+  });
+
+  // What the frame is, and where its panels and its foot go, is
+  // `board-frame.spec.tsx`'s to prove.
+  it('fills the window below the site header, at each of the header’s heights', () => {
+    const { container } = renderBoard();
+
+    expect(container.firstElementChild).toHaveClass(...SITE_HEADER_HEIGHT.windowBelow.split(' '));
   });
 
   it('holds the board’s event stream, so what others write shows as it comes in', () => {

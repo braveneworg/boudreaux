@@ -19,7 +19,7 @@ import type { Locator, Page } from '@playwright/test';
  * phone that is the footer's background colour and not white.
  *
  * No browser here folds a toolbar, so these cannot see the board keep its
- * height while Safari's toolbar folds; `board-frame.ts` says how it does.
+ * height while Safari's toolbar folds; `board-frame.tsx` says how it does.
  *
  * Every test reads without an account and writes nothing.
  */

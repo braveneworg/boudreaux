@@ -17,6 +17,7 @@ import { BoardAnnouncementsView } from './board-announcements-view';
 import { BoardAttachingView } from './board-attaching-view';
 import { BoardComposerProvider } from './board-composer';
 import { BoardComposerBar } from './board-composer-bar';
+import { BoardFrame } from './board-frame';
 import { BoardHeldQueue } from './board-held-queue';
 import { BoardMainHeader } from './board-main-header';
 import { BoardSearchResults } from './board-search-results';
@@ -33,7 +34,6 @@ interface BoardProps {
    * server read. `null` on a board with no topics yet.
    */
   defaultTopicId: string | null;
-  className?: string;
 }
 
 interface BoardMainProps {
@@ -89,8 +89,11 @@ const BoardMain = ({
  * It mounts the composer once, over the topic and the bar alike: what a
  * member has written, and a file of theirs on its way, outlive whichever of
  * them is on screen.
+ *
+ * Where it sits on the page, and how tall it is, is its frame's to say
+ * (`board-frame.tsx`).
  */
-export const Board = ({ defaultTopicId, className }: BoardProps) => {
+export const Board = ({ defaultTopicId }: BoardProps) => {
   useBoardStream();
   const location = useBoardLocation();
   const { topicId, view, q } = location;
@@ -108,51 +111,50 @@ export const Board = ({ defaultTopicId, className }: BoardProps) => {
       {/* `data-board` marks the board for the end-to-end tests. `data-hydrated`
           is "false" in the server markup and "true" once the board answers a
           click: an E2E click must wait for it or the click is lost. */}
-      <div
+      <BoardFrame
         data-board=""
         data-hydrated={hydrated}
-        className={cn('zine-accent-orchid flex min-h-0 flex-col', className)}
-      >
-        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-7 px-3 pt-5 pb-4 md:grid-cols-[minmax(20rem,29%)_minmax(0,1fr)] md:px-7 md:pt-6 md:pb-5">
-          <BoardTopicsPanel
+        foot={
+          <BoardComposerBar
             viewerState={viewerState}
-            topicId={topicId}
-            openTopicId={shownTopicId}
-            view={view}
-            className={atList ? 'flex' : 'hidden md:flex'}
+            topic={topic}
+            mentionNames={mentionNames}
+            className={cn(atList && 'hidden md:block')}
           />
-          <section
-            aria-label="Messages"
-            className={cn(
-              'bg-menu-item-tan-100 shadow-zine relative min-h-0 min-w-0 flex-col border-2 border-black',
-              atList ? 'hidden md:flex' : 'flex'
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className="bg-menu-item-yellow-200/85 absolute -top-3.25 left-1/2 z-10 h-6 w-28 -translate-x-1/2 rotate-1 border border-black/25 shadow-[1px_1px_0_0_rgba(0,0,0,0.2)]"
-            />
-            <BoardMainHeader
-              topicId={topicId}
-              q={view === 'search' ? q : ''}
-              className="border-b-2 border-black"
-            />
-            <BoardMain
-              location={location}
-              shownTopicId={shownTopicId}
-              viewerState={viewerState}
-              topicQuery={topicQuery}
-              mentionNames={mentionNames}
-            />
-          </section>
-        </div>
-        <BoardComposerBar
+        }
+      >
+        <BoardTopicsPanel
           viewerState={viewerState}
-          topic={topic}
-          mentionNames={mentionNames}
-          className={cn(atList && 'hidden md:block')}
+          topicId={topicId}
+          openTopicId={shownTopicId}
+          view={view}
+          className={atList ? 'flex' : 'hidden md:flex'}
         />
-      </div>
+        <section
+          aria-label="Messages"
+          className={cn(
+            'bg-menu-item-tan-100 shadow-zine relative min-h-0 min-w-0 flex-col border-2 border-black',
+            atList ? 'hidden md:flex' : 'flex'
+          )}
+        >
+          <span
+            aria-hidden="true"
+            className="bg-menu-item-yellow-200/85 absolute -top-3.25 left-1/2 z-10 h-6 w-28 -translate-x-1/2 rotate-1 border border-black/25 shadow-[1px_1px_0_0_rgba(0,0,0,0.2)]"
+          />
+          <BoardMainHeader
+            topicId={topicId}
+            q={view === 'search' ? q : ''}
+            className="border-b-2 border-black"
+          />
+          <BoardMain
+            location={location}
+            shownTopicId={shownTopicId}
+            viewerState={viewerState}
+            topicQuery={topicQuery}
+            mentionNames={mentionNames}
+          />
+        </section>
+      </BoardFrame>
     </BoardComposerProvider>
   );
 };
