@@ -5,6 +5,7 @@
 import { expect, test } from '../fixtures/auth.fixture';
 import { database } from '../helpers/e2e-database';
 import { REVIEW_VIDEO_ID } from '../helpers/seed/seeded-rows';
+import { pickPrimaryArtist } from '../helpers/video-primary-artist';
 
 /**
  * E2E coverage for the video artist-review flow and the probe-metadata
@@ -78,21 +79,11 @@ test.describe('Admin video artist-review — edit-page flow', () => {
     const artistTrigger = adminPage.getByRole('combobox', { name: ARTIST_LABEL });
     await expect(artistTrigger).toBeVisible({ timeout: 10_000 });
 
-    // Set the primary artist to the seeded "E2E Review Lead" by opening the
-    // combobox, typing the name, and selecting the matching option.
-    await artistTrigger.click();
-    const primaryInput = adminPage.getByPlaceholder('Search artists…').first();
-    await primaryInput.fill(EXISTING_ARTIST_NAME);
-    const primaryOption = adminPage.getByRole('option', { name: EXISTING_ARTIST_NAME });
-    await expect(primaryOption).toBeVisible({ timeout: 5_000 });
-    await primaryOption.click();
-
-    // Let the review lookup for the primary land before the featured popover
-    // opens: a lookup landing under the open popover closed it in CI (run
-    // 37236836645, admin-video-form.spec.ts).
-    await expect(
-      adminPage.getByRole('link', { name: `Links to existing artist ${EXISTING_ARTIST_NAME}` })
-    ).toBeVisible();
+    // Set the primary artist to the seeded "E2E Review Lead". The helper
+    // returns once the pick is over (list gone, focus back on the combobox):
+    // a press on "Featured artists" before that opened its popover and lost it
+    // at once to the returning focus, in CI run 51698075555.
+    await pickPrimaryArtist(adminPage, EXISTING_ARTIST_NAME);
 
     // Add a free-text featured artist "Zora Quill Brandt" via the Featured
     // artists combobox. This composes the artist string to:
@@ -171,12 +162,7 @@ test.describe('Admin video artist-review — edit-page flow', () => {
 
     // Set the primary artist to the exact seeded name (no featured artists) so
     // the lookup sees only "E2E Review Lead" and fires a chip-only result.
-    await artistTrigger.click();
-    const primaryInput = adminPage.getByPlaceholder('Search artists…').first();
-    await primaryInput.fill(EXISTING_ARTIST_NAME);
-    const primaryOption = adminPage.getByRole('option', { name: EXISTING_ARTIST_NAME });
-    await expect(primaryOption).toBeVisible({ timeout: 5_000 });
-    await primaryOption.click();
+    await pickPrimaryArtist(adminPage, EXISTING_ARTIST_NAME);
 
     const reviewSection = adminPage.getByTestId('video-artist-review-section');
     await expect(reviewSection).toBeVisible({ timeout: 5_000 });

@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { expect, test } from '../fixtures/auth.fixture';
+import { pickPrimaryArtist } from '../helpers/video-primary-artist';
 
 /**
  * E2E coverage for the admin "New Video" form (`/admin/videos/new`).
@@ -157,24 +158,11 @@ test.describe('Admin video form — create', () => {
   }) => {
     await adminPage.goto('/admin/videos/new');
 
-    // Set a primary artist first to enable the featured combobox.
-    // Use the stable accessible name rather than hasText (which changes on select).
-    const primaryTrigger = adminPage.getByRole('combobox', { name: 'Artist / Creator' });
-    await primaryTrigger.click();
-
-    const primaryInput = adminPage.getByPlaceholder('Search artists…').first();
-    await primaryInput.fill('Test Artist One');
-    const artistOption = adminPage.getByRole('option', { name: 'Test Artist One' });
-    await expect(artistOption).toBeVisible({ timeout: 5_000 });
-    await artistOption.click();
-
-    // Picking the primary starts the review section's debounced name lookup
-    // (400 ms). In CI (run 37236836645) its result landed while the featured
-    // popover was open, and the popover closed under the click on "Add". Wait
-    // for the lookup to land before the featured popover is opened.
-    await expect(
-      adminPage.getByRole('link', { name: 'Links to existing artist Test Artist One' })
-    ).toBeVisible();
+    // Set a primary artist first to enable the featured combobox. The helper
+    // returns once the pick is over (list gone, focus back on the combobox):
+    // a press on "Featured artists" before that can open its popover and lose
+    // it at once to the returning focus.
+    await pickPrimaryArtist(adminPage, 'Test Artist One');
 
     // Now open the featured combobox and add a free-text featured artist name.
     // Stable accessible name via <label htmlFor> → "Featured artists".
@@ -196,6 +184,11 @@ test.describe('Admin video form — create', () => {
     // The pill has a remove button.
     const removeBtn = adminPage.getByRole('button', { name: 'Remove E2E Featured Guest' });
     await expect(removeBtn).toBeVisible();
+
+    // The review section links the primary to the seeded artist of that name.
+    await expect(
+      adminPage.getByRole('link', { name: 'Links to existing artist Test Artist One' })
+    ).toBeVisible();
   });
 
   // ── Task 9: Producers combobox ────────────────────────────────────────────

@@ -67,10 +67,15 @@ NEXT_PUBLIC_HOST_NAME=http://127.0.0.1:3000`). Next.js inlines
   `stress-repro-limits.md`). Confirm with a CI-shaped run of the different
   neighbouring specs.
 
-When the failure still does not reproduce, read the CI trace's timeline
-(`*.trace` action logs, `*.network` request times, screencast frames) for
-the event that lands just before it, and make the spec wait for that
-event's visible result. On 2026-10-04 the featured-artists popover of the
-video form closed in CI as the review section's debounced name lookup
-landed; 120 local runs on both servers passed. The specs now wait for the
-lookup's "Links to existing artist" chip before they open the popover.
+When the failure still does not reproduce, read the CI trace (`*.trace`
+action logs and DOM snapshots, `*.network` request times, screencast
+frames) for the event that lands just before it. Then make that event
+happen on purpose and watch it cause the failure, before the spec is made
+to wait for its visible result.
+
+On 2026-10-04 the featured-artists popover of the video form closed in CI,
+and the timeline was read as the review section's debounced name lookup
+landing; 120 local runs on both servers passed. The specs were made to
+wait for the lookup's chip. The lookup was never made to land under the
+popover. On 2026-12-24 it was, and the popover stayed open: see
+[a closed popover hands focus back after it is gone](a-closed-popover-hands-focus-back-after-it-is-gone.md).
