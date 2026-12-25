@@ -35,8 +35,10 @@ const deleteFormatFilesActionHandler = async (
   try {
     const { releaseId, formatType } = params;
 
-    const formatRepo = new ReleaseDigitalFormatRepository();
-    const format = await formatRepo.findByReleaseAndFormat(releaseId, formatType);
+    const format = await ReleaseDigitalFormatRepository.findByReleaseAndFormat(
+      releaseId,
+      formatType
+    );
 
     if (!format) {
       return { success: false, error: 'Digital format not found for this release' };
@@ -54,7 +56,7 @@ const deleteFormatFilesActionHandler = async (
     const deletedCount = await fileRepo.deleteAllByFormatId(format.id);
 
     // Reset parent format's cached counts
-    await formatRepo.updateTrackCounts(format.id);
+    await ReleaseDigitalFormatRepository.updateTrackCounts(format.id);
 
     return { success: true, data: { deletedCount } };
   } catch (error) {

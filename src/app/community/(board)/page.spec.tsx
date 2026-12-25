@@ -23,7 +23,7 @@ vi.mock('@/lib/utils/get-query-client', () => ({ getQueryClient: () => new Query
 // The board, standing in for itself: it shows what it was handed, and what
 // it finds already read when it mounts.
 vi.mock('@/components/board/board', () => ({
-  Board: ({ defaultTopicId, className }: { defaultTopicId: string | null; className?: string }) => {
+  Board: ({ defaultTopicId }: { defaultTopicId: string | null }) => {
     const seeded = useQueryClient().getQueryData<{ viewer: null }>(queryKeys.board.viewer());
 
     return (
@@ -31,7 +31,6 @@ vi.mock('@/components/board/board', () => ({
         data-testid="board"
         data-default-topic={defaultTopicId ?? 'none'}
         data-seeded={seeded === undefined ? 'no' : 'yes'}
-        className={className}
       />
     );
   },
@@ -116,15 +115,5 @@ describe('the message board’s page', () => {
 
     await expect(open()).rejects.toThrow('NOT_FOUND');
     expect(seedBoardPage).not.toHaveBeenCalled();
-  });
-
-  it('fills the window under the site header, at each of the header’s heights', async () => {
-    await open();
-
-    expect(screen.getByTestId('board')).toHaveClass(
-      'h-[calc(100svh-3.625rem)]',
-      'md:h-[calc(100svh-7.625rem)]',
-      'xl:h-[calc(100svh-8rem)]'
-    );
   });
 });

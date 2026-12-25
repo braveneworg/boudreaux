@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import localFont from 'next/font/local';
 
+import { UNDER_BOARD_PAGE_CLASS } from '@/components/board/board-frame';
 import { Footer } from '@/components/footer/footer';
 import { Header } from '@/components/header/header';
 import { Providers } from '@/components/providers';
@@ -101,26 +102,6 @@ export const viewport: Viewport = {
   themeColor: '#000000',
 };
 
-/**
- * What the body is under the message board, below `md`. The board's page
- * marks itself with `data-board-page`. Its frame is as tall as the window
- * with the toolbar showing (`board-frame.ts`) and the footer is under it,
- * so there:
- *
- * - the body's least height is that same window (`100svh`), which the page
- *   always reaches, in place of `min-h-screen`. That is `100vh`, on iOS the
- *   window with the toolbar folded away. Where it is taller than the header,
- *   the frame and the footer together, `main` grows under the board. On iOS
- *   18.5 the two windows are 82px apart and the footer is 92px, so this
- *   guards a margin of 10px and changes nothing that was measured;
- * - the body, and with it the page behind everything, is the footer's
- *   background colour. Safari (iOS 26 and later) shows the page past the
- *   window's bottom edge under its toolbar, and where the page has ended
- *   that was white under the footer.
- */
-const UNDER_BOARD_PAGE_CLASS =
-  'max-md:has-data-board-page:min-h-svh max-md:has-data-board-page:bg-zinc-950';
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -146,6 +127,8 @@ export default function RootLayout({
       <body
         className={cn(
           'xl:zine-desk flex min-h-screen max-w-full flex-col overflow-x-clip antialiased',
+          // Under the message board's page the body is another height and
+          // colour below `md`: the board's frame says which, and why.
           UNDER_BOARD_PAGE_CLASS
         )}
         suppressHydrationWarning

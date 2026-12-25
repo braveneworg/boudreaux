@@ -2,8 +2,13 @@
 
 - **Status**: Accepted. The owner chose the design on 2026-12-24, for card 8
   of the architecture review of 2026-12-23. It takes effect one group of
-  repositories at a time: stages 1 to 4 are done, and stage 5 is last. The
-  scan's `NOT_YET_DECLARED` list names the five repositories still to move.
+  repositories at a time: stages 1 to 4 are done, and four of stage 5's five
+  repositories are declared. The scan's `NOT_YET_DECLARED` list names the
+  one still to move, the digital format files'. It moves in the change that
+  makes `runTransaction` plain and deletes `runQuery`: once every
+  repository is declared, the scan refuses `runQuery` in the two modules
+  that would still hold it, `_internal/transaction.ts` and
+  `_internal/map-mongo-error.ts`.
 - **Date**: 2026-12-24
 
 ## Context
@@ -76,9 +81,12 @@ The designs keep the letters they were proposed under.
   Locality: how an error is translated changes in one module. Leverage:
   every method of every declared repository.
 - A repository is an object, not a class of static methods. Callers and
-  their specs do not change: the names and the types are the same.
+  their specs do not change: the names and the types are the same. The five
+  of stage 5 are the exception: a caller built one with `new`, and names
+  the declared value once the repository is declared.
 - A method cannot join its caller's transaction. Work that must share one
   is one method, with helpers behind the edge that take the session.
-- Until the last stage an error may be translated twice, by `runTransaction`
-  or a shared module and then by the edge. The second pass returns the same
-  error.
+- Until the last repository is declared an error may be translated twice,
+  by `runTransaction` and then by the edge. The second pass returns the same
+  error. In the earlier stages a module shared with a repository not yet
+  declared did the same; none holds a wrap now.

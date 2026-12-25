@@ -18,13 +18,13 @@ const { mockGetAnalyticsByRelease, mockGetUniqueUsers, mockGetTotalDownloads } =
   mockGetTotalDownloads: vi.fn(),
 }));
 
-vi.mock('@/lib/repositories/download-event-repository', () => {
-  const MockDownloadEventRepository = vi.fn();
-  MockDownloadEventRepository.prototype.getAnalyticsByRelease = mockGetAnalyticsByRelease;
-  MockDownloadEventRepository.prototype.getUniqueUsers = mockGetUniqueUsers;
-  MockDownloadEventRepository.prototype.getTotalDownloads = mockGetTotalDownloads;
-  return { DownloadEventRepository: MockDownloadEventRepository };
-});
+vi.mock('@/lib/repositories/download-event-repository', () => ({
+  DownloadEventRepository: {
+    getAnalyticsByRelease: mockGetAnalyticsByRelease,
+    getUniqueUsers: mockGetUniqueUsers,
+    getTotalDownloads: mockGetTotalDownloads,
+  },
+}));
 
 const releaseId = 'release-abc123';
 const context = { params: Promise.resolve({ id: releaseId }) };

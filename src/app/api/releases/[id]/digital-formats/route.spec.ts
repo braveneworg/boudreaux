@@ -12,9 +12,9 @@ const mockFindByReleaseAndFormat = vi.fn();
 const mockFindAllByRelease = vi.fn();
 
 vi.mock('@/lib/repositories/release-digital-format-repository', () => ({
-  ReleaseDigitalFormatRepository: class {
-    findByReleaseAndFormat = mockFindByReleaseAndFormat;
-    findAllByRelease = mockFindAllByRelease;
+  ReleaseDigitalFormatRepository: {
+    findByReleaseAndFormat: (...args: unknown[]) => mockFindByReleaseAndFormat(...args),
+    findAllByRelease: (...args: unknown[]) => mockFindAllByRelease(...args),
   },
 }));
 

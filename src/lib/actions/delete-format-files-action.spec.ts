@@ -15,9 +15,9 @@ const deleteS3ObjectMock = vi.fn();
 vi.mock('@/lib/auth/action-gate', () => ({ gateAction: gateActionMock }));
 
 vi.mock('@/lib/repositories/release-digital-format-repository', () => ({
-  ReleaseDigitalFormatRepository: class MockFormatRepo {
-    findByReleaseAndFormat = findByReleaseAndFormatMock;
-    updateTrackCounts = updateTrackCountsMock;
+  ReleaseDigitalFormatRepository: {
+    findByReleaseAndFormat: findByReleaseAndFormatMock,
+    updateTrackCounts: updateTrackCountsMock,
   },
 }));
 

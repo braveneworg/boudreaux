@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import { NO_SERVER, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { VisitorIdentityRepository } from './visitor-identity-repository';
 
@@ -24,7 +24,7 @@ const storedVisitor = (overrides: object = {}): { _id: string } => ({
 const rowOf = ({ _id, ...fields }: { _id: string }): object => ({ id: _id, ...fields });
 
 describe('VisitorIdentityRepository', () => {
-  const repo = new VisitorIdentityRepository();
+  const repo = VisitorIdentityRepository;
 
   beforeEach(() => {
     useFakeModels({ visitorIdentity: identities });
@@ -45,6 +45,15 @@ describe('VisitorIdentityRepository', () => {
       identities.findOne.mockReturnValueOnce(fakeQuery(null));
 
       expect(await repo.findByVisitorId('visitor-missing')).toBeNull();
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      identities.findOne.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(repo.findByVisitorId('visitor-abc')).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 

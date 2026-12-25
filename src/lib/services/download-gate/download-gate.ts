@@ -335,14 +335,13 @@ const lifetimeOverrun = (grants: GrantedRelease[]): GrantedRelease | null => {
   return charging.at(remaining) ?? null;
 };
 
-const formatRepository = new ReleaseDigitalFormatRepository();
-
 /** The production gate: stored counters, the in-process lock, listed releases. */
 export const downloadGate = new DownloadGate({
   counters: storedCounters,
   lock: inProcessDownloadLock,
   releaseIsListed: async (releaseId) =>
     (await ReleaseRepository.findPublishedTitleById(releaseId)) !== null,
-  formatsOf: (releaseId) => formatRepository.findAllByReleaseIncludingWithdrawn(releaseId),
+  formatsOf: (releaseId) =>
+    ReleaseDigitalFormatRepository.findAllByReleaseIncludingWithdrawn(releaseId),
   now: () => new Date(),
 });

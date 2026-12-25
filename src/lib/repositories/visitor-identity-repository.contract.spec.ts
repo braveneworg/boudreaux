@@ -14,7 +14,7 @@ import { VisitorIdentityRepository } from './visitor-identity-repository';
 
 const prefix = `__contract:${randomUUID()}:`;
 const { seed, removeSeeded } = sampleSeeder(prefix);
-const repository = new VisitorIdentityRepository();
+const repository = VisitorIdentityRepository;
 const LONG_AGO = new Date('2020-01-01T00:00:00.000Z');
 const EARLIER = new Date('2026-01-01T00:00:00.000Z');
 const LATER = new Date('2026-02-01T00:00:00.000Z');

@@ -7,7 +7,7 @@ import 'server-only';
 import { dataModel } from '@/lib/mongoose';
 import type { DownloadSubject } from '@/types/download-subject';
 
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 /** A subject's quota row: its release ids, and who it belongs to. */
@@ -23,25 +23,24 @@ const keyOf = (subject: DownloadSubject): { userId: string } | { visitorId: stri
  * A quota row is keyed by exactly one of `userId` (authenticated subjects) or
  * `visitorId` (anonymous guests identified by the `boudreaux_visitor_id`
  * cookie). The two keying strategies are kept disjoint by sparse unique
- * indexes on each field. Failures surface as a `DataError`.
+ * indexes on each field. Declared through `repository()` (ADR-0037), so
+ * every method's failure leaves as a `DataError`.
  *
  * Feature: 007-free-digital-downloads (guest support)
  */
-export class UserDownloadQuotaRepository {
+export const UserDownloadQuotaRepository = repository({
   /**
    * The releases the subject has taken free so far — the lifetime cap's
    * state. A read only: a subject with no row has taken none.
    */
-  async findReleaseIds(subject: DownloadSubject): Promise<string[]> {
-    return runQuery(async () => {
-      const quota = await dataModel('userDownloadQuota')
-        .findOne(keyOf(subject), { uniqueReleaseIds: 1 })
-        .lean();
-      return quota
-        ? toPartialRow('userDownloadQuota', quota, ['uniqueReleaseIds']).uniqueReleaseIds
-        : [];
-    });
-  }
+  findReleaseIds: async (subject: DownloadSubject): Promise<string[]> => {
+    const quota = await dataModel('userDownloadQuota')
+      .findOne(keyOf(subject), { uniqueReleaseIds: 1 })
+      .lean();
+    return quota
+      ? toPartialRow('userDownloadQuota', quota, ['uniqueReleaseIds']).uniqueReleaseIds
+      : [];
+  },
 
   /**
    * Atomically add a release ID to the subject's download quota.
@@ -50,19 +49,19 @@ export class UserDownloadQuotaRepository {
    * holding this release) and update (push the release) cases, saving the
    * extra find-or-create round trip on the hot download path.
    */
-  async addUniqueRelease(subject: DownloadSubject, releaseId: string): Promise<UserDownloadQuota> {
-    return runQuery(async () =>
-      toRow(
-        'userDownloadQuota',
-        await dataModel('userDownloadQuota')
-          .findOneAndUpdate(
-            keyOf(subject),
-            { $push: { uniqueReleaseIds: releaseId } },
-            { upsert: true, returnDocument: 'after' }
-          )
-          .orFail()
-          .lean()
-      )
-    );
-  }
-}
+  addUniqueRelease: async (
+    subject: DownloadSubject,
+    releaseId: string
+  ): Promise<UserDownloadQuota> =>
+    toRow(
+      'userDownloadQuota',
+      await dataModel('userDownloadQuota')
+        .findOneAndUpdate(
+          keyOf(subject),
+          { $push: { uniqueReleaseIds: releaseId } },
+          { upsert: true, returnDocument: 'after' }
+        )
+        .orFail()
+        .lean()
+    ),
+});

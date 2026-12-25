@@ -28,7 +28,7 @@ export const GET = withAuth<{ id: string }>(async (_request, context, session) =
     // itself is read for `purchasedAt`, which the gate's view does not carry.
     const [purchase, digitalFormats, status] = await Promise.all([
       PurchaseRepository.findByUserAndRelease(userId, releaseId),
-      new ReleaseDigitalFormatRepository().findAllByRelease(releaseId),
+      ReleaseDigitalFormatRepository.findAllByRelease(releaseId),
       downloadGate.status({ kind: 'user', userId }, releaseId),
     ]);
 

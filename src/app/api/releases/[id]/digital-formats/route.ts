@@ -34,11 +34,10 @@ export const GET = withRateLimit<{ id: string }>(
     }
 
     const formatType = request.nextUrl.searchParams.get('formatType');
-    const repo = new ReleaseDigitalFormatRepository();
 
     // When no formatType is provided, return all available formats
     if (!formatType) {
-      const allFormats = await repo.findAllByRelease(releaseId);
+      const allFormats = await ReleaseDigitalFormatRepository.findAllByRelease(releaseId);
       const formats = allFormats
         .filter(
           (f) =>
@@ -62,7 +61,10 @@ export const GET = withRateLimit<{ id: string }>(
       return NextResponse.json({ error: 'Invalid formatType query parameter.' }, { status: 400 });
     }
 
-    const format = await repo.findByReleaseAndFormat(releaseId, formatType as DigitalFormatType);
+    const format = await ReleaseDigitalFormatRepository.findByReleaseAndFormat(
+      releaseId,
+      formatType as DigitalFormatType
+    );
 
     if (!format) {
       return NextResponse.json(

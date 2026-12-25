@@ -18,7 +18,7 @@ const endDate = new Date('2026-12-31T00:00:00.000Z');
 const BOTH_BOUNDS = { downloadedAt: { $gte: startDate, $lte: endDate } };
 
 describe('DownloadEventRepository analytics', () => {
-  const repository = new DownloadEventRepository();
+  const repository = DownloadEventRepository;
 
   beforeEach(() => useFakeModels({ downloadEvent: events }));
 

@@ -8,8 +8,6 @@ import { DownloadEventRepository } from '@/lib/repositories/download-event-repos
 
 export const dynamic = 'force-dynamic';
 
-const downloadEventRepo = new DownloadEventRepository();
-
 type DateRange = { startDate?: Date; endDate?: Date };
 
 type DateRangeResult = { ok: true; dateRange: DateRange } | { ok: false; error: string };
@@ -76,9 +74,9 @@ export const GET = withAdmin(async (request, context) => {
     const options = Object.keys(parsed.dateRange).length > 0 ? parsed.dateRange : undefined;
 
     const [formatBreakdown, uniqueUsers, totalDownloads] = await Promise.all([
-      downloadEventRepo.getAnalyticsByRelease(releaseId, options),
-      downloadEventRepo.getUniqueUsers(releaseId, options),
-      downloadEventRepo.getTotalDownloads(releaseId, options),
+      DownloadEventRepository.getAnalyticsByRelease(releaseId, options),
+      DownloadEventRepository.getUniqueUsers(releaseId, options),
+      DownloadEventRepository.getTotalDownloads(releaseId, options),
     ]);
 
     return NextResponse.json({

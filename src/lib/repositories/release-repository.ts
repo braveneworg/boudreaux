@@ -87,9 +87,9 @@ const namedBy = async (filter: object): Promise<{ id: string; title: string } | 
  * Data access for releases, their links and credits, and the release delete.
  * Returns hand-written domain types; failures surface as `DataError`s,
  * translated here, at the repository's edge (ADR-0037): the release modules
- * behind it wrap no query. `runTransaction`, which they share with
- * repositories not yet declared, still translates its own failures until
- * the last stage of that ADR, and the edge hands such an error on as it is.
+ * behind it wrap no query. `runTransaction`, which they share with the one
+ * repository not yet declared, still translates its own failures until
+ * that repository is declared, and the edge hands such an error on as it is.
  */
 export const ReleaseRepository = repository({
   /**

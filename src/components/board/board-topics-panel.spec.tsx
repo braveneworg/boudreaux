@@ -51,7 +51,8 @@ const admin = (): BoardViewerState => {
 
 const renderPanel = (
   viewerState: BoardViewerState | undefined = state(),
-  view: 'announcements' | 'held' | 'attaching' | null = null
+  view: 'announcements' | 'held' | 'attaching' | null = null,
+  shownInOneColumn = true
 ) =>
   render(
     <BoardTopicsPanel
@@ -59,6 +60,7 @@ const renderPanel = (
       topicId={TOPIC_ID}
       openTopicId={TOPIC_ID}
       view={view}
+      shownInOneColumn={shownInOneColumn}
     />,
     { wrapper: createQueryWrapper() }
   );
@@ -76,6 +78,20 @@ beforeEach(() => {
 });
 
 describe('BoardTopicsPanel', () => {
+  // What a panel of the board is, shown or not, is `board-frame.spec.tsx`'s
+  // to prove.
+  it('is the board’s topics panel, shown where one column fits when it is the one to show', () => {
+    renderPanel();
+
+    expect(screen.getByRole('complementary', { name: 'Topics' })).not.toHaveClass('hidden');
+  });
+
+  it('is not drawn where one column fits when the messages are the one to show', () => {
+    renderPanel(state(), null, false);
+
+    expect(screen.getByRole('complementary', { name: 'Topics' })).toHaveClass('hidden', 'md:flex');
+  });
+
   it('links to the announcements, keeping the open topic to come back to', () => {
     renderPanel();
 

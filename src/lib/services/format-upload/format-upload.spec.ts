@@ -27,11 +27,7 @@ const formatRepository = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/repositories/release-digital-format-repository', () => ({
-  ReleaseDigitalFormatRepository: class {
-    create = formatRepository.create;
-    replaceTracks = formatRepository.replaceTracks;
-    findReferencedS3Keys = formatRepository.findReferencedS3Keys;
-  },
+  ReleaseDigitalFormatRepository: formatRepository,
 }));
 
 vi.mock('@/lib/services/release-service', () => ({

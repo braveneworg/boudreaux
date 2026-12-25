@@ -16,11 +16,11 @@ Read with [`src/AGENTS.md`](../AGENTS.md).
   that only declared repositories reach wraps no query in `runQuery`, and a
   `catch` there that reads a failure's code reads it through
   `toDataError(error)`: what it catches is the driver's error, unless it
-  came through `runTransaction` or a module shared with a repository not
-  yet declared, and `toDataError` answers for both. The repositories listed
-  in `NOT_YET_DECLARED` (`repositories/repository-seam.spec.ts`) still wrap
-  each query in `runQuery`, outside any transaction, until their stage
-  moves them; a new repository is written declared.
+  came through `runTransaction`, and `toDataError` answers for both. One
+  repository, listed in `NOT_YET_DECLARED`
+  (`repositories/repository-seam.spec.ts`), still wraps each query in
+  `runQuery`, outside any transaction, until it is declared; a new
+  repository is written declared.
 - `services/` — business logic; components stay presentation-focused.
 - `decorators/` — `withAuth`, `withAdmin`, `withRateLimit`; gate every
   protected route through them. Server Actions cross the action gate,
