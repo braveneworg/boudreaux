@@ -9,9 +9,10 @@ import { cn } from '@/lib/utils';
 import { BoardLoadingRows } from './board-states';
 
 /**
- * Where the message board sits on its page: the one module the board's
- * route, its loading state, the root layout and the board read for it. Each
- * fact is here once.
+ * The message board's frame: where the board sits on its page and how its
+ * two panels are drawn in it. It is the one module the board's route, its
+ * loading state, the root layout and the board read for that. Each fact is
+ * here once.
  *
  * - The frame is the window under the site's sticky header, and no taller:
  *   the board scrolls inside it, so its composer stays along the bottom
@@ -59,7 +60,7 @@ const TAPE_CLASS =
 const TOPICS_PANEL = {
   landmark: 'aside',
   label: 'Topics',
-  own: 'zine-accent-orchid',
+  sideClass: 'zine-accent-orchid',
   tapeTilt: '-rotate-2',
 } as const;
 
@@ -71,7 +72,7 @@ const TOPICS_PANEL = {
 const MESSAGES_PANEL = {
   landmark: 'section',
   label: 'Messages',
-  own: 'min-w-0',
+  sideClass: 'min-w-0',
   tapeTilt: 'rotate-1',
 } as const;
 
@@ -115,7 +116,11 @@ interface BoardFrameProps extends Omit<ComponentProps<'div'>, 'className'> {
  * skeleton's may not. With a height given to both, that is not known to
  * show; they are kept apart because that is how they were.
  */
-export const BoardFrame = (props: BoardFrameProps) => <Frame {...props} className="min-h-0" />;
+export const BoardFrame = ({ foot, children, ...marks }: BoardFrameProps) => (
+  <Frame {...marks} foot={foot} className="min-h-0">
+    {children}
+  </Frame>
+);
 
 interface BoardFrameSkeletonProps {
   /** What is loading, for a screen reader: "Loading the message board". */
@@ -151,13 +156,13 @@ interface BoardPanelProps {
 
 /**
  * One of the frame's two panels: a landmark a screen reader can name,
- * drawn as a sheet of paper taped to the board, around what it holds.
+ * drawn as paper taped to the board, around what it holds.
  */
 export const BoardPanel = ({ side, shownInOneColumn, children }: BoardPanelProps) => {
   const {
     landmark: Landmark,
     label,
-    own,
+    sideClass,
     tapeTilt,
   } = side === 'topics' ? TOPICS_PANEL : MESSAGES_PANEL;
 
@@ -167,7 +172,7 @@ export const BoardPanel = ({ side, shownInOneColumn, children }: BoardPanelProps
       className={cn(
         PANEL_CHROME_CLASS,
         PANEL_BOX_CLASS,
-        own,
+        sideClass,
         !shownInOneColumn && 'hidden md:flex'
       )}
     >

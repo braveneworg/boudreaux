@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { act, render, screen } from '@testing-library/react';
 
+import { UNDER_BOARD_PAGE_CLASS } from '@/components/board/board-frame';
+
 import RootLayout, { dynamic, metadata, viewport } from './layout';
 
 // Mock next/font/local. The two class names are deliberately distinct:
@@ -27,13 +29,6 @@ const findBody = (jsx: React.JSX.Element): React.JSX.Element => {
 /** The class list of an element, split on whitespace. */
 const classesOf = (element: React.JSX.Element): string[] =>
   String(element.props.className ?? '').split(/\s+/);
-
-// What the body takes under the message board's page, standing in for
-// itself. What those classes are, and that they wait for the mark the
-// board's page carries, is `board-frame.spec.tsx`'s to prove.
-vi.mock('@/components/board/board-frame', () => ({
-  UNDER_BOARD_PAGE_CLASS: 'under-the-board-page',
-}));
 
 // Mock CSS imports (vitest has css: false, but explicit mocks prevent resolution errors)
 vi.mock('./globals.css', () => ({}));
@@ -214,11 +209,15 @@ describe('RootLayout', () => {
     });
 
     // The message board's frame is as tall as the window and the site footer
-    // is under it, so the body changes under the board's page.
+    // is under it, so the body changes under the board's page. What those
+    // classes are, and that they wait for the mark the board's page carries,
+    // is `board-frame.spec.tsx`'s to prove.
     it('takes what the board’s frame says the body is under the board’s page', async () => {
       const jsx = await RootLayout({ children: <div>Test</div> });
 
-      expect(classesOf(findBody(jsx))).toContain('under-the-board-page');
+      expect(classesOf(findBody(jsx))).toEqual(
+        expect.arrayContaining(UNDER_BOARD_PAGE_CLASS.split(' '))
+      );
     });
 
     // The theme's `--font-sans` reads `--font-jost`, and Tailwind's preflight

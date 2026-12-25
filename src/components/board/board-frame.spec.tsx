@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type { ComponentProps } from 'react';
+
 import { render, screen } from '@testing-library/react';
 
 import { SITE_HEADER_HEIGHT } from '@/components/header/header-height';
@@ -58,7 +60,7 @@ const gridOf = (framed: Element): Element => requireElement(framed.firstElementC
 /** What makes a box a panel of the board: its paper, its shadow and its border. */
 const PANEL_CHROME = ['bg-menu-item-tan-100', 'shadow-zine', 'border-2', 'border-black'];
 
-type Side = 'topics' | 'messages';
+type Side = ComponentProps<typeof BoardPanel>['side'];
 
 /** One of the board's two panels, shown or not where only one column fits. */
 const panel = (side: Side, shownInOneColumn = true): Element =>
@@ -183,61 +185,52 @@ describe('a panel of the board', () => {
     expect(panel('messages')).toBe(screen.getByRole('region', { name: 'Messages' }));
   });
 
-  it.each<Side>(['topics', 'messages'])('holds what it is given, on the %s’ side', (side) => {
-    const drawn = panel(side);
-
-    expect(screen.getByText('What the panel holds').parentElement).toBe(drawn);
-  });
-
-  it.each<Side>(['topics', 'messages'])(
-    'is paper with a border and a shadow, on the %s’ side',
-    (side) => {
-      expect(panel(side)).toHaveClass(...PANEL_CHROME);
-    }
-  );
-
-  it.each<Side>(['topics', 'messages'])(
-    'is a column that may be shorter than what it holds, on the %s’ side, so its list scrolls inside it',
-    (side) => {
-      expect(panel(side)).toHaveClass('flex', 'flex-col', 'min-h-0');
-    }
-  );
-
   it('may be narrower than what it holds on the messages’ side, so a long line does not widen the board', () => {
     expect(panel('messages')).toHaveClass('min-w-0');
   });
 
-  it.each<Side>(['topics', 'messages'])(
-    'shows from md only, on the %s’ side, when it is not the panel for one column',
-    (side) => {
-      const hidden = panel(side, false);
-
-      expect(hidden).toHaveClass('hidden', 'md:flex');
-      expect(hidden).not.toHaveClass('flex');
-    }
-  );
-
-  it.each<Side>(['topics', 'messages'])(
-    'shows at every width, on the %s’ side, when it is the panel for one column',
-    (side) => {
-      const shown = panel(side, true);
-
-      expect(shown).toHaveClass('flex');
-      expect(shown).not.toHaveClass('hidden');
-    }
-  );
-
-  it.each<Side>(['topics', 'messages'])(
-    'hangs by a strip of tape drawn for the eye only, on the %s’ side',
-    (side) => {
-      expect(tapeOf(side)).toHaveAttribute('aria-hidden', 'true');
-      expect(panel(side)).toHaveClass('relative');
-    }
-  );
-
   it('tilts the two strips of tape apart', () => {
     expect(tapeOf('topics')).toHaveClass('-rotate-2');
     expect(tapeOf('messages')).toHaveClass('rotate-1');
+  });
+
+  // The side picks a panel's landmark, its name, its tape's tilt and the one
+  // class above. Nothing below reads it, so these draw one side. That both
+  // of the board's own panels show and hide is `board.spec.tsx`'s to prove.
+  it('holds what it is given', () => {
+    const drawn = panel('topics');
+
+    expect(screen.getByText('What the panel holds').parentElement).toBe(drawn);
+  });
+
+  it('is paper with a border and a shadow', () => {
+    expect(panel('topics')).toHaveClass(...PANEL_CHROME);
+  });
+
+  it('is a column that may be shorter than what it holds, so its list scrolls inside it', () => {
+    expect(panel('topics')).toHaveClass('flex', 'flex-col', 'min-h-0');
+  });
+
+  it('shows from md only when it is not the panel for one column', () => {
+    const hidden = panel('topics', false);
+
+    expect(hidden).toHaveClass('hidden', 'md:flex');
+    expect(hidden).not.toHaveClass('flex');
+  });
+
+  it('shows at every width when it is the panel for one column', () => {
+    const shown = panel('topics', true);
+
+    expect(shown).toHaveClass('flex');
+    expect(shown).not.toHaveClass('hidden');
+  });
+
+  it('hangs by a strip of tape drawn for the eye only', () => {
+    expect(tapeOf('topics')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('is what its tape is placed against', () => {
+    expect(panel('topics')).toHaveClass('relative');
   });
 });
 
