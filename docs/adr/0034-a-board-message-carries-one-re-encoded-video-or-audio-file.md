@@ -99,6 +99,11 @@ message is public.**
     nothing sweeps it: the upload expires after a day, and a re-encode
     unanswered for seventeen minutes reads as failed, so a removal from
     then on deletes the draft at once.
+  - Amended 2026-12-25: the composer offers it. A draft shows Remove
+    while it is being processed too. A file cancelled while its confirm
+    was on its way is a draft once the confirm answers, so the browser
+    asks for its removal then; one cancelled before the confirm was sent
+    is not confirmed.
 - **A message that is not public plays from a board address.**
   `GET /api/board/attachments/[id]/file` sends whoever may see the message
   on to the file: a short-lived signed link to the private copy, or the CDN
