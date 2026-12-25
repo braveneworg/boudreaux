@@ -16,9 +16,11 @@ import type { RepositorySource } from '@/test-utils/repository-sources';
 const IS_REPOSITORY = /-repository\.ts$/;
 
 /**
- * The repositories that still wrap each query themselves, until their stage
- * of ADR-0037 declares them. The list only shrinks: a file is taken out in
- * the commit that declares it, and nothing is added.
+ * The one repository that still wraps each query itself, the last of
+ * ADR-0037's stage 5. It is declared in the change that makes
+ * `runTransaction` plain and deletes `runQuery`: with no repository left
+ * here, the scan refuses `runQuery` in `_internal/transaction.ts` and in
+ * `_internal/map-mongo-error.ts` as well. Nothing is added to the list.
  */
 const NOT_YET_DECLARED = ['/release-digital-format-file-repository.ts'];
 
