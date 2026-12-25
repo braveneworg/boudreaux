@@ -17,7 +17,7 @@ import { BoardAnnouncementsView } from './board-announcements-view';
 import { BoardAttachingView } from './board-attaching-view';
 import { BoardComposerProvider } from './board-composer';
 import { BoardComposerBar } from './board-composer-bar';
-import { BoardFrame } from './board-frame';
+import { BoardFrame, BoardPanel } from './board-frame';
 import { BoardHeldQueue } from './board-held-queue';
 import { BoardMainHeader } from './board-main-header';
 import { BoardSearchResults } from './board-search-results';
@@ -128,19 +128,9 @@ export const Board = ({ defaultTopicId }: BoardProps) => {
           topicId={topicId}
           openTopicId={shownTopicId}
           view={view}
-          className={atList ? 'flex' : 'hidden md:flex'}
+          shownInOneColumn={atList}
         />
-        <section
-          aria-label="Messages"
-          className={cn(
-            'bg-menu-item-tan-100 shadow-zine relative min-h-0 min-w-0 flex-col border-2 border-black',
-            atList ? 'hidden md:flex' : 'flex'
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className="bg-menu-item-yellow-200/85 absolute -top-3.25 left-1/2 z-10 h-6 w-28 -translate-x-1/2 rotate-1 border border-black/25 shadow-[1px_1px_0_0_rgba(0,0,0,0.2)]"
-          />
+        <BoardPanel side="messages" shownInOneColumn={!atList}>
           <BoardMainHeader
             topicId={topicId}
             q={view === 'search' ? q : ''}
@@ -153,7 +143,7 @@ export const Board = ({ defaultTopicId }: BoardProps) => {
             topicQuery={topicQuery}
             mentionNames={mentionNames}
           />
-        </section>
+        </BoardPanel>
       </BoardFrame>
     </BoardComposerProvider>
   );

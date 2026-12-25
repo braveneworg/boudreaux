@@ -17,6 +17,8 @@ import { BoardLoadingRows } from './board-states';
  *   the board scrolls inside it, so its composer stays along the bottom
  *   (`BoardFrame`). While the board loads the same frame stands empty, so
  *   nothing jumps when the board arrives (`BoardFrameSkeleton`).
+ * - The frame holds two panels, the topics and the messages, side by side
+ *   from `md` and one at a time below it (`BoardPanel`).
  * - The site footer is under the frame, so the page scrolls by the footer's
  *   height, and below `md` the page marks itself so that the body can
  *   change under it (`BoardPageSheet`, `UNDER_BOARD_PAGE_CLASS`).
@@ -38,6 +40,40 @@ const PANELS_CLASS =
 
 /** What makes a box a panel of the board: its paper, border and shadow. */
 const PANEL_CHROME_CLASS = 'bg-menu-item-tan-100 shadow-zine border-2 border-black';
+
+/**
+ * A panel in the grid: a column that may be shorter than what it holds
+ * (`min-h-0`), so the list in it scrolls and the panel keeps to its row.
+ * The tape is placed against it (`relative`).
+ */
+const PANEL_BOX_CLASS = 'relative flex min-h-0 flex-col';
+
+/** The strip of tape a panel hangs by, half over its top edge. */
+const TAPE_CLASS =
+  'bg-menu-item-yellow-200/85 absolute -top-3.25 left-1/2 z-10 h-6 w-28 -translate-x-1/2 border border-black/25 shadow-[1px_1px_0_0_rgba(0,0,0,0.2)]';
+
+/**
+ * The topics' panel: beside the messages, so an `aside`. It names the
+ * board's accent a second time, as it did before the frame drew it.
+ */
+const TOPICS_PANEL = {
+  landmark: 'aside',
+  label: 'Topics',
+  own: 'zine-accent-orchid',
+  tapeTilt: '-rotate-2',
+} as const;
+
+/**
+ * The messages' panel. Its column is `minmax(0, 1fr)`, so it may be
+ * narrower than what it holds (`min-w-0`): a long line wraps or scrolls in
+ * it, where it would have widened the board.
+ */
+const MESSAGES_PANEL = {
+  landmark: 'section',
+  label: 'Messages',
+  own: 'min-w-0',
+  tapeTilt: 'rotate-1',
+} as const;
 
 /** How many rows stand in for the topics while the board loads. */
 const SKELETON_ROWS = 8;
@@ -101,6 +137,45 @@ export const BoardFrameSkeleton = ({ label }: BoardFrameSkeletonProps) => (
     <div aria-hidden="true" className={cn(PANEL_CHROME_CLASS, 'hidden md:block')} />
   </Frame>
 );
+
+interface BoardPanelProps {
+  /** Which of the board's two panels this is: its landmark, its name and its tape. */
+  side: 'topics' | 'messages';
+  /**
+   * Whether this is the panel shown where the frame has one column, below
+   * `md`. The other is not drawn there. From `md` both show.
+   */
+  shownInOneColumn: boolean;
+  children: ReactNode;
+}
+
+/**
+ * One of the frame's two panels: a landmark a screen reader can name,
+ * drawn as a sheet of paper taped to the board, around what it holds.
+ */
+export const BoardPanel = ({ side, shownInOneColumn, children }: BoardPanelProps) => {
+  const {
+    landmark: Landmark,
+    label,
+    own,
+    tapeTilt,
+  } = side === 'topics' ? TOPICS_PANEL : MESSAGES_PANEL;
+
+  return (
+    <Landmark
+      aria-label={label}
+      className={cn(
+        PANEL_CHROME_CLASS,
+        PANEL_BOX_CLASS,
+        own,
+        !shownInOneColumn && 'hidden md:flex'
+      )}
+    >
+      <span aria-hidden="true" className={cn(TAPE_CLASS, tapeTilt)} />
+      {children}
+    </Landmark>
+  );
+};
 
 interface BoardPageSheetProps {
   children: ReactNode;

@@ -12,6 +12,7 @@ import {
   BoardFrame,
   BoardFrameSkeleton,
   BoardPageSheet,
+  BoardPanel,
   UNDER_BOARD_PAGE_CLASS,
 } from './board-frame';
 
@@ -53,6 +54,24 @@ const skeleton = (): Element =>
 
 /** The grid a frame lays its panels in: the first thing in it. */
 const gridOf = (framed: Element): Element => requireElement(framed.firstElementChild);
+
+/** What makes a box a panel of the board: its paper, its shadow and its border. */
+const PANEL_CHROME = ['bg-menu-item-tan-100', 'shadow-zine', 'border-2', 'border-black'];
+
+type Side = 'topics' | 'messages';
+
+/** One of the board's two panels, shown or not where only one column fits. */
+const panel = (side: Side, shownInOneColumn = true): Element =>
+  requireElement(
+    render(
+      <BoardPanel side={side} shownInOneColumn={shownInOneColumn}>
+        <p>What the panel holds</p>
+      </BoardPanel>
+    ).container.firstElementChild
+  );
+
+/** The strip of tape a panel hangs by: the first thing in it. */
+const tapeOf = (side: Side): Element => requireElement(panel(side).firstElementChild);
 
 describe('the sheet the board’s page lies on', () => {
   it('shows what it is given', () => {
@@ -152,5 +171,81 @@ describe('the frame while the board loads', () => {
 
   it('draws its second panel only where two columns fit', () => {
     expect(gridOf(skeleton()).lastElementChild).toHaveClass('hidden', 'md:block');
+  });
+});
+
+describe('a panel of the board', () => {
+  it('is the Topics landmark on the topics’ side', () => {
+    expect(panel('topics')).toBe(screen.getByRole('complementary', { name: 'Topics' }));
+  });
+
+  it('is the Messages landmark on the messages’ side', () => {
+    expect(panel('messages')).toBe(screen.getByRole('region', { name: 'Messages' }));
+  });
+
+  it.each<Side>(['topics', 'messages'])('holds what it is given, on the %s’ side', (side) => {
+    const drawn = panel(side);
+
+    expect(screen.getByText('What the panel holds').parentElement).toBe(drawn);
+  });
+
+  it.each<Side>(['topics', 'messages'])(
+    'is paper with a border and a shadow, on the %s’ side',
+    (side) => {
+      expect(panel(side)).toHaveClass(...PANEL_CHROME);
+    }
+  );
+
+  it.each<Side>(['topics', 'messages'])(
+    'is a column that may be shorter than what it holds, on the %s’ side, so its list scrolls inside it',
+    (side) => {
+      expect(panel(side)).toHaveClass('flex', 'flex-col', 'min-h-0');
+    }
+  );
+
+  it('may be narrower than what it holds on the messages’ side, so a long line does not widen the board', () => {
+    expect(panel('messages')).toHaveClass('min-w-0');
+  });
+
+  it.each<Side>(['topics', 'messages'])(
+    'shows from md only, on the %s’ side, when it is not the panel for one column',
+    (side) => {
+      const hidden = panel(side, false);
+
+      expect(hidden).toHaveClass('hidden', 'md:flex');
+      expect(hidden).not.toHaveClass('flex');
+    }
+  );
+
+  it.each<Side>(['topics', 'messages'])(
+    'shows at every width, on the %s’ side, when it is the panel for one column',
+    (side) => {
+      const shown = panel(side, true);
+
+      expect(shown).toHaveClass('flex');
+      expect(shown).not.toHaveClass('hidden');
+    }
+  );
+
+  it.each<Side>(['topics', 'messages'])(
+    'hangs by a strip of tape drawn for the eye only, on the %s’ side',
+    (side) => {
+      expect(tapeOf(side)).toHaveAttribute('aria-hidden', 'true');
+      expect(panel(side)).toHaveClass('relative');
+    }
+  );
+
+  it('tilts the two strips of tape apart', () => {
+    expect(tapeOf('topics')).toHaveClass('-rotate-2');
+    expect(tapeOf('messages')).toHaveClass('rotate-1');
+  });
+});
+
+describe('the panels while the board loads', () => {
+  it('are the board’s paper, border and shadow', () => {
+    const [first, second] = gridOf(skeleton()).children;
+
+    expect(first).toHaveClass(...PANEL_CHROME);
+    expect(second).toHaveClass(...PANEL_CHROME);
   });
 });
