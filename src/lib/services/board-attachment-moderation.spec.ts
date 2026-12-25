@@ -1,7 +1,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type * as BoardMessageFilter from '@/lib/repositories/_internal/board-message-filter';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
@@ -26,13 +25,9 @@ vi.mock('@/lib/repositories/board-attachment-repository', () => ({
   },
 }));
 // The repository is stubbed; the rule for who may see a message is the real one.
-vi.mock('@/lib/repositories/board-message-repository', async () => {
-  const { canSeeBoardMessage } = await vi.importActual<typeof BoardMessageFilter>(
-    '@/lib/repositories/_internal/board-message-filter'
-  );
-
-  return { canSeeBoardMessage, BoardMessageRepository: { findById: vi.fn() } };
-});
+vi.mock('@/lib/repositories/board-message-repository', () => ({
+  BoardMessageRepository: { findById: vi.fn() },
+}));
 vi.mock('@/lib/services/submission-attachment-store', () => ({
   attachmentStore: {
     publish: vi.fn(async () => undefined),

@@ -3,11 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { canSeeBoardMessage } from '@/lib/board/board-see-message';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
-import {
-  BoardMessageRepository,
-  canSeeBoardMessage,
-} from '@/lib/repositories/board-message-repository';
+import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import { loggers } from '@/lib/utils/logger';
 

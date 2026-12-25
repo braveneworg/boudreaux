@@ -35,14 +35,12 @@ import {
   withAuthors,
 } from './_internal/board-rows';
 import { allOf } from './_internal/filter-kit';
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { storedIdOf } from './_internal/stored-ids';
 import { toRow } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 import type { ClientSession } from 'mongoose';
-
-export { canSeeBoardMessage } from './_internal/board-message-filter';
 
 const DRAFT_GONE_MESSAGE = 'That attachment is no longer waiting.';
 
@@ -79,9 +77,11 @@ const countedRun = async (filter: object, take: number): Promise<BoardMessagesFo
  * Data-access layer for the messages a reader loads and a member writes
  * (ADR-0032). Every read takes the reader and applies
  * `boardMessagesVisibleTo`, so no caller can forget who may see what. A
- * moderator's decisions live in `BoardModerationRepository`.
+ * moderator's decisions live in `BoardModerationRepository`. Declared
+ * through `repository()` (ADR-0037), so every method's failure leaves as a
+ * `DataError`.
  */
-export class BoardMessageRepository {
+export const BoardMessageRepository = repository({
   /**
    * Store a message. One that is public at once is counted on its topic, and
    * on the message it replies to, in the same transaction; writers racing on
@@ -97,11 +97,11 @@ export class BoardMessageRepository {
    *   `INVALID_INPUT`, in words written for them, when the author was
    *   removed from the board.
    */
-  static async create(
+  create: async (
     data: CreateBoardMessageData,
     attachmentId: string | null = null
-  ): Promise<BoardMessageWithAuthorRecord> {
-    return runTransaction(async (session) => {
+  ): Promise<BoardMessageWithAuthorRecord> =>
+    runTransaction(async (session) => {
       await claimWritingMember(data.authorId, session);
       const author = await requireAuthor(data.authorId, session);
       const [created] = await dataModel('boardMessage').create([data], { session });
@@ -115,16 +115,13 @@ export class BoardMessageRepository {
       }
 
       return { ...message, author };
-    });
-  }
+    }),
 
   /** Find a message in any state, with its author. Returns `null` when not found. */
-  static async findById(id: string): Promise<BoardMessageWithAuthorRecord | null> {
-    return runQuery(async () => {
-      const [message] = await withAuthors(await dataModel('boardMessage').find({ _id: id }).lean());
-      return message ?? null;
-    });
-  }
+  findById: async (id: string): Promise<BoardMessageWithAuthorRecord | null> => {
+    const [message] = await withAuthors(await dataModel('boardMessage').find({ _id: id }).lean());
+    return message ?? null;
+  },
 
   /**
    * A page of the messages that start a thread in a topic, newest first:
@@ -132,37 +129,31 @@ export class BoardMessageRepository {
    * the reader may not see when it holds public replies; the caller shows
    * that one as a placeholder (`canSeeBoardMessage`).
    */
-  static async findPage(
+  findPage: async (
     topicId: string,
     viewer: BoardMessageReader | null,
     take: number,
     before?: BoardMessageCursor
-  ): Promise<BoardMessageWithAuthorRecord[]> {
+  ): Promise<BoardMessageWithAuthorRecord[]> => {
     const clauses = [
       boardThreadStartersFor(viewer),
       ...(before ? [boardMessagesBefore(before)] : []),
     ];
 
-    return runQuery(() => findMessages({ topicId, ...allOf(...clauses) }, boardNewestFirst, take));
-  }
+    return findMessages({ topicId, ...allOf(...clauses) }, boardNewestFirst, take);
+  },
 
   /** The replies under one message, oldest first. */
-  static async findReplies(
+  findReplies: async (
     parentId: string,
     viewer: BoardMessageReader | null,
     take: number
-  ): Promise<BoardMessageWithAuthorRecord[]> {
-    return runQuery(() =>
-      findMessages({ parentId, ...boardMessagesVisibleTo(viewer) }, boardOldestFirst, take)
-    );
-  }
+  ): Promise<BoardMessageWithAuthorRecord[]> =>
+    findMessages({ parentId, ...boardMessagesVisibleTo(viewer) }, boardOldestFirst, take),
 
   /** How many messages a member wrote since a moment, in any state: the posting limit. */
-  static async countByAuthorSince(authorId: string, since: Date): Promise<number> {
-    return runQuery(async () =>
-      dataModel('boardMessage').countDocuments({ authorId, createdAt: { $gte: since } })
-    );
-  }
+  countByAuthorSince: async (authorId: string, since: Date): Promise<number> =>
+    dataModel('boardMessage').countDocuments({ authorId, createdAt: { $gte: since } }),
 
   /**
    * The public messages that match, each with its topic's title, and how
@@ -171,49 +162,39 @@ export class BoardMessageRepository {
    * first, and the rest of the list is filled with those found only by the
    * topic they are in.
    */
-  static async search(match: BoardMessageMatch, take: number): Promise<BoardMessagesFound> {
+  search: async (match: BoardMessageMatch, take: number): Promise<BoardMessagesFound> => {
     if ('authorId' in match) {
-      return runQuery(() =>
-        countedRun({ authorId: match.authorId, ...boardMessageFilter.public }, take)
-      );
+      return countedRun({ authorId: match.authorId, ...boardMessageFilter.public }, take);
     }
 
     const { direct, byTopic, any } = boardMessageSearchFilters(match);
+    const [total, rows] = await Promise.all([
+      dataModel('boardMessage').countDocuments(any),
+      findMessagesInTopics(direct, boardNewestFirst, take),
+    ]);
+    const room = take - rows.length;
+    const filling =
+      room > 0 && match.topicIds.length > 0
+        ? await findMessagesInTopics(byTopic, boardNewestFirst, room)
+        : [];
 
-    return runQuery(async () => {
-      const [total, rows] = await Promise.all([
-        dataModel('boardMessage').countDocuments(any),
-        findMessagesInTopics(direct, boardNewestFirst, take),
-      ]);
-      const room = take - rows.length;
-      const filling =
-        room > 0 && match.topicIds.length > 0
-          ? await findMessagesInTopics(byTopic, boardNewestFirst, room)
-          : [];
-
-      return { total, rows: [...rows, ...filling] };
-    });
-  }
+    return { total, rows: [...rows, ...filling] };
+  },
 
   /** How many public messages were written in each topic since a moment. */
-  static async countPublicByTopicSince(since: Date): Promise<BoardTopicActivity[]> {
-    return runQuery(() =>
-      countByTopic('boardMessage', { createdAt: { $gte: since }, ...boardMessageFilter.public })
-    );
-  }
+  countPublicByTopicSince: async (since: Date): Promise<BoardTopicActivity[]> =>
+    countByTopic('boardMessage', { createdAt: { $gte: since }, ...boardMessageFilter.public }),
 
   /**
    * Everyone who wrote a public message in a topic, the earliest to post
    * first. The id breaks a tie, so the order never changes between reads.
    */
-  static async findParticipantIds(topicId: string): Promise<string[]> {
-    return runQuery(async () => {
-      const groups = await dataModel('boardMessage').aggregate<{ _id: unknown }>([
-        { $match: { topicId: storedIdOf('topicId', topicId), ...boardMessageFilter.public } },
-        { $group: { _id: '$authorId', firstAt: { $min: '$createdAt' } } },
-        { $sort: { firstAt: 1, _id: 1 } },
-      ]);
-      return groups.map(({ _id }) => String(_id));
-    });
-  }
-}
+  findParticipantIds: async (topicId: string): Promise<string[]> => {
+    const groups = await dataModel('boardMessage').aggregate<{ _id: unknown }>([
+      { $match: { topicId: storedIdOf('topicId', topicId), ...boardMessageFilter.public } },
+      { $group: { _id: '$authorId', firstAt: { $min: '$createdAt' } } },
+      { $sort: { firstAt: 1, _id: 1 } },
+    ]);
+    return groups.map(({ _id }) => String(_id));
+  },
+});

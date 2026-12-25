@@ -35,7 +35,6 @@ vi.mock('@/lib/repositories/board-member-repository', () => ({
   BoardMemberRepository: { findByUserId: vi.fn(), disallowAttaching: vi.fn(), setRole: vi.fn() },
 }));
 vi.mock('@/lib/repositories/board-message-repository', () => ({
-  canSeeBoardMessage: vi.fn(),
   BoardMessageRepository: {},
 }));
 vi.mock('@/lib/repositories/board-moderation-repository', () => ({

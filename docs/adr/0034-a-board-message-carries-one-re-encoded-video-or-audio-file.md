@@ -99,6 +99,11 @@ message is public.**
     nothing sweeps it: the upload expires after a day, and a re-encode
     unanswered for seventeen minutes reads as failed, so a removal from
     then on deletes the draft at once.
+  - Amended 2026-12-25: the composer offers it. A draft attachment shows
+    Remove while it is being processed too. A file cancelled once its
+    confirm had gone is a draft attachment when the confirm answers well,
+    so the browser asks for its removal; one cancelled before the confirm
+    was sent is not confirmed.
   - Amended 2026-12-25: every change the board makes to who can attach
     goes through one module (`BoardStandingService`), which discards the
     draft as above. Three more ways to lose the right to attach are known

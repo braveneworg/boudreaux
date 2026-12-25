@@ -5,6 +5,7 @@ import type { CastBoardVoteData } from '@/lib/types/domain/board-records';
 import {
   FAKE_SESSION,
   NO_DOCUMENT,
+  NO_SERVER,
   fakeModel,
   fakeQuery,
   useFakeModels,
@@ -166,6 +167,15 @@ describe('BoardVoteRepository', () => {
     it('asks nothing for no messages', async () => {
       await expect(BoardVoteRepository.findByUser(USER_ID, [])).resolves.toEqual([]);
       expect(votes.find).not.toHaveBeenCalled();
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      votes.find.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(BoardVoteRepository.findByUser(USER_ID, [MESSAGE_ID])).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 

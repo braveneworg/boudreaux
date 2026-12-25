@@ -82,7 +82,8 @@ const answerRead = async (input: RequestInfo | URL): Promise<Response> => {
   const url = String(input);
   server.asked.push(url);
   const path = [...server.answers.keys()].find((start) => url.startsWith(start));
-  const answer = path === undefined ? READ_FAILS : server.answers.get(path);
+  // An answer may be a promise of one: that read waits until the test answers it.
+  const answer = await (path === undefined ? READ_FAILS : server.answers.get(path));
   if (answer === READ_WAITS) {
     return new Promise<Response>(() => undefined);
   }
@@ -97,9 +98,12 @@ export const serveBoardRead = (path: string, answer: unknown): void => {
   server.answers.set(path, answer);
 };
 
-/** What the read of the member's draft attachment answers from now on. */
+/**
+ * What the read of the member's draft attachment answers from now on. Given
+ * a promise, each read waits until the test resolves it.
+ */
 export const serveDraft = (
-  answer: BoardDraftState | typeof READ_FAILS | typeof READ_WAITS
+  answer: BoardDraftState | Promise<BoardDraftState> | typeof READ_FAILS | typeof READ_WAITS
 ): void => {
   serveBoardRead(DRAFT_PATH, answer);
 };

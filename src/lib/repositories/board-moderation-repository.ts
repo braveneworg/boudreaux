@@ -14,7 +14,7 @@ import { recountAround, recountReplies, recountTopic } from './_internal/board-c
 import { boardMessageFilter } from './_internal/board-message-filter';
 import { boardOldestFirst, findMessagesInTopics, requireAuthor } from './_internal/board-rows';
 import { isPresent, isUnset } from './_internal/filter-kit';
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { projectionOf, toPartialRow, toRow } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
@@ -27,9 +27,9 @@ const PLACE_FIELDS = ['topicId', 'parentId'] as const;
  * again after a failure only counts again.
  */
 const recountForAuthor = async (authorId: string): Promise<void> => {
-  const stored = await runQuery(async () =>
-    dataModel('boardMessage').find({ authorId }, projectionOf(PLACE_FIELDS)).lean()
-  );
+  const stored = await dataModel('boardMessage')
+    .find({ authorId }, projectionOf(PLACE_FIELDS))
+    .lean();
   const places = stored.map((message) => toPartialRow('boardMessage', message, PLACE_FIELDS));
   const topicIds = new Set(places.map(({ topicId }) => topicId));
   const parentIds = new Set(
@@ -47,29 +47,28 @@ const recountForAuthor = async (authorId: string): Promise<void> => {
 /**
  * Data-access layer for what a moderator does on the board (ADR-0032): the
  * queue of held messages, the decision on each, and removing a member from
- * the board or letting them back.
+ * the board or letting them back. Declared through `repository()`
+ * (ADR-0037), so every method's failure leaves as a `DataError`.
  */
-export class BoardModerationRepository {
+export const BoardModerationRepository = repository({
   /** The messages awaiting approval, the longest wait first, each with its topic's title. */
-  static async findHeld(take: number): Promise<BoardMessageInTopicRecord[]> {
-    return runQuery(() => findMessagesInTopics(boardMessageFilter.held, boardOldestFirst, take));
-  }
+  findHeld: async (take: number): Promise<BoardMessageInTopicRecord[]> =>
+    findMessagesInTopics(boardMessageFilter.held, boardOldestFirst, take),
 
   /** How many messages await approval. */
-  static async countHeld(): Promise<number> {
-    return runQuery(async () => dataModel('boardMessage').countDocuments(boardMessageFilter.held));
-  }
+  countHeld: async (): Promise<number> =>
+    dataModel('boardMessage').countDocuments(boardMessageFilter.held),
 
   /**
    * Write a moderator's decision onto a message that is still held, and
    * count it where it is now public. Returns `null` when the message is not
    * held any more: another moderator decided first, or it does not exist.
    */
-  static async decide(
+  decide: async (
     id: string,
     decision: BoardMessageDecision
-  ): Promise<BoardMessageWithAuthorRecord | null> {
-    return runTransaction(async (session) => {
+  ): Promise<BoardMessageWithAuthorRecord | null> =>
+    runTransaction(async (session) => {
       const { matchedCount } = await dataModel('boardMessage')
         .updateMany({ _id: id, status: 'HELD' }, { $set: decision })
         .session(session);
@@ -87,15 +86,14 @@ export class BoardModerationRepository {
       }
 
       return { ...message, author };
-    });
-  }
+    }),
 
   /**
    * Remove a member from the board: one transaction stamps their member row,
    * hides every message of theirs not yet hidden, and marks the topics they
    * started. The counts are rewritten after it. Safe to run twice.
    */
-  static async removeMember(userId: string, removedBy: string, at: Date): Promise<void> {
+  removeMember: async (userId: string, removedBy: string, at: Date): Promise<void> => {
     await runTransaction(async (session) => {
       await dataModel('boardMember')
         .updateOne({ userId }, { $set: { removedAt: at, removedBy } }, { upsert: true })
@@ -108,14 +106,15 @@ export class BoardModerationRepository {
         .session(session);
     });
     await recountForAuthor(userId);
-  }
+  },
 
   /**
-   * Let a removed member back: the reverse of {@link removeMember}. A hidden
-   * stamp is only ever written by a removal, so clearing every one of theirs
-   * shows exactly what the removal hid.
+   * Let a removed member back: the reverse of
+   * {@link BoardModerationRepository.removeMember}. A hidden stamp is only
+   * ever written by a removal, so clearing every one of theirs shows exactly
+   * what the removal hid.
    */
-  static async restoreMember(userId: string): Promise<void> {
+  restoreMember: async (userId: string): Promise<void> => {
     await runTransaction(async (session) => {
       await dataModel('boardMember')
         .updateOne({ userId }, { $set: { removedAt: null, removedBy: null } })
@@ -128,5 +127,5 @@ export class BoardModerationRepository {
         .session(session);
     });
     await recountForAuthor(userId);
-  }
-}
+  },
+});
