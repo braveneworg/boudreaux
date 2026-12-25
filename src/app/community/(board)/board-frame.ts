@@ -1,10 +1,11 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { SITE_HEADER_HEIGHT } from '@/components/header/header-height';
 
 /**
  * The board's frame: the window under the site's sticky header, at each of
- * the header's three heights (`header-content.tsx`). The board scrolls
+ * the header's three heights (`SITE_HEADER_HEIGHT`). The board scrolls
  * inside it, so its composer stays along the bottom. Shared by the page and
  * its loading state, so the board does not jump when it arrives.
  *
@@ -14,5 +15,4 @@
  * with the window then, under the reader's finger; this one keeps its
  * height and the footer takes the room.
  */
-export const BOARD_FRAME_CLASS =
-  'h-[calc(100svh-3.625rem)] md:h-[calc(100svh-7.625rem)] xl:h-[calc(100svh-8rem)]';
+export const BOARD_FRAME_CLASS = SITE_HEADER_HEIGHT.windowBelow;
