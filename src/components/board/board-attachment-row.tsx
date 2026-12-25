@@ -39,24 +39,31 @@ interface BoardAttachmentRowProps {
   attachment: BoardComposerAttachment;
 }
 
-/** A file on its way: how much has been sent, and the way to stop it. */
+/**
+ * A file on its way: how much has been sent, and the way to stop it. One
+ * the member cancelled says so until its steps have ended, which may be
+ * after it was removed as a draft.
+ */
 const Uploading = ({
-  upload: { fileName, fraction },
+  upload: { fileName, fraction, cancelled },
   onCancel,
 }: {
   upload: BoardUploadInFlight;
   onCancel: () => void;
-}) => (
-  <>
-    <span>{`Uploading ${fileName}`}</span>
-    <progress aria-label="Uploaded" max={1} value={fraction} className="h-2 w-32" />
-    <span aria-hidden="true">{`${Math.round(fraction * 100)}%`}</span>
-    <Button type="button" variant="ghost" className={SMALL_BUTTON} onClick={onCancel}>
-      Cancel upload
-    </Button>
-    <span>{GOES_WITHOUT}</span>
-  </>
-);
+}) =>
+  cancelled ? (
+    <span role="status">{`Cancelling the upload of ${fileName}.`}</span>
+  ) : (
+    <>
+      <span>{`Uploading ${fileName}`}</span>
+      <progress aria-label="Uploaded" max={1} value={fraction} className="h-2 w-32" />
+      <span aria-hidden="true">{`${Math.round(fraction * 100)}%`}</span>
+      <Button type="button" variant="ghost" className={SMALL_BUTTON} onClick={onCancel}>
+        Cancel upload
+      </Button>
+      <span>{GOES_WITHOUT}</span>
+    </>
+  );
 
 /** Where the member's draft stands, in words. A failed one says why, as an alert. */
 const DraftStatus = ({ draft, isHeld }: { draft: BoardDraftAttachment; isHeld: boolean }) => {

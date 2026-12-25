@@ -13,13 +13,17 @@ import type * as PutWithProgress from '@/lib/utils/put-with-progress';
 import { putWithProgress } from '@/lib/utils/put-with-progress';
 import {
   DRAFT_ID,
+  NO_DRAFT,
   attachButton,
   draftOf,
   installBoardComposerServer,
   pickFile,
+  pickFileThatStaysOnItsWay,
   renderBoardComposer,
   serveDraft,
 } from '@/test-utils/board-composer-scene';
+
+import { useBoardComposerAttachment } from './board-composer';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), message: vi.fn() } }));
 vi.mock('@/lib/actions/board-actions', () => ({ postBoardMessageAction: vi.fn() }));
@@ -52,6 +56,8 @@ const NOT_ARRIVED = {
   code: 'INVALID_INPUT' as const,
 };
 
+const CANCELLING = 'Cancelling the upload of demo.mp3.';
+
 type Asked = Awaited<ReturnType<typeof requestBoardUploadAction>>;
 type Answered = Awaited<ReturnType<typeof confirmBoardUploadAction>>;
 
@@ -76,6 +82,24 @@ const pressCancel = async (): Promise<void> => {
 /** The composer has finished with the file, and holds no draft attachment. */
 const finishedWithNoDraft = async (): Promise<void> => {
   await waitFor(() => expect(attachButton()).toBeEnabled());
+};
+
+/**
+ * The composer's interface, for what no control on the bar shows while a
+ * file is on its way: the draft attachment it holds, and a read of it.
+ */
+const Held = () => {
+  const attachment = useBoardComposerAttachment();
+  const draft = attachment?.state?.draft;
+
+  return (
+    <>
+      <button type="button" onClick={() => attachment?.readAgain()}>
+        Read the draft attachment again
+      </button>
+      <p>{draft ? `holds a ${draft.state} draft attachment` : 'holds none'}</p>
+    </>
+  );
 };
 
 installBoardComposerServer();
@@ -166,5 +190,41 @@ describe('a file that was not cancelled', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Processing demo.mp3.');
     expect(remove.mock.calls).toEqual([]);
+  });
+});
+
+describe('what the composer says of a cancelled file', () => {
+  it('says it is being cancelled, in place of how much has been sent', async () => {
+    renderBoardComposer();
+    await pickFileThatStaysOnItsWay();
+
+    await pressCancel();
+
+    expect(screen.getByRole('status')).toHaveTextContent(CANCELLING);
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel upload' })).not.toBeInTheDocument();
+  });
+
+  it('never says it will be posted while its removal is on its way', async () => {
+    const confirmed = heldConfirm();
+    const removed = Promise.withResolvers<Answered>();
+    remove.mockImplementationOnce(() => removed.promise);
+    renderBoardComposer({ beside: <Held /> });
+    await pickFileUntilItsConfirm();
+    await pressCancel();
+
+    // From its confirm until its removal the server has the file as a draft attachment, here a ready one.
+    serveDraft(draftOf());
+    await act(async () => confirmed.resolve(DRAFT));
+    await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+    // Anything on the board may read it meanwhile.
+    await userEvent.click(screen.getByRole('button', { name: 'Read the draft attachment again' }));
+    await screen.findByText('holds a ready draft attachment');
+
+    expect(screen.queryByText('will be posted', { exact: false })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(CANCELLING);
+    serveDraft(NO_DRAFT);
+    await act(async () => removed.resolve(DRAFT));
+    await finishedWithNoDraft();
   });
 });

@@ -26,6 +26,8 @@ export interface BoardUploadInFlight {
   fileName: string;
   /** How much has been sent, from 0 to 1. */
   fraction: number;
+  /** Whether the member cancelled it. It is on its way until its steps have ended all the same. */
+  cancelled: boolean;
 }
 
 interface BoardAttachmentUpload {
@@ -185,7 +187,7 @@ export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpl
     const controller = new AbortController();
     inFlight.current = { controller, fileName: file.name };
     setError(null);
-    setOnItsWay({ fileName: file.name, fraction: 0 });
+    setOnItsWay({ fileName: file.name, fraction: 0, cancelled: false });
 
     try {
       const stopped = await send({
@@ -193,7 +195,7 @@ export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpl
         contentType: accepted.contentType,
         acceptAgreement,
         signal: controller.signal,
-        onProgress: (fraction) => setOnItsWay({ fileName: file.name, fraction }),
+        onProgress: (fraction) => setOnItsWay((sending) => sending && { ...sending, fraction }),
       });
       setError(stopped);
       // Whatever happened, the server may know more now: a draft, an accepted agreement.
@@ -206,6 +208,7 @@ export const useBoardAttachmentUpload = (mayAttach: boolean): BoardAttachmentUpl
 
   const cancel = (): void => {
     inFlight.current?.controller.abort();
+    setOnItsWay((sending) => sending && { ...sending, cancelled: true });
     setError(null);
   };
 
