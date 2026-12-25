@@ -17,30 +17,59 @@ export interface BoardTakePartRefusal {
 }
 
 /**
+ * What bars a signed-in member from taking part, though they may read. A
+ * removal bars them whatever else is true of them.
+ */
+export type BoardTakePartBar = 'removed' | 'nameless';
+
+/**
+ * The rule for who may take part, stated once: what bars a member, or
+ * `null` when nothing does. The page reads it to say so before the member
+ * writes, and every write asks it again (`assertCanTakePart`), in its own
+ * words. One a moderator removed is barred, and so is one with no username
+ * for their messages to carry.
+ */
+export const boardTakePartBar = ({ isRemoved, username }: BoardViewer): BoardTakePartBar | null => {
+  if (isRemoved) {
+    return 'removed';
+  }
+
+  return username === null ? 'nameless' : null;
+};
+
+const SIGN_IN: BoardTakePartRefusal = {
+  message: 'Sign in to take part on the board.',
+  href: `/signin?callbackUrl=${encodeURIComponent(BOARD_PATH)}`,
+  linkLabel: 'Sign in',
+};
+
+/** What the page tells a member of what bars them, and where they can put it right. */
+const barRefusal = (bar: BoardTakePartBar): BoardTakePartRefusal => {
+  switch (bar) {
+    case 'removed':
+      return { message: BOARD_MEMBER_REMOVED_MESSAGE };
+    case 'nameless':
+      return {
+        message: 'Choose a username on your profile to take part.',
+        href: '/profile',
+        linkLabel: 'Open your profile',
+      };
+  }
+};
+
+/**
  * Why a reader cannot take part on the board, or `null` when they can. The
  * page reads it to say so before the reader writes a message: the services
- * apply the same rules on every call, and theirs are the ones that count.
+ * apply the same rule on every call, and theirs is the one that counts.
  *
  * @param viewer - The reader as the board sees them; `null` for a guest.
  */
 export const boardTakePartRefusal = (viewer: BoardViewer | null): BoardTakePartRefusal | null => {
   if (viewer === null) {
-    return {
-      message: 'Sign in to take part on the board.',
-      href: `/signin?callbackUrl=${encodeURIComponent(BOARD_PATH)}`,
-      linkLabel: 'Sign in',
-    };
+    return SIGN_IN;
   }
 
-  if (viewer.isRemoved) {
-    return { message: BOARD_MEMBER_REMOVED_MESSAGE };
-  }
+  const bar = boardTakePartBar(viewer);
 
-  return viewer.username === null
-    ? {
-        message: 'Choose a username on your profile to take part.',
-        href: '/profile',
-        linkLabel: 'Open your profile',
-      }
-    : null;
+  return bar === null ? null : barRefusal(bar);
 };
