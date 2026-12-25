@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { compile } from 'tailwindcss';
 
@@ -21,26 +22,44 @@ const MEDIA = '@media ';
 const SPACING_STEPS = /calc\(var\(--spacing\) \* ([\d.]+)\)/g;
 const SPACING_STEP = /--spacing: ([\d.]+)rem;/;
 
+const SITE_STYLESHEET_DIRECTORY = path.join(import.meta.dirname, '../app');
+const TAILWIND_DIRECTORY = path.join(import.meta.dirname, '../../node_modules/tailwindcss');
+const TAILWIND_STYLESHEET = path.join(TAILWIND_DIRECTORY, 'index.css');
+
 /** The site's stylesheet as Tailwind compiles it, with its own theme. */
 const compileSiteStylesheet = (): ReturnType<typeof compile> =>
-  compile(readFileSync('src/app/globals.css', 'utf8'), {
-    base: 'src/app',
+  compile(readFileSync(path.join(SITE_STYLESHEET_DIRECTORY, 'globals.css'), 'utf8'), {
+    base: SITE_STYLESHEET_DIRECTORY,
     // Tailwind ships one stylesheet that holds its theme, preflight and
     // utilities. The site's other imports are plain CSS, which no class
     // comes from.
     loadStylesheet: async (id, base) =>
       id === 'tailwindcss'
         ? {
-            path: 'node_modules/tailwindcss/index.css',
-            base: 'node_modules/tailwindcss',
-            content: readFileSync('node_modules/tailwindcss/index.css', 'utf8'),
+            path: TAILWIND_STYLESHEET,
+            base: TAILWIND_DIRECTORY,
+            content: readFileSync(TAILWIND_STYLESHEET, 'utf8'),
           }
         : { path: id, base, content: '' },
   });
 
-/** A class name as a selector spells it: every mark escaped. */
-const inSelector = (className: string): string =>
+/** The selector of a class: its name with every mark escaped. */
+const selectorOf = (className: string): string =>
   `.${className.replaceAll(/[^\w-]/g, String.raw`\$&`)}`;
+
+/**
+ * How long one step of the spacing scale is in rem, as the theme in `css`
+ * gives it. Tailwind writes that length only where a class built uses it,
+ * so it is asked for only by a declaration that does.
+ */
+const spacingRemOf = (css: string): number => {
+  const step = SPACING_STEP.exec(css)?.[1];
+  if (step === undefined) {
+    throw new Error('Tailwind’s theme names no length for a step of its spacing scale');
+  }
+
+  return Number(step);
+};
 
 /** What opened each block still open at `end`, outermost first. */
 const blocksOpenAt = (css: string, end: number): string[] => {
@@ -57,7 +76,7 @@ const blocksOpenAt = (css: string, end: number): string[] => {
 };
 
 /** `property: value` pairs, each length on the spacing scale given in rem. */
-const declarationsOf = (body: string, spacingRem: number): Map<string, string> =>
+const declarationsOf = (body: string, spacingRem: () => number): Map<string, string> =>
   new Map(
     body
       .split(';')
@@ -69,7 +88,10 @@ const declarationsOf = (body: string, spacingRem: number): Map<string, string> =
 
         return [
           declaration.slice(0, colon).trim(),
-          value.replaceAll(SPACING_STEPS, (_, steps: string) => `${Number(steps) * spacingRem}rem`),
+          value.replaceAll(
+            SPACING_STEPS,
+            (_, steps: string) => `${Number(steps) * spacingRem()}rem`
+          ),
         ];
       })
   );
@@ -90,7 +112,7 @@ const declarationsOf = (body: string, spacingRem: number): Map<string, string> =
 export const tailwindRuleOf = async (className: string): Promise<TailwindRule> => {
   const compiler = await compileSiteStylesheet();
   const css = compiler.build([className]);
-  const start = css.indexOf(inSelector(className), css.lastIndexOf(UTILITIES_LAYER));
+  const start = css.indexOf(selectorOf(className), css.lastIndexOf(UTILITIES_LAYER));
   if (start < 0) {
     throw new Error(`Tailwind writes no rule for "${className}"`);
   }
@@ -103,9 +125,8 @@ export const tailwindRuleOf = async (className: string): Promise<TailwindRule> =
   return {
     selector: css.slice(start, opens).trim(),
     media: media.length > 0 ? media.join(' and ') : null,
-    declarations: declarationsOf(
-      css.slice(opens + 1, css.indexOf('}', opens)),
-      Number(SPACING_STEP.exec(css)?.[1] ?? Number.NaN)
+    declarations: declarationsOf(css.slice(opens + 1, css.indexOf('}', opens)), () =>
+      spacingRemOf(css)
     ),
   };
 };

@@ -3,6 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { tailwindRuleOf } from './tailwind-rule';
 
+// Every class asked for here is one the site already ships, or one Tailwind
+// writes nothing for: Tailwind reads spec files too, and a class written
+// only here would add its rule to the site's stylesheet.
 describe('what Tailwind writes for a class', () => {
   it('is one rule, at every width, for a class with no variant', async () => {
     const rule = await tailwindRuleOf('min-h-svh');
@@ -33,10 +36,10 @@ describe('what Tailwind writes for a class', () => {
   });
 
   it('keeps what a variant adds to the selector', async () => {
-    const { selector, media } = await tailwindRuleOf('max-md:has-data-example:hidden');
+    const { selector, media } = await tailwindRuleOf('max-md:has-data-board-page:min-h-svh');
 
     expect({ selector, media }).toEqual({
-      selector: String.raw`.max-md\:has-data-example\:hidden:has([data-example])`,
+      selector: String.raw`.max-md\:has-data-board-page\:min-h-svh:has([data-board-page])`,
       media: '(width < 48rem)',
     });
   });
