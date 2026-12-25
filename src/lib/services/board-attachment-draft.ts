@@ -3,9 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { boardAttachesOf } from '@/lib/board/board-standing';
 import { attachmentFileKeys, attachmentStateOf } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
-import { UserRepository } from '@/lib/repositories/user-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
@@ -13,7 +13,7 @@ import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment'
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
 import { draftRefusal, MAY_NOT_ATTACH_MESSAGE } from './board-attachment-uploads';
 import { BoardRuleError } from './board-rules';
-import { BoardViewerService } from './board-viewer-service';
+import { storedBoardStandingOf } from './board-user-lookup';
 
 /**
  * Implementation of the draft module, behind its interface
@@ -158,9 +158,9 @@ export const removeBoardDraft = async (
 
 /**
  * Whether a member can attach, as their account and member row are stored
- * now. The rule is the one the viewer's `attaches` is derived from
- * (`BoardViewerService`), so the two cannot disagree. An account that is no
- * longer stored cannot.
+ * now. It is asked of their standing, which the viewer's `attaches` is
+ * derived from too (`boardStandingOf`), so the two cannot disagree. An
+ * account that is no longer stored cannot.
  *
  * The answer is read, not claimed: a moderator who lets the member attach
  * again between this read and the discard that follows it does not stop the
@@ -168,14 +168,9 @@ export const removeBoardDraft = async (
  * post is ever kept by it.
  */
 const canHolderAttach = async (holderId: string): Promise<boolean> => {
-  const user = await UserRepository.findById(holderId);
-  if (user === null) {
-    return false;
-  }
+  const standing = await storedBoardStandingOf(holderId);
 
-  const { attaches } = await BoardViewerService.resolve(user);
-
-  return attaches !== 'never';
+  return standing !== null && boardAttachesOf(standing) !== 'never';
 };
 
 /** The work behind `BoardAttachmentService.discardIfHolderCannotAttach`. */

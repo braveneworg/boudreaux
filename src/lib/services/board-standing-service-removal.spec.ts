@@ -1,0 +1,192 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
+import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
+import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
+import { UserRepository } from '@/lib/repositories/user-repository';
+import type { BoardViewer } from '@/lib/types/domain/board';
+import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
+import {
+  BOARD_MEMBER_VIEWER,
+  boardMemberRecord,
+  boardRefusalOf,
+  boardRuleRefusal,
+} from '@/test-utils/board-record-fixtures';
+
+import {
+  withBoardAttachmentsRepublished,
+  withdrawBoardAttachmentsOf,
+} from './board-attachment-moderation';
+import { BoardStandingService } from './board-standing-service';
+
+// Who is removed from the board, as a moderator removes them and an admin
+// lets them back. Who can attach is in `board-standing-service.spec.ts`,
+// who moderates in `board-standing-service-moderators.spec.ts`.
+
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/repositories/board-member-repository', () => ({
+  BoardMemberRepository: { findByUserId: vi.fn() },
+}));
+vi.mock('@/lib/repositories/board-moderation-repository', () => ({
+  BoardModerationRepository: { removeMember: vi.fn(), restoreMember: vi.fn() },
+}));
+vi.mock('@/lib/repositories/user-repository', () => ({
+  UserRepository: { findById: vi.fn() },
+}));
+// The draft module is the real one: here nobody holds a draft. What a change
+// does to one is in `board-attachment-holder-transitions.spec.ts`.
+vi.mock('@/lib/repositories/board-attachment-repository', () => ({
+  BoardAttachmentRepository: { findDraftOf: vi.fn(async () => null) },
+}));
+// What a removal and a let-back do to the files has a spec of its own.
+vi.mock('./board-attachment-moderation', () => ({
+  withBoardAttachmentsRepublished: vi.fn(async (_userId: string, restore: () => Promise<void>) =>
+    restore()
+  ),
+  withdrawBoardAttachmentsOf: vi.fn(async () => undefined),
+}));
+
+const USER_ID = 'a'.repeat(24);
+const AT = new Date('2026-12-10T00:00:00.000Z');
+const NOW = new Date('2026-12-17T12:00:00.000Z');
+
+const MODERATOR: BoardViewer = {
+  ...BOARD_MEMBER_VIEWER,
+  id: 'u1',
+  isModerator: true,
+  attaches: 'freely',
+};
+
+const members = vi.mocked(BoardMemberRepository);
+const moderation = vi.mocked(BoardModerationRepository);
+const { findDraftOf } = vi.mocked(BoardAttachmentRepository);
+
+/** Stand in for the stored user an id names, and for their member row. */
+const stored = (
+  role: string | null,
+  member: BoardMemberRecord | null = boardMemberRecord()
+): void => {
+  // Safe: standing reads the role of a user, and nothing else of them.
+  vi.mocked(UserRepository.findById).mockResolvedValueOnce({ id: USER_ID, role } as never);
+  members.findByUserId.mockResolvedValueOnce(member);
+};
+
+describe('BoardStandingService.restoreMember', () => {
+  it('lets a removed member back', async () => {
+    members.findByUserId.mockResolvedValueOnce(boardMemberRecord({ removedAt: AT }));
+
+    await BoardStandingService.restoreMember(USER_ID);
+
+    expect(moderation.restoreMember.mock.calls).toEqual([[USER_ID]]);
+  });
+
+  it('shows their messages again only with their attachments back on the CDN', async () => {
+    members.findByUserId.mockResolvedValueOnce(boardMemberRecord({ removedAt: AT }));
+    vi.mocked(withBoardAttachmentsRepublished).mockResolvedValueOnce(undefined);
+
+    await BoardStandingService.restoreMember(USER_ID);
+
+    expect([
+      vi.mocked(withBoardAttachmentsRepublished).mock.calls.map(([userId]) => userId),
+      moderation.restoreMember.mock.calls,
+    ]).toEqual([[USER_ID], []]);
+  });
+
+  it.each([
+    ['a member who is not removed', boardMemberRecord()],
+    ['a user with no member row', null],
+  ])('refuses %s', async (_name, member) => {
+    members.findByUserId.mockResolvedValueOnce(member);
+
+    await expect(boardRefusalOf(BoardStandingService.restoreMember(USER_ID))).resolves.toEqual(
+      boardRuleRefusal('That member is not removed from the board.')
+    );
+    expect(moderation.restoreMember).not.toHaveBeenCalled();
+  });
+});
+
+describe('BoardStandingService.removeMember', () => {
+  it('removes a member who has no member row yet, in the moderator’s name', async () => {
+    stored('user', null);
+
+    await expect(
+      BoardStandingService.removeMember(MODERATOR, USER_ID, NOW)
+    ).resolves.toBeUndefined();
+    expect(moderation.removeMember.mock.calls).toEqual([[USER_ID, 'u1', NOW]]);
+  });
+
+  it('takes their files off the CDN and discards their draft, once they are removed', async () => {
+    stored('user');
+
+    await BoardStandingService.removeMember(MODERATOR, USER_ID, NOW);
+
+    expect(vi.mocked(withdrawBoardAttachmentsOf).mock.calls).toEqual([[USER_ID]]);
+    // The draft module's work is caught and logged: only the read shows it ran.
+    expect(findDraftOf.mock.calls).toEqual([[USER_ID]]);
+    expect(moderation.removeMember.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(withdrawBoardAttachmentsOf).mock.invocationCallOrder[0] ?? 0
+    );
+  });
+
+  it('refuses anyone but a moderator', async () => {
+    await expect(
+      boardRefusalOf(BoardStandingService.removeMember(BOARD_MEMBER_VIEWER, USER_ID, NOW))
+    ).resolves.toEqual({ name: 'BoardForbiddenError', message: 'Unauthorized' });
+    expect(UserRepository.findById).not.toHaveBeenCalled();
+  });
+
+  it('refuses a moderator removing themselves', async () => {
+    await expect(
+      boardRefusalOf(BoardStandingService.removeMember(MODERATOR, 'u1', NOW))
+    ).resolves.toEqual(boardRuleRefusal('You can’t remove yourself from the board.'));
+    expect(UserRepository.findById).not.toHaveBeenCalled();
+  });
+
+  it('refuses a user who does not exist', async () => {
+    vi.mocked(UserRepository.findById).mockResolvedValueOnce(null);
+
+    await expect(
+      boardRefusalOf(BoardStandingService.removeMember(MODERATOR, USER_ID, NOW))
+    ).resolves.toEqual(boardRuleRefusal('That member is no longer here.', 'NOT_FOUND'));
+  });
+
+  it.each([
+    ['an admin', 'admin', boardMemberRecord(), 'An admin can’t be removed from the board.'],
+    [
+      'another moderator',
+      'user',
+      boardMemberRecord({ role: 'MODERATOR' }),
+      'A moderator can’t be removed from the board. An admin has to take the role away first.',
+    ],
+  ])(
+    'refuses to remove %s, and touches no file or draft of theirs',
+    async (_who, role, row, message) => {
+      stored(role, row);
+
+      await expect(
+        boardRefusalOf(BoardStandingService.removeMember(MODERATOR, USER_ID, NOW))
+      ).resolves.toEqual(boardRuleRefusal(message));
+      expect([
+        moderation.removeMember.mock.calls,
+        vi.mocked(withdrawBoardAttachmentsOf).mock.calls,
+        findDraftOf.mock.calls,
+      ]).toEqual([[], [], []]);
+    }
+  );
+
+  // Removed outranks the rest: one who is removed is neither an admin nor a
+  // moderator to the board, so removing them again is what it is for any
+  // removed member: the removal runs anew.
+  it.each([
+    ['an admin by their site role', 'admin', boardMemberRecord({ removedAt: AT })],
+    ['a moderator by their row', 'user', boardMemberRecord({ role: 'MODERATOR', removedAt: AT })],
+  ])('removes again a removed member who is %s', async (_who, role, row) => {
+    stored(role, row);
+
+    await expect(
+      BoardStandingService.removeMember(MODERATOR, USER_ID, NOW)
+    ).resolves.toBeUndefined();
+    expect(moderation.removeMember.mock.calls).toEqual([[USER_ID, 'u1', NOW]]);
+  });
+});

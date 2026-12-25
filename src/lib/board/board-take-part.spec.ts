@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardViewer } from '@/lib/types/domain/board';
 
-import { boardTakePartRefusal } from './board-take-part';
+import { boardTakePartRefusal, boardTakePartWriteRefusal } from './board-take-part';
 
 const member: BoardViewer = {
   id: 'u1',
@@ -45,5 +45,26 @@ describe('boardTakePartRefusal', () => {
     expect(boardTakePartRefusal({ ...member, username: null, isRemoved: true })?.message).toBe(
       'You were removed from the message board. You can still read it.'
     );
+  });
+});
+
+describe('boardTakePartWriteRefusal', () => {
+  const REMOVED = 'You were removed from the message board. You can still read it.';
+
+  it.each([
+    ['refuses nobody who is named and on the board', {}, null],
+    ['tells a removed member so', { isRemoved: true }, REMOVED],
+    [
+      'asks a user with no username to choose one first',
+      { username: null },
+      'Choose a username on your profile before you post.',
+    ],
+    [
+      'tells a removed member so before asking them for a username',
+      { isRemoved: true, username: null },
+      REMOVED,
+    ],
+  ])('%s', (_what, over, refusal) => {
+    expect(boardTakePartWriteRefusal({ ...member, ...over })).toBe(refusal);
   });
 });

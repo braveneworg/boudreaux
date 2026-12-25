@@ -12,9 +12,9 @@ import type { DraftHolder } from '@/test-utils/contract-db/board-draft-scene';
 import { findRowIds } from '@/test-utils/contract-db/contract-database';
 import { withRequestBeforeDelete } from '@/test-utils/contract-db/placed-request';
 
-import { BoardAttachingService } from './board-attaching-service';
 import { BoardMessageService } from './board-message-service';
 import { boardReencodeJob } from './board-reencode-job';
+import { BoardStandingService } from './board-standing-service';
 import { BoardViewerService } from './board-viewer-service';
 
 import type { BoardReencodeJobTypes } from './board-reencode-job';
@@ -62,7 +62,7 @@ const seedInFlight = async () => {
 };
 
 const takeLeaveBack = ({ username }: DraftHolder): Promise<void> =>
-  BoardAttachingService.disallow(DRAFT_SCENE_MODERATOR, username);
+  BoardStandingService.disallowAttaching(DRAFT_SCENE_MODERATOR, username);
 
 afterAll(removeScene);
 

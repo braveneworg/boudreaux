@@ -21,8 +21,8 @@ vi.mock('@/lib/repositories/board-attachment-repository', () => ({
     removeDraft: vi.fn(async () => true),
   },
 }));
-// The rule for who can attach is the real one (`BoardViewerService`), over
-// the stored user and member row.
+// The rule for who can attach is the real one (`boardStandingOf`), over the
+// stored user and member row.
 vi.mock('@/lib/repositories/board-member-repository', () => ({
   BoardMemberRepository: { findByUserId: vi.fn(async () => null) },
 }));

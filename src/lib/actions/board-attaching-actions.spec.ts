@@ -2,11 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { gateAction } from '@/lib/auth/action-gate';
-import { BoardAttachingService } from '@/lib/services/board-attaching-service';
-import { BoardForbiddenError } from '@/lib/services/board-rules';
+import { BoardForbiddenError, BoardRuleError } from '@/lib/services/board-rules';
+import { BoardStandingService } from '@/lib/services/board-standing-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
 import type { BoardViewer } from '@/lib/types/domain/board';
-import { DataError } from '@/lib/types/domain/errors';
 
 import {
   allowBoardAttachingAction,
@@ -26,8 +25,12 @@ vi.mock('@/lib/utils/logger', () => ({
 vi.mock('@/lib/services/board-viewer-service', () => ({
   BoardViewerService: { resolve: vi.fn() },
 }));
-vi.mock('@/lib/services/board-attaching-service', () => ({
-  BoardAttachingService: { allow: vi.fn(), disallow: vi.fn(), setExempt: vi.fn() },
+vi.mock('@/lib/services/board-standing-service', () => ({
+  BoardStandingService: {
+    allowAttaching: vi.fn(),
+    disallowAttaching: vi.fn(),
+    setAttachExempt: vi.fn(),
+  },
 }));
 
 const USER_ID = 'a'.repeat(24);
@@ -62,9 +65,9 @@ describe.each([
     vi.mocked(gateAction).mockResolvedValueOnce(REFUSAL);
 
     await expect(action(input)).resolves.toEqual(REFUSAL);
-    expect(BoardAttachingService.allow).not.toHaveBeenCalled();
-    expect(BoardAttachingService.disallow).not.toHaveBeenCalled();
-    expect(BoardAttachingService.setExempt).not.toHaveBeenCalled();
+    expect(BoardStandingService.allowAttaching).not.toHaveBeenCalled();
+    expect(BoardStandingService.disallowAttaching).not.toHaveBeenCalled();
+    expect(BoardStandingService.setAttachExempt).not.toHaveBeenCalled();
   });
 
   it('refuses input of the wrong shape', async () => {
@@ -83,18 +86,18 @@ describe('allowBoardAttachingAction', () => {
   it('lets the named user attach, as the moderator who asked', async () => {
     await allowBoardAttachingAction({ username: ' fan ' });
 
-    expect(vi.mocked(BoardAttachingService.allow).mock.calls).toEqual([[viewer, 'fan']]);
+    expect(vi.mocked(BoardStandingService.allowAttaching).mock.calls).toEqual([[viewer, 'fan']]);
   });
 
   it('answers forbidden to a member who is not a moderator', async () => {
-    vi.mocked(BoardAttachingService.allow).mockRejectedValueOnce(new BoardForbiddenError());
+    vi.mocked(BoardStandingService.allowAttaching).mockRejectedValueOnce(new BoardForbiddenError());
 
     await expect(allowBoardAttachingAction({ username: 'fan' })).resolves.toEqual(REFUSAL);
   });
 
   it('puts a refusal about the named user on the username field', async () => {
-    vi.mocked(BoardAttachingService.allow).mockRejectedValueOnce(
-      new DataError('INVALID_INPUT', 'That user can already attach.')
+    vi.mocked(BoardStandingService.allowAttaching).mockRejectedValueOnce(
+      new BoardRuleError('INVALID_INPUT', 'That user can already attach.')
     );
 
     await expect(allowBoardAttachingAction({ username: 'fan' })).resolves.toEqual({
@@ -110,7 +113,7 @@ describe('disallowBoardAttachingAction', () => {
   it('takes the named user’s leave to attach back, as the moderator who asked', async () => {
     await disallowBoardAttachingAction({ username: 'fan' });
 
-    expect(vi.mocked(BoardAttachingService.disallow).mock.calls).toEqual([[viewer, 'fan']]);
+    expect(vi.mocked(BoardStandingService.disallowAttaching).mock.calls).toEqual([[viewer, 'fan']]);
   });
 });
 
@@ -118,17 +121,23 @@ describe('exemptBoardAttachingAction', () => {
   it('exempts the named user, as the admin who asked', async () => {
     await exemptBoardAttachingAction({ username: 'fan', exempt: true });
 
-    expect(vi.mocked(BoardAttachingService.setExempt).mock.calls).toEqual([[viewer, 'fan', true]]);
+    expect(vi.mocked(BoardStandingService.setAttachExempt).mock.calls).toEqual([
+      [viewer, 'fan', true],
+    ]);
   });
 
   it('stops exempting the named user', async () => {
     await exemptBoardAttachingAction({ username: 'fan', exempt: false });
 
-    expect(vi.mocked(BoardAttachingService.setExempt).mock.calls).toEqual([[viewer, 'fan', false]]);
+    expect(vi.mocked(BoardStandingService.setAttachExempt).mock.calls).toEqual([
+      [viewer, 'fan', false],
+    ]);
   });
 
   it('answers forbidden to a moderator who is not an admin', async () => {
-    vi.mocked(BoardAttachingService.setExempt).mockRejectedValueOnce(new BoardForbiddenError());
+    vi.mocked(BoardStandingService.setAttachExempt).mockRejectedValueOnce(
+      new BoardForbiddenError()
+    );
 
     await expect(exemptBoardAttachingAction({ username: 'fan', exempt: true })).resolves.toEqual(
       REFUSAL

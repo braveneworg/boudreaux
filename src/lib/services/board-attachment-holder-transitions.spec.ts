@@ -13,12 +13,10 @@ import {
   boardMemberRecord,
 } from '@/test-utils/board-record-fixtures';
 
-import { BoardAttachingService } from './board-attaching-service';
-import { BoardMemberService } from './board-member-service';
-import { BoardModerationService } from './board-moderation-service';
+import { BoardStandingService } from './board-standing-service';
 
 // Each change that can leave a member unable to attach, made through the
-// service that makes it, over the real draft module: only the repositories
+// module that makes it, over the real draft module: only the repositories
 // and the file store are stood in for. The draft module's own rule for who
 // can still attach is in `board-attachment-service-holder.spec.ts`.
 
@@ -92,7 +90,7 @@ const LEAVE_TAKEN_BACK = {
   before: boardMemberRecord(allowed),
   after: boardMemberRecord(),
   namedBy: 'username' as const,
-  make: () => BoardAttachingService.disallow(MODERATOR, 'fan'),
+  make: () => BoardStandingService.disallowAttaching(MODERATOR, 'fan'),
   write: members.disallowAttaching,
 };
 const REMOVED = {
@@ -100,7 +98,7 @@ const REMOVED = {
   before: boardMemberRecord(allowed),
   after: boardMemberRecord({ ...allowed, removedAt: AT }),
   namedBy: 'id' as const,
-  make: () => BoardModerationService.kick(MODERATOR, USER_ID, AT),
+  make: () => BoardStandingService.removeMember(MODERATOR, USER_ID, AT),
   write: vi.mocked(BoardModerationRepository.removeMember),
 };
 const DEMOTED = {
@@ -108,7 +106,7 @@ const DEMOTED = {
   before: boardMemberRecord({ role: 'MODERATOR' }),
   after: boardMemberRecord({ role: 'MEMBER' }),
   namedBy: 'username' as const,
-  make: () => BoardMemberService.removeModerator('fan'),
+  make: () => BoardStandingService.removeModerator('fan'),
   write: members.setRole,
 };
 
