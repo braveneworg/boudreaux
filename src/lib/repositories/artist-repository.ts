@@ -21,9 +21,11 @@ export type { ArtistPublisher } from './_internal/artist-writes';
  * (ADR-0036). Each group of methods lives in its own `_internal/` module;
  * every one returns hand-written domain types, and failures surface as
  * vendor-neutral `DataError`s. They are translated here, at the repository's
- * edge (ADR-0037): the artist modules behind it wrap no query. What they
- * share with other repositories, `runTransaction` and the job writes, still
- * translates its own failures until the last stage of that ADR.
+ * edge (ADR-0037): the artist modules behind it wrap no query, and neither
+ * do the job writes they share with the video and board attachment
+ * repositories. `runTransaction`, which they share with repositories not
+ * yet declared, still translates its own failures until the last stage of
+ * that ADR.
  */
 export const ArtistRepository = repository({
   // The public artist listings; see `_internal/artist-listings.ts`.

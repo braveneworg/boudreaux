@@ -3,10 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { canSeeBoardMessage } from '@/lib/board/board-see-message';
 import { toBoardMessageInTopicView, toBoardMessageView } from '@/lib/board/board-views';
 import { BOARD_HELD_LIMIT } from '@/lib/constants/board';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
-import { canSeeBoardMessage } from '@/lib/repositories/board-message-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import type {

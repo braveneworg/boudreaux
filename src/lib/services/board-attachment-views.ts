@@ -4,9 +4,9 @@
 import 'server-only';
 
 import { boardAttachmentFilePath } from '@/lib/board/board-paths';
+import { canSeeBoardMessage } from '@/lib/board/board-see-message';
 import { attachmentStateOf } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
-import { canSeeBoardMessage } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type {
   AttachmentProgress,

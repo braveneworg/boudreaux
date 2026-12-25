@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { canSeeBoardMessage } from '@/lib/board/board-see-message';
 import {
   hiddenBoardMessageView,
   toBoardMessageInTopicView,
@@ -10,7 +11,6 @@ import {
 } from '@/lib/board/board-views';
 import { toBoardOwnVote } from '@/lib/constants/board';
 import type { BoardOwnVote } from '@/lib/constants/board';
-import { canSeeBoardMessage } from '@/lib/repositories/board-message-repository';
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
 import type {
   BoardMessageInTopicView,

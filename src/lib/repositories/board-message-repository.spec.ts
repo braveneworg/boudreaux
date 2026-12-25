@@ -7,6 +7,7 @@ import {
   FAKE_SESSION,
   fakeModel,
   fakeQuery,
+  NO_SERVER,
   useFakeModels,
   type FakeQuery,
 } from '@/test-utils/fake-data-model';
@@ -158,6 +159,15 @@ describe('BoardMessageRepository', () => {
       messagesAre();
 
       await expect(BoardMessageRepository.findById(MESSAGE_ID)).resolves.toBeNull();
+    });
+
+    it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+      messages.find.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+      await expect(BoardMessageRepository.findById(MESSAGE_ID)).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'UNAVAILABLE',
+      });
     });
   });
 

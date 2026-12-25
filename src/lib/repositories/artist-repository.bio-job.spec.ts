@@ -4,10 +4,12 @@
 import {
   ARTIST_ID,
   NOW,
+  artists,
   artistWrites,
   conditionalWriteMatches,
   useArtistJobFakes,
 } from '@/test-utils/artist-job-rows';
+import { fakeQuery, NO_DOCUMENT } from '@/test-utils/fake-data-model';
 
 import { mayBeginRunFilter } from './_internal/async-job-filter';
 import { ArtistRepository } from './artist-repository';
@@ -30,6 +32,15 @@ describe('ArtistRepository bio job', () => {
 
       expect(artistWrites()).toEqual([[{ _id: ARTIST_ID }, { $set: { bioStatus: 'processing' } }]]);
       expect(query.chain).toEqual([['orFail']]);
+    });
+
+    it('rejects a write for an artist that is not stored as not found', async () => {
+      artists.updateOne.mockReturnValueOnce(fakeQuery(null, NO_DOCUMENT));
+
+      await expect(ArtistRepository.setBioStatus(ARTIST_ID, 'processing')).rejects.toMatchObject({
+        name: 'DataError',
+        code: 'NOT_FOUND',
+      });
     });
 
     it('writes the error and startedAt when provided, clearing progress for the new pending run', async () => {

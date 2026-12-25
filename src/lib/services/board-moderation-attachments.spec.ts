@@ -1,7 +1,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type * as BoardMessageFilter from '@/lib/repositories/_internal/board-message-filter';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
@@ -30,13 +29,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/repositories/board-moderation-repository', () => ({
   BoardModerationRepository: { findHeld: vi.fn(), decide: vi.fn(), removeMember: vi.fn() },
 }));
-vi.mock('@/lib/repositories/board-message-repository', async () => {
-  const { canSeeBoardMessage } = await vi.importActual<typeof BoardMessageFilter>(
-    '@/lib/repositories/_internal/board-message-filter'
-  );
-
-  return { canSeeBoardMessage, BoardMessageRepository: {} };
-});
+vi.mock('@/lib/repositories/board-message-repository', () => ({ BoardMessageRepository: {} }));
 vi.mock('@/lib/repositories/board-member-repository', () => ({
   BoardMemberRepository: { findByUserId: vi.fn() },
 }));

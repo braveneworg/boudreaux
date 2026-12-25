@@ -2,9 +2,8 @@
 
 - **Status**: Accepted. The owner chose the design on 2026-12-24, for card 8
   of the architecture review of 2026-12-23. It takes effect one group of
-  repositories at a time. The stages below are taken out of their numbered
-  order: stages 1, 3 and 4 are done, stage 2 is next, and stage 5 is last.
-  The scan's `NOT_YET_DECLARED` list names the repositories still to move.
+  repositories at a time: stages 1 to 4 are done, and stage 5 is last. The
+  scan's `NOT_YET_DECLARED` list names the five repositories still to move.
 - **Date**: 2026-12-24
 
 ## Context
