@@ -12,9 +12,9 @@ import type { BoardView } from '@/lib/board/board-paths';
 import { BOARD_SEARCH_MAX } from '@/lib/constants/board';
 import type { BoardTopicSort } from '@/lib/constants/board';
 import type { BoardViewerState } from '@/lib/types/domain/board';
-import { cn } from '@/lib/utils';
 
 import { BoardCreateTopicDialog } from './board-create-topic-dialog';
+import { BoardPanel } from './board-frame';
 import { BoardPanelLinks } from './board-panel-links';
 import { BoardTopicList } from './board-topic-list';
 import { BoardTopicSortNav } from './board-topic-sort-nav';
@@ -29,7 +29,8 @@ interface BoardTopicsPanelProps {
   openTopicId: string | null;
   /** The view open in place of a topic, marked in the panel's own links. */
   view: BoardView | null;
-  className?: string;
+  /** Whether this is the panel shown below `md`, where the board has one column. */
+  shownInOneColumn: boolean;
 }
 
 /**
@@ -41,7 +42,7 @@ export const BoardTopicsPanel = ({
   topicId,
   openTopicId,
   view,
-  className,
+  shownInOneColumn,
 }: BoardTopicsPanelProps) => {
   const { go } = useBoardLocation();
   const [sort, setSort] = useState<BoardTopicSort>('trending');
@@ -51,17 +52,7 @@ export const BoardTopicsPanel = ({
   const viewer = viewerState?.viewer ?? null;
 
   return (
-    <aside
-      aria-label="Topics"
-      className={cn(
-        'bg-menu-item-tan-100 shadow-zine zine-accent-orchid relative flex min-h-0 flex-col border-2 border-black',
-        className
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className="bg-menu-item-yellow-200/85 absolute -top-3.25 left-1/2 z-10 h-6 w-28 -translate-x-1/2 -rotate-2 border border-black/25 shadow-[1px_1px_0_0_rgba(0,0,0,0.2)]"
-      />
+    <BoardPanel side="topics" shownInOneColumn={shownInOneColumn}>
       <BoardPanelLinks
         topicId={topicId}
         view={view}
@@ -101,6 +92,6 @@ export const BoardTopicsPanel = ({
         viewer={viewer}
         onCreated={({ id }) => go({ topicId: id })}
       />
-    </aside>
+    </BoardPanel>
   );
 };

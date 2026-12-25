@@ -5,6 +5,15 @@ import { render, screen } from '@testing-library/react';
 
 import BoardLoading from './loading';
 
+// The frame's own empty state, standing in for itself. That it is as tall
+// as the board's frame and lays its panels in the board's grid is
+// `board-frame.spec.tsx`'s to prove.
+vi.mock('@/components/board/board-frame', () => ({
+  BoardFrameSkeleton: ({ label }: { label: string }) => (
+    <div data-testid="board-frame-skeleton" role="status" aria-label={label} />
+  ),
+}));
+
 describe('the message board’s loading state', () => {
   it('says the board is loading', () => {
     render(<BoardLoading />);
@@ -12,13 +21,9 @@ describe('the message board’s loading state', () => {
     expect(screen.getByRole('status', { name: 'Loading the message board' })).toBeInTheDocument();
   });
 
-  it('fills the same frame as the board, so the board does not jump when it arrives', () => {
+  it('is the board’s frame with nothing in it yet, so the board does not jump when it arrives', () => {
     const { container } = render(<BoardLoading />);
 
-    expect(container.firstElementChild).toHaveClass(
-      'h-[calc(100svh-3.625rem)]',
-      'md:h-[calc(100svh-7.625rem)]',
-      'xl:h-[calc(100svh-8rem)]'
-    );
+    expect(container.firstElementChild).toBe(screen.getByTestId('board-frame-skeleton'));
   });
 });

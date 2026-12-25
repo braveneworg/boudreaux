@@ -59,10 +59,18 @@ vi.mock('@/lib/services/board-announcement-service', () => ({
   BoardAnnouncementService: { markRead: vi.fn() },
 }));
 vi.mock('@/lib/services/board-moderation-service', () => ({
-  BoardModerationService: { decide: vi.fn(), kick: vi.fn() },
+  BoardModerationService: { decide: vi.fn() },
 }));
-vi.mock('@/lib/services/board-attaching-service', () => ({
-  BoardAttachingService: { allow: vi.fn(), disallow: vi.fn(), setExempt: vi.fn() },
+vi.mock('@/lib/services/board-standing-service', () => ({
+  BoardStandingService: {
+    allowAttaching: vi.fn(),
+    disallowAttaching: vi.fn(),
+    setAttachExempt: vi.fn(),
+    grantModerator: vi.fn(),
+    removeModerator: vi.fn(),
+    removeMember: vi.fn(),
+    restoreMember: vi.fn(),
+  },
 }));
 vi.mock('@/lib/services/board-attachment-service', () => ({
   BoardAttachmentService: {
@@ -73,9 +81,6 @@ vi.mock('@/lib/services/board-attachment-service', () => ({
   },
 }));
 vi.mock('next/server', () => ({ after: vi.fn() }));
-vi.mock('@/lib/services/board-member-service', () => ({
-  BoardMemberService: { grantModerator: vi.fn(), removeModerator: vi.fn(), restore: vi.fn() },
-}));
 
 const USER_ID = 'a'.repeat(24);
 const ID = 'b'.repeat(24);

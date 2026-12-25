@@ -1,10 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
-import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
-import { UserRepository } from '@/lib/repositories/user-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import {
   BOARD_FIXTURE_NOW,
@@ -18,7 +15,6 @@ import {
   boardAttachmentOf,
   discardBoardAttachment,
   withBoardAttachmentPublished,
-  withdrawBoardAttachmentsOf,
 } from './board-attachment-moderation';
 import { boardAttachmentViewsFor } from './board-attachment-views';
 import { BoardModerationService } from './board-moderation-service';
@@ -27,15 +23,9 @@ import type * as AttachmentViews from './board-attachment-views';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/repositories/board-moderation-repository', () => ({
-  BoardModerationRepository: { findHeld: vi.fn(), decide: vi.fn(), removeMember: vi.fn() },
+  BoardModerationRepository: { findHeld: vi.fn(), decide: vi.fn() },
 }));
 vi.mock('@/lib/repositories/board-message-repository', () => ({ BoardMessageRepository: {} }));
-vi.mock('@/lib/repositories/board-member-repository', () => ({
-  BoardMemberRepository: { findByUserId: vi.fn() },
-}));
-vi.mock('@/lib/repositories/user-repository', () => ({
-  UserRepository: { findById: vi.fn() },
-}));
 vi.mock('@/lib/services/submission-attachment-store', () => ({
   attachmentStore: { publicUrl: vi.fn((key: string) => `https://cdn.example/media/${key}`) },
 }));
@@ -45,23 +35,22 @@ vi.mock('./board-attachment-moderation', () => ({
     approve()
   ),
   discardBoardAttachment: vi.fn(async () => undefined),
-  withdrawBoardAttachmentsOf: vi.fn(async () => undefined),
 }));
 vi.mock('./board-attachment-views', async (importActual) => ({
   ...(await importActual<typeof AttachmentViews>()),
   boardAttachmentViewsFor: vi.fn(async () => new Map()),
 }));
-// The draft module is the real one: here nobody holds a draft. What a change
-// does to one is in `board-attachment-holder-transitions.spec.ts`.
+// The real `board-attachment-views` imports the repository, and nothing here
+// reads through it. What removing a member does to their attachments is
+// `BoardStandingService`'s, in `board-standing-service-removal.spec.ts`.
 vi.mock('@/lib/repositories/board-attachment-repository', () => ({
-  BoardAttachmentRepository: { findDraftOf: vi.fn(async () => null) },
+  BoardAttachmentRepository: {},
 }));
 
 const NOW = BOARD_FIXTURE_NOW;
 const COPY_KEY = `copies/u2/${'c'.repeat(24)}/copy.mp3`;
 const CDN_URL = `https://cdn.example/media/${COPY_KEY}`;
 
-const { findDraftOf } = vi.mocked(BoardAttachmentRepository);
 const moderator: BoardViewer = { ...BOARD_MEMBER_VIEWER, isModerator: true, attaches: 'freely' };
 const held = boardMessageRecord('m1', { status: 'HELD' });
 const approved = boardMessageRecord('m1');
@@ -184,30 +173,4 @@ describe('BoardModerationService.decide, on a message with an attachment', () =>
       expect([view.attachment, vi.mocked(discardBoardAttachment).mock.calls]).toEqual([null, []]);
     }
   );
-});
-
-describe('BoardModerationService.kick, of a member with attachments', () => {
-  it('takes their files off the CDN once they are removed', async () => {
-    vi.mocked(UserRepository.findById).mockResolvedValueOnce({ id: 'u2', role: 'user' } as never);
-    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(null);
-
-    await BoardModerationService.kick(moderator, 'u2', NOW);
-
-    expect(vi.mocked(withdrawBoardAttachmentsOf).mock.calls).toEqual([['u2']]);
-    // The draft module's work is caught and logged: only the read shows it ran.
-    expect(findDraftOf.mock.calls).toEqual([['u2']]);
-    expect(
-      vi.mocked(BoardModerationRepository.removeMember).mock.invocationCallOrder[0]
-    ).toBeLessThan(vi.mocked(withdrawBoardAttachmentsOf).mock.invocationCallOrder[0] ?? 0);
-  });
-
-  it('touches no file, and no draft, of a member it refused to remove', async () => {
-    vi.mocked(UserRepository.findById).mockResolvedValueOnce({ id: 'u2', role: 'admin' } as never);
-    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(null);
-
-    await BoardModerationService.kick(moderator, 'u2', NOW).catch(() => undefined);
-
-    expect(withdrawBoardAttachmentsOf).not.toHaveBeenCalled();
-    expect(findDraftOf).not.toHaveBeenCalled();
-  });
 });

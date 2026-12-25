@@ -674,6 +674,14 @@ wrote is hidden from everyone else, its **attachments** with it: a
 words. An admin can let them back, and everything returns.
 _Avoid_: banned (a suspended account, site-wide), kicked, blocked.
 
+**standing** — what a **member** may do on the **message board** right now:
+whether they are a **removed member**, a **board moderator**, **can
+attach**, or are **exempt from approval**. It is read at the moment they
+act. A change to it ends what it no longer allows: a **draft attachment** is
+discarded, a removed member's **messages** are hidden.
+_Avoid_: status (a **message**'s, or a file's), role (the moderator's
+alone), permissions, access level.
+
 **abuse report** — a complaint a **member** files against another member, by
 username, from the **message board**. It writes to every admin and changes
 nothing by itself. Admins see who was reported and never who reported them.

@@ -4,12 +4,11 @@
 import { revalidatePath } from 'next/cache';
 
 import { gateAction } from '@/lib/auth/action-gate';
-import { BoardMemberService } from '@/lib/services/board-member-service';
 import { BoardModerationService } from '@/lib/services/board-moderation-service';
-import { BoardForbiddenError } from '@/lib/services/board-rules';
+import { BoardForbiddenError, BoardRuleError } from '@/lib/services/board-rules';
+import { BoardStandingService } from '@/lib/services/board-standing-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
 import type { BoardViewer } from '@/lib/types/domain/board';
-import { DataError } from '@/lib/types/domain/errors';
 
 import {
   decideBoardMessageAction,
@@ -33,10 +32,15 @@ vi.mock('@/lib/services/board-viewer-service', () => ({
   BoardViewerService: { resolve: vi.fn() },
 }));
 vi.mock('@/lib/services/board-moderation-service', () => ({
-  BoardModerationService: { decide: vi.fn(), kick: vi.fn() },
+  BoardModerationService: { decide: vi.fn() },
 }));
-vi.mock('@/lib/services/board-member-service', () => ({
-  BoardMemberService: { grantModerator: vi.fn(), removeModerator: vi.fn(), restore: vi.fn() },
+vi.mock('@/lib/services/board-standing-service', () => ({
+  BoardStandingService: {
+    grantModerator: vi.fn(),
+    removeModerator: vi.fn(),
+    removeMember: vi.fn(),
+    restoreMember: vi.fn(),
+  },
 }));
 
 const USER_ID = 'a'.repeat(24);
@@ -81,10 +85,10 @@ describe.each([
 
     await expect(action(input)).resolves.toEqual(REFUSAL);
     expect(BoardModerationService.decide).not.toHaveBeenCalled();
-    expect(BoardModerationService.kick).not.toHaveBeenCalled();
-    expect(BoardMemberService.grantModerator).not.toHaveBeenCalled();
-    expect(BoardMemberService.removeModerator).not.toHaveBeenCalled();
-    expect(BoardMemberService.restore).not.toHaveBeenCalled();
+    expect(BoardStandingService.removeMember).not.toHaveBeenCalled();
+    expect(BoardStandingService.grantModerator).not.toHaveBeenCalled();
+    expect(BoardStandingService.removeModerator).not.toHaveBeenCalled();
+    expect(BoardStandingService.restoreMember).not.toHaveBeenCalled();
   });
 
   it('refuses input of the wrong shape', async () => {
@@ -122,14 +126,14 @@ describe('kickBoardMemberAction', () => {
       success: true,
       data: { userId: ID },
     });
-    expect(vi.mocked(BoardModerationService.kick).mock.calls).toEqual([[viewer, ID]]);
+    expect(vi.mocked(BoardStandingService.removeMember).mock.calls).toEqual([[viewer, ID]]);
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
   });
 });
 
 describe.each([
-  ['grantBoardModeratorAction', grantBoardModeratorAction, BoardMemberService.grantModerator],
-  ['removeBoardModeratorAction', removeBoardModeratorAction, BoardMemberService.removeModerator],
+  ['grantBoardModeratorAction', grantBoardModeratorAction, BoardStandingService.grantModerator],
+  ['removeBoardModeratorAction', removeBoardModeratorAction, BoardStandingService.removeModerator],
 ] as const)('%s', (_name, action, change) => {
   it('changes the role of the named user and refreshes the admin’s list', async () => {
     await expect(action({ username: ' fan ' })).resolves.toEqual({
@@ -142,7 +146,7 @@ describe.each([
 
   it('puts the service’s refusal on the username field', async () => {
     vi.mocked(change).mockRejectedValueOnce(
-      new DataError('NOT_FOUND', 'No user has that username.')
+      new BoardRuleError('NOT_FOUND', 'No user has that username.')
     );
 
     await expect(action({ username: 'ghost' })).resolves.toEqual({
@@ -161,7 +165,7 @@ describe('restoreBoardMemberAction', () => {
       success: true,
       data: { userId: ID },
     });
-    expect(vi.mocked(BoardMemberService.restore).mock.calls).toEqual([[ID]]);
+    expect(vi.mocked(BoardStandingService.restoreMember).mock.calls).toEqual([[ID]]);
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
   });
 });

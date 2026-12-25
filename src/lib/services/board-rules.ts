@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { BOARD_MEMBER_REMOVED_MESSAGE } from '@/lib/constants/board';
+import { boardTakePartWriteRefusal } from '@/lib/board/board-take-part';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import { DataError } from '@/lib/types/domain/errors';
 
@@ -37,20 +37,15 @@ export class BoardForbiddenError extends Error {
   }
 }
 
-const NAMELESS_MESSAGE = 'Choose a username on your profile before you post.';
-
 /**
- * Refuse a signed-in member who may read the board and not write to it:
- * one a moderator removed, or one with no username for their messages to
- * carry.
+ * Refuse a signed-in user who may read the board and not write to it. Who
+ * that is, and in what words, is `boardTakePartWriteRefusal`'s to say: the
+ * page reads the same rule before they write.
  */
-export const assertCanTakePart = ({ isRemoved, username }: BoardViewer): void => {
-  if (isRemoved) {
-    throw new BoardRuleError('INVALID_INPUT', BOARD_MEMBER_REMOVED_MESSAGE);
-  }
-
-  if (username === null) {
-    throw new BoardRuleError('INVALID_INPUT', NAMELESS_MESSAGE);
+export const assertCanTakePart = (viewer: BoardViewer): void => {
+  const refusal = boardTakePartWriteRefusal(viewer);
+  if (refusal !== null) {
+    throw new BoardRuleError('INVALID_INPUT', refusal);
   }
 };
 

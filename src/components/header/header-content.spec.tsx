@@ -6,6 +6,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 
 import { HeaderContent } from './header-content';
+import { SITE_HEADER_HEIGHT } from './header-height';
 
 // Mock next/image using <span> to avoid @next/next/no-img-element lint rule
 vi.mock('next/image', () => ({
@@ -170,28 +171,17 @@ describe('HeaderContent', () => {
       expect(header).toHaveClass('xl:justify-start');
     });
 
-    it('applies the compact base height', () => {
-      const { container } = render(<HeaderContent />);
-      const header = container.querySelector('header');
-      expect(header).toHaveClass('h-14.5');
+    // What the heights are, and that a frame under the header takes off the
+    // same ones, is `header-height.spec.ts`'s to prove.
+    it('is as tall as the site header’s height says, at each of its steps', () => {
+      render(<HeaderContent />);
+
+      expect(screen.getByRole('banner')).toHaveClass(...SITE_HEADER_HEIGHT.header.split(' '));
     });
 
-    it('grows to the tablet height at md to meet the hamburger sheet', () => {
-      const { container } = render(<HeaderContent />);
-      const header = container.querySelector('header');
-      expect(header).toHaveClass('md:h-30.5');
-    });
-
-    it('grows to the desktop height at xl', () => {
-      const { container } = render(<HeaderContent />);
-      const header = container.querySelector('header');
-      expect(header).toHaveClass('xl:h-32');
-    });
-
-    it('caps content at 7xl with the 128px xl bar', () => {
+    it('caps content at 7xl at xl, and is not the taller bar it once was', () => {
       render(<HeaderContent />);
       const header = screen.getByRole('banner');
-      expect(header.className).toContain('xl:h-32');
       expect(header.className).toContain('xl:max-w-7xl');
       expect(header.className).toContain('xl:overflow-visible');
       expect(header.className).not.toContain('xl:h-56');

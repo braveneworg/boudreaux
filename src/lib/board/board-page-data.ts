@@ -16,12 +16,12 @@ import 'server-only';
 
 import { boardShownTopicId } from '@/lib/board/board-paths';
 import type { BoardLocation } from '@/lib/board/board-paths';
+import type { BoardSessionUser } from '@/lib/board/board-standing';
 import { BOARD_MESSAGE_PAGE_SIZE, BOARD_TOPIC_PAGE_SIZE } from '@/lib/constants/board';
 import { queryKeys } from '@/lib/query-keys';
 import { BoardMessageService } from '@/lib/services/board-message-service';
 import { BoardTopicService } from '@/lib/services/board-topic-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
-import type { BoardSessionUser } from '@/lib/services/board-viewer-service';
 
 import type { QueryClient } from '@tanstack/react-query';
 

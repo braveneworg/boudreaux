@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { act, render, screen } from '@testing-library/react';
 
+import { UNDER_BOARD_PAGE_CLASS } from '@/components/board/board-frame';
+
 import RootLayout, { dynamic, metadata, viewport } from './layout';
 
 // Mock next/font/local. The two class names are deliberately distinct:
@@ -206,21 +208,16 @@ describe('RootLayout', () => {
       expect(body.props.className).toContain('min-h-screen');
     });
 
-    // The message board's page marks itself with `data-board-page`. Its frame
-    // is as tall as the window and the site footer is under it, so below `md`
-    // the body asks for no height of its own and is the footer's colour.
-    describe('under the message board, below md', () => {
-      it('asks for the window with the toolbar showing, which the page always reaches', async () => {
-        const jsx = await RootLayout({ children: <div>Test</div> });
+    // The message board's frame is as tall as the window and the site footer
+    // is under it, so the body changes under the board's page. What those
+    // classes are, and that they wait for the mark the board's page carries,
+    // is `board-frame.spec.tsx`'s to prove.
+    it('takes what the board’s frame says the body is under the board’s page', async () => {
+      const jsx = await RootLayout({ children: <div>Test</div> });
 
-        expect(classesOf(findBody(jsx))).toContain('max-md:has-data-board-page:min-h-svh');
-      });
-
-      it('is the footer’s background colour, which Safari shows under its toolbar past the page’s end', async () => {
-        const jsx = await RootLayout({ children: <div>Test</div> });
-
-        expect(classesOf(findBody(jsx))).toContain('max-md:has-data-board-page:bg-zinc-950');
-      });
+      expect(classesOf(findBody(jsx))).toEqual(
+        expect.arrayContaining(UNDER_BOARD_PAGE_CLASS.split(' '))
+      );
     });
 
     // The theme's `--font-sans` reads `--font-jost`, and Tailwind's preflight

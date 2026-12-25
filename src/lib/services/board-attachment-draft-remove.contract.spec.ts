@@ -14,10 +14,10 @@ import type { DraftHolder } from '@/test-utils/contract-db/board-draft-scene';
 import { findRowIds, findRows } from '@/test-utils/contract-db/contract-database';
 import { withRequestBeforeDelete } from '@/test-utils/contract-db/placed-request';
 
-import { BoardAttachingService } from './board-attaching-service';
 import { BoardAttachmentService } from './board-attachment-service';
 import { BoardMessageService } from './board-message-service';
 import { boardReencodeJob } from './board-reencode-job';
+import { BoardStandingService } from './board-standing-service';
 import { BoardViewerService } from './board-viewer-service';
 
 import type * as AttachmentReencode from './attachment-reencode';
@@ -220,7 +220,7 @@ describe('a draft removed while it is still re-encoding (Docker Mongo contract)'
     const { holder, attachmentId, filesAfter, viewer, settle } = await seedInFlight();
     const remove = async () => BoardAttachmentService.removeDraft(await viewer(), attachmentId);
     const takeLeaveBack = () =>
-      BoardAttachingService.disallow(DRAFT_SCENE_MODERATOR, holder.username);
+      BoardStandingService.disallowAttaching(DRAFT_SCENE_MODERATOR, holder.username);
 
     await (first ? remove() : takeLeaveBack());
     await (first ? takeLeaveBack() : remove());
