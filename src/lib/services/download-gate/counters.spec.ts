@@ -23,9 +23,9 @@ const { mockCountFree, mockLogEvent, mockFindReleaseIds, mockAddUniqueRelease } 
   })
 );
 vi.mock('@/lib/repositories/download-event-repository', () => ({
-  DownloadEventRepository: class {
-    countFreeDownloadsInWindow = mockCountFree;
-    logDownloadEvent = mockLogEvent;
+  DownloadEventRepository: {
+    countFreeDownloadsInWindow: mockCountFree,
+    logDownloadEvent: mockLogEvent,
   },
 }));
 vi.mock('@/lib/repositories/user-download-quota-repository', () => ({

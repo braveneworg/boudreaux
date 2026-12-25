@@ -19,7 +19,7 @@ import { DownloadEventRepository } from './download-event-repository';
 
 const prefix = `__contract:${randomUUID()}:`;
 const { seed, removeSeeded } = sampleSeeder(prefix);
-const repository = new DownloadEventRepository();
+const repository = DownloadEventRepository;
 const releases: string[] = [];
 const at = (day: number): Date => new Date(Date.UTC(2026, 0, day));
 

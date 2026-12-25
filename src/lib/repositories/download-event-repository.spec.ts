@@ -30,7 +30,7 @@ const createAnswers = (fields: Record<string, unknown> = {}): void => {
 };
 
 describe('DownloadEventRepository', () => {
-  const repository = new DownloadEventRepository();
+  const repository = DownloadEventRepository;
 
   beforeEach(() => useFakeModels({ downloadEvent: events }));
 

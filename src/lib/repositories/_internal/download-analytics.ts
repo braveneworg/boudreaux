@@ -5,7 +5,6 @@ import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { dataModel } from '@/lib/mongoose';
 
 import { isPresent } from './filter-kit';
-import { runQuery } from './map-mongo-error';
 import { storedIdOf } from './stored-ids';
 
 /** The date bounds an analytics read may be limited to, each inclusive. */
@@ -32,52 +31,49 @@ const within = ({ startDate, endDate }: DownloadDateRange = {}): object =>
     : {};
 
 /** A release's successful downloads per format, within `range`. */
-export const formatDownloadsOf = (
+export const formatDownloadsOf = async (
   releaseId: string,
   range?: DownloadDateRange
-): Promise<FormatDownloads[]> =>
-  runQuery(async () => {
-    const groups = await dataModel('downloadEvent').aggregate<{ _id: string; count: number }>([
-      // A pipeline is not cast by the schema, so the id goes in as stored.
-      {
-        $match: { releaseId: storedIdOf('releaseId', releaseId), success: true, ...within(range) },
-      },
-      { $group: { _id: '$formatType', count: { $sum: 1 } } },
-    ]);
-    return groups.map(({ _id, count }) => ({
-      // Safe: an event's formatType is only ever written from a DigitalFormatType.
-      formatType: _id as DigitalFormatType,
-      count,
-    }));
-  });
+): Promise<FormatDownloads[]> => {
+  const groups = await dataModel('downloadEvent').aggregate<{ _id: string; count: number }>([
+    // A pipeline is not cast by the schema, so the id goes in as stored.
+    {
+      $match: { releaseId: storedIdOf('releaseId', releaseId), success: true, ...within(range) },
+    },
+    { $group: { _id: '$formatType', count: { $sum: 1 } } },
+  ]);
+  return groups.map(({ _id, count }) => ({
+    // Safe: an event's formatType is only ever written from a DigitalFormatType.
+    formatType: _id as DigitalFormatType,
+    count,
+  }));
+};
 
 /** How many successful downloads a user has made, within `range`. */
 export const userDownloadCountOf = (userId: string, range?: DownloadDateRange): Promise<number> =>
-  runQuery(() =>
-    dataModel('downloadEvent')
-      .countDocuments({ userId, success: true, ...within(range) })
-      .exec()
-  );
+  dataModel('downloadEvent')
+    .countDocuments({ userId, success: true, ...within(range) })
+    .exec();
 
 /** How many distinct users made a successful download of a release, within `range`. */
-export const releaseUserCountOf = (releaseId: string, range?: DownloadDateRange): Promise<number> =>
-  runQuery(async () => {
-    const users: unknown[] = await dataModel('downloadEvent').distinct('userId', {
-      releaseId,
-      success: true,
-      ...isPresent('userId'),
-      ...within(range),
-    });
-    return users.length;
+export const releaseUserCountOf = async (
+  releaseId: string,
+  range?: DownloadDateRange
+): Promise<number> => {
+  const users: unknown[] = await dataModel('downloadEvent').distinct('userId', {
+    releaseId,
+    success: true,
+    ...isPresent('userId'),
+    ...within(range),
   });
+  return users.length;
+};
 
 /** How many successful downloads a release has had, within `range`. */
 export const releaseDownloadCountOf = (
   releaseId: string,
   range?: DownloadDateRange
 ): Promise<number> =>
-  runQuery(() =>
-    dataModel('downloadEvent')
-      .countDocuments({ releaseId, success: true, ...within(range) })
-      .exec()
-  );
+  dataModel('downloadEvent')
+    .countDocuments({ releaseId, success: true, ...within(range) })
+    .exec();

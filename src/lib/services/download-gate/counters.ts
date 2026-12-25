@@ -59,7 +59,6 @@ export interface DownloadCounters {
   recordFailure(args: FailureArgs): Promise<void>;
 }
 
-const events = new DownloadEventRepository();
 const quotas = new UserDownloadQuotaRepository();
 
 const identityOf = (subject: DownloadSubject) =>
@@ -73,7 +72,7 @@ const auditOwner = (subject: DownloadSubject) =>
 export const storedCounters: DownloadCounters = {
   async read(subject, releaseId, now) {
     const windowStart = new Date(now.getTime() - FREE_DOWNLOAD_WINDOW_MS);
-    const freeThrottle = events.countFreeDownloadsInWindow({
+    const freeThrottle = DownloadEventRepository.countFreeDownloadsInWindow({
       releaseId,
       windowStart,
       ...identityOf(subject),
@@ -122,7 +121,7 @@ export const storedCounters: DownloadCounters = {
       // One counted row per download, not per format: the free throttle
       // counts downloads of a release, and the audit names the bundle by its
       // first format as it always has.
-      await events.logDownloadEvent({
+      await DownloadEventRepository.logDownloadEvent({
         ...owner,
         releaseId,
         formatType: grant.formats[0].formatType,
@@ -141,7 +140,7 @@ export const storedCounters: DownloadCounters = {
       await PurchaseRepository.recordPurchasedDownload(subject.userId, releaseId, { restart, now });
       // Paid downloads are audited per format and never tick the free throttle.
       for (const { formatType } of grant.formats) {
-        await events.logDownloadEvent({
+        await DownloadEventRepository.logDownloadEvent({
           ...owner,
           releaseId,
           formatType,
@@ -154,7 +153,7 @@ export const storedCounters: DownloadCounters = {
   },
 
   async recordFailure({ subject, releaseId, formats, errorCode, mode, audit }) {
-    await events.logDownloadEvent({
+    await DownloadEventRepository.logDownloadEvent({
       ...auditOwner(subject),
       releaseId,
       formatType: formats[0],
