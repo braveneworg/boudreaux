@@ -11,7 +11,6 @@ import type {
 
 import { containsText } from './filter-kit';
 import { joinRows } from './join-rows';
-import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 import { runTransaction } from './transaction';
 
@@ -62,13 +61,11 @@ export const playlistItems = {
     { trackFileId, videoId }: { trackFileId?: string; videoId?: string }
   ): Promise<PlaylistItemRecord | null> => {
     if (!trackFileId && !videoId) return null;
-    return runQuery(async () => {
-      const stored = await dataModel('playlistItem')
-        .findOne({ playlistId, ...(trackFileId ? { trackFileId } : { videoId }) })
-        .sort({ _id: 1 })
-        .lean();
-      return stored && toItemRecord(stored);
-    });
+    const stored = await dataModel('playlistItem')
+      .findOne({ playlistId, ...(trackFileId ? { trackFileId } : { videoId }) })
+      .sort({ _id: 1 })
+      .lean();
+    return stored && toItemRecord(stored);
   },
 
   /**
@@ -184,31 +181,29 @@ export const playlistItems = {
   ): Promise<AttributedItem[]> => {
     // MongoDB reads a limit of 0 as no limit.
     if (take === 0) return [];
-    return runQuery(async () => {
-      const playlists = await dataModel('playlist')
-        .find({ isPublic: true, ownerId: { $ne: excludeOwnerId } }, projectionOf(['id', 'title']))
-        .lean();
-      const playlistById = new Map(
-        playlists.map((playlist) => [
-          String(playlist._id),
-          toPartialRow('playlist', playlist, ['id', 'title']),
-        ])
-      );
-      const stored = await dataModel('playlistItem')
-        .find({
-          playlistId: { $in: playlists.map(({ _id }) => _id) },
-          itemType: 'track',
-          title: containsText(q),
-        })
-        .sort({ _id: 1 })
-        .limit(take)
-        .lean();
-      return joinRows(
-        stored.map(toItemRecord),
-        playlistById,
-        ({ playlistId }) => playlistId,
-        (item, playlist) => ({ ...item, playlist })
-      );
-    });
+    const playlists = await dataModel('playlist')
+      .find({ isPublic: true, ownerId: { $ne: excludeOwnerId } }, projectionOf(['id', 'title']))
+      .lean();
+    const playlistById = new Map(
+      playlists.map((playlist) => [
+        String(playlist._id),
+        toPartialRow('playlist', playlist, ['id', 'title']),
+      ])
+    );
+    const stored = await dataModel('playlistItem')
+      .find({
+        playlistId: { $in: playlists.map(({ _id }) => _id) },
+        itemType: 'track',
+        title: containsText(q),
+      })
+      .sort({ _id: 1 })
+      .limit(take)
+      .lean();
+    return joinRows(
+      stored.map(toItemRecord),
+      playlistById,
+      ({ playlistId }) => playlistId,
+      (item, playlist) => ({ ...item, playlist })
+    );
   },
 };

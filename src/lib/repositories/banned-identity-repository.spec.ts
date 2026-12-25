@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
+import { fakeModel, fakeQuery, NO_SERVER, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { banFilter } from './_internal/ban-filter';
 import { BannedIdentityRepository } from './banned-identity-repository';
@@ -90,5 +90,13 @@ describe('BannedIdentityRepository.findActiveMatch', () => {
     expect(bans.findOne.mock.calls).toEqual([
       [{ $and: [banFilter.active, { $or: [{ fingerprintHash: 'fp-hash' }] }] }],
     ]);
+  });
+
+  it('fails as an UNAVAILABLE DataError when no database server can be reached', async () => {
+    bans.findOne.mockReturnValueOnce(fakeQuery(null, NO_SERVER));
+
+    await expect(
+      BannedIdentityRepository.findActiveMatch({ userId: USER_ID })
+    ).rejects.toMatchObject({ name: 'DataError', code: 'UNAVAILABLE' });
   });
 });

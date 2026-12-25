@@ -12,7 +12,7 @@ import type {
 
 import { containsText, isPresent } from './_internal/filter-kit';
 import { givenFields } from './_internal/given-fields';
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 import type { AssertExact } from './_internal/drift';
@@ -58,79 +58,69 @@ const writtenFields = ({
 
 /**
  * Data access for the homepage banner's slots. Returns hand-written domain
- * types; failures surface as a `DataError`. Business logic (sanitization,
- * caching, ServiceResponse wrapping) stays in the service.
+ * types. Declared through `repository()` (ADR-0037), so every method's
+ * failure leaves as a `DataError`. Business logic (sanitization, caching,
+ * ServiceResponse wrapping) stays in the service.
  */
-export class BannerNotificationRepository {
+export const BannerNotificationRepository = repository({
   /**
    * Find all banner notifications ordered by slot number ascending.
    * Used by both the public carousel and the admin management view.
    */
-  static async findAllOrderedBySlot(): Promise<BannerNotificationRecord[]> {
-    return runQuery(async () => {
-      const stored = await dataModel('bannerNotification').find().sort({ slotNumber: 1 }).lean();
-      return stored.map((banner) => toRow('bannerNotification', banner));
-    });
-  }
+  findAllOrderedBySlot: async (): Promise<BannerNotificationRecord[]> => {
+    const stored = await dataModel('bannerNotification').find().sort({ slotNumber: 1 }).lean();
+    return stored.map((banner) => toRow('bannerNotification', banner));
+  },
 
   /** Count banner slots that have content (used by the admin dashboard). */
-  static async countActive(): Promise<number> {
-    return runQuery(async () => dataModel('bannerNotification').countDocuments(hasContent));
-  }
+  countActive: async (): Promise<number> =>
+    dataModel('bannerNotification').countDocuments(hasContent),
 
   /**
    * Search past notifications for the repost combobox.
    * When `query` is provided, performs a case-insensitive `contains` match;
    * otherwise returns all notifications that have non-null content.
    */
-  static async searchByContent(
+  searchByContent: async (
     query: string,
     take: number
-  ): Promise<BannerNotificationSearchRecord[]> {
+  ): Promise<BannerNotificationSearchRecord[]> => {
     // MongoDB reads a limit of 0 as no limit.
     if (take === 0) return [];
-    return runQuery(async () => {
-      const stored = await dataModel('bannerNotification')
-        .find(matching(query), projectionOf(SEARCH_FIELDS))
-        .sort({ createdAt: -1 })
-        .limit(take)
-        .lean();
-      return stored.map((banner) => toPartialRow('bannerNotification', banner, SEARCH_FIELDS));
-    });
-  }
+    const stored = await dataModel('bannerNotification')
+      .find(matching(query), projectionOf(SEARCH_FIELDS))
+      .sort({ createdAt: -1 })
+      .limit(take)
+      .lean();
+    return stored.map((banner) => toPartialRow('bannerNotification', banner, SEARCH_FIELDS));
+  },
 
   /**
    * Upsert a notification for a given banner slot, keyed by `slotNumber`.
    */
-  static async upsertBySlot(
+  upsertBySlot: async (
     slotNumber: number,
     data: UpsertBannerNotificationData
-  ): Promise<BannerNotificationRecord> {
-    return runQuery(async () =>
-      toRow(
-        'bannerNotification',
-        await dataModel('bannerNotification')
-          .findOneAndUpdate(
-            { slotNumber },
-            { $set: writtenFields(data) },
-            { upsert: true, returnDocument: 'after' }
-          )
-          .orFail()
-          .lean()
-      )
-    );
-  }
+  ): Promise<BannerNotificationRecord> =>
+    toRow(
+      'bannerNotification',
+      await dataModel('bannerNotification')
+        .findOneAndUpdate(
+          { slotNumber },
+          { $set: writtenFields(data) },
+          { upsert: true, returnDocument: 'after' }
+        )
+        .orFail()
+        .lean()
+    ),
 
   /**
    * Delete the notification occupying a given banner slot; `NOT_FOUND` when
    * the slot is empty.
    */
-  static async deleteBySlot(slotNumber: number): Promise<BannerNotificationRecord> {
-    return runQuery(async () =>
-      toRow(
-        'bannerNotification',
-        await dataModel('bannerNotification').findOneAndDelete({ slotNumber }).orFail().lean()
-      )
-    );
-  }
-}
+  deleteBySlot: async (slotNumber: number): Promise<BannerNotificationRecord> =>
+    toRow(
+      'bannerNotification',
+      await dataModel('bannerNotification').findOneAndDelete({ slotNumber }).orFail().lean()
+    ),
+});

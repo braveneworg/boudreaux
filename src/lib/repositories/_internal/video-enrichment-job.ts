@@ -15,7 +15,6 @@ import type { AsyncJobStatus } from '@/utils/async-job-lifecycle';
 
 import { mayBeginRunFilter } from './async-job-filter';
 import { jobWrites } from './job-writes';
-import { runQuery } from './map-mongo-error';
 import { projectionOf, toPartialRow } from './stored-rows';
 
 const STATE_FIELDS = [
@@ -109,9 +108,8 @@ export const videoEnrichmentJob = {
     ),
 
   /** Read the enrichment lifecycle + dispatch context, or null when missing. */
-  getEnrichmentState: async (videoId: string): Promise<VideoEnrichmentState | null> =>
-    runQuery(async () => {
-      const stored = await dataModel('video').findById(videoId, projectionOf(STATE_FIELDS)).lean();
-      return stored && toPartialRow('video', stored, STATE_FIELDS);
-    }),
+  getEnrichmentState: async (videoId: string): Promise<VideoEnrichmentState | null> => {
+    const stored = await dataModel('video').findById(videoId, projectionOf(STATE_FIELDS)).lean();
+    return stored && toPartialRow('video', stored, STATE_FIELDS);
+  },
 };

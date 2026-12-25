@@ -7,7 +7,7 @@ import { dataModel } from '@/lib/mongoose';
 
 import { banFilter } from './_internal/ban-filter';
 import { allOf } from './_internal/filter-kit';
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { toRow, type Row } from './_internal/stored-rows';
 
 interface MatchActiveBanParams {
@@ -26,25 +26,23 @@ const signalsOf = ({ userId, email, fingerprintHash }: MatchActiveBanParams): ob
 /**
  * Reads bans for the check at sign-in. A ban record is "active" when
  * `unbannedAt` is null or missing. Nothing in the app adds or lifts one: the
- * live chat's admin screen did, and went with it (ADR-0032).
+ * live chat's admin screen did, and went with it (ADR-0032). Declared
+ * through `repository()` (ADR-0037), so every method's failure leaves as a
+ * `DataError`.
  */
-export class BannedIdentityRepository {
+export const BannedIdentityRepository = repository({
   /**
    * Return the newest active ban whose userId, email, or fingerprint
    * hash matches the request. Returns `null` when none match.
    */
-  static async findActiveMatch(
-    params: MatchActiveBanParams
-  ): Promise<Row<'bannedIdentity'> | null> {
+  findActiveMatch: async (params: MatchActiveBanParams): Promise<Row<'bannedIdentity'> | null> => {
     const signals = signalsOf(params);
     if (signals.length === 0) return null;
 
-    return runQuery(async () => {
-      const stored = await dataModel('bannedIdentity')
-        .findOne(allOf(banFilter.active, { $or: signals }))
-        .sort({ bannedAt: -1 })
-        .lean();
-      return stored && toRow('bannedIdentity', stored);
-    });
-  }
-}
+    const stored = await dataModel('bannedIdentity')
+      .findOne(allOf(banFilter.active, { $or: signals }))
+      .sort({ bannedAt: -1 })
+      .lean();
+    return stored && toRow('bannedIdentity', stored);
+  },
+});

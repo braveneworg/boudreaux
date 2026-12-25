@@ -7,7 +7,7 @@ import { dataModel } from '@/lib/mongoose';
 
 import { containsText, isPresent } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 import type { Types } from 'mongoose';
@@ -65,27 +65,27 @@ const removedFromBoard = async (userIds: Types.ObjectId[]): Promise<Set<string>>
  * Data access for abuse reports. Privacy-critical: callers
  * MUST be careful never to surface `reporterId` or `reporterFingerprint`
  * beyond the rate-limit / audit boundary. Admin-facing methods on this
- * class deliberately omit those fields from their return shapes.
+ * repository deliberately omit those fields from their return shapes.
+ * Declared through `repository()` (ADR-0037), so every method's failure
+ * leaves as a `DataError`.
  */
-export class AbuseReportRepository {
+export const AbuseReportRepository = repository({
   /** Insert a new report. Returns the persisted row including its id. */
-  static async create({
+  create: async ({
     reportedUserId,
     reporterId,
     reporterFingerprint,
-  }: CreateAbuseReportData): Promise<Row<'abuseReport'>> {
-    return runQuery(async () => {
-      const report = { reportedUserId, reporterId, reporterFingerprint };
-      return toRow('abuseReport', (await dataModel('abuseReport').create(report)).toObject());
-    });
-  }
+  }: CreateAbuseReportData): Promise<Row<'abuseReport'>> => {
+    const report = { reportedUserId, reporterId, reporterFingerprint };
+    return toRow('abuseReport', (await dataModel('abuseReport').create(report)).toObject());
+  },
 
   /**
    * Count reports submitted by a given reporter against a specific
    * target inside a rolling time window. Used by the per-pair rate
    * limit when Redis is unavailable (defense-in-depth).
    */
-  static async countByReporterAndTarget({
+  countByReporterAndTarget: async ({
     reporterId,
     reportedUserId,
     sinceMs,
@@ -93,27 +93,21 @@ export class AbuseReportRepository {
     reporterId: string;
     reportedUserId: string;
     sinceMs: number;
-  }): Promise<number> {
-    return runQuery(async () =>
-      dataModel('abuseReport').countDocuments({ reporterId, reportedUserId, ...within(sinceMs) })
-    );
-  }
+  }): Promise<number> =>
+    dataModel('abuseReport').countDocuments({ reporterId, reportedUserId, ...within(sinceMs) }),
 
   /**
    * Count all reports submitted by a given reporter inside a rolling
    * time window. Used by the global per-reporter rate limit.
    */
-  static async countByReporter({
+  countByReporter: async ({
     reporterId,
     sinceMs,
   }: {
     reporterId: string;
     sinceMs: number;
-  }): Promise<number> {
-    return runQuery(async () =>
-      dataModel('abuseReport').countDocuments({ reporterId, ...within(sinceMs) })
-    );
-  }
+  }): Promise<number> =>
+    dataModel('abuseReport').countDocuments({ reporterId, ...within(sinceMs) }),
 
   /**
    * Group reports by target user for the admin moderation table.
@@ -122,45 +116,43 @@ export class AbuseReportRepository {
    * filters the users of the groups, so it never reads a user nobody
    * reported.
    */
-  static async listReportedUsers({
+  listReportedUsers: async ({
     search,
-  }: ListReportedUsersParams): Promise<ReportedUserSummary[]> {
-    return runQuery(async () => {
-      const groups = await dataModel('abuseReport').aggregate<ReportGroup>([
-        {
-          $group: {
-            _id: '$reportedUserId',
-            reportCount: { $sum: 1 },
-            latestReportedAt: { $max: '$createdAt' },
-          },
+  }: ListReportedUsersParams): Promise<ReportedUserSummary[]> => {
+    const groups = await dataModel('abuseReport').aggregate<ReportGroup>([
+      {
+        $group: {
+          _id: '$reportedUserId',
+          reportCount: { $sum: 1 },
+          latestReportedAt: { $max: '$createdAt' },
         },
-      ]);
-      if (groups.length === 0) return [];
+      },
+    ]);
+    if (groups.length === 0) return [];
 
-      const ids = groups.map(({ _id }) => _id);
-      const [users, removed] = await Promise.all([
-        dataModel('user')
-          .find({ _id: { $in: ids }, ...matching(search) }, projectionOf(USER_FIELDS))
-          .lean(),
-        removedFromBoard(ids),
-      ]);
-      const userById = new Map(
-        users.map((user) => [String(user._id), toPartialRow('user', user, USER_FIELDS)])
-      );
+    const ids = groups.map(({ _id }) => _id);
+    const [users, removed] = await Promise.all([
+      dataModel('user')
+        .find({ _id: { $in: ids }, ...matching(search) }, projectionOf(USER_FIELDS))
+        .lean(),
+      removedFromBoard(ids),
+    ]);
+    const userById = new Map(
+      users.map((user) => [String(user._id), toPartialRow('user', user, USER_FIELDS)])
+    );
 
-      return joinRows(
-        groups,
-        userById,
-        ({ _id }) => String(_id),
-        ({ reportCount, latestReportedAt }, { id: userId, username, email }) => ({
-          userId,
-          username,
-          email,
-          reportCount,
-          latestReportedAt: latestReportedAt ?? new Date(0),
-          removedFromBoard: removed.has(userId),
-        })
-      ).sort((a, b) => b.latestReportedAt.getTime() - a.latestReportedAt.getTime());
-    });
-  }
-}
+    return joinRows(
+      groups,
+      userById,
+      ({ _id }) => String(_id),
+      ({ reportCount, latestReportedAt }, { id: userId, username, email }) => ({
+        userId,
+        username,
+        email,
+        reportCount,
+        latestReportedAt: latestReportedAt ?? new Date(0),
+        removedFromBoard: removed.has(userId),
+      })
+    ).sort((a, b) => b.latestReportedAt.getTime() - a.latestReportedAt.getTime());
+  },
+});

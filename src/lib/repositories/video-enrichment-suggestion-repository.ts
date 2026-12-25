@@ -9,7 +9,7 @@ import type {
   VideoEnrichmentSuggestionRecord,
 } from '@/lib/types/domain/video-enrichment';
 
-import { runQuery } from './_internal/map-mongo-error';
+import { repository } from './_internal/repository';
 import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
@@ -34,23 +34,24 @@ type Resolution = Pick<VideoEnrichmentSuggestionRecord, 'status'> &
  * Resolve a suggestion with one conditional write, which matches only while
  * it is pending; true iff this caller's write matched it.
  */
-const resolveIfPending = async (id: string, fields: Resolution): Promise<boolean> =>
-  runQuery(async () => {
-    const { matchedCount } = await dataModel('videoEnrichmentSuggestion').updateOne(
-      { _id: id, status: 'pending' },
-      { $set: fields }
-    );
-    return matchedCount > 0;
-  });
+const resolveIfPending = async (id: string, fields: Resolution): Promise<boolean> => {
+  const { matchedCount } = await dataModel('videoEnrichmentSuggestion').updateOne(
+    { _id: id, status: 'pending' },
+    { $set: fields }
+  );
+  return matchedCount > 0;
+};
 
 /**
  * Data access for the facts found about a video. Re-runs replace only
  * PENDING rows — applied/dismissed rows survive as an audit trail and fence
- * re-discovered facts (see `findExistingFacts`).
+ * re-discovered facts (see `findExistingFacts`). Declared through
+ * `repository()` (ADR-0037), so every method's failure leaves as a
+ * `DataError`.
  */
-export class VideoEnrichmentSuggestionRepository {
+export const VideoEnrichmentSuggestionRepository = repository({
   /** Replace the video's pending rows with a fresh batch in one transaction. */
-  static async replacePending(videoId: string, rows: CreateSuggestionRow[]): Promise<void> {
+  replacePending: async (videoId: string, rows: CreateSuggestionRow[]): Promise<void> => {
     await runTransaction(async (session) => {
       await dataModel('videoEnrichmentSuggestion')
         .deleteMany({ videoId, status: 'pending' })
@@ -61,7 +62,7 @@ export class VideoEnrichmentSuggestionRepository {
         { session }
       );
     });
-  }
+  },
 
   /**
    * Insert a suggestion row already applied by the SYSTEM (no admin user):
@@ -69,72 +70,60 @@ export class VideoEnrichmentSuggestionRepository {
    * `findExistingFacts`) and surface as provenance in the panel. `appliedBy`
    * stays null — the field holds a user's id and no user acted here.
    */
-  static async createApplied(videoId: string, row: CreateSuggestionRow): Promise<void> {
-    await runQuery(async () => {
-      await dataModel('videoEnrichmentSuggestion').create({
-        ...row,
-        videoId,
-        status: 'applied',
-        appliedAt: new Date(),
-        appliedBy: null,
-      });
+  createApplied: async (videoId: string, row: CreateSuggestionRow): Promise<void> => {
+    await dataModel('videoEnrichmentSuggestion').create({
+      ...row,
+      videoId,
+      status: 'applied',
+      appliedAt: new Date(),
+      appliedBy: null,
     });
-  }
+  },
 
   /** All suggestion rows for a video, oldest first. */
-  static async findByVideoId(videoId: string): Promise<VideoEnrichmentSuggestionRecord[]> {
-    return runQuery(async () => {
-      const stored = await dataModel('videoEnrichmentSuggestion')
-        .find({ videoId })
-        .sort({ createdAt: 1, _id: 1 })
-        .lean();
-      return stored.map((suggestion) => toRow('videoEnrichmentSuggestion', suggestion));
-    });
-  }
+  findByVideoId: async (videoId: string): Promise<VideoEnrichmentSuggestionRecord[]> => {
+    const stored = await dataModel('videoEnrichmentSuggestion')
+      .find({ videoId })
+      .sort({ createdAt: 1, _id: 1 })
+      .lean();
+    return stored.map((suggestion) => toRow('videoEnrichmentSuggestion', suggestion));
+  },
 
   /** One suggestion row by id, or null. */
-  static async findById(id: string): Promise<VideoEnrichmentSuggestionRecord | null> {
-    return runQuery(async () => {
-      const stored = await dataModel('videoEnrichmentSuggestion').findById(id).lean();
-      return stored && toRow('videoEnrichmentSuggestion', stored);
-    });
-  }
+  findById: async (id: string): Promise<VideoEnrichmentSuggestionRecord | null> => {
+    const stored = await dataModel('videoEnrichmentSuggestion').findById(id).lean();
+    return stored && toRow('videoEnrichmentSuggestion', stored);
+  },
 
   /**
    * Atomically flip a PENDING row to applied, stamping the audit fields.
    * Returns true iff THIS caller won — a concurrent apply/dismiss of the
    * same row loses.
    */
-  static async markApplied(id: string, userId: string): Promise<boolean> {
-    return resolveIfPending(id, { status: 'applied', appliedAt: new Date(), appliedBy: userId });
-  }
+  markApplied: async (id: string, userId: string): Promise<boolean> =>
+    resolveIfPending(id, { status: 'applied', appliedAt: new Date(), appliedBy: userId }),
 
   /** Atomically flip a PENDING row to dismissed. True iff this caller won. */
-  static async markDismissed(id: string): Promise<boolean> {
-    return resolveIfPending(id, { status: 'dismissed' });
-  }
+  markDismissed: async (id: string): Promise<boolean> =>
+    resolveIfPending(id, { status: 'dismissed' }),
 
   /** Applied/dismissed facts that fence re-discovered suggestions on re-run. */
-  static async findExistingFacts(
+  findExistingFacts: async (
     videoId: string
-  ): Promise<Array<{ artistId: string | null; field: string; value: string }>> {
-    return runQuery(async () => {
-      const stored = await dataModel('videoEnrichmentSuggestion')
-        .find({ videoId, status: { $in: ['applied', 'dismissed'] } }, projectionOf(FACT_FIELDS))
-        .lean();
-      return stored.map((fact) => toPartialRow('videoEnrichmentSuggestion', fact, FACT_FIELDS));
-    });
-  }
+  ): Promise<Array<{ artistId: string | null; field: string; value: string }>> => {
+    const stored = await dataModel('videoEnrichmentSuggestion')
+      .find({ videoId, status: { $in: ['applied', 'dismissed'] } }, projectionOf(FACT_FIELDS))
+      .lean();
+    return stored.map((fact) => toPartialRow('videoEnrichmentSuggestion', fact, FACT_FIELDS));
+  },
 
   /** Drop pending rows for artists detached by an artist-string re-sync. */
-  static async deletePendingForArtists(videoId: string, artistIds: string[]): Promise<void> {
+  deletePendingForArtists: async (videoId: string, artistIds: string[]): Promise<void> => {
     if (artistIds.length === 0) return;
-    await runQuery(async () => {
-      await dataModel('videoEnrichmentSuggestion').deleteMany({
-        videoId,
-        status: 'pending',
-        artistId: { $in: artistIds },
-      });
+    await dataModel('videoEnrichmentSuggestion').deleteMany({
+      videoId,
+      status: 'pending',
+      artistId: { $in: artistIds },
     });
-  }
-}
+  },
+});

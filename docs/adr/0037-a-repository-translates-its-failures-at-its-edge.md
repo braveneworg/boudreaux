@@ -2,10 +2,9 @@
 
 - **Status**: Accepted. The owner chose the design on 2026-12-24, for card 8
   of the architecture review of 2026-12-23. It takes effect one group of
-  repositories at a time. Declared so far: the artist and producer
-  repositories (the first stage), and the release and purchase repositories,
-  taken from the third stage ahead of the second. The scan's
-  `NOT_YET_DECLARED` list names the repositories still to move.
+  repositories at a time. The stages below are taken out of their numbered
+  order: stages 1, 3 and 4 are done, stage 2 is next, and stage 5 is last.
+  The scan's `NOT_YET_DECLARED` list names the repositories still to move.
 - **Date**: 2026-12-24
 
 ## Context
@@ -52,12 +51,12 @@ method. Nothing below it translates.**
   module only declared repositories reach, and on code outside the
   repositories that imports a module which touches the database.
 - **Five stages.** (1) The artist and producer repositories. (2) The
-  board's. (3) Releases, downloads and purchases. (4) The rest. (5) The five
-  built with `new`: download events, digital formats, digital format files,
-  download quota and visitor identity. Then `runTransaction` becomes plain
-  `dataConnection().transaction(work)`, and `runQuery` and the list are
-  deleted. Until a repository moves it keeps its wraps, and so does a module
-  it shares with a declared one.
+  board's. (3) The release and purchase repositories. (4) The rest. (5) The
+  five built with `new`: download events, digital formats, digital format
+  files, download quota and visitor identity. Then `runTransaction` becomes
+  plain `dataConnection().transaction(work)`, and `runQuery` and the list
+  are deleted. Until a repository moves it keeps its wraps, and so does a
+  module it shares with a declared one.
 
 ## Considered options
 
