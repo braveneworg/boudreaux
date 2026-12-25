@@ -7,6 +7,7 @@ import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
 import { DataError } from '@/lib/types/domain/errors';
+import { loggers } from '@/lib/utils/logger';
 import {
   BOARD_MEMBER_VIEWER,
   boardAttachmentRecord,
@@ -57,6 +58,7 @@ const create = vi.mocked(BoardMessageRepository.create);
 const findMessage = vi.mocked(BoardMessageRepository.findById);
 const findAttachment = vi.mocked(BoardAttachmentRepository.findById);
 const store = vi.mocked(attachmentStore);
+const logged = vi.mocked(loggers.board.error);
 
 beforeEach(() => {
   // As stored after a post that failed: still the member's draft.
@@ -150,6 +152,25 @@ describe('storeBoardMessage', () => {
     store.unpublish.mockRejectedValueOnce(new Error('S3 is down'));
 
     await expect(storeBoardMessage(data, draft)).rejects.toThrow('database down');
+    expect(logged.mock.calls).toEqual([
+      ['[board attachments] taking back an attachment’s files failed', { error: 'S3 is down' }],
+    ]);
+  });
+
+  it('takes the files back, and logs why, when the draft cannot be read again', async () => {
+    create.mockRejectedValueOnce(new Error('database down'));
+    findAttachment.mockRejectedValueOnce(new Error('still down'));
+
+    await expect(storeBoardMessage(data, draft)).rejects.toThrow('database down');
+    expect([store.unpublish.mock.calls, logged.mock.calls]).toEqual([
+      [[KEYS]],
+      [
+        [
+          '[board attachments] reading whether an attachment’s message is public failed',
+          { error: 'still down' },
+        ],
+      ],
+    ]);
   });
 
   it('has nothing to take back for a held message that could not be stored', async () => {

@@ -4,6 +4,7 @@
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
+import { loggers } from '@/lib/utils/logger';
 import { boardAttachmentRecord, boardMessageRecord } from '@/test-utils/board-record-fixtures';
 
 import {
@@ -50,6 +51,7 @@ const one = posted('one');
 
 const repository = vi.mocked(BoardAttachmentRepository);
 const store = vi.mocked(attachmentStore);
+const logged = vi.mocked(loggers.board.error);
 
 beforeEach(() => {
   // What a take-back reads afresh: the attachment, on its message.
@@ -186,5 +188,8 @@ describe('discardBoardAttachment', () => {
     await discardBoardAttachment(one);
 
     expect(store.deletePrivate).not.toHaveBeenCalled();
+    expect(logged.mock.calls).toEqual([
+      ['[board attachments] discarding an attachment failed', { error: 'down' }],
+    ]);
   });
 });
