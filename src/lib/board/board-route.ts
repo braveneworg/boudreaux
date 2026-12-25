@@ -7,6 +7,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { auth } from '@/auth';
+import type { BoardSessionUser } from '@/lib/board/board-standing';
 import {
   BOARD_READ_LIMIT,
   boardReadLimiter,
@@ -16,7 +17,6 @@ import {
 import { withAuth } from '@/lib/decorators/with-auth';
 import { withRateLimit } from '@/lib/decorators/with-rate-limit';
 import { BoardForbiddenError } from '@/lib/services/board-rules';
-import type { BoardSessionUser } from '@/lib/services/board-viewer-service';
 import { loggers } from '@/lib/utils/logger';
 
 /**

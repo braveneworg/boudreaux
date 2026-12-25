@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { boardStandingOf } from '@/lib/board/board-standing';
+import type { BoardStanding } from '@/lib/board/board-standing';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import type { BoardMemberRecord } from '@/lib/types/domain/board-records';
@@ -28,4 +30,20 @@ export const requireBoardUser = async (username: string): Promise<NamedBoardUser
   }
 
   return { user, member: await BoardMemberRepository.findByUserId(user.id) };
+};
+
+/**
+ * The standing of a stored user, as their account and their member row are
+ * stored now: what a change to someone else is decided from, and what the
+ * draft module asks before it keeps a draft.
+ *
+ * @returns `null` for an account that is no longer stored.
+ */
+export const storedBoardStandingOf = async (userId: string): Promise<BoardStanding | null> => {
+  const user = await UserRepository.findById(userId);
+  if (user === null) {
+    return null;
+  }
+
+  return boardStandingOf(user, await BoardMemberRepository.findByUserId(userId));
 };

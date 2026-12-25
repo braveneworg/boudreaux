@@ -3,9 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { boardStandingOf } from '@/lib/board/board-standing';
+import type { BoardStanding } from '@/lib/board/board-standing';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import type { BoardAttachingRow, BoardViewer } from '@/lib/types/domain/board';
-import type { BoardAttachingMemberRecord } from '@/lib/types/domain/board-records';
 import { DataError } from '@/lib/types/domain/errors';
 import { isAdminRole } from '@/lib/utils/roles';
 
@@ -47,12 +48,12 @@ const allowRefusal = ({ user, member }: NamedBoardUser): string | null => {
 };
 
 /**
- * Whether a member attaches by a moderator's leave alone. A moderator and an
- * admin attach without it, and a member removed from the board not at all,
- * so none of them is listed, whatever their row still says.
+ * The standings of a member who attaches by a moderator's leave alone. A
+ * moderator and an admin attach without it, and a member removed from the
+ * board not at all, so none of them is listed, whatever their row still
+ * says.
  */
-const attachesByLeave = ({ role, removedAt, user }: BoardAttachingMemberRecord): boolean =>
-  removedAt === null && role !== 'MODERATOR' && !isAdminRole(user.role);
+const ATTACHES_BY_LEAVE: ReadonlySet<BoardStanding> = new Set(['attaching', 'exempt']);
 
 /**
  * Who may attach video and audio to a message (ADR-0034). A moderator lets a
@@ -71,11 +72,14 @@ export class BoardAttachingService {
 
     const members = await BoardMemberRepository.findAllowedToAttach();
 
-    return members.filter(attachesByLeave).map(({ userId, attachExemptAt, user }) => ({
-      userId,
-      username: user.username,
-      exempt: attachExemptAt !== null,
-    }));
+    return members
+      .map((member) => ({ member, standing: boardStandingOf(member.user, member) }))
+      .filter(({ standing }) => ATTACHES_BY_LEAVE.has(standing))
+      .map(({ member: { userId, user }, standing }) => ({
+        userId,
+        username: user.username,
+        exempt: standing === 'exempt',
+      }));
   }
 
   /**
