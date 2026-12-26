@@ -127,5 +127,7 @@ const respond = async (
  */
 export const createWebhookServer = (handler: DeliveryHandler): Server =>
   createServer((request, response) => {
+    // Not awaited: `node:http` takes no promise back, and `respond` answers
+    // a handler that throws itself.
     void respond(request, response, handler);
   });

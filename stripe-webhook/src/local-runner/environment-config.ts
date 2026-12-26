@@ -10,7 +10,7 @@ import type { WebhookConfig } from '../handler.js';
  * The addresses the handler takes deliveries from: this machine's, since the
  * runner listens on no other and `stripe listen` forwards from it.
  */
-const THIS_MACHINE = '127.0.0.1,::1';
+const LOOPBACK_ALLOWLIST = '127.0.0.1,::1';
 
 const required = (name: string, value: string | undefined): string => {
   if (!value) {
@@ -40,6 +40,6 @@ export const environmentConfig = (env: NodeJS.ProcessEnv): WebhookConfig => ({
       stripeSecretKey: required('STRIPE_SECRET_KEY', env.STRIPE_SECRET_KEY),
       stripeWebhookSecret: required('STRIPE_WEBHOOK_SECRET', env.STRIPE_WEBHOOK_SECRET),
       databaseUrl: required('DATABASE_URL', env.DATABASE_URL),
-      webhookIpRanges: THIS_MACHINE,
+      webhookIpRanges: LOOPBACK_ALLOWLIST,
     }),
 });

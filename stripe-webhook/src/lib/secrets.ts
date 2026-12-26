@@ -92,7 +92,8 @@ export const setSecrets = (secrets: ResolvedSecrets): ResolvedSecrets => {
 };
 
 /**
- * Returns the cached secrets. Throws if `initSecrets()` has not been called.
+ * Returns the cached secrets. Throws if neither `initSecrets()` nor
+ * `setSecrets()` has filled the cache.
  */
 export const getSecrets = (): ResolvedSecrets => {
   if (!cachedSecrets) {
