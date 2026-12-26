@@ -8,7 +8,6 @@ import { toRow, type Row } from '@fakefour/data-models';
 
 import { dataModel } from '@/lib/mongoose';
 
-import { isUnset } from './_internal/filter-kit';
 import { collectionOf, type CollectionPurchase } from './_internal/purchase-collection';
 import { purchaseFilter } from './_internal/purchase-filter';
 import { repository } from './_internal/repository';
@@ -76,33 +75,6 @@ export const PurchaseRepository = repository({
           : { $inc: { downloadCount: 1 }, $set: { lastDownloadedAt: now } },
         { upsert: true }
       )
-      .exec();
-  },
-
-  /**
-   * Atomically mark the purchase confirmation email as sent: the filter
-   * names the unset flag, so two racing callers cannot both set it.
-   *
-   * @returns `true` if the flag was set (email should be sent now),
-   *          `false` if already set (email already dispatched — skip).
-   */
-  markEmailSent: async (purchaseId: string): Promise<boolean> => {
-    const { modifiedCount } = await dataModel('releasePurchase')
-      .updateOne(
-        { _id: purchaseId, ...isUnset('confirmationEmailSentAt') },
-        { $set: { confirmationEmailSentAt: new Date() } }
-      )
-      .exec();
-    return modifiedCount > 0;
-  },
-
-  /**
-   * Reset the confirmation email flag so the email can be retried.
-   * Called when SES dispatch fails after the flag was already set.
-   */
-  resetEmailSent: async (purchaseId: string): Promise<void> => {
-    await dataModel('releasePurchase')
-      .updateOne({ _id: purchaseId }, { $set: { confirmationEmailSentAt: null } })
       .exec();
   },
 

@@ -120,35 +120,6 @@ describe('PurchaseRepository', () => {
     });
   });
 
-  describe('markEmailSent', () => {
-    it.each([
-      [1, true],
-      [0, false],
-    ])('sets the flag only where none is set: %i set answers %s', async (modified, answer) => {
-      purchases.updateOne.mockReturnValueOnce(fakeQuery({ modifiedCount: modified }));
-
-      expect(await PurchaseRepository.markEmailSent(PURCHASE_ID)).toBe(answer);
-      expect(purchases.updateOne.mock.calls).toEqual([
-        [
-          { _id: PURCHASE_ID, confirmationEmailSentAt: null },
-          { $set: { confirmationEmailSentAt: expect.any(Date) } },
-        ],
-      ]);
-    });
-  });
-
-  describe('resetEmailSent', () => {
-    it('clears the flag so the email can be retried', async () => {
-      purchases.updateOne.mockReturnValueOnce(fakeQuery({ modifiedCount: 1 }));
-
-      await PurchaseRepository.resetEmailSent(PURCHASE_ID);
-
-      expect(purchases.updateOne.mock.calls).toEqual([
-        [{ _id: PURCHASE_ID }, { $set: { confirmationEmailSentAt: null } }],
-      ]);
-    });
-  });
-
   describe('deleteById', () => {
     it('deletes the purchase and returns it, failing when there is none', async () => {
       const deleting = fakeQuery(storedPurchase());

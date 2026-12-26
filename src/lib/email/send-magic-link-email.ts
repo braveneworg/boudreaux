@@ -97,7 +97,7 @@ export const sendMagicLinkEmail = async ({
 
   // Build a multipart/related MIME message in-memory (no SMTP connection) so
   // the logo embeds as a CID inline attachment, then hand the raw message to
-  // SES — matching `send-purchase-confirmation` and the other senders.
+  // SES — matching the other senders.
   const transport = nodemailer.createTransport({
     streamTransport: true,
     newline: 'unix',

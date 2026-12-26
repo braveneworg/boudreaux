@@ -12,9 +12,8 @@ import { PurchaseRepository } from './purchase-repository';
 
 // Contract: purchases and the purchase throttle on a real MongoDB, as the
 // purchase status poll and the download gate use them. A purchase is found
-// by its session, or by its buyer and release while active; the email flag
-// is set once; the throttle counts, restarts at one, and starts a row on
-// the first download. The repository stores no purchase (ADR-0038), so each
+// by its session, or by its buyer and release while active; the throttle
+// counts, restarts at one, and starts a row on the first download. The repository stores no purchase (ADR-0038), so each
 // case seeds one, for a buyer of its own. What the Stripe webhook stores is
 // asserted in `src/lib/stripe-webhook*.contract.spec.ts`. Runs only under
 // `pnpm run test:db`.
@@ -85,19 +84,6 @@ describe('PurchaseRepository purchases (Docker Mongo contract)', () => {
       await PurchaseRepository.findBySessionId(purchase.stripeSessionId),
       await PurchaseRepository.findByUserAndRelease(userId, releaseId),
     ]).toEqual([purchase, null]);
-  });
-
-  it('marks the confirmation email sent once, and again after a reset', async () => {
-    const { purchase } = await purchased();
-
-    const marks = [
-      await PurchaseRepository.markEmailSent(purchase.id),
-      await PurchaseRepository.markEmailSent(purchase.id),
-    ];
-    await PurchaseRepository.resetEmailSent(purchase.id);
-    marks.push(await PurchaseRepository.markEmailSent(purchase.id));
-
-    expect(marks).toEqual([true, false, true]);
   });
 
   it('deletes a purchase, returning it, and is NOT_FOUND for no purchase', async () => {
