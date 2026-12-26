@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { checkNames, jobsFor, readJobs } from './workflow-jobs';
+import { checkNames, jobsFor, needsOf, readJobs, splitJobs } from './workflow-jobs';
 
 /** One job as a workflow writes it: its key, then its own lines four spaces in. */
 const job = (id: string, ...lines: string[]): string =>
@@ -15,6 +15,33 @@ const PUSH_ONLY = "if: github.event_name == 'push'";
 
 const idsFor = (text: string, trigger: 'pull_request' | 'push'): string[] =>
   jobsFor(readJobs(text), trigger).map(({ id }) => id);
+
+describe('splitJobs', () => {
+  it('reads the id and the text of each job, and none of its keys', () => {
+    const jobs = splitJobs(
+      workflow(
+        job('first', "if: github.ref == 'refs/heads/main'"),
+        '  # ── A comment between jobs ──',
+        job('Second', 'needs: first')
+      )
+    );
+
+    expect(jobs.map(({ id }) => id)).toEqual(['first', 'Second']);
+    expect(jobs.at(0)?.block).toContain("if: github.ref == 'refs/heads/main'");
+    expect(jobs.at(0)?.block).not.toContain('needs: first');
+    expect(jobs.at(1)?.block).toContain('needs: first');
+  });
+});
+
+describe('needsOf', () => {
+  it('reads the ids a job needs from its text', () => {
+    expect(needsOf('test', job('test', 'needs: [lint, build ]'))).toEqual(['lint', 'build']);
+  });
+
+  it('reads none for a job with no needs', () => {
+    expect(needsOf('lint', job('lint', 'name: Lint'))).toEqual([]);
+  });
+});
 
 describe('readJobs', () => {
   it('reads each job with its id, its name and its own text', () => {

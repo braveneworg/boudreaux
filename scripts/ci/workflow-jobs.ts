@@ -12,10 +12,14 @@
 
 export type Trigger = 'pull_request' | 'push';
 
-export interface Job {
+/** One job as the workflow writes it, with none of its keys read. */
+export interface JobText {
   id: string;
   /** The job's text, from its key line to the next job's. */
   block: string;
+}
+
+export interface Job extends JobText {
   name: string;
   /** The triggers the job's own `if:` lets through. */
   triggers: readonly Trigger[];
@@ -61,7 +65,8 @@ const triggersOf = (id: string, block: string): readonly Trigger[] => {
   return triggers;
 };
 
-const needsOf = (id: string, block: string): string[] => {
+/** The ids in a job's `needs: [a, b]`, or none. Throws on any other way of writing it. */
+export const needsOf = (id: string, block: string): string[] => {
   const written = /^ {4}needs:([^\n]*)$/m.exec(block)?.[1];
   if (written === undefined) {
     return [];
@@ -99,8 +104,13 @@ const matrixOf = (id: string, block: string): Job['matrix'] => {
   });
 };
 
-/** Every job under the workflow's `jobs:`, in the order written. */
-export const readJobs = (workflow: string): Job[] => {
+/**
+ * Every job under the workflow's `jobs:` as its id and its text, in the
+ * order written. It reads no key of a job, so it splits a workflow whose
+ * conditions `readJobs` does not know. Throws on a workflow with no `jobs:`
+ * map, and on a job key it cannot read.
+ */
+export const splitJobs = (workflow: string): JobText[] => {
   const start = workflow.indexOf(JOBS_KEY);
   if (start === -1) {
     throw new Error('The workflow has no `jobs:` map.');
@@ -114,17 +124,20 @@ export const readJobs = (workflow: string): Job[] => {
     if (id === undefined) {
       throw new Error(`The workflow opens a job with a line this reader cannot read: "${line}"`);
     }
-    const block = lines.slice(at, opens.at(index + 1)).join('\n');
-    return {
-      id,
-      block,
-      name: nameOf(id, block),
-      triggers: triggersOf(id, block),
-      needs: needsOf(id, block),
-      matrix: matrixOf(id, block),
-    };
+    return { id, block: lines.slice(at, opens.at(index + 1)).join('\n') };
   });
 };
+
+/** Every job under the workflow's `jobs:`, in the order written. */
+export const readJobs = (workflow: string): Job[] =>
+  splitJobs(workflow).map(({ id, block }) => ({
+    id,
+    block,
+    name: nameOf(id, block),
+    triggers: triggersOf(id, block),
+    needs: needsOf(id, block),
+    matrix: matrixOf(id, block),
+  }));
 
 /**
  * The jobs a trigger runs: those whose own condition lets it through and
