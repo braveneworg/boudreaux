@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 
 import { useBoardScroll } from '@/components/board/use-board-scroll';
 import type { BoardScrollShown } from '@/lib/board/board-scroll';
@@ -33,6 +33,8 @@ class ResizeObserverStub {
     boardScrollWatching.elements.push(element);
   }
 
+  unobserve(): void {}
+
   disconnect(): void {
     boardScrollWatching.stopped += 1;
   }
@@ -47,39 +49,59 @@ export const reportBoardResize = (): void => {
 
 export interface BoardScrollHarnessProps {
   shown: BoardScrollShown | null;
-  lastId: string | null;
   /** Each row's id and how far down the list it sits. */
   rows: Array<[id: string, top: number]>;
 }
 
-export const BoardScrollHarness = ({ shown, lastId, rows }: BoardScrollHarnessProps) => {
-  const { viewportRef, onScroll, onInteract } = useBoardScroll(shown, lastId);
+export const BoardScrollHarness = ({ shown, rows }: BoardScrollHarnessProps) => {
+  const { viewportRef, onScroll, onInteract, missedId, goToNewest } = useBoardScroll(shown);
 
   return (
-    <div ref={viewportRef} onScroll={onScroll} data-testid="viewport">
-      <div data-board-scroll-watch="" data-testid="header" />
-      <div data-board-scroll-watch="" data-testid="messages">
-        <button type="button" onClickCapture={onInteract}>
-          1 reply
-        </button>
+    <>
+      {missedId !== null && (
+        <button type="button" onClick={goToNewest}>{`Missed ${missedId}`}</button>
+      )}
+      <div ref={viewportRef} onScroll={onScroll} data-testid="viewport">
+        <div data-board-scroll-watch="" data-testid="header" />
+        <div data-board-scroll-watch="" data-testid="messages">
+          <button type="button" onClickCapture={onInteract}>
+            1 reply
+          </button>
+          <div
+            contentEditable
+            suppressContentEditableWarning
+            tabIndex={0}
+            role="textbox"
+            aria-label="Reply"
+          />
+        </div>
+        {rows.map(([id, top]) => (
+          <div key={id} data-board-message={id} data-top={top} />
+        ))}
       </div>
-      {rows.map(([id, top]) => (
-        <div key={id} data-board-message={id} data-top={top} />
-      ))}
-    </div>
+    </>
   );
 };
 
-export const BOARD_SCROLL_SHOWN: BoardScrollShown = { topicId: 't1', firstId: 'm5', jumpToken: 0 };
+export const BOARD_SCROLL_SHOWN: BoardScrollShown = {
+  topicId: 't1',
+  ids: ['m5', 'm6'],
+  jumpToken: 0,
+};
 
 /** A topic open on two messages, the list scrolled to its newest. */
 export const BOARD_SCROLL_OPENED: BoardScrollHarnessProps = {
   shown: BOARD_SCROLL_SHOWN,
-  lastId: 'm6',
   rows: [
     ['m5', 40],
     ['m6', 500],
   ],
+};
+
+/** The same topic once someone else's message has arrived under the others. */
+export const BOARD_SCROLL_ARRIVED: BoardScrollHarnessProps = {
+  ...BOARD_SCROLL_OPENED,
+  shown: { ...BOARD_SCROLL_SHOWN, ids: ['m5', 'm6', 'm7'] },
 };
 
 export const boardScrollViewport = (): HTMLElement => screen.getByTestId('viewport');
@@ -88,6 +110,13 @@ export const boardScrollViewport = (): HTMLElement => screen.getByTestId('viewpo
 export const scrollBoardTo = (scrollTop: number): void => {
   boardScrollViewport().scrollTop = scrollTop;
   fireEvent.scroll(boardScrollViewport());
+};
+
+/** Let a smooth scroll run to its end: longer than any takes. */
+export const finishBoardGlide = (): void => {
+  act(() => {
+    vi.advanceTimersByTime(1000);
+  });
 };
 
 /** Give the spec file that calls it the measured list, fresh before each test. */
@@ -101,6 +130,13 @@ export const installBoardScrollLayout = (): void => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(
     this: HTMLElement
   ) {
+    // A row the spec gave no place, as in a real list, is at the end of it.
+    if (this.dataset.boardMessage !== undefined && this.dataset.top === undefined) {
+      const list = this.closest('[data-board-scroller]');
+
+      return { top: boardScrollLayout.scrollHeight - (list?.scrollTop ?? 0) } as DOMRect;
+    }
+
     const scrolled = this.dataset.top === undefined ? 0 : (this.parentElement?.scrollTop ?? 0);
 
     return { top: Number(this.dataset.top ?? 0) - scrolled } as DOMRect;
@@ -113,9 +149,14 @@ export const installBoardScrollLayout = (): void => {
     boardScrollWatching.report = [];
     boardScrollWatching.stopped = 0;
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    // Only the browser's frames are driven by hand: a click waits on real timers.
+    vi.useFakeTimers({
+      toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+    });
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 };

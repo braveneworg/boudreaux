@@ -33,6 +33,11 @@ export const confirmBoardUploadSchema = z.object({
 
 export type ConfirmBoardUploadInput = z.infer<typeof confirmBoardUploadSchema>;
 
+/** What the picture dialog sends once the browser has uploaded a picture. */
+export const confirmBoardPictureSchema = z.object({ uploadKey: attachmentUploadKey });
+
+export type ConfirmBoardPictureInput = z.infer<typeof confirmBoardPictureSchema>;
+
 /** What the composer sends to remove the member's draft. */
 export const removeBoardDraftSchema = z.object({ attachmentId: objectId });
 

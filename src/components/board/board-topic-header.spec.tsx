@@ -29,21 +29,12 @@ describe('BoardTopicHeader', () => {
     expect(screen.getByText(/A removed member started this/)).toBeInTheDocument();
   });
 
-  it('shows its description, category and tags', () => {
+  it('shows its category and tags', () => {
     render(<BoardTopicHeader topic={boardTopicFixture()} />);
 
-    expect(screen.getByText('Thin, bendy, loud.')).toBeInTheDocument();
     expect(screen.getByText('Records')).toBeInTheDocument();
     expect(screen.getByText('#flexi')).toBeInTheDocument();
     expect(screen.getByText('#7-inch')).toBeInTheDocument();
-  });
-
-  it('leaves out a description the topic does not have', () => {
-    const { container } = render(
-      <BoardTopicHeader topic={boardTopicFixture({ description: '' })} />
-    );
-
-    expect(container.querySelector('[data-board-description]')).toBeNull();
   });
 
   it('counts the people who have posted, for a reader who cannot see the avatars', () => {

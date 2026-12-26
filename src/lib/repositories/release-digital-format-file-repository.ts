@@ -12,6 +12,7 @@ import { dataModel } from '@/lib/mongoose';
 import { repository } from './_internal/repository';
 import {
   downloadTracksOf,
+  playableTracks,
   tracksTitled,
   tracksWithRelease,
   type PlaylistDownloadFile,
@@ -103,6 +104,13 @@ export const ReleaseDigitalFormatFileRepository = repository({
    */
   findManyByIdsWithRelease: async (ids: string[]): Promise<TrackFileWithRelease[]> =>
     tracksWithRelease(ids),
+
+  /**
+   * The track files among `ids` that anyone may play: MP3, on a published,
+   * non-deleted release. Used by the message board for the song under a
+   * picture.
+   */
+  findPlayableByIds: async (ids: string[]): Promise<TrackFileWithRelease[]> => playableTracks(ids),
 
   /**
    * Search track files by title (case-insensitive substring), restricted to

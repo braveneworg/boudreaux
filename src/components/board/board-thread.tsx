@@ -13,6 +13,7 @@ import { BoardEditor } from './board-editor';
 import { BoardMessage } from './board-message';
 import { boardReadOnScreen } from './board-read';
 import { BoardTakePartNotice } from './board-take-part-notice';
+import { useBoardReplyArrivals } from './use-board-reply-arrivals';
 
 interface BoardThreadProps {
   /** The message the thread is under. */
@@ -77,6 +78,7 @@ const ReplyField = ({ parent, viewer, mentionNames, replyCount }: ReplyFieldProp
  */
 export const BoardThread = ({ parent, viewer, mentionNames, repliesQuery }: BoardThreadProps) => {
   const { data, isPending } = repliesQuery;
+  const threadRef = useBoardReplyArrivals(parent.id, data);
   // Only a public message takes replies: one hidden with its author keeps the ones it has.
   const takesReplies = parent.status === 'APPROVED' && !parent.hidden;
   const { inPlace, line } = boardReadOnScreen({
@@ -94,7 +96,7 @@ export const BoardThread = ({ parent, viewer, mentionNames, repliesQuery }: Boar
       replies.length > 0 && (
         <ol className="list-none space-y-3 p-0">
           {replies.map((reply) => (
-            <li key={reply.id}>
+            <li key={reply.id} data-board-reply={reply.id}>
               <BoardMessage message={reply} viewer={viewer} variant="reply" />
             </li>
           ))}
@@ -105,6 +107,7 @@ export const BoardThread = ({ parent, viewer, mentionNames, repliesQuery }: Boar
   return (
     // Named: its Reply button sends, the one above it opened the thread.
     <div
+      ref={threadRef}
       role="group"
       aria-label={`Replies to ${answered(parent)}`}
       className="mt-2.5 space-y-3 border-l-4 border-black pl-3.5"

@@ -20,6 +20,7 @@ import { BoardTopicRepository } from '@/lib/repositories/board-topic-repository'
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
 import type {
   BoardAuthor,
+  BoardMessageView,
   BoardTopicListQuery,
   BoardTopicPage,
   BoardTopicRow,
@@ -29,7 +30,13 @@ import type {
 import type { BoardTopicWithCreatorRecord } from '@/lib/types/domain/board-records';
 import type { CreateBoardTopicInput } from '@/lib/validation/board-schema';
 
+import { BoardAttachmentFiles } from './board-attachment-files';
+import { DESCRIPTION_BODY } from './board-message-body';
+import { boardMessageContentOf } from './board-message-content';
+import { boardMessageViewsFor, boardReaderOf } from './board-reader-views';
 import { assertCanTakePart, BoardRuleError } from './board-rules';
+
+import type { BoardMessageContent } from './board-message-content';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAILY_LIMIT_MESSAGE = `You can start ${BOARD_TOPICS_PER_DAY} topics a day. Try again tomorrow.`;
@@ -82,6 +89,21 @@ const participantsOf = async (ids: string[]): Promise<BoardAuthor[]> => {
   return shown.flatMap((id) => byId.get(id) ?? []);
 };
 
+/** What a topic's creator wrote about it as a message, as the reader is sent it. */
+const descriptionFor = async (
+  topicId: string,
+  viewer: BoardViewer | null
+): Promise<BoardMessageView | null> => {
+  const message = await BoardTopicRepository.findDescription(topicId, boardReaderOf(viewer));
+  const [view] = message === null ? [] : await boardMessageViewsFor([message], viewer);
+
+  return view ?? null;
+};
+
+/** Whether a new topic says nothing about itself: no words, picture or file. */
+const isBlank = ({ words, media }: BoardMessageContent): boolean =>
+  words.bodyText === '' && media.attachment === null && media.pictures.length === 0;
+
 /**
  * The board's topics (ADR-0032): the list in each of its orders, a topic's
  * header, and starting one. Messages here are written for the member and
@@ -114,20 +136,26 @@ export class BoardTopicService {
   }
 
   /**
-   * A topic's header. Returns `null` for one the list does not show. What a
-   * removed creator wrote about it is not shown, as none of their messages are.
+   * A topic's header as its reader is sent it. Returns `null` for one the
+   * list does not show. What its creator wrote about it is sent as any
+   * message is: one awaiting approval only to them and the moderators, and a
+   * removed creator's to nobody.
    */
-  static async open(id: string): Promise<BoardTopicView | null> {
+  static async open(id: string, viewer: BoardViewer | null): Promise<BoardTopicView | null> {
     const topic = await BoardTopicRepository.findListedById(id);
     if (topic === null) {
       return null;
     }
 
-    const participantIds = await BoardMessageRepository.findParticipantIds(id);
+    const [participantIds, descriptionMessage] = await Promise.all([
+      BoardMessageRepository.findParticipantIds(id),
+      descriptionFor(id, viewer),
+    ]);
 
     return {
       ...toBoardTopicRow(topic),
       description: topic.creatorRemovedAt === null ? topic.description : '',
+      descriptionMessage,
       tags: topic.tags,
       participants: await participantsOf(participantIds),
       participantCount: participantIds.length,
@@ -136,13 +164,15 @@ export class BoardTopicService {
 
   /**
    * Start a topic. Refuses a member who may not take part, and one who
-   * already started the day's limit.
+   * already started the day's limit. The topic is listed at once. What the
+   * member wrote about it, with the pictures and the draft that go with it,
+   * is stored as a message, and waits for a moderator when one would.
    *
    * @param now - The moment the day is counted back from.
    */
   static async create(
     viewer: BoardViewer,
-    { title, description, category, tags }: CreateBoardTopicInput,
+    { title, description, category, tags, attachmentId }: CreateBoardTopicInput,
     now: Date = new Date()
   ): Promise<BoardTopicRow> {
     assertCanTakePart(viewer);
@@ -154,14 +184,22 @@ export class BoardTopicService {
       throw new BoardRuleError('LIMIT_EXCEEDED', DAILY_LIMIT_MESSAGE);
     }
 
-    const topic = await BoardTopicRepository.create({
+    const content = await boardMessageContentOf(
+      viewer,
+      { bodyHtml: description, attachmentId, parentId: null },
+      DESCRIPTION_BODY
+    );
+    const data = {
       creatorId: viewer.id,
       title: title.replace(/\s+/g, ' ').trim(),
-      description: description.trim(),
+      description: '',
       category,
       tags: tidyTags(tags),
       accent: boardAccentAt(await BoardTopicRepository.count()),
-    });
+    };
+    const topic = isBlank(content)
+      ? await BoardTopicRepository.create(data)
+      : await BoardAttachmentFiles.topicStarted(data, content);
 
     return toBoardTopicRow(topic);
   }

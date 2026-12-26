@@ -25,6 +25,7 @@ vi.mock('@/lib/repositories/board-topic-repository', () => ({
     findListedById: vi.fn(),
     findRun: vi.fn(),
     findListedByIds: vi.fn(),
+    findDescription: vi.fn(async () => null),
   },
 }));
 vi.mock('@/lib/repositories/board-message-repository', () => ({
@@ -34,7 +35,10 @@ vi.mock('@/lib/repositories/board-vote-repository', () => ({
   BoardVoteRepository: { countByTopicSince: vi.fn() },
 }));
 vi.mock('@/lib/repositories/board-member-repository', () => ({
-  BoardMemberRepository: { findAuthorsByIds: vi.fn() },
+  BoardMemberRepository: {
+    findAuthorsByIds: vi.fn(),
+    findAuthorsByUsernames: vi.fn(async () => []),
+  },
 }));
 
 const NOW = BOARD_FIXTURE_NOW;
@@ -148,7 +152,7 @@ describe('BoardTopicService.open', () => {
   it('answers null for a topic the list does not show', async () => {
     vi.mocked(BoardTopicRepository.findListedById).mockResolvedValueOnce(null);
 
-    await expect(BoardTopicService.open('a')).resolves.toBeNull();
+    await expect(BoardTopicService.open('a', null)).resolves.toBeNull();
   });
 
   it('shows the header: what it is about, its tags, and who took part', async () => {
@@ -163,7 +167,7 @@ describe('BoardTopicService.open', () => {
     ]);
     vi.mocked(BoardMemberRepository.findAuthorsByIds).mockResolvedValueOnce([ann, bob]);
 
-    const view = await BoardTopicService.open('a');
+    const view = await BoardTopicService.open('a', null);
 
     expect(view).toMatchObject({
       id: 'a',
@@ -185,7 +189,7 @@ describe('BoardTopicService.open', () => {
     vi.mocked(BoardMessageRepository.findParticipantIds).mockResolvedValueOnce([]);
     vi.mocked(BoardMemberRepository.findAuthorsByIds).mockResolvedValueOnce([]);
 
-    await expect(BoardTopicService.open('a')).resolves.toMatchObject({
+    await expect(BoardTopicService.open('a', null)).resolves.toMatchObject({
       creator: null,
       description: '',
     });
@@ -195,9 +199,10 @@ describe('BoardTopicService.open', () => {
 describe('BoardTopicService.create', () => {
   const input = {
     title: '  Flexi   discs ',
-    description: ' Who still presses them? ',
+    description: '',
     category: 'RECORDS' as const,
     tags: ['#Flexi', 'flexi', ' Lathe Cut ', ''],
+    attachmentId: null,
   };
 
   it('stores a tidied topic wearing the next accent', async () => {
@@ -213,7 +218,7 @@ describe('BoardTopicService.create', () => {
         {
           creatorId: 'u1',
           title: 'Flexi discs',
-          description: 'Who still presses them?',
+          description: '',
           category: 'RECORDS',
           tags: ['flexi', 'lathe-cut'],
           accent: 'pink',

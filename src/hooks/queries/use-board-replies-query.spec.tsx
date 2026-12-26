@@ -27,6 +27,7 @@ const MESSAGE_ID = 'd'.repeat(24);
 const PARENT_ID = 'e'.repeat(24);
 
 const reply: BoardMessageView = {
+  isDescription: false,
   ...{
     id: MESSAGE_ID,
     topicId: TOPIC_ID,
@@ -42,6 +43,7 @@ const reply: BoardMessageView = {
     replyCount: 2,
     createdAt: '2026-12-17T10:00:00.000Z',
     attachment: null,
+    pictures: [],
   },
   parentId: PARENT_ID,
   replyCount: 0,

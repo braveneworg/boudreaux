@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 
 import { BOARD_ACTIONS } from './board-action-entries';
+import { BoardApproveButton } from './board-approve-button';
 import { BoardAttachmentPlayer } from './board-attachment-player';
 import { BoardBody } from './board-body';
 import { BoardConfirm } from './board-confirm';
@@ -20,14 +21,37 @@ interface BoardHeldNoticeProps {
   viewer: BoardViewer | null;
 }
 
-/** What held a message, as its readers are told. */
-const heldReason = ({ hasLink, attachment }: BoardMessageView): string => {
-  if (attachment === null) {
-    return 'Has a link.';
-  }
+/** "a link", "a link and a picture", "a link, a picture and an attachment". */
+const inWords = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
-  return hasLink ? 'Has a link and an attachment.' : 'Has an attachment.';
+/** What held a message, as its readers are told. */
+const heldReason = ({ hasLink, attachment, pictures }: BoardMessageView): string =>
+  `Has ${inWords.format([
+    ...(hasLink ? ['a link'] : []),
+    ...(pictures.length > 0 ? [pictures.length === 1 ? 'a picture' : 'pictures'] : []),
+    ...(attachment === null ? [] : ['an attachment']),
+  ])}.`;
+
+/** What goes with a message that is removed, as the moderator is told; empty when nothing does. */
+const deletedWith = ({ attachment, pictures }: BoardMessageView): string => {
+  const files = [
+    ...(pictures.length > 0 ? [pictures.length === 1 ? 'picture' : 'pictures'] : []),
+    ...(attachment === null ? [] : ['attachment']),
+  ];
+
+  return files.length === 0 ? '' : ` Its ${inWords.format(files)} will be deleted.`;
 };
+
+/** The author a moderator may make a super user: someone else, whose message carries a file. */
+const superUserFrom = (
+  { author, attachment, pictures }: BoardMessageView,
+  viewer: BoardViewer | null
+): BoardMessageView['author'] =>
+  (attachment !== null || pictures.length > 0) && author?.id !== viewer?.id ? author : null;
+
+/** What a message is called where it is decided on: a topic's description is one too. */
+const nameOf = ({ isDescription }: BoardMessageView): string =>
+  isDescription ? 'description' : 'message';
 
 /** Who can see a message that is not public, as its reader is told. */
 const audience = ({ author }: BoardMessageView, viewer: BoardViewer | null): string =>
@@ -36,19 +60,20 @@ const audience = ({ author }: BoardMessageView, viewer: BoardViewer | null): str
 /**
  * A message that is not public, in a dashed box that says who can see it.
  * One awaiting approval is seen by its author and the moderators, says what
- * held it, and plays the attachment it was posted with; a moderator gets Approve and Remove under it, and each asks
- * before it decides. One a moderator did not approve is seen by its author
+ * held it, and shows the pictures and attachment it was posted with; a
+ * moderator gets Approve and Remove under it, and each asks before it
+ * decides. One a moderator did not approve is seen by its author
  * alone, and says that.
  */
 export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
   const decide = useBoardAction(BOARD_ACTIONS.decide);
-  const { id, status, bodyHtml, author, attachment } = message;
+  const { id, status, bodyHtml, author, attachment, pictures } = message;
   const isHeld = status === 'HELD';
   const who = audience(message, viewer);
 
-  const settle = async (decision: 'APPROVED' | 'REMOVED'): Promise<void> => {
-    await decide.run({ messageId: id, status: decision });
-  };
+  /** Decide the message. Resolves to whether it was; a refusal has been said by then. */
+  const settle = async (decision: 'APPROVED' | 'REMOVED'): Promise<boolean> =>
+    (await decide.run({ messageId: id, status: decision })).success;
 
   return (
     <div className="bg-menu-item-yellow-100 mt-1 border-2 border-dashed border-black px-3 py-2.5">
@@ -56,7 +81,7 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
         <Clock aria-hidden="true" className="size-3.5" />
         {isHeld ? 'Awaiting approval' : 'Not approved'}
       </p>
-      <BoardBody html={bodyHtml} className="mt-1.5" />
+      <BoardBody html={bodyHtml} pictures={pictures} className="mt-1.5" />
       {attachment !== null && (
         <BoardAttachmentPlayer
           attachment={attachment}
@@ -67,25 +92,16 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
       <p className="mt-1.5 text-sm text-zinc-800">
         {isHeld
           ? `${heldReason(message)} Only ${who} and moderators can see this until a moderator approves it.`
-          : `A moderator did not approve this message. Only ${who} can see it.`}
+          : `A moderator did not approve this ${nameOf(message)}. Only ${who} can see it.`}
       </p>
       {isHeld && viewer?.isModerator === true && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <BoardConfirm
-            trigger={
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={decide.busy}
-                className="h-8.5 border-2 border-black bg-black px-4 text-sm font-semibold text-zinc-50 hover:bg-zinc-800 hover:text-zinc-50"
-              >
-                Approve
-              </Button>
-            }
-            title="Approve this message?"
-            description="Everyone on the board will be able to see it."
-            confirmLabel="Approve"
-            onConfirm={() => settle('APPROVED')}
+          <BoardApproveButton
+            question={`Approve this ${nameOf(message)}?`}
+            disabled={decide.busy}
+            messageId={id}
+            superUserToBe={superUserFrom(message, viewer)}
+            onApprove={() => settle('APPROVED')}
           />
           <BoardConfirm
             trigger={
@@ -98,12 +114,12 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
                 Remove
               </Button>
             }
-            title="Remove this message?"
-            description={`Only ${who} will see it, marked as not approved.${
-              attachment === null ? '' : ' Its attachment will be deleted.'
-            }`}
+            title={`Remove this ${nameOf(message)}?`}
+            description={`Only ${who} will see it, marked as not approved.${deletedWith(message)}`}
             confirmLabel="Remove"
-            onConfirm={() => settle('REMOVED')}
+            onConfirm={async () => {
+              await settle('REMOVED');
+            }}
           />
         </div>
       )}

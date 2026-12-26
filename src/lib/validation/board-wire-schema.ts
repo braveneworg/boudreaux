@@ -19,6 +19,7 @@ import type {
   BoardViewerState,
 } from '@/lib/types/domain/board';
 import type { BoardAttachmentView, BoardDraftState } from '@/lib/types/domain/board-attachment';
+import type { BoardPictureUploadState, BoardPictureView } from '@/lib/types/domain/board-picture';
 import { attachmentProgressSchema } from '@/lib/validation/board-attachment-schema';
 
 /**
@@ -52,15 +53,6 @@ export const boardTopicPageSchema = z.object({
   nextSkip: z.number().nullable(),
 }) satisfies z.ZodType<BoardTopicPage>;
 
-/** `GET /api/board/topics/[id]`: an open topic's header. */
-export const boardTopicViewSchema = z.object({
-  ...topicRowShape,
-  description: z.string(),
-  tags: z.array(z.string()),
-  participants: z.array(authorSchema),
-  participantCount: z.number(),
-}) satisfies z.ZodType<BoardTopicView>;
-
 const attachmentSchema = z.object({
   id: z.string(),
   kind: z.enum(BOARD_ATTACHMENT_KINDS),
@@ -69,9 +61,35 @@ const attachmentSchema = z.object({
   durationSeconds: z.number().nullable(),
 }) satisfies z.ZodType<BoardAttachmentView>;
 
+const pictureSchema = z.object({
+  id: z.string(),
+  alt: z.string(),
+  url: z.string(),
+  cardUrl: z.string(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  song: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      artistName: z.string().nullable(),
+      url: z.string(),
+    })
+    .nullable(),
+}) satisfies z.ZodType<BoardPictureView>;
+
+/** `GET /api/board/pictures/[id]`: where a member's own unposted picture stands. */
+export const boardPictureUploadStateSchema = z.object({
+  id: z.string(),
+  state: z.enum(['processing', 'ready', 'failed']),
+  error: z.string().nullable(),
+}) satisfies z.ZodType<BoardPictureUploadState>;
+
 const messageShape = {
   id: z.string(),
   topicId: z.string(),
+  // Sent by no version before descriptions were messages.
+  isDescription: z.boolean().default(false),
   parentId: z.string().nullable(),
   author: authorSchema.nullable(),
   hidden: z.boolean(),
@@ -84,9 +102,22 @@ const messageShape = {
   replyCount: z.number(),
   createdAt: z.string(),
   attachment: attachmentSchema.nullable(),
+  // The version before pictures sends none, and may answer an open page after a rollback.
+  pictures: z.array(pictureSchema).default([]),
 };
 
 export const boardMessageViewSchema = z.object(messageShape) satisfies z.ZodType<BoardMessageView>;
+
+/** `GET /api/board/topics/[id]`: an open topic's header. */
+export const boardTopicViewSchema = z.object({
+  ...topicRowShape,
+  description: z.string(),
+  // The version before it sends none, and may answer an open page after a rollback.
+  descriptionMessage: boardMessageViewSchema.nullable().default(null),
+  tags: z.array(z.string()),
+  participants: z.array(authorSchema),
+  participantCount: z.number(),
+}) satisfies z.ZodType<BoardTopicView>;
 
 /** `GET /api/board/messages/[id]/replies`: the replies under one message. */
 export const boardRepliesSchema = z.array(boardMessageViewSchema);

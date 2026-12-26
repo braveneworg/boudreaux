@@ -8,6 +8,7 @@ import type {
   BoardMessageStatus,
   BoardVoteValue,
 } from '@/lib/constants/board';
+import type { BoardPictureRef } from '@/lib/types/domain/board-picture';
 
 /**
  * What the message board stores and is asked to store (ADR-0032): the
@@ -63,6 +64,7 @@ export interface BoardTopicRecord {
   id: string;
   creatorId: string;
   title: string;
+  /** The plain text of a topic started before descriptions were messages; `''` for any other. */
   description: string;
   category: BoardCategory;
   tags: string[];
@@ -94,6 +96,8 @@ export interface BoardMessageRecord {
   upCount: number;
   downCount: number;
   replyCount: number;
+  /** Whether it is its topic's description, which is shown under its title and no list does. */
+  isDescription: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -106,6 +110,11 @@ export interface BoardMessageWithAuthorRecord extends BoardMessageRecord {
 /** A message with its author and the title of the topic it is in: a search or queue row. */
 export interface BoardMessageInTopicRecord extends BoardMessageWithAuthorRecord {
   topic: { title: string };
+}
+
+/** A topic's description as it was stored, with the topic it was stored with. */
+export interface BoardDescriptionWithTopicRecord extends BoardMessageWithAuthorRecord {
+  topic: BoardTopicWithCreatorRecord;
 }
 
 /** One user's vote on one message, as a read needs it. */
@@ -137,6 +146,17 @@ export interface CreateBoardMessageData {
   bodyText: string;
   hasLink: boolean;
   status: BoardMessageStatus;
+}
+
+/** What a new topic's description is stored from: a message of the topic's creator. */
+export interface NewBoardDescription extends Omit<
+  CreateBoardMessageData,
+  'topicId' | 'authorId' | 'parentId'
+> {
+  /** The creator's draft to post with it; `null` for none. */
+  attachmentId: string | null;
+  /** The creator's pictures its body holds. */
+  pictures: readonly BoardPictureRef[];
 }
 
 /** One run of listed topics in date order, as the repository is asked for it. */

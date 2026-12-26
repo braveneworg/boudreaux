@@ -3,9 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
+import { BOARD_PICTURE_ALT_MAX, BOARD_PICTURE_WRAPS } from '@/lib/constants/board-pictures';
 import { isHttpsUrl } from '@/lib/utils/is-https-url';
 
-import { username } from './primitives';
+import { objectId, username } from './primitives';
 
 /**
  * What the message board's small forms take (ADR-0032), as the reader types
@@ -35,6 +36,14 @@ export const boardLinkFormSchema = z.object({
   url: z.string().trim().refine(isHttpsUrl, 'Enter a full address that starts with https://'),
 });
 
+/** What the picture dialog asks beside the picture itself (ADR-0039). */
+export const boardPictureFormSchema = z.object({
+  alt: z.string().trim().max(BOARD_PICTURE_ALT_MAX),
+  wrap: z.enum(BOARD_PICTURE_WRAPS),
+  song: z.object({ id: objectId, title: z.string() }).nullable(),
+});
+
 export type BoardUsernameFormInput = z.input<typeof boardUsernameFormSchema>;
 export type BoardUsernameFormValues = z.output<typeof boardUsernameFormSchema>;
+export type BoardPictureFormValues = z.infer<typeof boardPictureFormSchema>;
 export type BoardLinkFormValues = z.infer<typeof boardLinkFormSchema>;

@@ -29,7 +29,7 @@ const MESSAGES = [
   queryKeys.board.replyLists(),
   queryKeys.board.held(),
 ];
-const TOPICS = [queryKeys.board.topicLists()];
+const TOPICS = [queryKeys.board.topicLists(), queryKeys.board.openTopics()];
 const ONE_ROUND = [...MESSAGES, ...TOPICS];
 
 beforeEach(() => {
@@ -59,7 +59,7 @@ describe('useBoardStream, told the board changed', () => {
     expect(keysReadAgain()).toEqual([]);
   });
 
-  it('reads the messages, threads, held queue and topic lists again after that wait', () => {
+  it('reads the messages, threads, held queue, topic lists and open topic again after that wait', () => {
     const { keysReadAgain } = mountBoardStream();
     boardStream().change();
 

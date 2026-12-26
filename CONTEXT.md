@@ -583,12 +583,20 @@ _Defined in_ `src/lib/services/tours/tour-images/`.
 _Avoid_: tour photo, `Image` (the release image table), bio image.
 
 **attachment** — one video or audio file a **member** uploaded, carried by a
-**message** that starts a thread: at most one each, never an image; see
+**message** that starts a thread or by a **topic**'s **description**: at most one each, never an image; see
 [ADR-0034](docs/adr/0034-a-board-message-carries-one-re-encoded-video-or-audio-file.md).
 _Avoid_: upload, media, asset, file (any stored object).
 
-**re-encoded copy** — the fresh file written from an **attachment**'s decoded
-picture and sound, carrying nothing else from the upload. It is the only form
+**picture** — an image a **member** put inside the words of a **message** or
+a **reply**: up to four each, with a description, one of three ways the text
+runs round it, and at most one of the label's songs, which a slim player
+under it plays. See
+[ADR-0039](docs/adr/0039-a-board-message-holds-pictures-and-a-super-user-is-not-held.md).
+_Avoid_: image (the release image table), photo, **attachment** (video or
+audio, beside the words).
+
+**re-encoded copy** — the fresh file written from the decoded picture and
+sound of an **attachment**, or from a **picture**, carrying nothing else from the upload. It is the only form
 of an attachment a **board moderator** hears or anyone is served; the
 uploaded original is never given out, and a message carries an attachment
 only once it has one. The size limits a member meets are on the upload
@@ -597,7 +605,7 @@ smaller by construction: a video at 720p.
 _Avoid_: transcode, sanitized file, scan (nothing is scanned).
 
 **upload agreement** — a member's recorded promise, given before their first
-**attachment**, to post nothing harmful and only what is theirs to share or shared
+**attachment** or **picture**, to post nothing harmful and only what is theirs to share or shared
 with its owner's explicit permission. It is held on the account with its date
 and the version of the wording agreed to, and is asked again only when that
 wording changes.
@@ -620,13 +628,21 @@ A reader without an account, or without a username, reads only.
 _Avoid_: chat user, participant (one who wrote in a given topic).
 
 **topic** — one titled conversation on the **message board**, started by a
-**member**: a title, an optional description, one category and up to five
-tags, over its **messages**. The topic list sorts by Trending (a week's
+**member**: a title, an optional **description**, one category and up to
+five tags, over its **messages**. The topic list sorts by Trending (a week's
 public messages and votes), Most recent or Oldest.
 _Avoid_: channel, thread (a message's replies), post.
 
+**description** (of a topic) — what a **topic** is for, in its creator's
+words, shown under its title. It is a **message** of the topic, so it may
+hold **pictures** and carry an **attachment**, and may be a **held
+message**: the topic is listed meanwhile, without it. It is not among the
+topic's messages: it is not counted, searched, voted on or replied to. A
+topic started before it could hold those has plain text instead.
+_Avoid_: first message, opening post, summary.
+
 **message** — what a **member** writes in a **topic**: text with bold,
-italic, links and mentions, with a thumbs up or down from each member at
+italic, links, mentions and **pictures**, with a thumbs up or down from each member at
 most. A message written under another is a **reply**.
 _Avoid_: post, comment, chat message.
 
@@ -635,12 +651,11 @@ thread. Threads are one level deep: a reply is answered by another reply in
 the same thread, which holds at most 100.
 _Avoid_: comment, sub-thread.
 
-**held message** — a **message** that carries a link, or an **attachment**
-from a member whose attachments are not **exempt from approval**, from the
-moment it is written until a **board moderator** approves or removes it. Its
+**held message** — a **message** that carries a link, or an **attachment** or
+a **picture** from a member who is not a **super user**, from the moment it is written until a **board moderator** approves or removes it. Its
 author and the moderators see it, labelled "Awaiting approval"; to everyone
 else it does not exist, and it counts nowhere. A moderator's own message is
-never held. One a moderator removes loses its attachment.
+never held. One a moderator removes loses its attachment and pictures.
 _Avoid_: pending (an async job state), awaiting approval as a noun,
 flagged.
 
@@ -654,26 +669,31 @@ _Avoid_: approver, manager (roles the site no longer has), mod.
 **attachment** with a **message**. A **board moderator** and an admin always
 can. Any other member can once a moderator has let them, by name, and until
 a moderator takes that back. What they attach makes a **held message**,
-unless they are **exempt from approval**.
+unless they are a **super user**. A **picture** needs no such leave.
 _Avoid_: uploader, contributor, verified (nothing was checked).
 
-**exempt from approval** — said of a **member** who **can attach** and whose
-attachments an admin, and only an admin, has excused from being held: a
-message of theirs with one is public at once. It ends when their leave to
-attach is taken back. A link in their message still holds it.
-_Avoid_: trusted, whitelisted, auto-approved.
+**super user** — a **member** who **can attach** and whose **attachments** and
+**pictures** are not held: a message of theirs with one is public at once. A
+**board moderator** makes them one while approving a message of theirs that
+carries a file, and an admin can from the list of who can attach. It ends
+when their leave to attach is taken back. A link in their message still
+holds it. The code's name for it is `exempt`.
+_Avoid_: exempt from approval (its name before pictures), trusted, power
+user, admin.
 
 **draft attachment** — the one file a **member** has uploaded and not yet
-posted. It is re-encoded while it waits, and goes with the first **message**
-that starts a thread they post once it is ready; one posted sooner goes
-without it. A member can remove it at any time, while it is still being
+posted. It is re-encoded while it waits, and goes with what they post first
+once it is ready: a **message** that starts a thread, or the **description**
+of a **topic**. One posted sooner goes without it. A member can remove it at any time, while it is still being
 re-encoded too. It is gone if they remove it or can no longer attach. A
 member holds one at a time.
 _Avoid_: pending upload, draft on its own (a Video row not yet published is
 a **draft**).
 
 **composer** — where a **member** writes a **message** or a reply: the
-words, and the **draft attachment** going with them. What is typed for a
+words with their **pictures**, and the **draft attachment** going with them.
+On a desktop, the one under the board lifts over the messages while it is
+written in, clear of the last one's votes, and can be dragged. What is typed for a
 **topic** stays with that topic while the page is open. A file on its way
 belongs to the member, not to a topic, and shows wherever they are writing.
 _Avoid_: editor (the text field alone), input box, compose bar.
@@ -687,7 +707,7 @@ _Avoid_: banned (a suspended account, site-wide), kicked, blocked.
 
 **standing** — what a **member** may do on the **message board** right now:
 whether they are a **removed member**, a **board moderator**, **can
-attach**, or are **exempt from approval**. It is read at the moment they
+attach**, or are a **super user**. It is read at the moment they
 act. A change to it ends what it no longer allows: a **draft attachment** is
 discarded, a removed member's **messages** are hidden.
 _Avoid_: status (a **message**'s, or a file's), role (the moderator's

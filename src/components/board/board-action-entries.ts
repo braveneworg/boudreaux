@@ -21,21 +21,28 @@ import {
   decideBoardMessageAction,
   grantBoardModeratorAction,
   kickBoardMemberAction,
+  makeBoardSuperUserAction,
   removeBoardModeratorAction,
   restoreBoardMemberAction,
 } from '@/lib/actions/board-moderation-actions';
+import {
+  confirmBoardPictureAction,
+  requestBoardPictureAction,
+} from '@/lib/actions/board-picture-actions';
 import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
 import type { SubmitAbuseReportActionResult } from '@/lib/actions/submit-abuse-report-action';
 import type { SubmitAbuseReportInput } from '@/lib/validation/abuse-report-schema';
 import type {
+  ConfirmBoardPictureInput,
   ConfirmBoardUploadInput,
   RequestBoardUploadInput,
   removeBoardDraftSchema,
 } from '@/lib/validation/board-attachment-schema';
 import type {
   BoardDecisionInput,
+  BoardSuperUserInput,
   BoardVoteInput,
-  CreateBoardTopicInput,
+  CreateBoardTopicRequest,
   PostBoardMessageRequest,
   boardAttachExemptInputSchema,
   boardMemberInputSchema,
@@ -109,7 +116,7 @@ export const REPORT_NOT_SENT = 'The report was not sent. Try again.';
  */
 export const BOARD_ACTIONS = {
   createTopic: {
-    action: (input: CreateBoardTopicInput) => createBoardTopicAction(input),
+    action: (input: CreateBoardTopicRequest) => createBoardTopicAction(input),
     notReached: NOT_REACHED,
     readsAgain: 'every board read',
     refusalSaid: 'by its control',
@@ -135,6 +142,12 @@ export const BOARD_ACTIONS = {
   },
   decide: {
     action: (input: BoardDecisionInput) => decideBoardMessageAction(input),
+    notReached: NOT_REACHED,
+    readsAgain: 'every board read',
+    refusalSaid: 'in a toast',
+  },
+  makeSuperUser: {
+    action: (input: BoardSuperUserInput) => makeBoardSuperUserAction(input),
     notReached: NOT_REACHED,
     readsAgain: 'every board read',
     refusalSaid: 'in a toast',
@@ -209,6 +222,20 @@ export const BOARD_ACTIONS = {
     readsAgain: 'the draft attachment',
     readsWhen: 'whatever it answers',
     refusalSaid: 'in a toast',
+  },
+  // A picture is in no read until it is posted: the dialog asks after its own. Its
+  // request can accept the upload agreement, which is read with the draft attachment.
+  requestPicture: {
+    action: (input: RequestBoardUploadInput) => requestBoardPictureAction(input),
+    notReached: NOT_REACHED,
+    readsAgain: 'the draft attachment',
+    refusalSaid: 'by its control',
+  },
+  confirmPicture: {
+    action: (input: ConfirmBoardPictureInput) => confirmBoardPictureAction(input),
+    notReached: NOT_REACHED,
+    readsAgain: 'nothing',
+    refusalSaid: 'by its control',
   },
   reportAbuse: {
     action: (input: SubmitAbuseReportInput) => submitAbuseReportAction(input),

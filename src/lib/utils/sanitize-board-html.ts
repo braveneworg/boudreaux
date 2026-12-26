@@ -5,18 +5,24 @@ import 'server-only';
 
 import sanitizeHtml from 'sanitize-html';
 
+import {
+  BOARD_FIGURE_ATTRIBUTES,
+  emptyFigures,
+  storedFigureAttributes,
+} from '@/lib/utils/board-body-pictures';
 import { isHttpsUrl } from '@/lib/utils/is-https-url';
 
 /**
  * The allowlist for a message board body (ADR-0032). The stored HTML is
  * always the output of {@link sanitizeBoardBody}: the editor's toolbar is a
  * convenience, never the control. A body holds paragraphs, line breaks, bold,
- * italic, https links and mentions, and nothing else.
+ * italic, https links, mentions and pictures by id (ADR-0039), and nothing
+ * else.
  */
 
 /**
- * A tag name on no allowlist. A link that may not stay a link is renamed to
- * it, and the `discard` mode then drops the tag and keeps its text.
+ * A tag name on no allowlist. A link that may not stay a link, or a figure
+ * that names no picture, is renamed to it, and the `discard` mode then drops the tag and keeps its text.
  */
 const UNWRAPPED = 'board-unwrapped';
 
@@ -32,6 +38,13 @@ const transformAnchor: sanitizeHtml.Transformer = (_tagName, { href = '' }) => {
     : {};
 
   return { tagName: kept ? 'a' : UNWRAPPED, attribs };
+};
+
+/** A figure survives only when it names a picture; any other is unwrapped to its text. */
+const transformFigure: sanitizeHtml.Transformer = (_tagName, attribs) => {
+  const kept = storedFigureAttributes(attribs);
+
+  return { tagName: kept === null ? UNWRAPPED : 'figure', attribs: kept ?? {} };
 };
 
 /**
@@ -65,13 +78,13 @@ const markMentions = (text: string, known: ReadonlySet<string>): string =>
   });
 
 const optionsFor = (known: ReadonlySet<string>): sanitizeHtml.IOptions => ({
-  allowedTags: ['p', 'br', 'strong', 'em', 'a'],
-  allowedAttributes: { a: ['href', 'rel', 'target'] },
+  allowedTags: ['p', 'br', 'strong', 'em', 'a', 'figure'],
+  allowedAttributes: { a: ['href', 'rel', 'target'], figure: BOARD_FIGURE_ATTRIBUTES },
   allowedSchemes: ['https'],
   allowProtocolRelative: false,
   disallowedTagsMode: 'discard',
   // The editor writes <strong>/<em>; pasted HTML may carry the presentational pair.
-  transformTags: { b: 'strong', i: 'em', a: transformAnchor },
+  transformTags: { b: 'strong', i: 'em', a: transformAnchor, figure: transformFigure },
   // Text arrives escaped and what is returned is written as is, so the marks
   // added here are the only attributes a <strong> can carry.
   textFilter: (text, tagName) => (tagName === 'a' ? text : markMentions(text, known)),
@@ -119,7 +132,7 @@ const trimEmptyParagraphs = (body: string): string => {
  * @returns The HTML to store.
  */
 export const sanitizeBoardBody = (html: string, knownUsernames: ReadonlySet<string>): string =>
-  trimEmptyParagraphs(sanitizeHtml(html, optionsFor(knownUsernames)).trim()).trim();
+  trimEmptyParagraphs(emptyFigures(sanitizeHtml(html, optionsFor(knownUsernames))).trim()).trim();
 
 const TEXT_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [],

@@ -64,9 +64,9 @@ beforeAll(async () => {
   ids.first = await track(ids.mp3, 1, `Alpha ${word}`);
   ids.dotted = await track(ids.mp3, 3, `a.b ${word}`);
   ids.wildcard = await track(ids.mp3, 4, `axb ${word}`);
-  await track(ids.flac, 1, `flac ${word}`);
-  await track(ids.draftMp3, 1, `draft ${word}`);
-  await track(ids.withdrawn, 1, `withdrawn ${word}`);
+  ids.flacTrack = await track(ids.flac, 1, `flac ${word}`);
+  ids.draftTrack = await track(ids.draftMp3, 1, `draft ${word}`);
+  ids.withdrawnTrack = await track(ids.withdrawn, 1, `withdrawn ${word}`);
 });
 
 afterAll(async () => {
@@ -185,6 +185,15 @@ describe('ReleaseDigitalFormatFileRepository reads (Docker Mongo contract)', () 
         },
       },
     ]);
+  });
+
+  it('answers only what anyone may play of the files asked for by id', async () => {
+    const asked = [ids.first, ids.flacTrack, ids.draftTrack, ids.withdrawnTrack, ids.second];
+
+    const playable = await repository.findPlayableByIds([...asked, new ObjectId().toHexString()]);
+
+    expect(playable.map(({ id }) => id).sort()).toEqual([ids.first, ids.second].sort());
+    expect(await repository.findPlayableByIds([])).toEqual([]);
   });
 
   it('searches titles of active MP3 files on listed releases, escaped, in title order', async () => {

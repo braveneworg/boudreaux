@@ -27,7 +27,8 @@ import { isAdminRole } from '@/lib/utils/roles';
  * - `admin`: an admin, by their site role. They moderate and attach without
  *   the board's leave.
  * - `moderator`: a board moderator.
- * - `exempt`: a member who can attach and is exempt from approval.
+ * - `exempt`: a super user: a member who can attach, and nothing they upload
+ *   is held.
  * - `attaching`: a member a moderator let attach; what they attach is held.
  * - `plain`: a member with nothing more.
  */
@@ -146,7 +147,8 @@ export const boardViewerOf = (
 
 /**
  * Whether a viewer's standing is `admin`: an admin by their site role whom
- * no moderator removed. Only they exempt a member from approval.
+ * no moderator removed. Only they set the exemption of a member by name; a
+ * moderator grants one with `make-super-user`.
  */
 export const isBoardAdmin = ({ isAdmin, isModerator }: BoardViewer): boolean =>
   isAdmin && isModerator;
@@ -156,7 +158,8 @@ export const isBoardAdmin = ({ isAdmin, isModerator }: BoardViewer): boolean =>
  * standing may not admit. Taking a leave or a role back is not one: that
  * asks what the row holds, and anyone's row may hold it.
  */
-export type BoardStandingChange = 'allow-attaching' | 'grant-moderator' | 'remove-member';
+export type BoardStandingChange =
+  'allow-attaching' | 'make-super-user' | 'grant-moderator' | 'remove-member';
 
 const ALREADY_ATTACHES = 'That user can already attach.';
 
@@ -174,6 +177,12 @@ const REFUSALS: ReadonlyMap<BoardStandingChange, ReadonlyMap<BoardStanding, stri
       ['moderator', 'That user is a moderator, who can already attach.'],
       ['exempt', ALREADY_ATTACHES],
       ['attaching', ALREADY_ATTACHES],
+    ]),
+  ],
+  [
+    'make-super-user',
+    new Map<BoardStanding, string>([
+      ['removed', 'That member was removed from the board. An admin has to let them back first.'],
     ]),
   ],
   [

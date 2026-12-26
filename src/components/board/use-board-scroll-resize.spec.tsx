@@ -5,11 +5,13 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
+  BOARD_SCROLL_ARRIVED as arrived,
   BOARD_SCROLL_OPENED as opened,
   BoardScrollHarness as Harness,
   boardScrollLayout as layout,
   boardScrollViewport as viewport,
   boardScrollWatching as watching,
+  finishBoardGlide,
   installBoardScrollLayout,
   reportBoardResize as resize,
   scrollBoardTo as scrollUpTo,
@@ -38,6 +40,26 @@ describe('useBoardScroll', () => {
       resize();
 
       expect(viewport().scrollTop).toBe(700);
+    });
+
+    it.each([
+      ['on a message, when what heads them grew', 510, 710],
+      ['on what heads the messages, when it grew', 20, 20],
+    ])('keeps a reader who scrolled up %s', (_where, from, to) => {
+      const { rerender } = render(<Harness {...opened} />);
+      scrollUpTo(from - 100);
+      scrollUpTo(from);
+      layout.scrollHeight = 1300;
+      const rows: typeof opened.rows = [
+        ['m5', 240],
+        ['m6', 700],
+      ];
+      // The same messages, further down: only a change of size tells of it.
+      rerender(<Harness {...opened} rows={rows} />);
+
+      resize();
+
+      expect(viewport().scrollTop).toBe(to);
     });
 
     it('leaves a reader who scrolled up where they are', () => {
@@ -113,7 +135,8 @@ describe('useBoardScroll', () => {
       await openThread();
 
       layout.scrollHeight = 1500;
-      rerender(<Harness {...opened} lastId="m7" />);
+      rerender(<Harness {...arrived} />);
+      finishBoardGlide();
 
       expect(viewport().scrollTop).toBe(600);
     });
@@ -124,7 +147,8 @@ describe('useBoardScroll', () => {
       scrollUpTo(900);
 
       layout.scrollHeight = 1500;
-      rerender(<Harness {...opened} lastId="m7" />);
+      rerender(<Harness {...arrived} />);
+      finishBoardGlide();
 
       expect(viewport().scrollTop).toBe(1100);
     });
@@ -136,7 +160,8 @@ describe('useBoardScroll', () => {
       resize();
 
       layout.scrollHeight = 1200;
-      rerender(<Harness {...opened} lastId="m7" />);
+      rerender(<Harness {...arrived} />);
+      finishBoardGlide();
 
       expect(viewport().scrollTop).toBe(800);
     });

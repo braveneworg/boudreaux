@@ -63,7 +63,19 @@ export const STORED_SHAPES = {
   boardMessage: {
     objectIds: ['topicId', 'authorId', 'parentId', 'decidedBy'],
     timestamps: CREATED_AND_UPDATED,
-    defaults: { hasLink: false, status: 'APPROVED', upCount: 0, downCount: 0, replyCount: 0 },
+    defaults: {
+      hasLink: false,
+      status: 'APPROVED',
+      upCount: 0,
+      downCount: 0,
+      replyCount: 0,
+      isDescription: false,
+    },
+  },
+  boardPicture: {
+    objectIds: ['authorId', 'messageId', 'songFileId'],
+    timestamps: CREATED,
+    defaults: { alt: '' },
   },
   boardTopic: {
     objectIds: ['creatorId'],

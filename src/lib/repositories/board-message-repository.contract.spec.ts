@@ -116,6 +116,7 @@ describe('BoardMessageRepository (Docker Mongo contract)', () => {
       upCount: 0,
       downCount: 0,
       replyCount: 0,
+      isDescription: false,
       createdAt: expect.any(Date),
       updatedAt: expect.any(Date),
       author: {

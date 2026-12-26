@@ -81,9 +81,9 @@ describe('BoardAttachingView, the members who can attach', () => {
       screen.getByRole('list', { name: 'Members who can attach' })
     ).getAllByRole('listitem');
     expect(fan).toHaveTextContent('fan');
-    expect(fan).toHaveTextContent('Held for approval');
+    expect(fan).toHaveTextContent('What they upload waits for approval');
     expect(dj).toHaveTextContent('dj');
-    expect(dj).toHaveTextContent('Exempt from approval');
+    expect(dj).toHaveTextContent('Super user: nothing they upload waits');
   });
 
   it('asks before it takes a member’s leave to attach back', async () => {
@@ -130,36 +130,36 @@ describe('BoardAttachingView, the members who can attach', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
-  it('lets an admin exempt a member from approval, and says so', async () => {
+  it('lets an admin make a member a super user, and says so', async () => {
     lists([row('fan')]);
     renderView(admin);
 
-    await userEvent.click(screen.getByRole('switch', { name: 'Exempt fan from approval' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Make fan a super user' }));
 
     expect(exempt.mock.calls).toEqual([[{ username: 'fan', exempt: true }]]);
     expect(vi.mocked(toast.success).mock.calls).toEqual([
-      ['What fan attaches no longer waits for approval.'],
+      ['fan is now a super user. What they upload no longer waits.'],
     ]);
   });
 
-  it('lets an admin stop exempting a member, and says so', async () => {
+  it('lets an admin stop a member being a super user, and says so', async () => {
     lists([row('dj', true)]);
     renderView(admin);
 
-    await userEvent.click(screen.getByRole('switch', { name: 'Exempt dj from approval' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Make dj a super user' }));
 
     expect(exempt.mock.calls).toEqual([[{ username: 'dj', exempt: false }]]);
     expect(vi.mocked(toast.success).mock.calls).toEqual([
-      ['What dj attaches waits for approval again.'],
+      ['dj is no longer a super user. What they upload waits for approval.'],
     ]);
   });
 
-  it('shows an admin the exemption a member has', () => {
+  it('shows an admin which member is a super user', () => {
     lists([row('dj', true)]);
 
     renderView(admin);
 
-    expect(screen.getByRole('switch', { name: 'Exempt dj from approval' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Make dj a super user' })).toBeChecked();
   });
 
   it('gives a member whose account has no username no controls: both act by username', () => {

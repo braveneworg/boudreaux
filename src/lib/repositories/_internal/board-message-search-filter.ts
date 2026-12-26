@@ -28,10 +28,10 @@ export const boardMessageSearchFilters = ({
 
   return {
     /** Found by what it says or who wrote it. */
-    direct: allOf(boardMessageFilter.public, ownWordsOrAuthor),
+    direct: allOf(boardMessageFilter.listed, ownWordsOrAuthor),
     /** Found only by the topic it is in. */
-    byTopic: allOf(boardMessageFilter.public, inTopics, { $nor: [ownWordsOrAuthor] }),
+    byTopic: allOf(boardMessageFilter.listed, inTopics, { $nor: [ownWordsOrAuthor] }),
     /** Every message the term finds. */
-    any: allOf(boardMessageFilter.public, { $or: [ownWordsOrAuthor, inTopics] }),
+    any: allOf(boardMessageFilter.listed, { $or: [ownWordsOrAuthor, inTopics] }),
   };
 };

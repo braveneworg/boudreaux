@@ -31,6 +31,7 @@ export const BoardTopicListItem = ({ topic, open }: BoardTopicListItemProps) => 
 
   return (
     <li
+      data-board-topic={id}
       className={cn(
         open
           ? 'mt-2 mr-3.5 mb-3 ml-2 border-[3px] border-black bg-zinc-50 shadow-[5px_5px_0_0_var(--color-menu-item-pink-300)]'

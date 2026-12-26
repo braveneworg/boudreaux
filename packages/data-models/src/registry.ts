@@ -12,7 +12,14 @@ import {
   featuredArtist,
 } from './models/artists';
 import { account, session, user, verification } from './models/auth';
-import { boardAttachment, boardMember, boardMessage, boardTopic, boardVote } from './models/board';
+import {
+  boardAttachment,
+  boardMember,
+  boardMessage,
+  boardPicture,
+  boardTopic,
+  boardVote,
+} from './models/board';
 import {
   downloadEvent,
   releaseDigitalFormat,
@@ -89,6 +96,7 @@ export const MODEL_DEFINITIONS = {
   boardTopic,
   boardMessage,
   boardAttachment,
+  boardPicture,
   boardVote,
 } as const;
 

@@ -3,56 +3,39 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { isBoardMessagePublic } from '@/lib/board/board-see-message';
-import { attachmentFileKeys } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
+import { BoardTopicRepository } from '@/lib/repositories/board-topic-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
-import type {
-  BoardAttachmentRecord,
-  BoardAttachmentView,
-} from '@/lib/types/domain/board-attachment';
+import type { BoardAttachmentView } from '@/lib/types/domain/board-attachment';
 import type {
   BoardMessageWithAuthorRecord,
+  BoardTopicWithCreatorRecord,
   CreateBoardMessageData,
+  CreateBoardTopicData,
 } from '@/lib/types/domain/board-records';
 
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
-import { withMemberFilesPublished, withMessageFilesPublished } from './board-attachment-publishing';
+import { withMemberFilesPublished } from './board-attachment-publishing';
 import { boardAttachmentViewOf } from './board-attachment-views';
+import {
+  approvedKeysOf,
+  claimsOf,
+  discardMedia,
+  mediaOf,
+  storedWithFiles,
+  withMediaPublished,
+  withMediaViews,
+} from './board-message-media';
 
-/** A message as it was written, with its attachment as a reader plays it. */
-export interface BoardMessageWithAttachment<Message = BoardMessageWithAuthorRecord> {
-  message: Message;
-  /** `null` for a message that carries none, and for one whose attachment was deleted. */
-  attachment: BoardAttachmentView | null;
-}
-
-const keysOf = (attachments: BoardAttachmentRecord[]): string[] =>
-  attachments.flatMap((attachment) => attachmentFileKeys(attachment));
-
-/** The attachment a message was posted with, or `null`. */
-const attachmentOf = async (messageId: string): Promise<BoardAttachmentRecord | null> => {
-  const [attachment] = await BoardAttachmentRepository.findByMessageIds([messageId]);
-
-  return attachment ?? null;
-};
+import type { BoardMessageContent } from './board-message-content';
+import type { BoardMessageWithMedia, PostedMedia } from './board-message-media';
 
 /**
- * Delete an attachment and every file it has. The files go only once the
- * attachment is gone, so one that could not be deleted still plays. Never
- * throws: it follows a removal that is already written.
- */
-const discard = (attachment: BoardAttachmentRecord): Promise<void> =>
-  boardAttachmentCleanup(async () => {
-    await BoardAttachmentRepository.remove(attachment.id);
-    await attachmentStore.deletePrivate([...attachmentFileKeys(attachment), attachment.uploadKey]);
-  }, 'discarding an attachment');
-
-/**
- * Where the files of a posted attachment are (ADR-0034): on the CDN only
- * while its message is public. This class is the module's interface for
- * the four writes that change who may see a message. A caller states what
+ * Where the files of a posted attachment and of a message's pictures are
+ * (ADR-0034, ADR-0039): on the CDN only while the message is public. This
+ * class is the module's interface for the writes that change who may see a
+ * message. A caller states what
  * happened to a message or to the member who wrote it, and hands over the
  * write that makes it so; the module runs the write and decides where the
  * files sit, and what a reader plays them from.
@@ -81,31 +64,46 @@ export class BoardAttachmentFiles {
    * post one draft, the one that lost must not take away what the other
    * published. A held message's files stay private.
    *
-   * @param draft - The draft the member may post
-   *   (`BoardAttachmentService.postable`), or `null`.
+   * @param media - The draft the member may post
+   *   (`BoardAttachmentService.postable`), if any, and the pictures its body
+   *   names (`BoardPictureService.postable`), all claimed and published by
+   *   the same rule.
    * @throws What the store or the write failed with; nothing is stored when
    *   the files could not be published.
    */
   static async messagePosted(
     data: CreateBoardMessageData,
-    draft: BoardAttachmentRecord | null
-  ): Promise<BoardMessageWithAttachment> {
-    if (draft === null) {
-      return { message: await BoardMessageRepository.create(data), attachment: null };
-    }
+    media: PostedMedia
+  ): Promise<BoardMessageWithMedia> {
+    const { attachmentId, pictures } = claimsOf(media);
+    const message = await storedWithFiles(data, media, () =>
+      BoardMessageRepository.create(data, attachmentId, pictures)
+    );
 
-    const store = (): Promise<BoardMessageWithAuthorRecord> =>
-      BoardMessageRepository.create(data, draft.id);
-    // A message is stored not hidden: only its author's removal hides one,
-    // and the write refuses a removed author.
-    const isPublicAtOnce = isBoardMessagePublic({ ...data, hiddenAt: null });
-    const message = isPublicAtOnce ? await withMessageFilesPublished(draft, store) : await store();
-
-    return { message, attachment: boardAttachmentViewOf(draft, message) };
+    return withMediaViews(message, media);
   }
 
   /**
-   * A moderator approves a held message. Its attachment's files are on the
+   * A member starts a topic with a description. The description is a
+   * message, and its files follow {@link BoardAttachmentFiles.messagePosted}'s
+   * rule around the one write that stores both.
+   *
+   * @returns The topic as stored.
+   * @throws What the store or the write failed with; neither is stored then.
+   */
+  static async topicStarted(
+    topic: CreateBoardTopicData,
+    { words, media }: BoardMessageContent
+  ): Promise<BoardTopicWithCreatorRecord> {
+    const description = await storedWithFiles({ ...words, authorId: topic.creatorId }, media, () =>
+      BoardTopicRepository.createWithDescription(topic, { ...words, ...claimsOf(media) })
+    );
+
+    return description.topic;
+  }
+
+  /**
+   * A moderator approves a held message. The files of its media are on the
    * CDN before the approval is written, so nothing is approved without
    * them, and they come off again unless the message became public, by this
    * approval or by another moderator's that came first.
@@ -119,23 +117,15 @@ export class BoardAttachmentFiles {
   static async messageApproved(
     messageId: string,
     approve: () => Promise<BoardMessageWithAuthorRecord | null>
-  ): Promise<BoardMessageWithAttachment<BoardMessageWithAuthorRecord | null>> {
-    const attachment = await attachmentOf(messageId);
-    if (attachment === null) {
-      return { message: await approve(), attachment: null };
-    }
+  ): Promise<BoardMessageWithMedia<BoardMessageWithAuthorRecord | null>> {
+    const media = await mediaOf(messageId);
 
-    const message = await withMessageFilesPublished(attachment, approve);
-
-    return {
-      message,
-      attachment: message === null ? null : boardAttachmentViewOf(attachment, message),
-    };
+    return withMediaViews(await withMediaPublished(media, approve), media);
   }
 
   /**
-   * A moderator removes a held message: its attachment and every file it
-   * has are deleted once the removal is written. Deleting them is best
+   * A moderator removes a held message: its attachment, its pictures and
+   * every file they have are deleted once the removal is written. Deleting them is best
    * effort: a failure is logged and the removal stands.
    *
    * @param remove - The write of the removal; it answers the message as
@@ -148,14 +138,14 @@ export class BoardAttachmentFiles {
   static async messageRemoved(
     messageId: string,
     remove: () => Promise<BoardMessageWithAuthorRecord | null>
-  ): Promise<BoardMessageWithAttachment<BoardMessageWithAuthorRecord | null>> {
-    const attachment = await attachmentOf(messageId);
+  ): Promise<BoardMessageWithMedia<BoardMessageWithAuthorRecord | null>> {
+    const media = await mediaOf(messageId);
     const message = await remove();
-    if (message !== null && attachment !== null) {
-      await discard(attachment);
+    if (message !== null) {
+      await discardMedia(media);
     }
 
-    return { message, attachment: null };
+    return { message, attachment: null, pictures: [] };
   }
 
   /**
@@ -171,8 +161,7 @@ export class BoardAttachmentFiles {
   static async memberRemoved(userId: string, remove: () => Promise<void>): Promise<void> {
     await remove();
     await boardAttachmentCleanup(async () => {
-      const attachments = await BoardAttachmentRepository.findApprovedByAuthor(userId);
-      await attachmentStore.unpublish(keysOf(attachments));
+      await attachmentStore.unpublish(await approvedKeysOf(userId));
     }, 'taking a removed member’s files off the CDN');
   }
 
@@ -188,9 +177,22 @@ export class BoardAttachmentFiles {
    *   when the files could not be published.
    */
   static async memberLetBack(userId: string, restore: () => Promise<void>): Promise<void> {
-    const keys = keysOf(await BoardAttachmentRepository.findApprovedByAuthor(userId));
+    await withMemberFilesPublished(userId, await approvedKeysOf(userId), restore);
+  }
 
-    await withMemberFilesPublished(userId, keys, restore);
+  /**
+   * Who posted a message a moderator let everyone see, when it carries an
+   * attachment or a picture; `null` for any other message.
+   */
+  static async authorOfApprovedMedia(messageId: string): Promise<string | null> {
+    const message = await BoardMessageRepository.findById(messageId);
+    if (message === null || message.status !== 'APPROVED') {
+      return null;
+    }
+
+    const { attachment, pictures } = await mediaOf(messageId);
+
+    return attachment !== null || pictures.length > 0 ? message.authorId : null;
   }
 
   /**

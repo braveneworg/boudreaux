@@ -13,6 +13,23 @@ const renderWithTheme = (ui: React.ReactElement) => {
 };
 
 describe('Toaster', () => {
+  it('is light, as the site is, when the browser has a dark theme saved', async () => {
+    localStorage.setItem('theme', 'dark');
+    onTestFinished(() => localStorage.removeItem('theme'));
+    renderWithTheme(<Toaster />);
+
+    act(() => {
+      toast('Saved.');
+    });
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-sonner-toaster]')).toHaveAttribute(
+        'data-sonner-theme',
+        'light'
+      )
+    );
+  });
+
   it('renders', () => {
     const { container } = renderWithTheme(<Toaster />);
 

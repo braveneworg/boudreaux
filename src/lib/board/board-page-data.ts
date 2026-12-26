@@ -28,20 +28,20 @@ import type { QueryClient } from '@tanstack/react-query';
 /** The list the board opens on. */
 const FIRST_SORT = 'trending';
 
-/** The topic on screen, and its newest messages as this reader may see them. */
+/** The topic on screen and its newest messages, each as this reader may see it. */
 const seedTopic = async (
   queryClient: QueryClient,
   user: BoardSessionUser | null,
   topicId: string
 ): Promise<void> => {
-  const topic = await BoardTopicService.open(topicId);
+  const viewer = user && (await BoardViewerService.resolve(user));
+  const topic = await BoardTopicService.open(topicId, viewer);
   // A topic that is gone is stored as gone, which is how its route answers.
   queryClient.setQueryData(queryKeys.board.topic(topicId), topic);
   if (topic === null) {
     return;
   }
 
-  const viewer = user && (await BoardViewerService.resolve(user));
   const messages = await BoardMessageService.page(topicId, viewer, BOARD_MESSAGE_PAGE_SIZE);
   queryClient.setQueryData(queryKeys.board.messages(topicId), {
     pages: [messages],

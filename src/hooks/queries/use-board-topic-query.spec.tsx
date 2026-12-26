@@ -33,6 +33,7 @@ const topic: BoardTopicView = {
   replyCount: 3,
   createdAt: '2026-12-17T10:00:00.000Z',
   description: '',
+  descriptionMessage: null,
   tags: ['flexi'],
   participants: [],
   participantCount: 0,

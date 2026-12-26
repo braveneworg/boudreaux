@@ -17,6 +17,13 @@ import { BoardMessageService } from './board-message-service';
 vi.mock('server-only', () => ({}));
 // The repository is stubbed; the rule for who may see a message is the real
 // one, so a change to it reaches these cases.
+vi.mock('@/lib/repositories/board-picture-repository', () => ({
+  // No message here holds a picture; those that do are in `board-picture-files.spec.ts`.
+  BoardPictureRepository: {
+    findByMessageIds: vi.fn(async () => []),
+    findApprovedByAuthor: vi.fn(async () => []),
+  },
+}));
 vi.mock('@/lib/repositories/board-message-repository', () => ({
   BoardMessageRepository: {
     create: vi.fn(),
@@ -145,6 +152,7 @@ describe('BoardMessageService.vote', () => {
     ['one that does not exist', null],
     ['one awaiting approval', message('m1', { status: 'HELD' })],
     ['a hidden one', message('m1', { hiddenAt: NOW })],
+    ['a topic’s description', message('m1', { isDescription: true })],
   ])('refuses a vote on %s', async (_name, target) => {
     vi.mocked(BoardMessageRepository.findById).mockResolvedValueOnce(target);
 

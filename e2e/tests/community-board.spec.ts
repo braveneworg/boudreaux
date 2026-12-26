@@ -100,13 +100,21 @@ test('a member starts a topic, posts in it, answers and votes', async ({ browser
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Start a topic' });
     await dialog.getByLabel('Title').fill(STARTED_TITLE);
-    await dialog.getByLabel('Description').fill('Who is driving to the show.');
+    await writeInBoardEditor(
+      page,
+      dialog.getByRole('textbox', { name: 'Description' }),
+      'Who is driving to the show.'
+    );
     await dialog.getByLabel('Tags').fill('carpool, new-haven');
-    await dialog.getByRole('button', { name: 'Create topic' }).click();
+    // Enter in a field starts it, as the button does.
+    await dialog.getByLabel('Tags').press('Enter');
 
     await page.waitForURL(/\/community\?topic=[a-f0-9]{24}$/);
     await expect(page.getByRole('heading', { level: 2, name: STARTED_TITLE })).toBeVisible();
     await expect(boardTopicLink(page, STARTED_TITLE)).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByRole('region', { name: 'About this topic' })).toHaveText(
+      'Who is driving to the show.'
+    );
   });
 
   const row = boardMessageRow(page, POSTED);

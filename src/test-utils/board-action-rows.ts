@@ -87,6 +87,7 @@ export type BoardActionFakes = Record<
   | 'voteBoardMessageAction'
   | 'markBoardAnnouncementsReadAction'
   | 'decideBoardMessageAction'
+  | 'makeBoardSuperUserAction'
   | 'kickBoardMemberAction'
   | 'restoreBoardMemberAction'
   | 'grantBoardModeratorAction'
@@ -97,6 +98,8 @@ export type BoardActionFakes = Record<
   | 'requestBoardUploadAction'
   | 'confirmBoardUploadAction'
   | 'removeBoardDraftAction'
+  | 'requestBoardPictureAction'
+  | 'confirmBoardPictureAction'
   | 'submitAbuseReportAction',
   FakeAction
 >;
@@ -139,6 +142,12 @@ export const boardActionRows = (fakes: BoardActionFakes): BoardActionRow[] => {
       () => useBoardAction(BOARD_ACTIONS.decide),
       { messageId: ID, status: 'APPROVED' },
       expected(fakes.decideBoardMessageAction, TOAST, BOARD)
+    ),
+    makeSuperUser: row(
+      'makeSuperUser',
+      () => useBoardAction(BOARD_ACTIONS.makeSuperUser),
+      { messageId: ID },
+      expected(fakes.makeBoardSuperUserAction, TOAST, BOARD)
     ),
     kick: [
       row(
@@ -209,6 +218,18 @@ export const boardActionRows = (fakes: BoardActionFakes): BoardActionRow[] => {
       () => useBoardAction(BOARD_ACTIONS.confirmUpload),
       { uploadKey: 'uploads/u1/key', fileName: 'demo.mp3' },
       expected(fakes.confirmBoardUploadAction, CONTROL, 'nothing')
+    ),
+    requestPicture: row(
+      'requestPicture',
+      () => useBoardAction(BOARD_ACTIONS.requestPicture),
+      { contentType: 'image/jpeg', fileSize: 1024, acceptAgreement: true },
+      expected(fakes.requestBoardPictureAction, CONTROL, DRAFT)
+    ),
+    confirmPicture: row(
+      'confirmPicture',
+      () => useBoardAction(BOARD_ACTIONS.confirmPicture),
+      { uploadKey: 'uploads/u1/key' },
+      expected(fakes.confirmBoardPictureAction, CONTROL, 'nothing')
     ),
     removeDraft: row(
       'removeDraft',

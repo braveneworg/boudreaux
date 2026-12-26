@@ -27,7 +27,11 @@ import { Input } from '@/components/ui/input';
 import { boardLinkFormSchema } from '@/lib/validation/board-form-schema';
 import type { BoardLinkFormValues } from '@/lib/validation/board-form-schema';
 
+import type { BoardWriting } from './board-writing';
+
 interface BoardLinkDialogProps {
+  /** What the link goes in. */
+  writing: BoardWriting;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Called with the address once it is a full https one. */
@@ -39,7 +43,7 @@ interface BoardLinkDialogProps {
  * only kind a message keeps. It says up front that a message with a link is
  * held for a moderator, so the wait is no surprise after sending.
  */
-export const BoardLinkDialog = ({ open, onOpenChange, onApply }: BoardLinkDialogProps) => {
+export const BoardLinkDialog = ({ writing, open, onOpenChange, onApply }: BoardLinkDialogProps) => {
   const form = useForm<BoardLinkFormValues>({
     resolver: zodResolver(boardLinkFormSchema),
     defaultValues: { url: '' },
@@ -63,7 +67,7 @@ export const BoardLinkDialog = ({ open, onOpenChange, onApply }: BoardLinkDialog
         <DialogHeader>
           <DialogTitle>Add a link</DialogTitle>
           <DialogDescription>
-            A message with a link waits for a moderator before anyone else can see it.
+            A {writing} with a link waits for a moderator before anyone else can see it.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>

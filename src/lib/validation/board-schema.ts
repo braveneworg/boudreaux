@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import {
   BOARD_CATEGORIES,
-  BOARD_DESCRIPTION_MAX,
+  BOARD_DESCRIPTION_TOO_LONG,
   BOARD_SEARCH_MAX,
   BOARD_TAG_MAX,
   BOARD_TAGS_MAX,
@@ -74,21 +74,23 @@ export const boardMessageSearchQuerySchema = z.object({
   q: z.string().trim().min(1).max(BOARD_SEARCH_MAX),
 });
 
-/** What a member fills in to start a topic. Each message is shown under its field. */
+/**
+ * What a member fills in to start a topic. Each message is shown under its
+ * field. `attachmentId` names their draft to post with the description.
+ */
 export const createBoardTopicInputSchema = z.object({
   title: z
     .string()
     .trim()
     .min(BOARD_TITLE_MIN, `Give the topic a title of at least ${BOARD_TITLE_MIN} characters.`)
     .max(BOARD_TITLE_MAX, `Keep the title to ${BOARD_TITLE_MAX} characters.`),
-  description: z
-    .string()
-    .trim()
-    .max(BOARD_DESCRIPTION_MAX, `Keep the description to ${BOARD_DESCRIPTION_MAX} characters.`),
+  // What the editor holds, as HTML: the service counts its text after sanitizing.
+  description: z.string().max(BOARD_BODY_HTML_MAX, BOARD_DESCRIPTION_TOO_LONG),
   category: z.enum(BOARD_CATEGORIES, 'Choose a category.'),
   tags: z.array(z.string().trim().max(RAW_TAG_MAX)).max(BOARD_TAGS_MAX, {
     message: `Add up to ${BOARD_TAGS_MAX} tags.`,
   }),
+  attachmentId: objectId.nullable().default(null),
 });
 
 /** The tags a member typed on one line, separated by commas, as the list the action takes. */
@@ -103,11 +105,13 @@ export const splitBoardTags = (raw: string): string[] =>
  * line of text. The same rules and the same messages, so the form refuses
  * what the action would.
  */
-export const boardTopicFormSchema = createBoardTopicInputSchema.extend({
-  tags: z.string().refine((raw) => splitBoardTags(raw).length <= BOARD_TAGS_MAX, {
-    message: `Add up to ${BOARD_TAGS_MAX} tags.`,
-  }),
-});
+export const boardTopicFormSchema = createBoardTopicInputSchema
+  .omit({ attachmentId: true })
+  .extend({
+    tags: z.string().refine((raw) => splitBoardTags(raw).length <= BOARD_TAGS_MAX, {
+      message: `Add up to ${BOARD_TAGS_MAX} tags.`,
+    }),
+  });
 
 /**
  * A message to post. `parentId` names the message a reply is under, and
@@ -132,6 +136,9 @@ export const boardDecisionInputSchema = z.object({
   status: z.enum(['APPROVED', 'REMOVED']),
 });
 
+/** The approved message whose author a moderator makes a super user. */
+export const boardSuperUserInputSchema = z.object({ messageId: objectId });
+
 /** The member a moderator removes from the board, or an admin lets back. */
 export const boardMemberInputSchema = z.object({ userId: objectId });
 
@@ -149,9 +156,12 @@ export const boardAttachExemptInputSchema = boardUsernameInputSchema.extend({
 });
 
 export type CreateBoardTopicInput = z.infer<typeof createBoardTopicInputSchema>;
+/** A topic as the page asks for it: with the draft only when there is one. */
+export type CreateBoardTopicRequest = z.input<typeof createBoardTopicInputSchema>;
 export type BoardTopicFormValues = z.infer<typeof boardTopicFormSchema>;
 export type PostBoardMessageInput = z.infer<typeof postBoardMessageInputSchema>;
 /** What the composer sends: a message with no draft need not say so. */
 export type PostBoardMessageRequest = z.input<typeof postBoardMessageInputSchema>;
 export type BoardVoteInput = z.infer<typeof boardVoteInputSchema>;
+export type BoardSuperUserInput = z.infer<typeof boardSuperUserInputSchema>;
 export type BoardDecisionInput = z.infer<typeof boardDecisionInputSchema>;

@@ -1,15 +1,16 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { cloneElement } from 'react';
 import type { ReactNode } from 'react';
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
 import type { BoardMessageView } from '@/lib/types/domain/board';
 import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
 
-import { TOPIC_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
+import { ANN, BO, TOPIC_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
 import { BoardMessageList } from './board-message-list';
 
 vi.mock('@/hooks/queries/use-infinite-board-messages-query', () => ({
@@ -119,6 +120,54 @@ describe('BoardMessageList', () => {
     expect(screen.getByText('This is the start of the topic.')).toBeInTheDocument();
   });
 
+  describe('when a message arrives while the reader has hold of the list', () => {
+    const arriveFrom = (author: BoardMessageView['author']): void => {
+      answer(pages([message(1)]));
+      const { rerender } = renderList();
+      fireEvent.touchStart(screen.getByRole('list', { name: 'Messages' }));
+      answer(pages([message(1), message(2, { author })]));
+      rerender(
+        <BoardMessageList topicId={TOPIC_ID} viewer={boardViewerFixture()} mentionNames={[]} />
+      );
+    };
+
+    it.each([
+      ['by who wrote it', ANN, 'New message from ann'],
+      ['from a member whose account is gone', null, 'New message from a member'],
+    ])('offers it, %s', (_how, author, name) => {
+      arriveFrom(author);
+
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    });
+
+    it('does not offer the reader their own', () => {
+      arriveFrom(BO);
+
+      expect(screen.queryByRole('button', { name: /^New message/ })).not.toBeInTheDocument();
+    });
+  });
+
+  it('does not take a reader who is playing what heads the topic to its first message', () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    const listed = (
+      <BoardMessageList
+        topicId={TOPIC_ID}
+        viewer={boardViewerFixture()}
+        mentionNames={[]}
+        header={<button type="button">Play</button>}
+      />
+    );
+    answer(pages([]));
+    const { rerender } = render(listed, { wrapper: createBoardComposerWrapper() });
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+
+    answer(pages([message(1, { author: ANN })]));
+    rerender(cloneElement(listed));
+
+    expect(screen.getByRole('button', { name: 'New message from ann' })).toBeInTheDocument();
+  });
+
   it('says earlier messages are loading while the page before is fetched', () => {
     answer({ ...pages([message(1)]), hasNextPage: true, isFetchingNextPage: true });
 
@@ -164,7 +213,9 @@ describe('BoardMessageList', () => {
     expect(screen.getByText('No messages yet')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     // Outside the list that scrolls, so it shows wherever the reader is in it.
-    const scroller = screen.getByRole('heading', { name: 'Flexi discs' }).parentElement;
+    const scroller = screen
+      .getByRole('heading', { name: 'Flexi discs' })
+      .closest('[data-board-scroller]');
     expect(scroller).not.toContainElement(line);
   });
 });

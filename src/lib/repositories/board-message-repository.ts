@@ -3,10 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { toRow } from '@fakefour/data-models';
-
 import { dataModel } from '@/lib/mongoose';
 import type { BoardMessageCursor } from '@/lib/types/domain/board';
+import type { BoardPictureRef } from '@/lib/types/domain/board-picture';
 import type {
   BoardMessageMatch,
   BoardMessagesFound,
@@ -15,11 +14,9 @@ import type {
   BoardTopicActivity,
   CreateBoardMessageData,
 } from '@/lib/types/domain/board-records';
-import { DataError } from '@/lib/types/domain/errors';
 
 import { countByTopic } from './_internal/board-activity';
 import { recountAround } from './_internal/board-counts';
-import { boardDraftFilter } from './_internal/board-draft-filter';
 import { claimWritingMember } from './_internal/board-member-claim';
 import {
   boardMessageFilter,
@@ -28,6 +25,7 @@ import {
   boardThreadStartersFor,
 } from './_internal/board-message-filter';
 import { boardMessageSearchFilters } from './_internal/board-message-search-filter';
+import { storeBoardMessage } from './_internal/board-message-store';
 import {
   boardNewestFirst,
   boardOldestFirst,
@@ -40,29 +38,6 @@ import { allOf } from './_internal/filter-kit';
 import { repository } from './_internal/repository';
 import { storedIdOf } from './_internal/stored-ids';
 import { runTransaction } from './_internal/transaction';
-
-import type { ClientSession } from 'mongoose';
-
-const DRAFT_GONE_MESSAGE = 'That attachment is no longer waiting.';
-
-/**
- * Make an author's draft the attachment of a message just stored, inside the
- * transaction that stored it. The write matches only a draft, by the one
- * definition of one (`boardDraftFilter`), so the caller need not have read
- * it, and throwing here stores neither.
- */
-const postDraftWith = async (
-  attachmentId: string,
-  { id: messageId, authorId }: { id: string; authorId: string },
-  session: ClientSession
-): Promise<void> => {
-  const { matchedCount } = await dataModel('boardAttachment')
-    .updateOne({ ...boardDraftFilter.withId(attachmentId), authorId }, { $set: { messageId } })
-    .session(session);
-  if (matchedCount !== 1) {
-    throw new DataError('NOT_FOUND', DRAFT_GONE_MESSAGE);
-  }
-};
 
 /** The first `take` messages a filter finds, newest first, and how many it finds in all. */
 const countedRun = async (filter: object, take: number): Promise<BoardMessagesFound> => {
@@ -92,25 +67,23 @@ export const BoardMessageRepository = repository({
    * @param attachmentId - The author's draft to post with it. The same
    *   transaction makes the draft the message's, so neither is stored
    *   without the other, and a draft posted twice at once is posted once.
-   * @throws DataError `NOT_FOUND` when the draft is no longer one: already
-   *   posted, removed, or not the author's; and when a public message's topic
+   * @param pictures - The author's pictures its body holds, posted by the
+   *   same rule.
+   * @throws DataError `NOT_FOUND` when the draft or a picture is no longer
+   *   waiting: already posted, removed, or not the author's; and when a public message's topic
    *   or parent is not stored. `UNKNOWN` when the author is not stored.
    *   `INVALID_INPUT`, in words written for them, when the author was
    *   removed from the board.
    */
   create: async (
     data: CreateBoardMessageData,
-    attachmentId: string | null = null
+    attachmentId: string | null = null,
+    pictures: readonly BoardPictureRef[] = []
   ): Promise<BoardMessageWithAuthorRecord> =>
     runTransaction(async (session) => {
       await claimWritingMember(data.authorId, session);
       const author = await requireAuthor(data.authorId, session);
-      const [created] = await dataModel('boardMessage').create([data], { session });
-      const message = toRow('boardMessage', created.toObject());
-      if (attachmentId !== null) {
-        await postDraftWith(attachmentId, message, session);
-      }
-
+      const message = await storeBoardMessage(data, { attachmentId, pictures }, session);
       if (message.status === 'APPROVED') {
         await recountAround(message, session);
       }
@@ -165,7 +138,7 @@ export const BoardMessageRepository = repository({
    */
   search: async (match: BoardMessageMatch, take: number): Promise<BoardMessagesFound> => {
     if ('authorId' in match) {
-      return countedRun({ authorId: match.authorId, ...boardMessageFilter.public }, take);
+      return countedRun({ authorId: match.authorId, ...boardMessageFilter.listed }, take);
     }
 
     const { direct, byTopic, any } = boardMessageSearchFilters(match);
@@ -184,7 +157,7 @@ export const BoardMessageRepository = repository({
 
   /** How many public messages were written in each topic since a moment. */
   countPublicByTopicSince: async (since: Date): Promise<BoardTopicActivity[]> =>
-    countByTopic('boardMessage', { createdAt: { $gte: since }, ...boardMessageFilter.public }),
+    countByTopic('boardMessage', { createdAt: { $gte: since }, ...boardMessageFilter.listed }),
 
   /**
    * Everyone who wrote a public message in a topic, the earliest to post
@@ -192,7 +165,7 @@ export const BoardMessageRepository = repository({
    */
   findParticipantIds: async (topicId: string): Promise<string[]> => {
     const groups = await dataModel('boardMessage').aggregate<{ _id: unknown }>([
-      { $match: { topicId: storedIdOf('topicId', topicId), ...boardMessageFilter.public } },
+      { $match: { topicId: storedIdOf('topicId', topicId), ...boardMessageFilter.listed } },
       { $group: { _id: '$authorId', firstAt: { $min: '$createdAt' } } },
       { $sort: { firstAt: 1, _id: 1 } },
     ]);

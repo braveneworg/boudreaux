@@ -9,6 +9,7 @@ import type {
   BoardViewer,
   BoardViewerState,
 } from '@/lib/types/domain/board';
+import type { BoardPictureView } from '@/lib/types/domain/board-picture';
 import type { ReportedUserDto } from '@/lib/validation/abuse-report-schema';
 
 /** Fixtures the board's component specs share. Not for production code. */
@@ -34,6 +35,7 @@ export const boardMessageFixture = (
 ): BoardMessageView => ({
   id: MESSAGE_ID,
   topicId: TOPIC_ID,
+  isDescription: false,
   parentId: null,
   author: ANN,
   hidden: false,
@@ -46,6 +48,20 @@ export const boardMessageFixture = (
   replyCount: 0,
   createdAt: '2026-12-17T15:33:00.000Z',
   attachment: null,
+  pictures: [],
+  ...overrides,
+});
+
+export const boardPictureFixture = (
+  overrides: Partial<BoardPictureView> = {}
+): BoardPictureView => ({
+  id: 'e'.repeat(24),
+  alt: 'A warped flexi disc',
+  url: 'https://cdn.example/pictures/e/copy.webp',
+  cardUrl: 'https://cdn.example/pictures/e/card.webp',
+  width: 1200,
+  height: 800,
+  song: null,
   ...overrides,
 });
 
@@ -58,6 +74,7 @@ export const boardTopicFixture = (overrides: Partial<BoardTopicView> = {}): Boar
   replyCount: 3,
   createdAt: '2026-12-12T21:14:00.000Z',
   description: 'Thin, bendy, loud.',
+  descriptionMessage: null,
   tags: ['flexi', '7-inch'],
   participants: [ANN, BO],
   participantCount: 2,

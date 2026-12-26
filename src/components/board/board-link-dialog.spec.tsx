@@ -12,7 +12,7 @@ const onApply = vi.fn();
 const LINK_ERROR = 'Enter a full address that starts with https://';
 
 const renderDialog = () =>
-  render(<BoardLinkDialog open onOpenChange={onOpenChange} onApply={onApply} />);
+  render(<BoardLinkDialog writing="message" open onOpenChange={onOpenChange} onApply={onApply} />);
 
 beforeEach(() => {
   onOpenChange.mockReset();

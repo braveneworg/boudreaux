@@ -51,6 +51,7 @@ const message: BoardMessageInTopicRecord = {
   upCount: 3,
   downCount: 1,
   replyCount: 2,
+  isDescription: false,
   createdAt: CREATED,
   updatedAt: CREATED,
   author: ann,
@@ -95,9 +96,10 @@ describe('toBoardTopicRow', () => {
 
 describe('toBoardMessageView', () => {
   it('is what a reader is sent: no email, no plain text, the reader’s own vote', () => {
-    expect(toBoardMessageView(message, -1, null)).toEqual({
+    expect(toBoardMessageView(message, -1, { attachment: null, pictures: [] })).toEqual({
       id: 'm1',
       topicId: 't1',
+      isDescription: false,
       parentId: null,
       author: annView,
       hidden: false,
@@ -110,18 +112,21 @@ describe('toBoardMessageView', () => {
       replyCount: 2,
       createdAt: '2026-12-12T21:14:00.000Z',
       attachment: null,
+      pictures: [],
     });
   });
 
   it('carries the attachment it was posted with', () => {
-    expect(toBoardMessageView(message, 0, attachment).attachment).toBe(attachment);
+    expect(toBoardMessageView(message, 0, { attachment, pictures: [] }).attachment).toBe(
+      attachment
+    );
   });
 });
 
 describe('toBoardMessageInTopicView', () => {
   it('adds the title of the topic the message is in', () => {
-    expect(toBoardMessageInTopicView(message, 0, attachment)).toEqual({
-      ...toBoardMessageView(message, 0, attachment),
+    expect(toBoardMessageInTopicView(message, 0, { attachment, pictures: [] })).toEqual({
+      ...toBoardMessageView(message, 0, { attachment, pictures: [] }),
       topicTitle: 'Flexi discs',
     });
   });
@@ -132,6 +137,7 @@ describe('hiddenBoardMessageView', () => {
     expect(hiddenBoardMessageView({ ...message, hasLink: true })).toEqual({
       id: 'm1',
       topicId: 't1',
+      isDescription: false,
       parentId: null,
       author: null,
       hidden: true,
@@ -144,6 +150,7 @@ describe('hiddenBoardMessageView', () => {
       replyCount: 2,
       createdAt: '2026-12-12T21:14:00.000Z',
       attachment: null,
+      pictures: [],
     });
   });
 });

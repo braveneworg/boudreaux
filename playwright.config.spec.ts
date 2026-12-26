@@ -15,12 +15,14 @@ const BLANKED_CLOUDFRONT_KEYS = [
 ] as const;
 
 /** Re-import the config so it reads the current (stubbed) `CI` value. */
-const webServerEnv = async (): Promise<Record<string, string | undefined>> => {
+const webServer = async () => {
   vi.resetModules();
   const { default: config } = await import('./playwright.config');
-  const webServer = Array.isArray(config.webServer) ? config.webServer[0] : config.webServer;
-  return webServer?.env ?? {};
+  return Array.isArray(config.webServer) ? config.webServer[0] : config.webServer;
 };
+
+const webServerEnv = async (): Promise<Record<string, string | undefined>> =>
+  (await webServer())?.env ?? {};
 
 describe('playwright.config web server env', () => {
   describe.each([
@@ -76,5 +78,20 @@ describe('playwright.config web server env', () => {
         expect(await webServerEnv()).toHaveProperty(key, '');
       }
     );
+  });
+});
+
+describe('playwright.config build folder', () => {
+  it('keeps a local run out of the folder a dev server of this checkout uses', async () => {
+    vi.stubEnv('CI', '');
+
+    expect((await webServerEnv()).E2E_DIST_DIR).toBe('.next/e2e');
+    expect((await webServer())?.command).not.toContain('.next/dev');
+  });
+
+  it('leaves CI on the build it was given', async () => {
+    vi.stubEnv('CI', 'true');
+
+    expect(await webServerEnv()).not.toHaveProperty('E2E_DIST_DIR');
   });
 });

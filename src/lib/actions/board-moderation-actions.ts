@@ -15,6 +15,7 @@ import type { BoardActionResult, BoardMessageView } from '@/lib/types/domain/boa
 import {
   boardDecisionInputSchema,
   boardMemberInputSchema,
+  boardSuperUserInputSchema,
   boardUsernameInputSchema,
 } from '@/lib/validation/board-schema';
 
@@ -33,6 +34,7 @@ import { onBoardUsername, runBoardAction, runValidatedBoardAction } from './boar
  */
 
 const DECISION_FAILED = 'We could not record that decision. Please try again.';
+const SUPER_USER_FAILED = 'We could not make that member a super user. Please try again.';
 const KICK_FAILED = 'We could not remove that member. Please try again.';
 const ROLE_FAILED = 'We could not change that role. Please try again.';
 const RESTORE_FAILED = 'We could not let that member back. Please try again.';
@@ -51,6 +53,33 @@ export const decideBoardMessageAction = async (
     gate.session,
     { schema: boardDecisionInputSchema, input, fallback: DECISION_FAILED, signalsChange: true },
     (viewer, { messageId, status }) => BoardModerationService.decide(viewer, messageId, status)
+  );
+};
+
+/**
+ * Make the author of an approved message with a picture, video or audio a
+ * super user, so nothing they upload needs approval from now on. Moderators
+ * only.
+ */
+export const makeBoardSuperUserAction = async (
+  input: unknown
+): Promise<BoardActionResult<{ messageId: string }>> => {
+  const gate = await gateAction('signed-in');
+  if (!gate.success) return gate;
+
+  return runBoardAction(
+    gate.session,
+    {
+      schema: boardSuperUserInputSchema,
+      input,
+      fallback: SUPER_USER_FAILED,
+      signalsChange: false,
+    },
+    async (viewer, { messageId }) => {
+      await BoardStandingService.makeSuperUser(viewer, messageId);
+
+      return { messageId };
+    }
   );
 };
 

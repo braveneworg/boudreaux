@@ -87,13 +87,18 @@ describe('createBoardTopicInputSchema', () => {
     expect(createBoardTopicInputSchema.parse({ ...topic, tags: [] })).toEqual({
       ...topic,
       tags: [],
+      attachmentId: null,
     });
+  });
+
+  it('takes the draft that goes with the description', () => {
+    expect(createBoardTopicInputSchema.parse({ ...topic, attachmentId: ID }).attachmentId).toBe(ID);
   });
 
   it.each([
     ['title', { title: 'ab' }, 'Give the topic a title of at least 3 characters.'],
     ['title', { title: 'x'.repeat(121) }, 'Keep the title to 120 characters.'],
-    ['description', { description: 'x'.repeat(601) }, 'Keep the description to 600 characters.'],
+    ['description', { description: 'x'.repeat(40_001) }, 'Keep the description to 600 characters.'],
     ['category', { category: 'LOUD' }, 'Choose a category.'],
     ['tags', { tags: ['a', 'b', 'c', 'd', 'e', 'f'] }, 'Add up to 5 tags.'],
   ])('puts a refusal on the %s field in words a member can read', (field, over, message) => {

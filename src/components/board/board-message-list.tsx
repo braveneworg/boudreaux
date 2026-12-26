@@ -8,13 +8,18 @@ import type { ReactNode, RefObject } from 'react';
 
 import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
+import { boardArrivals } from '@/lib/board/board-scroll';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
-import { cn } from '@/lib/utils';
 
 import { useBoardPostedCount } from './board-composer';
 import { BoardMessageItem } from './board-message-item';
+import { enterFromTheRight } from './board-motion';
+import { BoardNewMessageButton } from './board-new-message-button';
 import { boardReadOnScreen } from './board-read';
+import { boardRow } from './board-rows';
+import { BoardScrollArea } from './board-scroll-area';
 import { BoardEmptyState } from './board-states';
+import { useBoardArrivals } from './use-board-arrivals';
 import { useBoardScroll } from './use-board-scroll';
 
 interface BoardMessageListProps {
@@ -93,7 +98,9 @@ const MessageRows = ({
  * a list that scrolls on its own, under whatever heads them. It opens at the
  * newest message and loads
  * earlier ones as the reader scrolls up, holding the message they were on
- * in place. It says nobody has written yet when that is so. What its read
+ * in place. A message that arrives slides in from the right and the list
+ * scrolls to it; a reader busy with another message is told of it instead.
+ * It says nobody has written yet when that is so. What its read
  * shows while it loads, when it failed, and when a later read fails is
  * `boardReadOnScreen`'s to decide; its line goes under the list.
  */
@@ -111,11 +118,23 @@ export const BoardMessageList = ({
   const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = read;
   // The query holds the newest page first; each page is oldest first inside.
   const messages = [...(data?.pages ?? [])].reverse().flatMap(({ rows }) => rows);
-  const firstId = messages[0]?.id ?? null;
-  const { viewportRef, onScroll, onInteract } = useBoardScroll(
-    firstId === null ? null : { topicId, firstId, jumpToken },
-    messages.at(-1)?.id ?? null
+  const ids = messages.map(({ id }) => id);
+  const { viewportRef, onScroll, onInteract, missedId, goToNewest } = useBoardScroll(
+    data === undefined ? null : { topicId, ids, jumpToken }
   );
+  useBoardArrivals({
+    listKey: topicId,
+    rows: data === undefined ? null : ids,
+    arrived: boardArrivals,
+    onArrive: (id) => {
+      const row = viewportRef.current && boardRow(viewportRef.current, id);
+      if (row !== null) {
+        enterFromTheRight(row);
+      }
+    },
+  });
+  // The reader's own is no news to them.
+  const missed = messages.find(({ id, author }) => id === missedId && author?.id !== viewer?.id);
 
   useInfiniteScroll(sentinel, {
     hasNextPage,
@@ -148,15 +167,27 @@ export const BoardMessageList = ({
 
   return (
     <>
-      {/* The browser's own scroll anchoring is off: the hook places the list itself. */}
-      <div
-        ref={viewportRef}
+      <BoardScrollArea
+        viewportRef={viewportRef}
         onScroll={onScroll}
-        className={cn('min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]', className)}
+        className={className}
+        // The browser's own scroll anchoring is off: the hook places the list itself.
+        viewportClassName="[overflow-anchor:none]"
+        over={
+          missed && (
+            <BoardNewMessageButton
+              username={missed.author?.username ?? null}
+              onPress={goToNewest}
+            />
+          )
+        }
       >
-        {header}
+        {/* No box of its own, so what stays at the top of the list still does. */}
+        <div className="contents" onClickCapture={onInteract} onKeyDownCapture={onInteract}>
+          {header}
+        </div>
         {inPlace}
-      </div>
+      </BoardScrollArea>
       {/* Outside the list that scrolls, so it shows wherever the reader is in it. */}
       {line}
     </>

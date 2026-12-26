@@ -14,6 +14,7 @@ import {
   decideBoardMessageAction,
   grantBoardModeratorAction,
   kickBoardMemberAction,
+  makeBoardSuperUserAction,
   removeBoardModeratorAction,
   restoreBoardMemberAction,
 } from './board-moderation-actions';
@@ -38,6 +39,7 @@ vi.mock('@/lib/services/board-standing-service', () => ({
   BoardStandingService: {
     grantModerator: vi.fn(),
     removeModerator: vi.fn(),
+    makeSuperUser: vi.fn(),
     removeMember: vi.fn(),
     restoreMember: vi.fn(),
   },
@@ -70,6 +72,7 @@ describe.each([
     'signed-in',
   ],
   ['kickBoardMemberAction', kickBoardMemberAction, { userId: ID }, 'signed-in'],
+  ['makeBoardSuperUserAction', makeBoardSuperUserAction, { messageId: ID }, 'signed-in'],
   ['grantBoardModeratorAction', grantBoardModeratorAction, { username: 'fan' }, 'admin'],
   ['removeBoardModeratorAction', removeBoardModeratorAction, { username: 'fan' }, 'admin'],
   ['restoreBoardMemberAction', restoreBoardMemberAction, { userId: ID }, 'admin'],
@@ -86,6 +89,7 @@ describe.each([
     await expect(action(input)).resolves.toEqual(REFUSAL);
     expect(BoardModerationService.decide).not.toHaveBeenCalled();
     expect(BoardStandingService.removeMember).not.toHaveBeenCalled();
+    expect(BoardStandingService.makeSuperUser).not.toHaveBeenCalled();
     expect(BoardStandingService.grantModerator).not.toHaveBeenCalled();
     expect(BoardStandingService.removeModerator).not.toHaveBeenCalled();
     expect(BoardStandingService.restoreMember).not.toHaveBeenCalled();
@@ -167,5 +171,15 @@ describe('restoreBoardMemberAction', () => {
     });
     expect(vi.mocked(BoardStandingService.restoreMember).mock.calls).toEqual([[ID]]);
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
+  });
+});
+
+describe('makeBoardSuperUserAction', () => {
+  it('makes the author of the message a super user', async () => {
+    await expect(makeBoardSuperUserAction({ messageId: ID })).resolves.toEqual({
+      success: true,
+      data: { messageId: ID },
+    });
+    expect(vi.mocked(BoardStandingService.makeSuperUser).mock.calls).toEqual([[viewer, ID]]);
   });
 });

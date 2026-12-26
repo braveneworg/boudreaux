@@ -15,6 +15,7 @@ import {
   seedBoardTopic,
   writeInBoardEditor,
 } from '../helpers/board';
+import { attachToBoard } from '../helpers/board-media';
 import { database } from '../helpers/e2e-database';
 import { createStampedUser } from '../helpers/stamped-user';
 
@@ -56,19 +57,6 @@ let starter: StampedUser | undefined;
 let member: StampedUser | undefined;
 let moderator: StampedUser | undefined;
 let topicId = '';
-
-/**
- * Pick a file in the composer and accept the upload agreement for it. The
- * button takes no file until the page has read the member's draft, and by
- * then the page answers: a file set before that is lost without a trace.
- */
-const attach = async (page: Page, file: typeof SONG): Promise<void> => {
-  await expect(page.getByRole('button', { name: 'Attach video or audio' })).toBeEnabled();
-  await page.getByLabel('File to attach').setInputFiles(file);
-
-  await expect(page.getByRole('alertdialog', { name: 'Before you attach a file' })).toBeVisible();
-  await confirmBoardQuestion(page, 'Agree and attach');
-};
 
 const send = async (page: Page, text: string): Promise<void> => {
   await writeInBoardEditor(
@@ -117,7 +105,7 @@ test('a member’s audio waits for a moderator, and plays for everyone once appr
 
   await test.step('the member attaches audio, which is processed into a draft', async () => {
     await gotoBoard(memberPage, boardTopicPath(topicId));
-    await attach(memberPage, SONG);
+    await attachToBoard(memberPage, SONG);
 
     await expect(
       memberPage.getByText(`demo.mp3 will be posted with your next message. ${HELD_NOTE}`)
@@ -190,7 +178,7 @@ test('a moderator’s video is public the moment it is posted', async ({ browser
 
   await test.step('the moderator attaches a video, with no word of approval', async () => {
     await gotoBoard(moderatorPage, boardTopicPath(topicId));
-    await attach(moderatorPage, CLIP);
+    await attachToBoard(moderatorPage, CLIP);
 
     await expect(
       moderatorPage.getByText('clip.mp4 will be posted with your next message.')

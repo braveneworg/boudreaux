@@ -25,7 +25,7 @@ export const BoardMessageResults = ({ messages, viewer, label }: BoardMessageRes
     {messages.map((message) => (
       <li key={message.id} className="border-b border-black px-5 py-4">
         <p className="mt-0 mb-2 text-[13px] text-zinc-700">
-          In{' '}
+          {message.isDescription ? 'The description of' : 'In'}{' '}
           <BoardLink
             to={{ topicId: message.topicId }}
             className="font-semibold text-zinc-950 underline underline-offset-4 hover:text-zinc-600"

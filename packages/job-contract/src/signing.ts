@@ -26,10 +26,16 @@ export const JOB_SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 /**
  * The async jobs the job runner dispatches; part of the key derivation input.
  * The bio-generator Lambda runs the first three, the re-encode Lambda the
- * last two: a submission's attachment and a board message's.
+ * last three: a submission's attachment, a board message's, and a picture in
+ * one.
  */
 export type JobKind =
-  'bio-generation' | 'image-links' | 'video-enrichment' | 'submission-reencode' | 'board-reencode';
+  | 'bio-generation'
+  | 'image-links'
+  | 'video-enrichment'
+  | 'submission-reencode'
+  | 'board-reencode'
+  | 'board-picture-reencode';
 
 /** The identity a per-job signing key is derived from. */
 export interface JobSigningIdentity {

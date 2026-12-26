@@ -36,6 +36,7 @@ const page: BoardMessagePage = {
     {
       id: MESSAGE_ID,
       topicId: TOPIC_ID,
+      isDescription: false,
       parentId: null,
       author: { id: 'a'.repeat(24), username: 'ann', avatarHash: 'f'.repeat(64) },
       hidden: false,
@@ -48,6 +49,7 @@ const page: BoardMessagePage = {
       replyCount: 2,
       createdAt: '2026-12-17T10:00:00.000Z',
       attachment: null,
+      pictures: [],
     },
   ],
   before: cursor,

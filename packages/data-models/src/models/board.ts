@@ -74,6 +74,12 @@ export const boardTopic = defineModel(
   { timestamps: CREATED_AND_UPDATED, indexes: [index({ createdAt: 1 }), index({ creatorId: 1 })] }
 );
 
+/**
+ * A message in a topic. One with `isDescription` is what the topic's creator
+ * wrote about it (ADR-0039): it is shown under the topic's title, and no list or
+ * count of messages does. A row without the field is a message like any
+ * other.
+ */
 export const boardMessage = defineModel(
   'BoardMessage',
   'boardMessages',
@@ -91,6 +97,7 @@ export const boardMessage = defineModel(
     upCount: withDefault(Int64, 0),
     downCount: withDefault(Int64, 0),
     replyCount: withDefault(Int64, 0),
+    isDescription: withDefault(Boolean, false),
     createdAt: stampedNow,
     updatedAt: stampedNow,
   },
@@ -136,6 +143,46 @@ export const boardAttachment = defineModel(
     reencodeJobToken: optional(String),
     reencodeProgress: optional(Mixed),
     discardedAt: optional(Date),
+    createdAt: stampedNow,
+  },
+  {
+    timestamps: CREATED,
+    indexes: [
+      unique({ uploadKey: 1 }),
+      index({ authorId: 1, messageId: 1 }),
+      index({ messageId: 1 }),
+    ],
+  }
+);
+
+/**
+ * A picture uploaded for a message's body, and the re-encode job that copies
+ * it (ADR-0039). It has a collection of its own, apart from
+ * `boardAttachments`: a version that predates pictures reads every row there
+ * as video or audio. `songFileId` names a track file and, as a playlist
+ * item's does, may outlive it.
+ */
+export const boardPicture = defineModel(
+  'BoardPicture',
+  'boardPictures',
+  {
+    authorId: required(ObjectId),
+    messageId: optional(ObjectId),
+    alt: withDefault(String, ''),
+    songFileId: optional(ObjectId),
+    uploadKey: required(String),
+    uploadBytes: required(Int64),
+    uploadType: required(String),
+    copyKey: optional(String),
+    cardKey: optional(String),
+    copyBytes: optional(Int64),
+    width: optional(Int64),
+    height: optional(Int64),
+    reencodeStatus: optional(String),
+    reencodeError: optional(String),
+    reencodeStartedAt: optional(Date),
+    reencodeJobToken: optional(String),
+    reencodeProgress: optional(Mixed),
     createdAt: stampedNow,
   },
   {

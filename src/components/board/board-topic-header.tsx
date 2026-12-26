@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type { ReactNode } from 'react';
+
 import { getZineAccentClass } from '@/components/ui/zine-panel';
 import { boardCategoryLabel } from '@/lib/constants/board';
 import type { BoardTopicView } from '@/lib/types/domain/board';
@@ -11,6 +13,8 @@ import { BoardTime } from './board-time';
 
 interface BoardTopicHeaderProps {
   topic: BoardTopicView;
+  /** What the topic is for, when it is brief enough to go here. */
+  about?: ReactNode;
   className?: string;
 }
 
@@ -38,11 +42,12 @@ const Participants = ({ participants, participantCount }: ParticipantsProps) => 
 };
 
 /**
- * What heads an open topic: its title, who started it and when, what it is
- * for, its category and tags, and the people who have posted in it.
+ * What heads an open topic: its title, who started it and when, its
+ * category and tags, and the people who have posted in it. What it is for
+ * goes over the tags when it is brief (`isBriefBoardDescription`).
  */
-export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) => {
-  const { title, creator, createdAt, description, category, tags, accent } = topic;
+export const BoardTopicHeader = ({ topic, about, className }: BoardTopicHeaderProps) => {
+  const { title, creator, createdAt, category, tags, accent } = topic;
 
   return (
     // Two columns: everything in the first, the participants in the second,
@@ -50,6 +55,7 @@ export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) =>
     // up. The scroll hook watches its size (`data-board-scroll-watch`).
     <div
       data-board-scroll-watch=""
+      data-board-heads=""
       className={cn(
         'grid grid-cols-[minmax(0,1fr)_auto] border-b-2 border-black bg-zinc-50 px-5 pt-3.5 pb-3',
         getZineAccentClass(accent),
@@ -70,14 +76,7 @@ export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) =>
           started this <BoardTime iso={createdAt} />
         </span>
       </p>
-      {description !== '' && (
-        <p
-          data-board-description
-          className="col-span-2 row-start-3 mt-2 mb-0 max-w-[62ch] text-base text-zinc-950"
-        >
-          {description}
-        </p>
-      )}
+      <div className="col-span-2 row-start-3 mt-2 empty:hidden">{about}</div>
       <div className="col-start-1 row-start-4 mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
         <span className="bg-black px-2 py-0.5 font-semibold text-zinc-50">
           {boardCategoryLabel(category)}

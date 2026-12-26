@@ -5,11 +5,13 @@ import {
   boardAttachingRowsSchema,
   boardDraftStateSchema,
   boardMessageViewSchema,
+  boardTopicViewSchema,
 } from './board-wire-schema';
 
 const message = {
   id: 'm1',
   topicId: 't1',
+  isDescription: false,
   parentId: null,
   author: { id: 'u1', username: 'ann', avatarHash: 'f'.repeat(64) },
   hidden: false,
@@ -22,7 +24,14 @@ const message = {
   replyCount: 0,
   createdAt: '2026-12-17T15:33:00.000Z',
   attachment: null,
+  pictures: [],
 };
+
+it('reads a message the version before pictures answered', () => {
+  const { pictures: _none, ...before } = message;
+
+  expect(boardMessageViewSchema.parse(before).pictures).toEqual([]);
+});
 
 const attachment = {
   id: 'a1',
@@ -75,10 +84,52 @@ describe('boardMessageViewSchema', () => {
     expect(boardMessageViewSchema.safeParse(sent).success).toBe(false);
   });
 
+  it('takes a message with a picture that plays a song', () => {
+    const picture = {
+      id: 'p1',
+      alt: 'The van',
+      url: 'https://cdn.example/copy.jpg',
+      cardUrl: 'https://cdn.example/card.webp',
+      width: 1200,
+      height: 800,
+      song: { id: 's1', title: 'Say Goodbye', artistName: null, url: 'https://cdn.example/s.mp3' },
+    };
+
+    expect(boardMessageViewSchema.parse({ ...message, pictures: [picture] }).pictures).toEqual([
+      picture,
+    ]);
+  });
+
   it('refuses a message that does not say whether it has an attachment', () => {
     const { attachment: _omitted, ...sent } = message;
 
     expect(boardMessageViewSchema.safeParse(sent).success).toBe(false);
+  });
+});
+
+describe('boardTopicViewSchema', () => {
+  const topic = {
+    id: 't1',
+    title: 'Flexi discs',
+    category: 'RECORDS',
+    accent: 'cyan',
+    creator: null,
+    replyCount: 0,
+    createdAt: '2026-12-17T15:33:00.000Z',
+    description: '',
+    tags: [],
+    participants: [],
+    participantCount: 0,
+  };
+
+  it('takes a topic with its description as a message', () => {
+    const sent = { ...topic, descriptionMessage: message };
+
+    expect(boardTopicViewSchema.parse(sent)).toEqual(sent);
+  });
+
+  it('reads a topic the version before descriptions were messages answered', () => {
+    expect(boardTopicViewSchema.parse(topic).descriptionMessage).toBeNull();
   });
 });
 

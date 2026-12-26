@@ -14,6 +14,11 @@
 @import 'video.js/dist/video-js.css';
 @import '../components/ui/audio/media-player/videojs-audio.css';
 
+/* `dark:` goes by the theme class next-themes puts on <html>. Tailwind's own
+   goes by the reader's computer, and the site has a light theme only: half of
+   a dark one was laid over it on a computer in dark mode. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @font-face {
   font-family: 'FakeFourCutout';
   src: url('/media/FakeFourCutout-Regular.woff2') format('woff2');

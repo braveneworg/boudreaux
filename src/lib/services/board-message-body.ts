@@ -3,7 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { BOARD_MESSAGE_MAX } from '@/lib/constants/board';
+import {
+  BOARD_DESCRIPTION_MAX,
+  BOARD_DESCRIPTION_TOO_LONG,
+  BOARD_MESSAGE_MAX,
+} from '@/lib/constants/board';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import {
   boardBodyHasLink,
@@ -17,9 +21,32 @@ import { BoardRuleError } from './board-rules';
 /** How many typed `@names` one message has looked up; the rest stay plain text. */
 const MENTION_LOOKUPS = 20;
 
-const BODY_FIELD = 'bodyHtml';
-const EMPTY_MESSAGE = 'Write a message first.';
-const TOO_LONG_MESSAGE = `Keep a message to ${BOARD_MESSAGE_MAX.toLocaleString('en-US')} characters.`;
+/** What one kind of body may be, and what its author is told when it is not. */
+export interface BoardBodyRules {
+  /** The form field a refusal is shown on. */
+  field: string;
+  /** The longest its text may be. */
+  max: number;
+  tooLong: string;
+  /** Said when it has neither words nor a picture; `null` where it may have neither. */
+  empty: string | null;
+}
+
+/** A message in a topic, or a reply. */
+export const MESSAGE_BODY: BoardBodyRules = {
+  field: 'bodyHtml',
+  max: BOARD_MESSAGE_MAX,
+  tooLong: `Keep a message to ${BOARD_MESSAGE_MAX.toLocaleString('en-US')} characters.`,
+  empty: 'Write a message first.',
+};
+
+/** What a topic is started with: optional, so it may be a file and no words. */
+export const DESCRIPTION_BODY: BoardBodyRules = {
+  field: 'description',
+  max: BOARD_DESCRIPTION_MAX,
+  tooLong: BOARD_DESCRIPTION_TOO_LONG,
+  empty: null,
+};
 
 /** What is kept of a message's body when it is posted. */
 export interface StoredBoardBody {
@@ -33,22 +60,28 @@ export interface StoredBoardBody {
  * mentions of usernames that exist set in bold, its text, and whether it
  * holds a link.
  *
- * @throws BoardRuleError `INVALID_INPUT` on the body's field when nothing is
- *   left to read, or when the text is longer than a message may be.
+ * @param hasPictures - Whether it holds a picture, which needs no words beside it.
+ * @param rules - What a body of its kind may be.
+ * @throws BoardRuleError `INVALID_INPUT` on the body's field when it breaks
+ *   one of its rules.
  */
-export const storedBoardBodyOf = async (rawHtml: string): Promise<StoredBoardBody> => {
+export const storedBoardBodyOf = async (
+  rawHtml: string,
+  hasPictures: boolean,
+  { field, max, tooLong, empty }: BoardBodyRules
+): Promise<StoredBoardBody> => {
   const candidates = boardMentionCandidates(rawHtml).slice(0, MENTION_LOOKUPS);
   const authors = await BoardMemberRepository.findAuthorsByUsernames(candidates);
   const known = new Set(authors.flatMap(({ username }) => username?.toLowerCase() ?? []));
   const bodyHtml = sanitizeBoardBody(rawHtml, known);
   const bodyText = boardBodyText(bodyHtml);
 
-  if (bodyText === '') {
-    throw new BoardRuleError('INVALID_INPUT', EMPTY_MESSAGE, BODY_FIELD);
+  if (empty !== null && bodyText === '' && !hasPictures) {
+    throw new BoardRuleError('INVALID_INPUT', empty, field);
   }
 
-  if (bodyText.length > BOARD_MESSAGE_MAX) {
-    throw new BoardRuleError('INVALID_INPUT', TOO_LONG_MESSAGE, BODY_FIELD);
+  if (bodyText.length > max) {
+    throw new BoardRuleError('INVALID_INPUT', tooLong, field);
   }
 
   return { bodyHtml, bodyText, hasLink: boardBodyHasLink(bodyHtml) };

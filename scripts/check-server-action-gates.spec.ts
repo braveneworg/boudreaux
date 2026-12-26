@@ -58,12 +58,17 @@ describe('this repository', () => {
         'confirmBoardUploadAction',
         'removeBoardDraftAction',
         'requestBoardUploadAction',
+        // Any member may upload a picture, and nobody removed from the board:
+        // the picture service refuses them.
+        'confirmBoardPictureAction',
+        'requestBoardPictureAction',
         'createBoardTopicAction',
         'createPlaylistAction',
-        // A moderator is a board role the site's gate does not know: these two
-        // cross as signed-in and the moderation service refuses everyone else.
+        // A moderator is a board role the site's gate does not know: these
+        // cross as signed-in and the board's services refuse everyone else.
         'decideBoardMessageAction',
         'kickBoardMemberAction',
+        'makeBoardSuperUserAction',
         'deletePlaylistAction',
         'generatePlaylistCoverUploadUrlsAction',
         'getCollectionAction',

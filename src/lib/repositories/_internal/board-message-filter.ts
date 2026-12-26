@@ -16,9 +16,17 @@ import { isUnset } from './filter-kit';
 /** Hidden while its author is removed from the board: from everyone, its author included. */
 const notHidden = isUnset('hiddenAt');
 
+/**
+ * Not its topic's description, which is shown under its title in place of the list
+ * (ADR-0039). Absent on every message older than the field.
+ */
+const notDescription = { isDescription: { $ne: true } };
+
 export const boardMessageFilter = {
   /** A message anyone sees: approved, and not hidden. */
   public: { status: 'APPROVED', ...notHidden },
+  /** A public message of the topic's own list: what a topic counts and a search finds. */
+  listed: { status: 'APPROVED', ...notHidden, ...notDescription },
   /** A message awaiting approval: the moderators' queue. */
   held: { status: 'HELD', ...notHidden },
 } as const;
@@ -43,6 +51,17 @@ export const boardMessagesVisibleTo = (viewer: BoardMessageReader | null): objec
   };
 };
 
+/** What a topic's creator wrote about it, as a reader may see it: one message at most. */
+export const boardDescriptionFor = (
+  topicId: string,
+  viewer: BoardMessageReader | null
+): object => ({
+  topicId,
+  ...isUnset('parentId'),
+  isDescription: true,
+  ...boardMessagesVisibleTo(viewer),
+});
+
 /**
  * The messages that come before a cursor when the newest is read first: the
  * older ones, and of those written in the same instant, the ones with a
@@ -56,12 +75,13 @@ export const boardMessagesBefore = ({ at, id }: BoardMessageCursor): object => {
 
 /**
  * The messages that start a thread in a reader's page: under no other
- * message, and either visible to the reader or holding replies anyone can
+ * message, not the topic's description, and either visible to the reader or holding replies anyone can
  * see. The second kind is a message hidden with its author's removal that
  * other members had replied to. The page shows it as a placeholder so their
  * replies keep their place; `canSeeBoardMessage` tells the two apart.
  */
 export const boardThreadStartersFor = (viewer: BoardMessageReader | null): object => ({
   ...isUnset('parentId'),
+  ...notDescription,
   $or: [boardMessagesVisibleTo(viewer), { replyCount: { $gt: 0 } }],
 });

@@ -61,6 +61,22 @@ describe('BoardHeldNotice, a moderator deciding on a held message', () => {
     ).toHaveAccessibleDescription('Everyone on the board will be able to see it.');
   });
 
+  it.each(['Approve', 'Remove'])(
+    'names a topic’s description as one when asked to %s',
+    async (does) => {
+      const held = boardMessageFixture({ status: 'HELD', hasLink: true, isDescription: true });
+      render(<BoardHeldNotice message={held} viewer={moderator} />, {
+        wrapper: createQueryWrapper(),
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: does }));
+
+      expect(
+        screen.getByRole('alertdialog', { name: `${does} this description?` })
+      ).toBeInTheDocument();
+    }
+  );
+
   it('asks before removing, saying only its author will still see the message', async () => {
     renderHeld();
 

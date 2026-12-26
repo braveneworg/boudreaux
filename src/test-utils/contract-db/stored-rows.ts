@@ -11,6 +11,7 @@ import type {
 } from '@/lib/types/domain/artist';
 import type { BannerNotificationRecord } from '@/lib/types/domain/banner-notification';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
+import type { BoardPictureRecord } from '@/lib/types/domain/board-picture';
 import type {
   BoardMemberRecord,
   BoardMessageRecord,
@@ -144,6 +145,7 @@ export interface StoredRows {
   boardAttachment: BoardAttachmentRecord;
   boardMember: BoardMemberRecord;
   boardMessage: BoardMessageRecord;
+  boardPicture: BoardPictureRecord;
   boardTopic: BoardTopicRecord;
   boardVote: BoardVoteRow;
   downloadEvent: DownloadEventRow;

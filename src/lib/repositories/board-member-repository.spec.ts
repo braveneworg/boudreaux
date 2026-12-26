@@ -136,19 +136,24 @@ describe('BoardMemberRepository', () => {
     });
   });
 
-  describe('allowAttaching', () => {
-    it('stamps who let the member attach and when, creating their row', async () => {
-      await BoardMemberRepository.allowAttaching(USER_ID, MODERATOR_ID, AT);
+  const leave = { attachAllowedAt: AT, attachAllowedBy: MODERATOR_ID };
+  it.each([
+    ['allowAttaching', BoardMemberRepository.allowAttaching, leave],
+    [
+      'allowAttachingExempt',
+      BoardMemberRepository.allowAttachingExempt,
+      { ...leave, attachExemptAt: AT, attachExemptBy: MODERATOR_ID },
+    ],
+  ] as const)(
+    '%s stamps who and when in one write, creating the row',
+    async (_name, write, stamped) => {
+      await write(USER_ID, MODERATOR_ID, AT);
 
       expect(members.updateOne.mock.calls).toEqual([
-        [
-          { userId: USER_ID },
-          { $set: { attachAllowedAt: AT, attachAllowedBy: MODERATOR_ID } },
-          UPSERT,
-        ],
+        [{ userId: USER_ID }, { $set: stamped }, UPSERT],
       ]);
-    });
-  });
+    }
+  );
 
   describe('disallowAttaching', () => {
     it('clears the allowance and any exemption, and tolerates a user with no row', async () => {

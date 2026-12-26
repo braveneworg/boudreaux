@@ -29,6 +29,7 @@ const held: BoardMessageInTopicView = {
   ...{
     id: MESSAGE_ID,
     topicId: TOPIC_ID,
+    isDescription: false,
     parentId: null,
     author: { id: 'a'.repeat(24), username: 'ann', avatarHash: 'f'.repeat(64) },
     hidden: false,
@@ -41,6 +42,7 @@ const held: BoardMessageInTopicView = {
     replyCount: 2,
     createdAt: '2026-12-17T10:00:00.000Z',
     attachment: null,
+    pictures: [],
   },
   status: 'HELD',
   hasLink: true,

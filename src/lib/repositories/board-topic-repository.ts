@@ -7,14 +7,20 @@ import { toRow, type Row } from '@fakefour/data-models';
 
 import { dataModel } from '@/lib/mongoose';
 import type {
+  BoardDescriptionWithTopicRecord,
+  BoardMessageReader,
+  BoardMessageWithAuthorRecord,
   BoardTopicRecord,
   BoardTopicRunQuery,
   BoardTopicWithCreatorRecord,
   CreateBoardTopicData,
+  NewBoardDescription,
 } from '@/lib/types/domain/board-records';
 
 import { claimWritingMember } from './_internal/board-member-claim';
-import { authorsById, requireAuthor } from './_internal/board-rows';
+import { boardDescriptionFor } from './_internal/board-message-filter';
+import { storeBoardMessage } from './_internal/board-message-store';
+import { authorsById, boardOldestFirst, findMessages, requireAuthor } from './_internal/board-rows';
 import {
   boardTopicAbout,
   boardTopicFilter,
@@ -27,6 +33,7 @@ import { repository } from './_internal/repository';
 import { runTransaction } from './_internal/transaction';
 
 import type { AssertExact } from './_internal/drift';
+import type { ClientSession } from 'mongoose';
 
 // Fail `pnpm run typecheck` if the hand-written record drifts from the stored row.
 type _TopicDrift = AssertExact<BoardTopicRecord, Row<'boardTopic'>>;
@@ -51,6 +58,22 @@ const withCreators = async (stored: object[]): Promise<BoardTopicWithCreatorReco
 };
 
 /**
+ * Store a topic inside a transaction, and answer it with its creator. It
+ * claims the creator's member row first, so it and a removal of the creator
+ * run in turn: the topic is refused, or marked with the rest of theirs.
+ */
+const storeTopic = async (
+  data: CreateBoardTopicData,
+  session: ClientSession
+): Promise<BoardTopicWithCreatorRecord> => {
+  await claimWritingMember(data.creatorId, session);
+  const creator = await requireAuthor(data.creatorId, session);
+  const [created] = await dataModel('boardTopic').create([data], { session });
+
+  return { ...toRow('boardTopic', created.toObject()), creator };
+};
+
+/**
  * Data-access layer for the `BoardTopic` model (ADR-0032). Every list read
  * applies `boardTopicFilter.listed`, so a topic whose creator was removed from
  * the board, and that nobody else posted in, is never shown. Declared
@@ -59,21 +82,57 @@ const withCreators = async (stored: object[]): Promise<BoardTopicWithCreatorReco
  */
 export const BoardTopicRepository = repository({
   /**
-   * Store a topic, and answer it with its creator. The transaction claims
-   * the creator's member row first, so it and a removal of the creator run
-   * in turn: the topic is refused, or marked with the rest of theirs.
+   * Store a topic with no description, and answer it with its creator.
    *
    * @throws DataError `UNKNOWN` when the creator is not stored.
    *   `INVALID_INPUT`, in words written for them, when the creator was
    *   removed from the board.
    */
   create: async (data: CreateBoardTopicData): Promise<BoardTopicWithCreatorRecord> =>
+    runTransaction((session) => storeTopic(data, session)),
+
+  /**
+   * Store a topic and what its creator wrote about it, with the draft and
+   * the pictures that go with it, in one transaction: none is stored without
+   * the others. The description is a message of the topic (ADR-0039), and is
+   * not one of those the topic counts.
+   *
+   * @returns The description as stored, with its topic.
+   * @throws DataError as {@link BoardTopicRepository.create} does, and
+   *   `NOT_FOUND` when the draft or a picture is no longer waiting.
+   */
+  createWithDescription: async (
+    data: CreateBoardTopicData,
+    { attachmentId, pictures, ...words }: NewBoardDescription
+  ): Promise<BoardDescriptionWithTopicRecord> =>
     runTransaction(async (session) => {
-      await claimWritingMember(data.creatorId, session);
-      const creator = await requireAuthor(data.creatorId, session);
-      const [created] = await dataModel('boardTopic').create([data], { session });
-      return { ...toRow('boardTopic', created.toObject()), creator };
+      const topic = await storeTopic(data, session);
+      const place = { topicId: topic.id, authorId: data.creatorId, parentId: null };
+      const message = await storeBoardMessage(
+        { ...place, ...words, isDescription: true },
+        { attachmentId, pictures },
+        session
+      );
+
+      return { ...message, author: topic.creator, topic };
     }),
+
+  /**
+   * What a topic's creator wrote about it, in the state the reader may see
+   * it in. `null` when they may not see it, and for a topic without one or
+   * with its description in plain text.
+   */
+  findDescription: async (
+    topicId: string,
+    viewer: BoardMessageReader | null
+  ): Promise<BoardMessageWithAuthorRecord | null> => {
+    const [description] = await findMessages(
+      boardDescriptionFor(topicId, viewer),
+      boardOldestFirst,
+      1
+    );
+    return description ?? null;
+  },
 
   /** How many topics were ever started: where the next one's accent comes from. */
   count: async (): Promise<number> => dataModel('boardTopic').countDocuments(),

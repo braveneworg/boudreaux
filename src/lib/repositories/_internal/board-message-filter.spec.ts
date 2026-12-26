@@ -16,6 +16,13 @@ describe('boardMessageFilter', () => {
   it('held is awaiting approval and not hidden', () => {
     expect(boardMessageFilter.held).toEqual({ status: 'HELD', hiddenAt: null });
   });
+
+  it('listed is public and no topic’s description', () => {
+    expect(boardMessageFilter.listed).toEqual({
+      ...boardMessageFilter.public,
+      isDescription: { $ne: true },
+    });
+  });
 });
 
 describe('boardMessagesVisibleTo', () => {
@@ -53,11 +60,12 @@ describe('boardMessagesBefore', () => {
 });
 
 describe('boardThreadStartersFor', () => {
-  it('is a message under no other that the reader may see, or that has public replies', () => {
+  it('is a message under no other, and no description, that the reader may see or that has public replies', () => {
     const reader = { id: 'user-1', isModerator: false };
 
     expect(boardThreadStartersFor(reader)).toEqual({
       parentId: null,
+      isDescription: { $ne: true },
       $or: [boardMessagesVisibleTo(reader), { replyCount: { $gt: 0 } }],
     });
   });

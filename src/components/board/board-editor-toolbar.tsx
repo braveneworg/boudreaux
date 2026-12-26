@@ -6,35 +6,45 @@
 import { useState } from 'react';
 
 import { useEditorState } from '@tiptap/react';
-import { AtSign, Bold, Italic, Link2, Smile } from 'lucide-react';
+import { AtSign, Bold, ImagePlus, Italic, Link2, Smile } from 'lucide-react';
 
 import { BoardEmojiPicker } from '@/components/board/board-emoji-picker';
 import { Button } from '@/components/ui/button';
+import { BOARD_PICTURES_PER_MESSAGE } from '@/lib/constants/board-pictures';
 import { cn } from '@/lib/utils';
 
 import { BoardLinkDialog } from './board-link-dialog';
 import { BoardMentionMenu } from './board-mention-menu';
+import { BoardPictureDialog } from './board-picture-dialog';
+import { boardPictureCount, insertBoardPicture } from './board-picture-extension';
 
+import type { BoardWriting } from './board-writing';
 import type { Editor } from '@tiptap/react';
 
 interface BoardEditorToolbarProps {
   editor: Editor;
+  /** What is written in it; a message unless said. */
+  writing?: BoardWriting;
   /** The composer's buttons are a little larger than a thread reply's. */
   variant: 'composer' | 'reply';
   /** The usernames the mention button offers. */
   mentionNames: string[];
+  /** Whether what is written waits for a moderator when it holds a picture. */
+  picturesWait: boolean;
 }
 
 interface ToolbarState {
   isBold: boolean;
   isItalic: boolean;
   isLink: boolean;
+  pictures: number;
 }
 
 const selectToolbarState = ({ editor }: { editor: Editor }): ToolbarState => ({
   isBold: editor.isActive('bold'),
   isItalic: editor.isActive('italic'),
   isLink: editor.isActive('link'),
+  pictures: boardPictureCount(editor),
 });
 
 /** Put `url` on the selection, or insert it as its own text when nothing is selected. */
@@ -51,10 +61,19 @@ const applyLink = (editor: Editor, url: string): void => {
   editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
 };
 
-/** The editor's formatting buttons: bold, italic, an emoji, a link and a mention. */
-export const BoardEditorToolbar = ({ editor, variant, mentionNames }: BoardEditorToolbarProps) => {
+/** The editor's buttons: bold, italic, an emoji, a link, a picture and a mention. */
+export const BoardEditorToolbar = ({
+  editor,
+  writing = 'message',
+  variant,
+  mentionNames,
+  picturesWait,
+}: BoardEditorToolbarProps) => {
   const [linkOpen, setLinkOpen] = useState(false);
-  const { isBold, isItalic, isLink } = useEditorState({ editor, selector: selectToolbarState });
+  const { isBold, isItalic, isLink, pictures } = useEditorState({
+    editor,
+    selector: selectToolbarState,
+  });
   const tool = cn(
     'rounded-none p-0 text-zinc-950 hover:bg-black/10 aria-pressed:bg-black aria-pressed:text-zinc-50',
     variant === 'composer' ? 'h-7.5 w-8.5' : 'h-7 w-7.5'
@@ -105,6 +124,17 @@ export const BoardEditorToolbar = ({ editor, variant, mentionNames }: BoardEdito
       >
         <Link2 aria-hidden="true" className={icon} />
       </Button>
+      <BoardPictureDialog
+        writing={writing}
+        trigger={
+          <Button type="button" variant="ghost" aria-label="Picture" className={tool}>
+            <ImagePlus aria-hidden="true" className={icon} />
+          </Button>
+        }
+        isHeld={picturesWait}
+        isFull={pictures >= BOARD_PICTURES_PER_MESSAGE}
+        onInsert={(picture) => insertBoardPicture(editor, picture)}
+      />
       <BoardMentionMenu
         trigger={
           <Button type="button" variant="ghost" aria-label="Mention someone" className={tool}>
@@ -115,6 +145,7 @@ export const BoardEditorToolbar = ({ editor, variant, mentionNames }: BoardEdito
         onChoose={(name) => editor.chain().focus().insertContent(`@${name} `).run()}
       />
       <BoardLinkDialog
+        writing={writing}
         open={linkOpen}
         onOpenChange={setLinkOpen}
         onApply={(url) => applyLink(editor, url)}

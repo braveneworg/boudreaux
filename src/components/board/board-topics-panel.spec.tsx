@@ -8,6 +8,7 @@ import { useInfiniteBoardTopicsQuery } from '@/hooks/queries/use-infinite-board-
 import type { BoardViewerState } from '@/lib/types/domain/board';
 import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 
+import { BoardComposerProvider } from './board-composer';
 import { BoardTopicsPanel } from './board-topics-panel';
 
 // The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
@@ -55,13 +56,15 @@ const renderPanel = (
   shownInOneColumn = true
 ) =>
   render(
-    <BoardTopicsPanel
-      viewerState={viewerState}
-      topicId={TOPIC_ID}
-      openTopicId={TOPIC_ID}
-      view={view}
-      shownInOneColumn={shownInOneColumn}
-    />,
+    <BoardComposerProvider viewerState={viewerState}>
+      <BoardTopicsPanel
+        viewerState={viewerState}
+        topicId={TOPIC_ID}
+        openTopicId={TOPIC_ID}
+        view={view}
+        shownInOneColumn={shownInOneColumn}
+      />
+    </BoardComposerProvider>,
     { wrapper: createQueryWrapper() }
   );
 

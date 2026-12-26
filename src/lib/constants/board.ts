@@ -139,6 +139,7 @@ export const BOARD_PARTICIPANT_AVATARS = 5;
 export const BOARD_TITLE_MIN = 3;
 export const BOARD_TITLE_MAX = 120;
 export const BOARD_DESCRIPTION_MAX = 600;
+export const BOARD_DESCRIPTION_TOO_LONG = `Keep the description to ${BOARD_DESCRIPTION_MAX} characters.`;
 export const BOARD_TAGS_MAX = 5;
 export const BOARD_TAG_MAX = 24;
 

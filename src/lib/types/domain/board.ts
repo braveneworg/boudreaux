@@ -11,6 +11,7 @@ import type {
 } from '@/lib/constants/board';
 import type { BoardAttaches } from '@/lib/constants/board-attachments';
 import type { BoardAttachmentView } from '@/lib/types/domain/board-attachment';
+import type { BoardPictureView } from '@/lib/types/domain/board-picture';
 import type { DataErrorCode } from '@/lib/types/domain/errors';
 
 /**
@@ -97,7 +98,13 @@ export interface BoardTopicRow {
 
 /** An open topic: its row, plus what the header shows. */
 export interface BoardTopicView extends BoardTopicRow {
+  /** The plain text of a topic started before descriptions were messages; `''` for any other. */
   description: string;
+  /**
+   * What its creator wrote about it, as this reader may see it. `null` when
+   * they wrote nothing, and for a reader who may not see it.
+   */
+  descriptionMessage: BoardMessageView | null;
   tags: string[];
   /** The first few people who posted in it, for the avatar stack. */
   participants: BoardAuthor[];
@@ -108,6 +115,8 @@ export interface BoardTopicView extends BoardTopicRow {
 export interface BoardMessageView {
   id: string;
   topicId: string;
+  /** Whether it is what its topic's creator wrote about it, which the topic's list leaves out. */
+  isDescription: boolean;
   parentId: string | null;
   /** `null` on a hidden message. */
   author: BoardAuthor | null;
@@ -128,6 +137,8 @@ export interface BoardMessageView {
   createdAt: string;
   /** The video or audio posted with it; `null` for none, and on a hidden message. */
   attachment: BoardAttachmentView | null;
+  /** The pictures its body names; none on a hidden message. */
+  pictures: BoardPictureView[];
 }
 
 /** A message with the topic it is in: a search result or a row of the moderators' queue. */

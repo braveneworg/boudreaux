@@ -28,9 +28,8 @@ import { BoardViewerService } from './board-viewer-service';
 // way is refused that write, or has it hidden with the rest, on a real
 // MongoDB. Each write is sent as its action sends it: the viewer is read
 // first, and the service checks only that earlier viewer (`runBoardAction`),
-// so the refusal can only come from the write's own transaction. Each case
-// stores its own rows, and the removal is the moderator's own write, not a
-// seeded row: it is the other transaction. Runs only under `pnpm run test:db`.
+// so the refusal can only come from the write's own transaction. The removal
+// is the moderator's own write. Runs only under `pnpm run test:db`.
 //
 // Proved on 2026-12-23 by taking the claim out of `claimWritingMember` and
 // leaving its read: the two race cases then failed on three runs out of
@@ -129,6 +128,7 @@ const TOPIC: BoardWrite = {
       description: '',
       category: 'GENERAL',
       tags: [],
+      attachmentId: null,
     }),
   stored: async ({ userId }) =>
     (await findRows('boardTopic', { creatorId: userId }, ['creatorRemovedAt'])).map(

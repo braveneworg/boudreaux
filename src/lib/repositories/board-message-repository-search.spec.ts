@@ -131,7 +131,7 @@ describe('BoardMessageRepository.search', () => {
   });
 
   it('finds and counts the public messages one member wrote, newest first', async () => {
-    const mine = { authorId: AUTHOR_ID, ...boardMessageFilter.public };
+    const mine = { authorId: AUTHOR_ID, ...boardMessageFilter.listed };
     countsAre(1);
     const finding = messagesAre(STORED);
     topicsAreStored();

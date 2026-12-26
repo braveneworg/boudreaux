@@ -80,7 +80,7 @@ const stopFan = (): Promise<void> =>
 const off = (): boolean[] =>
   [
     screen.getByRole('button', { name: 'Let attach' }),
-    screen.getByRole('switch', { name: 'Exempt fan from approval' }),
+    screen.getByRole('switch', { name: 'Make fan a super user' }),
     screen.getByRole('button', { name: 'Stop letting fan attach' }),
   ].map((control) => control.hasAttribute('disabled'));
 
@@ -101,7 +101,7 @@ describe('BoardAttachingView, a change as it runs', () => {
     exempt.mockReturnValueOnce(running.then(() => DONE));
     renderView();
 
-    await userEvent.click(screen.getByRole('switch', { name: 'Exempt fan from approval' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Make fan a super user' }));
     const onItsWay = off();
     settle();
 
@@ -142,7 +142,7 @@ describe('BoardAttachingView, a change as it runs', () => {
     [
       'an exemption',
       exempt,
-      () => userEvent.click(screen.getByRole('switch', { name: 'Exempt fan from approval' })),
+      () => userEvent.click(screen.getByRole('switch', { name: 'Make fan a super user' })),
     ],
   ])(
     'says the refusal itself in the toast for %s, not what it said of a field',

@@ -7,6 +7,13 @@ import type { BoardViewer } from '@/lib/types/domain/board';
 import { BoardModerationService } from './board-moderation-service';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/repositories/board-picture-repository', () => ({
+  // No message here holds a picture; those that do are in `board-picture-files.spec.ts`.
+  BoardPictureRepository: {
+    findByMessageIds: vi.fn(async () => []),
+    findApprovedByAuthor: vi.fn(async () => []),
+  },
+}));
 vi.mock('@/lib/repositories/board-moderation-repository', () => ({
   BoardModerationRepository: { findHeld: vi.fn(), decide: vi.fn() },
 }));
@@ -48,6 +55,7 @@ const held = {
   upCount: 0,
   downCount: 0,
   replyCount: 0,
+  isDescription: false,
   createdAt: NOW,
   updatedAt: NOW,
   author: bob,

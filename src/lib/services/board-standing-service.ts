@@ -4,6 +4,7 @@
 import 'server-only';
 
 import {
+  boardAttachesOf,
   boardStandingOf,
   boardStandingRefusal,
   holdsLeaveToAttach,
@@ -19,10 +20,13 @@ import type { BoardViewer } from '@/lib/types/domain/board';
 import { BoardAttachmentFiles } from './board-attachment-files';
 import { BoardAttachmentService } from './board-attachment-service';
 import { assertModerator, BoardForbiddenError, BoardRuleError } from './board-rules';
-import { requireBoardUser, storedBoardStandingOf } from './board-user-lookup';
+import { requireBoardUser, storedBoardStandingOf, storedBoardUserOf } from './board-user-lookup';
 
 const SUSPENDED_ATTACH_MESSAGE = 'That account is suspended, so it cannot be let attach.';
 const SUSPENDED_MODERATOR_MESSAGE = 'That account is suspended, so it cannot be made a moderator.';
+const SUSPENDED_SUPER_USER_MESSAGE =
+  'That account is suspended, so it cannot be made a super user.';
+const NO_APPROVED_MEDIA_MESSAGE = 'That message has no approved picture, video or audio.';
 const NO_LEAVE_MESSAGE = 'No moderator has let that user attach.';
 const LEAVE_FIRST_MESSAGE = 'Let that user attach first.';
 const NOT_MODERATOR_MESSAGE = 'That user is not a moderator.';
@@ -129,6 +133,40 @@ export class BoardStandingService {
       user.id,
       exempt ? { by: viewer.id, at: now } : null
     );
+  }
+
+  /**
+   * Make the author of an approved picture, video or audio file a super
+   * user (ADR-0039). Moderators only, and only by a message: a member whose
+   * uploads nobody approved is refused, as are a suspended account and a
+   * removed member. It brings the leave to attach with it.
+   */
+  static async makeSuperUser(
+    viewer: BoardViewer,
+    messageId: string,
+    now: Date = new Date()
+  ): Promise<void> {
+    assertModerator(viewer);
+
+    const authorId = await BoardAttachmentFiles.authorOfApprovedMedia(messageId);
+    const author = authorId && (await storedBoardUserOf(authorId));
+    if (!author) {
+      return refuse(NO_APPROVED_MEDIA_MESSAGE, 'NOT_FOUND');
+    }
+
+    const { user, member } = author;
+    if (user.banned === true) {
+      refuse(SUSPENDED_SUPER_USER_MESSAGE);
+    }
+
+    const standing = boardStandingOf(user, member);
+    refuseByStanding('make-super-user', standing);
+
+    if (standing === 'plain') {
+      await BoardMemberRepository.allowAttachingExempt(user.id, viewer.id, now);
+    } else if (boardAttachesOf(standing) !== 'freely') {
+      await BoardMemberRepository.setAttachExempt(user.id, { by: viewer.id, at: now });
+    }
   }
 
   /**

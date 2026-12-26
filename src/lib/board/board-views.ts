@@ -12,6 +12,7 @@ import type {
   BoardTopicRow,
 } from '@/lib/types/domain/board';
 import type { BoardAttachmentView } from '@/lib/types/domain/board-attachment';
+import type { BoardPictureView } from '@/lib/types/domain/board-picture';
 import type {
   BoardAuthorRecord,
   BoardMessageInTopicRecord,
@@ -53,20 +54,27 @@ export const toBoardTopicRow = ({
   createdAt: createdAt.toISOString(),
 });
 
+/** What a message was posted with, as one reader sees it. */
+export interface BoardMediaViews {
+  attachment: BoardAttachmentView | null;
+  pictures: BoardPictureView[];
+}
+
 /**
  * A message as its reader is sent it.
  *
  * @param message - A message the reader may see.
  * @param myVote - The reader's own vote on it: 1, -1, or 0 for none.
- * @param attachment - What was posted with it, as this reader plays it.
+ * @param media - What was posted with it, as this reader sees it.
  */
 export const toBoardMessageView = (
   message: BoardMessageWithAuthorRecord,
   myVote: BoardOwnVote,
-  attachment: BoardAttachmentView | null
+  { attachment, pictures }: BoardMediaViews
 ): BoardMessageView => ({
   id: message.id,
   topicId: message.topicId,
+  isDescription: message.isDescription,
   parentId: message.parentId,
   author: toBoardAuthor(message.author),
   hidden: false,
@@ -79,22 +87,23 @@ export const toBoardMessageView = (
   replyCount: message.replyCount,
   createdAt: message.createdAt.toISOString(),
   attachment,
+  pictures,
 });
 
 /** A search result or a queue row: the message, and the title of its topic. */
 export const toBoardMessageInTopicView = (
   message: BoardMessageInTopicRecord,
   myVote: BoardOwnVote,
-  attachment: BoardAttachmentView | null
+  media: BoardMediaViews
 ): BoardMessageInTopicView => ({
-  ...toBoardMessageView(message, myVote, attachment),
+  ...toBoardMessageView(message, myVote, media),
   topicTitle: message.topic.title,
 });
 
 /**
  * A hidden message that other members replied to, as a placeholder: its
  * place in the topic and its reply count, and nothing of its author, its
- * words, its votes or its attachment.
+ * words, its votes, its attachment or its pictures.
  */
 export const hiddenBoardMessageView = ({
   id,
@@ -105,6 +114,8 @@ export const hiddenBoardMessageView = ({
 }: BoardMessageWithAuthorRecord): BoardMessageView => ({
   id,
   topicId,
+  // One is never sent hidden: a reader who may not see it is sent none.
+  isDescription: false,
   parentId,
   author: null,
   hidden: true,
@@ -117,4 +128,5 @@ export const hiddenBoardMessageView = ({
   replyCount,
   createdAt: createdAt.toISOString(),
   attachment: null,
+  pictures: [],
 });

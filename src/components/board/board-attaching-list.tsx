@@ -12,20 +12,20 @@ import { BoardConfirm } from './board-confirm';
 interface BoardAttachingListProps {
   /** The members a moderator let attach, the most recently let first. */
   members: BoardAttachingRow[];
-  /** Whether the reader is an admin, who alone exempts a member from approval. */
+  /** Whether the reader is an admin, who alone makes a super user from here, or stops one. */
   isAdmin: boolean;
   /** While a change to who can attach is on its way. */
   isWorking: boolean;
   /** Takes the leave to attach back; its question stays open until this settles. */
   onStop: (username: string) => Promise<void>;
-  /** Exempts the member's attachments from approval, or stops exempting them. */
+  /** Makes the member a super user, whose uploads are not held, or stops that. */
   onExempt: (username: string, exempt: boolean) => void;
 }
 
 /**
  * The members who can attach video and audio, each with whether what they
  * attach waits for approval. A moderator takes the leave back, which asks
- * first; an admin also switches the exemption. Both act by username, so a
+ * first; an admin also makes or unmakes a super user. Both act by username, so a
  * member whose account has none any more is listed without controls.
  */
 export const BoardAttachingList = ({
@@ -49,7 +49,9 @@ export const BoardAttachingList = ({
             {username ?? 'No username'}
           </span>
           <span className="block text-sm text-zinc-800">
-            {exempt ? 'Exempt from approval' : 'Held for approval'}
+            {exempt
+              ? 'Super user: nothing they upload waits'
+              : 'What they upload waits for approval'}
           </span>
         </span>
         {username !== null && (
@@ -60,11 +62,11 @@ export const BoardAttachingList = ({
                   id={`exempt-${userId}`}
                   checked={exempt}
                   disabled={isWorking}
-                  aria-label={`Exempt ${username} from approval`}
+                  aria-label={`Make ${username} a super user`}
                   onCheckedChange={(checked) => onExempt(username, checked)}
                 />
                 <label htmlFor={`exempt-${userId}`} className="text-sm font-medium text-zinc-950">
-                  Exempt
+                  Super user
                 </label>
               </span>
             )}
@@ -81,7 +83,7 @@ export const BoardAttachingList = ({
                 </Button>
               }
               title={`Stop letting ${username} attach?`}
-              description="They will no longer attach video or audio to a message. What they have posted stays. If an admin exempted them from approval, that ends too."
+              description="They will no longer attach video or audio to a message. What they have posted stays. If they are a super user, that ends too."
               confirmLabel="Stop letting attach"
               onConfirm={() => onStop(username)}
             />

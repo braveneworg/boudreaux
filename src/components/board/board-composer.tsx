@@ -46,6 +46,8 @@ export interface BoardComposerField {
   written: () => string;
   /** Keep what is written here. It stays with this place while the board is open. */
   write: (bodyHtml: string) => void;
+  /** Whether a message with a picture in it waits for a moderator. */
+  picturesWait: boolean;
   /** While what was written here is on its way. */
   sending: boolean;
   /** Why the last send from here was refused; `null` when it was not, or none was sent. */

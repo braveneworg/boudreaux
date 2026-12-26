@@ -5,12 +5,14 @@
 
 import { ArrowLeft } from 'lucide-react';
 
+import { isBriefBoardDescription } from '@/lib/board/board-description';
 import type { BoardTopicView, BoardViewer } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
 import { BoardMessageList } from './board-message-list';
 import { boardReadOnScreen } from './board-read';
 import { BoardEmptyState } from './board-states';
+import { BoardTopicDescription } from './board-topic-description';
 import { BoardTopicHeader } from './board-topic-header';
 import { BOARD_BACK_LINK_CLASS } from './board-view-frame';
 import { BoardLink } from './use-board-location';
@@ -39,7 +41,7 @@ const BackToTopics = () => (
  * with them, or a short window would be all header.
  */
 const STAYS_WHEN_ROOMY =
-  'md:[@media(min-height:56rem)]:sticky md:[@media(min-height:56rem)]:top-0 md:[@media(min-height:56rem)]:z-10';
+  'md:[@media(min-height:44rem)]:sticky md:[@media(min-height:44rem)]:top-0 md:[@media(min-height:44rem)]:z-10';
 
 /**
  * Where one column fits, the bar that stays over the messages: the way
@@ -47,7 +49,10 @@ const STAYS_WHEN_ROOMY =
  * name is for the eye: the header's heading already says it.
  */
 const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
-  <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-black bg-zinc-50 px-5 py-2 md:hidden">
+  <div
+    data-board-heads=""
+    className="sticky top-0 z-10 flex items-center gap-3 border-b border-black bg-zinc-50 px-5 py-2 md:hidden"
+  >
     <BackToTopics />
     <span aria-hidden="true" className="min-w-0 flex-1 truncate text-right text-sm text-zinc-800">
       {title}
@@ -56,10 +61,37 @@ const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
 );
 
 /**
- * An open topic: its header and its messages, in one list that scrolls. A
- * topic that no longer exists says it is gone. What the topic's read shows
- * while it loads, when it failed, and when a later read fails is
- * `boardReadOnScreen`'s to decide; its line goes under the messages' own.
+ * What heads an open topic's messages. A few paragraphs of words are part
+ * of the header, and stay over the messages with it; a longer description,
+ * one with pictures, video or audio, or one that waits, goes under it and
+ * scrolls away with them.
+ */
+const TopicHeads = ({ topic, viewer }: { topic: BoardTopicView; viewer: BoardViewer | null }) => {
+  const about = <BoardTopicDescription topic={topic} viewer={viewer} />;
+  const isBrief = isBriefBoardDescription(topic);
+
+  return (
+    <>
+      <TopicBar title={topic.title} />
+      <BoardTopicHeader
+        topic={topic}
+        about={isBrief ? about : undefined}
+        className={STAYS_WHEN_ROOMY}
+      />
+      {/* Always there, so the list hears of a description that comes once it is approved. */}
+      <div data-board-scroll-watch="">
+        {!isBrief && <div className="border-b border-black bg-zinc-50 px-5 py-3.5">{about}</div>}
+      </div>
+    </>
+  );
+};
+
+/**
+ * An open topic: its header, what it is for and its messages, in one list
+ * that scrolls. A topic that no longer exists says it is gone. What the
+ * topic's read shows while it loads, when it failed, and when a later read
+ * fails is `boardReadOnScreen`'s to decide; its line goes under the
+ * messages' own.
  */
 export const BoardTopicPane = ({ topicQuery, viewer, mentionNames }: BoardTopicPaneProps) => {
   const { inPlace, line } = boardReadOnScreen({
@@ -85,12 +117,7 @@ export const BoardTopicPane = ({ topicQuery, viewer, mentionNames }: BoardTopicP
           topicId={topic.id}
           viewer={viewer}
           mentionNames={mentionNames}
-          header={
-            <>
-              <TopicBar title={topic.title} />
-              <BoardTopicHeader topic={topic} className={STAYS_WHEN_ROOMY} />
-            </>
-          }
+          header={<TopicHeads topic={topic} viewer={viewer} />}
         />
       ),
   });

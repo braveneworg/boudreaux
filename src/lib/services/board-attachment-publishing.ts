@@ -10,8 +10,10 @@ import { attachmentFileKeys } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
+import { BoardPictureRepository } from '@/lib/repositories/board-picture-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
+import type { BoardPictureRecord } from '@/lib/types/domain/board-picture';
 
 import { answeredYes, boardAttachmentCleanup } from './board-attachment-cleanup';
 
@@ -82,14 +84,36 @@ const publishedAround = async <Written>(
 const isAPublicMessage = (message: BoardMessageStanding | null): boolean =>
   message !== null && isBoardMessagePublic(message);
 
-/** Whether the attachment is, as stored now, on a message anyone can see. */
-const isOnAPublicMessage = async (attachmentId: string): Promise<boolean> => {
-  const attachment = await BoardAttachmentRepository.findById(attachmentId);
-  if (!attachment || attachment.messageId === null) {
-    return false;
-  }
+/** One thing a message is posted with whose files are published with it. */
+export interface BoardFileCarrier {
+  /** Its files, as private keys. */
+  keys: string[];
+  /** The message it is on, as stored now; `null` for none, or when it is gone. */
+  messageIdNow: () => Promise<string | null>;
+}
 
-  return isAPublicMessage(await BoardMessageRepository.findById(attachment.messageId));
+/** An attachment, as something whose files follow its message. */
+export const attachmentCarrier = (attachment: BoardAttachmentRecord): BoardFileCarrier => ({
+  keys: attachmentFileKeys(attachment),
+  messageIdNow: async () =>
+    (await BoardAttachmentRepository.findById(attachment.id))?.messageId ?? null,
+});
+
+/** Every file a picture's re-encode wrote, as private keys. */
+export const pictureFileKeys = ({ copyKey, cardKey }: BoardPictureRecord): string[] =>
+  attachmentFileKeys({ copyKey, cardKey, posterKey: null });
+
+/** A picture, as something whose files follow its message. */
+export const pictureCarrier = (picture: BoardPictureRecord): BoardFileCarrier => ({
+  keys: pictureFileKeys(picture),
+  messageIdNow: async () => (await BoardPictureRepository.findById(picture.id))?.messageId ?? null,
+});
+
+/** Whether what carries the files is, as stored now, on a message anyone can see. */
+const isOnAPublicMessage = async ({ messageIdNow }: BoardFileCarrier): Promise<boolean> => {
+  const messageId = await messageIdNow();
+
+  return messageId !== null && isAPublicMessage(await BoardMessageRepository.findById(messageId));
 };
 
 /** Whether the user is, as stored now, a member and not removed from the board. */
@@ -100,22 +124,29 @@ const isBackOnTheBoard = async (userId: string): Promise<boolean> => {
 };
 
 /**
- * Run the write that shows one attachment's message, a post or an approval,
- * with its files published around it. They stay when the write answered a
- * public message, and otherwise when the attachment is on one all the same:
- * of two requests that make one message public, the one that lost must not
- * take away what the other published.
+ * Run the write that shows one message, a post or an approval, with the
+ * files of what it carries published around it. They stay when the write
+ * answered a public message, and otherwise when what carries them is on one
+ * all the same: of two requests that make one message public, the one that
+ * lost must not take away what the other published. Each carrier is asked
+ * for itself, since two messages may have named some of the same pictures.
  */
 export const withMessageFilesPublished = <Message extends BoardMessageStanding | null>(
-  attachment: BoardAttachmentRecord,
+  carriers: BoardFileCarrier[],
   write: () => Promise<Message>
-): Promise<Message> =>
-  publishedAround(attachmentFileKeys(attachment), write, {
+): Promise<Message> => {
+  const [first, ...rest] = carriers;
+  if (first === undefined) {
+    return write();
+  }
+
+  return publishedAround(first.keys, () => withMessageFilesPublished(rest, write), {
     madePublic: isAPublicMessage,
-    isPublicNow: () => isOnAPublicMessage(attachment.id),
+    isPublicNow: () => isOnAPublicMessage(first),
     reading: 'reading whether an attachment’s message is public',
     takingBack: 'taking back an attachment’s files',
   });
+};
 
 /**
  * Run the write that shows a removed member's messages again with these

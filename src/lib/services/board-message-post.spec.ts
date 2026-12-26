@@ -215,6 +215,7 @@ describe('BoardMessageService.post', () => {
       ['a message that is itself a reply', message('m1', { parentId: 'm0' })],
       ['a message awaiting approval', message('m1', { status: 'HELD' })],
       ['a hidden message', message('m1', { hiddenAt: NOW })],
+      ['a topic’s description', message('m1', { isDescription: true })],
     ])('is refused under %s', async (_name, parent) => {
       under(parent);
 

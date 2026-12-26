@@ -56,7 +56,7 @@ test.afterAll(async () => {
   await deleteBoardUsers([moderator, member]);
 });
 
-test('a moderator lets a member attach, an admin exempts them, and it is taken back', async ({
+test('a moderator lets a member attach, an admin makes them a super user, and it is taken back', async ({
   adminPage,
   browser,
 }) => {
@@ -89,35 +89,35 @@ test('a moderator lets a member attach, an admin exempts them, and it is taken b
     await moderatorPage.getByRole('button', { name: 'Let attach' }).click();
 
     await expect(moderatorPage.getByText(`${name} can now attach.`)).toBeVisible();
-    await expect(rowOf(moderatorPage, name)).toContainText('Held for approval');
+    await expect(rowOf(moderatorPage, name)).toContainText('What they upload waits for approval');
     expect(await attachesOf(memberPage)).toBe('held');
   });
 
-  await test.step('a moderator who is not an admin has no way to exempt them', async () => {
+  await test.step('a moderator who is not an admin has no way to do that from the list', async () => {
     await expect(
       rowOf(moderatorPage, name).getByRole('button', { name: `Stop letting ${name} attach` })
     ).toBeVisible();
     await expect(rowOf(moderatorPage, name).getByRole('switch')).toHaveCount(0);
   });
 
-  await test.step('the admin exempts the member from approval', async () => {
+  await test.step('the admin makes the member a super user', async () => {
     await gotoBoard(adminPage, ATTACHING_PATH);
     const exemption = rowOf(adminPage, name).getByRole('switch', {
-      name: `Exempt ${name} from approval`,
+      name: `Make ${name} a super user`,
     });
     await exemption.click();
 
     await expect(
-      adminPage.getByText(`What ${name} attaches no longer waits for approval.`)
+      adminPage.getByText(`${name} is now a super user. What they upload no longer waits.`)
     ).toBeVisible();
     await expect(exemption).toBeChecked();
-    await expect(rowOf(adminPage, name)).toContainText('Exempt from approval');
+    await expect(rowOf(adminPage, name)).toContainText('Super user: nothing they upload waits');
     expect(await attachesOf(memberPage)).toBe('freely');
   });
 
   await test.step('the moderator takes the leave back, and the exemption goes with it', async () => {
     await gotoBoard(moderatorPage, ATTACHING_PATH);
-    await expect(rowOf(moderatorPage, name)).toContainText('Exempt from approval');
+    await expect(rowOf(moderatorPage, name)).toContainText('Super user: nothing they upload waits');
     await moderatorPage.getByRole('button', { name: `Stop letting ${name} attach` }).click();
     await confirmBoardQuestion(moderatorPage, 'Stop letting attach');
 
@@ -130,7 +130,7 @@ test('a moderator lets a member attach, an admin exempts them, and it is taken b
     await moderatorPage.getByRole('textbox', { name: 'Username' }).fill(name);
     await moderatorPage.getByRole('button', { name: 'Let attach' }).click();
 
-    await expect(rowOf(moderatorPage, name)).toContainText('Held for approval');
+    await expect(rowOf(moderatorPage, name)).toContainText('What they upload waits for approval');
     expect(await attachesOf(memberPage)).toBe('held');
   });
 

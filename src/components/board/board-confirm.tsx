@@ -4,7 +4,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { MouseEvent, ReactElement } from 'react';
+import type { MouseEvent, ReactElement, ReactNode } from 'react';
 
 import {
   AlertDialog,
@@ -54,6 +54,8 @@ type BoardConfirmProps = BoardQuestion &
   (AskedByTrigger | AskedByCaller) & {
     /** What yes runs. Cancel and Escape run nothing. */
     onConfirm: () => Promise<void>;
+    /** What else the reader can choose with a yes, under the question. */
+    children?: ReactNode;
   };
 
 /**
@@ -83,6 +85,7 @@ export const BoardConfirm = ({
   open,
   onOpenChange,
   restoreFocus,
+  children,
 }: BoardConfirmProps) => {
   const [isOpenHere, setIsOpenHere] = useState(false);
   const [isAnswering, setIsAnswering] = useState(false);
@@ -122,6 +125,7 @@ export const BoardConfirm = ({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction

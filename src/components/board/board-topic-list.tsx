@@ -7,11 +7,15 @@ import { useRef } from 'react';
 
 import { useInfiniteBoardTopicsQuery } from '@/hooks/queries/use-infinite-board-topics-query';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
+import { boardTopicArrivals } from '@/lib/board/board-scroll';
 import type { BoardTopicSort } from '@/lib/constants/board';
 
+import { enterFromAbove } from './board-motion';
 import { boardReadOnScreen } from './board-read';
+import { BoardScrollArea } from './board-scroll-area';
 import { BoardEmptyState, BoardLoadingRows } from './board-states';
 import { BoardTopicListItem } from './board-topic-list-item';
+import { useBoardArrivals } from './use-board-arrivals';
 
 interface BoardTopicListProps {
   sort: BoardTopicSort;
@@ -23,7 +27,8 @@ interface BoardTopicListProps {
 
 /**
  * The board's topic list: every listed topic in the chosen order, a page at
- * a time as the reader scrolls, in a list that scrolls on its own. It says
+ * a time as the reader scrolls, in a list that scrolls on its own. A topic
+ * that has just been started slides down into it. It says
  * so when it is empty and when a search found nothing. What its read shows
  * while it loads, when it failed, and when a later read fails is
  * `boardReadOnScreen`'s to decide; its line goes under the list.
@@ -31,12 +36,26 @@ interface BoardTopicListProps {
 export const BoardTopicList = ({ sort, search, openTopicId }: BoardTopicListProps) => {
   const sentinel = useRef<HTMLLIElement>(null);
   const read = useInfiniteBoardTopicsQuery({ sort, search });
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = read;
+  const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = read;
+  const viewportRef = useRef<HTMLDivElement>(null);
 
   useInfiniteScroll(sentinel, {
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage: () => void fetchNextPage(),
+  });
+
+  useBoardArrivals({
+    listKey: `${sort} ${search}`,
+    rows: data?.pages.flatMap(({ rows }) => rows) ?? null,
+    arrived: boardTopicArrivals,
+    onArrive: (id) => {
+      const list = viewportRef.current;
+      const row = list?.querySelector(`[data-board-topic="${CSS.escape(id)}"]`);
+      if (list && row instanceof HTMLElement) {
+        enterFromAbove(row, list);
+      }
+    },
   });
 
   const { inPlace, line } = boardReadOnScreen({
@@ -74,7 +93,7 @@ export const BoardTopicList = ({ sort, search, openTopicId }: BoardTopicListProp
 
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto">{inPlace}</div>
+      <BoardScrollArea viewportRef={viewportRef}>{inPlace}</BoardScrollArea>
       {/* Outside the list that scrolls, so it shows wherever the reader is in it. */}
       {line}
     </>
