@@ -117,8 +117,8 @@ export const deleteRecords = (
 
 /**
  * Delete the one record of `model` with the id by {@link deleteRecords}'s
- * rules, in a transaction of its own, answering it as it was stored;
- * NOT_FOUND when there is none.
+ * rules, in a transaction of its own, answering it as it was stored. With
+ * no such record it rejects, and the repository's edge answers NOT_FOUND.
  */
 export const deleteRecord = (model: ModelKey, id: string): Promise<unknown> =>
   runTransaction(async (session) => {

@@ -200,7 +200,7 @@ describe('deleteRecord (Docker Mongo contract)', () => {
 
   // Asked of the tour repository, whose `delete` is this function: the code
   // is given at a repository's edge (ADR-0037), not here.
-  it('is NOT_FOUND when no record has the id', async () => {
+  it('leaves the tour repository as NOT_FOUND when no record has the id', async () => {
     await expect(TourRepository.delete(new ObjectId().toHexString())).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });

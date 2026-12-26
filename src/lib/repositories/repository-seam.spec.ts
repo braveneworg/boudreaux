@@ -15,15 +15,6 @@ import type { RepositorySource } from '@/test-utils/repository-sources';
 // files are repositories" lives: every `*-repository.ts` here, at any depth.
 const IS_REPOSITORY = /-repository\.ts$/;
 
-/**
- * The one repository that still wraps each query itself, the last of
- * ADR-0037's stage 5. It is declared in the change that makes
- * `runTransaction` plain and deletes `runQuery`: with no repository left
- * here, the scan refuses `runQuery` in `_internal/transaction.ts` and in
- * `_internal/map-mongo-error.ts` as well. Nothing is added to the list.
- */
-const NOT_YET_DECLARED = ['/release-digital-format-file-repository.ts'];
-
 /** A value a source exports, its own or another module's. A type is not one. */
 const EXPORTED_VALUE = /^export (?!type\b|interface\b)[^\n]*/gm;
 
@@ -183,16 +174,10 @@ describe('the repository seam', () => {
     expect(paths).toContain('/tours/venue-repository.ts');
   });
 
-  it('declares every repository through repository(), but for the ones not yet moved', () => {
+  it('declares every repository through repository()', () => {
     const { undeclared } = scan(repositorySources());
 
-    expect(undeclared.filter((path) => !NOT_YET_DECLARED.includes(path))).toEqual([]);
-  });
-
-  it('lists as not yet moved no repository that is declared, or is not there', () => {
-    const { undeclared } = scan(repositorySources());
-
-    expect(NOT_YET_DECLARED.filter((path) => !undeclared.includes(path))).toEqual([]);
+    expect(undeclared).toEqual([]);
   });
 
   it('wraps no query by hand in a declared repository, or in a module only they reach', () => {

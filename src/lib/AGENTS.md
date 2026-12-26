@@ -12,15 +12,13 @@ Read with [`src/AGENTS.md`](../AGENTS.md).
 - A repository is declared through `repository({...})`
   (`repositories/_internal/repository.ts`, ADR-0037), which translates every
   method's failure into a `DataError`. Its file exports that declaration
-  and types, no other value. No method takes a session. A module
-  that only declared repositories reach wraps no query in `runQuery`, and a
-  `catch` there that reads a failure's code reads it through
-  `toDataError(error)`: what it catches is the driver's error, unless it
-  came through `runTransaction`, and `toDataError` answers for both. One
-  repository, listed in `NOT_YET_DECLARED`
-  (`repositories/repository-seam.spec.ts`), still wraps each query in
-  `runQuery`, outside any transaction, until it is declared; a new
-  repository is written declared.
+  and types, no other value. No method takes a session. Behind a
+  repository's edge no query is wrapped, and `runTransaction` lets a
+  failure through as it was thrown. A `catch` there holds what was thrown:
+  the driver's error, Mongoose's, or a `DataError` the code inside built.
+  One that reads a failure's code reads it through `toDataError(error)`,
+  which answers for all three. `repositories/repository-seam.spec.ts`
+  fails on a repository declared any other way.
 - `services/` — business logic; components stay presentation-focused.
 - `decorators/` — `withAuth`, `withAdmin`, `withRateLimit`; gate every
   protected route through them. Server Actions cross the action gate,

@@ -80,7 +80,7 @@ const TRACK_WITH_RELEASE = {
 };
 
 describe('ReleaseDigitalFormatFileRepository graph reads', () => {
-  const repository = new ReleaseDigitalFormatFileRepository();
+  const repository = ReleaseDigitalFormatFileRepository;
 
   beforeEach(() => useFakeModels(fakes));
 

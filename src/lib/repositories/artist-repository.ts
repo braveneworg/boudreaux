@@ -23,9 +23,8 @@ export type { ArtistPublisher } from './_internal/artist-writes';
  * vendor-neutral `DataError`s. They are translated here, at the repository's
  * edge (ADR-0037): the artist modules behind it wrap no query, and neither
  * do the job writes they share with the video and board attachment
- * repositories. `runTransaction`, which they share with the one repository
- * not yet declared, still translates its own failures until that
- * repository is declared.
+ * repositories, and `runTransaction` lets a failure through as it was
+ * thrown.
  */
 export const ArtistRepository = repository({
   // The public artist listings; see `_internal/artist-listings.ts`.

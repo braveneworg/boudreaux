@@ -49,10 +49,10 @@ vi.mock('@/lib/repositories/playlist-repository', () => ({
 }));
 
 vi.mock('@/lib/repositories/release-digital-format-file-repository', () => ({
-  ReleaseDigitalFormatFileRepository: class {
-    findManyByIdsWithRelease = trackFileRepoMock.findManyByIdsWithRelease;
-    findManyByReleaseIdsAndFormatType = trackFileRepoMock.findManyByReleaseIdsAndFormatType;
-    searchTracksByTitle = trackFileRepoMock.searchTracksByTitle;
+  ReleaseDigitalFormatFileRepository: {
+    findManyByIdsWithRelease: trackFileRepoMock.findManyByIdsWithRelease,
+    findManyByReleaseIdsAndFormatType: trackFileRepoMock.findManyByReleaseIdsAndFormatType,
+    searchTracksByTitle: trackFileRepoMock.searchTracksByTitle,
   },
 }));
 

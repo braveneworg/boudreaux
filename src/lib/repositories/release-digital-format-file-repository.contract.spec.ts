@@ -19,7 +19,7 @@ import { ReleaseDigitalFormatFileRepository } from './release-digital-format-fil
 
 const prefix = `__contract:${randomUUID()}:`;
 const { seed, removeSeeded } = sampleSeeder(prefix);
-const repository = new ReleaseDigitalFormatFileRepository();
+const repository = ReleaseDigitalFormatFileRepository;
 // A word no other spec's titles hold, so the search sees only these files.
 const word = `zq${randomUUID().replaceAll('-', '')}`;
 const AT = new Date('2026-04-01T00:00:00.000Z');

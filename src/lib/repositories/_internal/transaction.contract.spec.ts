@@ -50,7 +50,7 @@ describe('runTransaction (Docker Mongo contract)', () => {
     await expect(itemCountOf(id)).resolves.toBe(2);
   });
 
-  it('keeps no write when the work fails, and throws the failure as a DataError', async () => {
+  it('keeps no write when the work fails, and lets the failure through as Mongoose threw it', async () => {
     const id = await seed('playlist', { itemCount: 0 });
     const name = `${prefix}never-kept`;
 
@@ -60,7 +60,7 @@ describe('runTransaction (Docker Mongo contract)', () => {
       await dataModel('producer').findById('not-an-id', null, { session }).lean();
     });
 
-    await expect(outcome).rejects.toMatchObject({ name: 'DataError', code: 'VALIDATION' });
+    await expect(outcome).rejects.toMatchObject({ name: 'CastError', path: '_id' });
     await expect(itemCountOf(id)).resolves.toBe(0);
     await expect(countRows('producer', { name })).resolves.toBe(0);
   });
@@ -76,7 +76,7 @@ describe('runTransaction (Docker Mongo contract)', () => {
       await dataModel('playlist').findOne({ _id: new ObjectId() }).orFail();
     });
 
-    await expect(runTransaction(work)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(runTransaction(work)).rejects.toMatchObject({ name: 'DocumentNotFoundError' });
     expect(work).toHaveBeenCalledTimes(1);
   });
 

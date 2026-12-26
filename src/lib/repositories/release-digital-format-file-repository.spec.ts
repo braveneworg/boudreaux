@@ -18,7 +18,7 @@ vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }
 const files = fakeModel();
 const formats = fakeModel();
 describe('ReleaseDigitalFormatFileRepository', () => {
-  const repository = new ReleaseDigitalFormatFileRepository();
+  const repository = ReleaseDigitalFormatFileRepository;
 
   beforeEach(() =>
     useFakeModels({ releaseDigitalFormat: formats, releaseDigitalFormatFile: files })
