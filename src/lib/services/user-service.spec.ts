@@ -11,15 +11,8 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/repositories/user-repository', () => ({
   UserRepository: {
     findByEmail: vi.fn(),
-    findIdByEmail: vi.fn(),
-    findEmailById: vi.fn(),
-    createGuest: vi.fn(),
     updateUsername: vi.fn(),
   },
-}));
-
-vi.mock('unique-username-generator', () => ({
-  generateUsername: vi.fn(() => 'generated-name'),
 }));
 
 const dataError = (code: DataErrorCode): DataError => new DataError(code, 'forced');
@@ -32,23 +25,6 @@ describe('UserService', () => {
 
       await expect(UserService.findByEmail('a@b.co')).resolves.toBe(user);
       expect(UserRepository.findByEmail).toHaveBeenCalledWith('a@b.co');
-    });
-  });
-
-  describe('findEmailById', () => {
-    it('returns the email when the user is found', async () => {
-      vi.mocked(UserRepository.findEmailById).mockResolvedValue({ email: 'user@example.com' });
-      await expect(UserService.findEmailById('u1')).resolves.toBe('user@example.com');
-    });
-
-    it('returns null when the user has no email', async () => {
-      vi.mocked(UserRepository.findEmailById).mockResolvedValue({ email: null });
-      await expect(UserService.findEmailById('u1')).resolves.toBeNull();
-    });
-
-    it('returns null when the user does not exist', async () => {
-      vi.mocked(UserRepository.findEmailById).mockResolvedValue(null);
-      await expect(UserService.findEmailById('u1')).resolves.toBeNull();
     });
   });
 
@@ -78,53 +54,6 @@ describe('UserService', () => {
     it('rethrows generic errors', async () => {
       vi.mocked(UserRepository.updateUsername).mockRejectedValue(new Error('boom'));
       await expect(UserService.updateUsername('u1', 'x')).rejects.toThrow('boom');
-    });
-  });
-
-  describe('createGuestPurchaser', () => {
-    it('returns the new user id when create succeeds', async () => {
-      vi.mocked(UserRepository.createGuest).mockResolvedValue({ id: 'new-id' });
-      await expect(UserService.createGuestPurchaser('g@x.io')).resolves.toEqual({
-        id: 'new-id',
-        created: true,
-      });
-    });
-
-    it('creates the guest with emailVerified:false (unverified until magic-link)', async () => {
-      vi.mocked(UserRepository.createGuest).mockResolvedValue({ id: 'new-id' });
-
-      await UserService.createGuestPurchaser('g@x.io');
-
-      expect(UserRepository.createGuest).toHaveBeenCalledWith(
-        expect.objectContaining({ email: 'g@x.io', emailVerified: false })
-      );
-    });
-
-    it('recovers the existing user when create races on a DUPLICATE DataError', async () => {
-      vi.mocked(UserRepository.createGuest).mockRejectedValue(dataError('DUPLICATE'));
-      vi.mocked(UserRepository.findIdByEmail).mockResolvedValue({ id: 'raced-id' });
-
-      await expect(UserService.createGuestPurchaser('g@x.io')).resolves.toEqual({
-        id: 'raced-id',
-        created: false,
-      });
-    });
-
-    it('rethrows DUPLICATE when the raced user cannot be recovered', async () => {
-      vi.mocked(UserRepository.createGuest).mockRejectedValue(dataError('DUPLICATE'));
-      vi.mocked(UserRepository.findIdByEmail).mockResolvedValue(null);
-
-      await expect(UserService.createGuestPurchaser('g@x.io')).rejects.toBeInstanceOf(DataError);
-    });
-
-    it('rethrows non-DUPLICATE DataErrors', async () => {
-      vi.mocked(UserRepository.createGuest).mockRejectedValue(dataError('NOT_FOUND'));
-      await expect(UserService.createGuestPurchaser('g@x.io')).rejects.toBeInstanceOf(DataError);
-    });
-
-    it('rethrows generic errors', async () => {
-      vi.mocked(UserRepository.createGuest).mockRejectedValue(new Error('db down'));
-      await expect(UserService.createGuestPurchaser('g@x.io')).rejects.toThrow('db down');
     });
   });
 });

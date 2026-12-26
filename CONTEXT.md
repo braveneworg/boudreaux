@@ -346,6 +346,15 @@ Entitlement decides which rules apply to a download, never which formats
 exist.
 _Avoid_: access, has purchased (as a synonym for the unrefunded check).
 
+**local runner** — the Stripe webhook Lambda's handler, served on a
+developer's machine: an HTTP adapter and a config that reads the environment,
+around the handler production runs. A local payment becomes a purchase by
+production's rules, and the app records none itself. It is no part of the
+deployed bundle, and no relation of the **job runner**. See
+[ADR-0038](docs/adr/0038-the-app-records-no-purchases.md).
+_Avoid_: runner (alone, outside its own directory), dev webhook, stand-in.
+_Defined in_ `stripe-webhook/src/local-runner/`.
+
 **free tier** — the download rules for a **download subject** without
 **entitlement**: the **free formats** only, the **lifetime cap** (a signed-in
 user may take five distinct Releases free, ever; a guest has no lifetime cap)

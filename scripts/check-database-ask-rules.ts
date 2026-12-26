@@ -10,9 +10,11 @@
  *
  * Detection is a heuristic over the script's own source: it needs both a
  * database client (Mongoose, the app's data layer, the Mongo driver) and a
- * write call. Writes buried in imported modules the script never names are missed.
+ * write call. Writes buried in imported modules the script never names are
+ * missed, and so is every source outside `scripts/`: an entry of that kind
+ * is listed by name in `LISTED_WRITING_FILES`.
  */
-import { readdirSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 const SCRIPT_DIRECTORIES = ['scripts'];
@@ -30,6 +32,18 @@ const DATABASE_WRITE =
 /** Package-script bodies that change data without naming a script file. */
 const DATA_COMMAND = /\bnext\s+(?:dev|start)\b/;
 const SCRIPT_REFERENCE = /scripts\/[\w./-]+\.(?:m?js|ts)/g;
+/**
+ * Entries that write to a database and that the search of `scripts/` does
+ * not find. The local runner of the Stripe webhook stores purchases through
+ * the Lambda's handlers.
+ */
+const LISTED_WRITING_FILES = ['stripe-webhook/src/local-runner/main.ts'];
+/**
+ * A flag before the path of a listed entry. Its package script passes one,
+ * and that flag is what loads `.env`, so the run with a flag needs an ask
+ * rule of its own: a rule for the bare path does not match it.
+ */
+const FLAG_BEFORE_PATH = '--env-file-if-exists=.env';
 const TSX_RUNNERS = ['tsx', 'pnpm exec tsx'];
 const BASH_RULE = /^Bash\((.*)\)$/;
 const BARE_COMMAND_SUFFIX = ' *';
@@ -70,17 +84,19 @@ const listScriptFiles = (root: string): string[] =>
   }).filter((path) => SCRIPT_FILE.test(path) && !SPEC_FILE.test(path) && path !== CHECKER_FILE);
 
 /**
- * Repo-relative script files under `scripts/` that load a
- * database client and write through it, sorted.
+ * Repo-relative files that write to a database, sorted: the script files
+ * under `scripts/` that load a database client and write through it, and
+ * the listed entries that exist.
  */
 export const findDatabaseWritingFiles = (root: string): string[] =>
-  listScriptFiles(root)
-    .filter((path) => {
+  [
+    ...listScriptFiles(root).filter((path) => {
       const source = readText(join(root, path));
 
       return DATABASE_CLIENT.test(source) && DATABASE_WRITE.test(source);
-    })
-    .sort();
+    }),
+    ...LISTED_WRITING_FILES.filter((path) => existsSync(join(root, path))),
+  ].sort();
 
 const packageScripts = (root: string): Array<[string, string]> => {
   const manifest = readJson(join(root, 'package.json'));
@@ -97,12 +113,14 @@ const packageScripts = (root: string): Array<[string, string]> => {
 
 const changesData = (body: string, writingFiles: ReadonlySet<string>): boolean =>
   DATA_COMMAND.test(body) ||
-  (body.match(SCRIPT_REFERENCE) ?? []).some((path) => writingFiles.has(path));
+  (body.match(SCRIPT_REFERENCE) ?? []).some((path) => writingFiles.has(path)) ||
+  LISTED_WRITING_FILES.some((path) => writingFiles.has(path) && body.includes(path));
 
 /**
  * Every command that must trigger an ask rule, sorted: direct `tsx` runs of
- * database-writing files, and the `pnpm` forms of package scripts that change
- * data (Next.js servers, or a database-writing file).
+ * database-writing files, the same runs of a listed entry behind a flag, and
+ * the `pnpm` forms of package scripts that change data (Next.js servers, or
+ * a database-writing file).
  */
 export const requiredAskCommands = (root: string): string[] => {
   const writingFiles = findDatabaseWritingFiles(root);
@@ -110,11 +128,14 @@ export const requiredAskCommands = (root: string): string[] => {
   const fileCommands = writingFiles.flatMap((path) =>
     TSX_RUNNERS.map((runner) => `${runner} ${path}`)
   );
+  const flaggedCommands = LISTED_WRITING_FILES.filter((path) => writingSet.has(path)).flatMap(
+    (path) => TSX_RUNNERS.map((runner) => `${runner} ${FLAG_BEFORE_PATH} ${path}`)
+  );
   const scriptCommands = packageScripts(root)
     .filter(([, body]) => changesData(body, writingSet))
     .flatMap(([name]) => [`pnpm run ${name}`, `pnpm ${name}`]);
 
-  return [...fileCommands, ...scriptCommands].sort();
+  return [...fileCommands, ...flaggedCommands, ...scriptCommands].sort();
 };
 
 /** `*`-only glob match: every literal part must appear in order, anchored at both ends. */

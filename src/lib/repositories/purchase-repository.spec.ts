@@ -19,7 +19,6 @@ vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }
 const purchases = fakeModel();
 const downloads = fakeModel();
 const users = fakeModel();
-const AFTER = { returnDocument: 'after' };
 const ACTIVE = { refundedAt: null };
 
 describe('PurchaseRepository', () => {
@@ -27,52 +26,14 @@ describe('PurchaseRepository', () => {
     useFakeModels({ releasePurchase: purchases, releaseDownload: downloads, user: users })
   );
 
-  describe('create', () => {
-    it('stores the purchase with no email sent and no refund, and returns it', async () => {
-      purchases.create.mockResolvedValueOnce({ toObject: () => storedPurchase() });
-      const data = {
-        userId: USER_ID,
-        releaseId: RELEASE_ID,
-        amountPaid: 500,
-        currency: 'usd',
-        stripePaymentIntentId: 'pi_1',
-        stripeSessionId: 'cs_1',
-      };
-
-      const result = await PurchaseRepository.create(data);
-
-      expect(purchases.create.mock.calls).toEqual([
-        [{ ...data, confirmationEmailSentAt: null, refundedAt: null }],
-      ]);
-      expect(result).toEqual(purchaseRow());
-    });
-
-    it('surfaces a duplicate payment intent as a DUPLICATE DataError', async () => {
-      purchases.create.mockRejectedValueOnce(Object.assign(new Error('E11000'), { code: 11000 }));
-
-      await expect(
-        PurchaseRepository.create({
-          userId: USER_ID,
-          releaseId: RELEASE_ID,
-          amountPaid: 500,
-          currency: 'usd',
-          stripePaymentIntentId: 'pi_1',
-        })
-      ).rejects.toMatchObject({ name: 'DataError', code: 'DUPLICATE' });
-    });
-  });
-
-  describe.each([
-    ['findByPaymentIntentId', PurchaseRepository.findByPaymentIntentId, 'stripePaymentIntentId'],
-    ['findBySessionId', PurchaseRepository.findBySessionId, 'stripeSessionId'],
-  ] as const)('%s', (_, read, key) => {
+  describe('findBySessionId', () => {
     it('reads the purchase by its key', async () => {
       const reading = fakeQuery(storedPurchase());
       purchases.findOne.mockReturnValueOnce(reading);
 
-      expect(await read('key')).toEqual(purchaseRow());
+      expect(await PurchaseRepository.findBySessionId('key')).toEqual(purchaseRow());
       expect([purchases.findOne.mock.calls, reading.chain]).toEqual([
-        [[{ [key]: 'key' }]],
+        [[{ stripeSessionId: 'key' }]],
         [['lean']],
       ]);
     });
@@ -80,7 +41,7 @@ describe('PurchaseRepository', () => {
     it('answers null when no purchase has the key', async () => {
       purchases.findOne.mockReturnValueOnce(fakeQuery(null));
 
-      expect(await read('key')).toBeNull();
+      expect(await PurchaseRepository.findBySessionId('key')).toBeNull();
     });
   });
 
@@ -159,50 +120,6 @@ describe('PurchaseRepository', () => {
     });
   });
 
-  describe('markEmailSent', () => {
-    it.each([
-      [1, true],
-      [0, false],
-    ])('sets the flag only where none is set: %i set answers %s', async (modified, answer) => {
-      purchases.updateOne.mockReturnValueOnce(fakeQuery({ modifiedCount: modified }));
-
-      expect(await PurchaseRepository.markEmailSent(PURCHASE_ID)).toBe(answer);
-      expect(purchases.updateOne.mock.calls).toEqual([
-        [
-          { _id: PURCHASE_ID, confirmationEmailSentAt: null },
-          { $set: { confirmationEmailSentAt: expect.any(Date) } },
-        ],
-      ]);
-    });
-  });
-
-  describe('resetEmailSent', () => {
-    it('clears the flag so the email can be retried', async () => {
-      purchases.updateOne.mockReturnValueOnce(fakeQuery({ modifiedCount: 1 }));
-
-      await PurchaseRepository.resetEmailSent(PURCHASE_ID);
-
-      expect(purchases.updateOne.mock.calls).toEqual([
-        [{ _id: PURCHASE_ID }, { $set: { confirmationEmailSentAt: null } }],
-      ]);
-    });
-  });
-
-  describe('updateSessionId', () => {
-    it('moves the purchase to the new session and returns it', async () => {
-      const writing = fakeQuery(storedPurchase({ stripeSessionId: 'cs_2' }));
-      purchases.findOneAndUpdate.mockReturnValueOnce(writing);
-
-      expect(await PurchaseRepository.updateSessionId(PURCHASE_ID, 'cs_2')).toEqual(
-        purchaseRow({ stripeSessionId: 'cs_2' })
-      );
-      expect(purchases.findOneAndUpdate.mock.calls).toEqual([
-        [{ _id: PURCHASE_ID }, { $set: { stripeSessionId: 'cs_2' } }, AFTER],
-      ]);
-      expect(writing.chain).toEqual([['orFail'], ['lean']]);
-    });
-  });
-
   describe('deleteById', () => {
     it('deletes the purchase and returns it, failing when there is none', async () => {
       const deleting = fakeQuery(storedPurchase());
@@ -226,20 +143,6 @@ describe('PurchaseRepository', () => {
       users.findOne.mockReturnValueOnce(fakeQuery(null));
 
       expect(await PurchaseRepository.findUserByEmail('a@example.com')).toBeNull();
-    });
-  });
-
-  describe('markRefunded', () => {
-    it.each([
-      [1, true],
-      [0, false],
-    ])('refunds only an active purchase: %i refunded answers %s', async (modified, answer) => {
-      purchases.updateOne.mockReturnValueOnce(fakeQuery({ modifiedCount: modified }));
-
-      expect(await PurchaseRepository.markRefunded('pi_1')).toBe(answer);
-      expect(purchases.updateOne.mock.calls).toEqual([
-        [{ stripePaymentIntentId: 'pi_1', ...ACTIVE }, { $set: { refundedAt: expect.any(Date) } }],
-      ]);
     });
   });
 });

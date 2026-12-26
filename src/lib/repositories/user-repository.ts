@@ -116,10 +116,6 @@ export const UserRepository = repository({
     return { ...toRow('user', created.toObject()), accounts: [], sessions: [] };
   },
 
-  /** Create a guest user, returning only the new id. */
-  createGuest: async (data: CreateUserData): Promise<UserIdRecord> =>
-    toPartialRow('user', (await dataModel('user').create(data)).toObject(), ['id']),
-
   /** Update a user's username, returning the full user payload. */
   updateUsername: async (id: string, username: string): Promise<User> =>
     updateWhole(id, { username }),

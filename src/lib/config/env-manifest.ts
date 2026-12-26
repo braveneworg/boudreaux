@@ -154,7 +154,6 @@ export const ENV_MANIFEST: readonly EnvVarSpec[] = [
   runtime('AWS_REGION', 'required', 'AWS region of the bucket and services.'),
   runtime('AWS_S3_BUCKET_NAME', 'required', 'Media bucket for uploads, deletes and downloads.'),
   runtime('STRIPE_SECRET_KEY', 'required', 'Stripe API key.'),
-  runtime('STRIPE_WEBHOOK_SECRET', 'required', 'Stripe webhook signature secret.'),
   runtime('UPSTASH_REDIS_REST_URL', 'required', 'Upstash Redis (rate limits, throttles).'),
   runtime('UPSTASH_REDIS_REST_TOKEN', 'required', 'Upstash Redis (rate limits, throttles).'),
   runtime('BIO_GENERATOR_LAMBDA_NAME', 'required', 'Bio-generator Lambda function name.'),
@@ -231,10 +230,6 @@ export const ENV_MANIFEST: readonly EnvVarSpec[] = [
   local('NEXT_PUBLIC_E2E_MODE', 'E2E build switch.'),
   local('BIO_GENERATOR_FAKE', 'Deterministic bio-generation fixture for E2E.'),
   local('BIO_GENERATOR_FAKE_DELAY_MS', 'Delay of the bio-generation fixture.'),
-  // Production webhooks go to the stripe-webhook Lambda, whose allowlist a
-  // daily Lambda refreshes from Stripe's list; this route 404s in production.
-  local('STRIPE_WEBHOOK_IP_RANGES', 'CIDRs for the dev-only Stripe webhook route.'),
-  local('SKIP_STRIPE_IP_CHECK', 'Bypasses the Stripe webhook IP allowlist locally.'),
   local('SHOW_DEV_LOGS', 'Verbose development logging.'),
   local('NEXT_PUBLIC_CLOUDFLARE_TEST_SITE_KEY', 'Turnstile test site key for E2E.'),
   local('NEXT_PUBLIC_DISABLE_QUERY_CACHE', 'Disables TanStack Query caching (E2E).'),

@@ -11,7 +11,8 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
     "seed": "tsx scripts/seed/seed.ts",
-    "stripe": "stripe listen --forward-to http://localhost:3000/api/stripe/webhook",
+    "stripe": "stripe listen --forward-to http://127.0.0.1:4242/webhooks/stripe",
+    "stripe:webhook": "pnpm exec tsx --env-file-if-exists=.env --env-file-if-exists=.env.local stripe-webhook/src/local-runner/main.ts",
     "test": "vitest --reporter=dot --silent",
     "test:run": "vitest run",
     "test:shell": "VITEST_SHELL_SPECS=1 vitest run --project shell-scripts",
@@ -62,8 +63,7 @@
     "switch:clean-up": "pnpm exec tsx scripts/switch/clean-up.ts",
     "switch:restore-removed": "pnpm exec tsx scripts/switch/clean-up.ts restore-removed",
     "switch:verify": "pnpm exec tsx scripts/switch/verify.ts",
-    "prepare": "husky",
-    "stripe:forward": "stripe listen --forward-to http://localhost:3000/api/stripe/webhook"
+    "prepare": "husky"
   },
   "dependencies": {
     "@aws-sdk/client-lambda": "^3.1071.0",

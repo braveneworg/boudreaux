@@ -69,29 +69,11 @@ describe('UserRepository writes (Docker Mongo contract)', () => {
     expect([stored.includes('name'), stored.includes('phone')]).toEqual([true, false]);
   });
 
-  it('stores a guest and answers only the id', async () => {
-    const guest = await UserRepository.createGuest({
-      email: emailOf('made:guest'),
-      emailVerified: false,
-      username: `${prefix}made:guest`,
-    });
-
-    expect(guest).toEqual({ id: expect.stringMatching(/^[0-9a-f]{24}$/) });
-    expect(await readRow('user', guest.id, ['email', 'emailVerified', 'username', 'role'])).toEqual(
-      {
-        email: emailOf('made:guest'),
-        emailVerified: false,
-        username: `${prefix}made:guest`,
-        role: 'user',
-      }
-    );
-  });
-
   it('refuses an email another user has as a duplicate', async () => {
     const email = emailOf('taken');
     await seed('user', { email });
 
-    await expect(UserRepository.createGuest({ email })).rejects.toMatchObject({
+    await expect(UserRepository.create({ email })).rejects.toMatchObject({
       name: 'DataError',
       code: 'DUPLICATE',
     });
