@@ -1,12 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 
 import { digitalFormatFilter } from './digital-format-filter';
 import { groupBy } from './group-by';
 import { creditedArtists, creditsByRelease, firstFilesByFormat } from './release-graph';
-import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 
 /**
  * The artist fields the collection's byline rule (`withPublicByline`)

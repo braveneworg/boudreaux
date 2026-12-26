@@ -4,11 +4,12 @@
 
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { dataModel } from '@/lib/mongoose';
 
 import { repository } from './_internal/repository';
-import { toRow, type Row } from './_internal/stored-rows';
 import {
   downloadTracksOf,
   tracksTitled,

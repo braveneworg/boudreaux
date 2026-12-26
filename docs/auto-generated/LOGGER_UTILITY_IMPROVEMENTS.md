@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document summarizes the code quality improvements made based on the copilot-agent-instructions.md recommendations.
+This document summarizes the code quality improvements made to the logger utility.
 
 ## Changes Made
 

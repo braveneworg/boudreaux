@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   BoardTopicRecord,
@@ -22,7 +24,6 @@ import { allOf } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
 import { readFullPage } from './_internal/read-full-page';
 import { repository } from './_internal/repository';
-import { toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 import type { AssertExact } from './_internal/drift';

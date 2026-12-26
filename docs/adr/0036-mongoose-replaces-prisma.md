@@ -2,7 +2,10 @@
 
 - **Status**: Accepted. The owner settled the choices below on 2026-12-19,
   and update validation on 2026-12-21. It takes effect in production with
-  the switch (#985); until that deploys, Prisma is what runs there.
+  the switch (#985); until that deploys, Prisma is what runs there. Amended
+  2026-12-25 (card 9 of the architecture review of 2026-12-23): the schema
+  package applies the delete rules and reads a stored document as its row,
+  where the application and the database tools each did both themselves.
 - **Date**: 2026-12-19
 
 ## Context
@@ -36,15 +39,24 @@ in one branch, and Prisma is removed.**
   present until the last commit removes Prisma. Changes to the schema and
   the repositories are frozen on main while the branch is open.
 - **Schemas live in `packages/data-models`.** It holds shapes, indexes and
-  delete rules, and no connection, environment variable or credential. The
+  delete rules, and no connection, environment variable or credential. It
+  also reads a stored document as its row (`toRow`, `toPartialRow`), which
+  needs no connection: the application, the tools and the webhook Lambda
+  each call it. The
   connection is `src/lib/mongoose.ts`, which keeps `server-only`. Lint lets
   only the repositories and that file import the package inside the app, and
   CI fails if any of it reaches the browser bundle.
-- **Delete rules are one typed table, applied by one function** inside a
-  transaction. The seeds, scripts and end-to-end specs cannot load the
-  server-only repositories, so `scripts/database` applies the same table for
-  them, and can also take the rows that would refuse a delete. Mongoose hooks are not used: document and query deletes fire
-  different hooks, and a write that bypasses Mongoose fires none.
+- **Delete rules are one typed table, applied by one function** of the
+  schema package, `applyDeleteRules`. Its caller hands it the connection it
+  opened and the session of the transaction it started: the package still
+  holds neither. The application calls it inside a transaction and its
+  repositories' edge answers a refusal as `VALIDATION`. The seeds, scripts
+  and end-to-end specs cannot load the server-only repositories, so
+  `scripts/database` calls it for them, inside a transaction too, and can
+  also have it take the rows that would refuse a delete, in no transaction.
+  The webhook Lambda deletes nothing. Mongoose hooks are not used: document
+  and query deletes fire different hooks, and a write that bypasses Mongoose
+  fires none.
 - **Filters with an unknown field throw.** By default Mongoose may drop or
   pass on such a field, and a dropped one widens a delete.
 - **Every update is validated,** as every create is. Mongoose checks only

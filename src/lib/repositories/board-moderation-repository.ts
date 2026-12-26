@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { projectionOf, toPartialRow, toRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   BoardMessageDecision,
@@ -15,7 +17,6 @@ import { boardMessageFilter } from './_internal/board-message-filter';
 import { boardOldestFirst, findMessagesInTopics, requireAuthor } from './_internal/board-rows';
 import { isPresent, isUnset } from './_internal/filter-kit';
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow, toRow } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 const PLACE_FIELDS = ['topicId', 'parentId'] as const;

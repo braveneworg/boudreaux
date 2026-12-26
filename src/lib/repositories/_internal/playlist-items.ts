@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import { DataError } from '@/lib/types/domain/errors';
 import type {
@@ -11,7 +13,6 @@ import type {
 
 import { containsText } from './filter-kit';
 import { joinRows } from './join-rows';
-import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 import { runTransaction } from './transaction';
 
 import type { AssertExtends } from './drift';

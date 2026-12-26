@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { DeleteRefusedError } from '@fakefour/data-models';
 import { ObjectId } from 'mongodb';
 
 import { closeDataConnection } from '@/lib/mongoose';
@@ -17,11 +18,12 @@ import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 import type { ContractModel } from '@/test-utils/contract-db/stored-rows';
 
 import { deleteRecord, deleteRecords } from './delete-records';
+import { toDataError } from './map-mongo-error';
 import { runTransaction } from './transaction';
 import { TourRepository } from '../tours/tour-repository';
 
-// Contract: the one delete function (ADR-0036) applies every delete rule the
-// contract expects, in a transaction. The rules it is held
+// Contract: the one delete function (ADR-0036) has the schema package apply
+// every delete rule the contract expects, in a transaction. The rules it is held
 // to are the contract's own list, not the table it applies. Runs only
 // under `pnpm run test:db`.
 
@@ -36,12 +38,17 @@ const linkOf = async (child: ContractModel, field: string, id: string): Promise<
   return link === null ? null : String(link);
 };
 
-/** How a delete ended: how many records went, or the code it was refused with. */
+/**
+ * How a delete ended: how many records went, or the code it was refused
+ * with. The schema package's refusal is read as the repository's edge
+ * reads it (ADR-0037).
+ */
 const outcomeOf = async (remove: () => Promise<number>): Promise<number | string> => {
   try {
     return await remove();
   } catch (error) {
-    return error instanceof DataError ? error.code : String(error);
+    const refused = error instanceof DataError || error instanceof DeleteRefusedError;
+    return refused ? toDataError(error).code : String(error);
   }
 };
 

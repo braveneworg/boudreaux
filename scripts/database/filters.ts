@@ -1,9 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { Row } from '@/lib/repositories/_internal/stored-rows';
-
-import type { ModelKey } from '@fakefour/data-models';
+import type { ModelKey, Row } from '@fakefour/data-models';
 
 /** What a filter may ask of one field: a value, or MongoDB's own operators. */
 type Condition<V> =

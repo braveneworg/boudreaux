@@ -22,7 +22,7 @@ import type {
 } from '@/lib/types/domain/artist';
 
 import type { AssertExact } from './drift';
-import type { Row } from './stored-rows';
+import type { Row } from '@fakefour/data-models';
 
 /** A related artist's name on a listing row or a search match. */
 export const LISTING_NAME_FIELDS = [

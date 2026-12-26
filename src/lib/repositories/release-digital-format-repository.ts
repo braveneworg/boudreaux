@@ -4,6 +4,8 @@
 
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { dataModel } from '@/lib/mongoose';
 
@@ -19,7 +21,6 @@ import {
 } from './_internal/format-tracks';
 import { repository } from './_internal/repository';
 import { requireStored } from './_internal/require-stored';
-import { toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 export type { ReleaseDigitalFormatWithFiles, TrackFileInput, TrackReplacement };

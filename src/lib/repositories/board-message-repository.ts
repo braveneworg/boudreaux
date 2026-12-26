@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { toRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { BoardMessageCursor } from '@/lib/types/domain/board';
 import type {
@@ -37,7 +39,6 @@ import {
 import { allOf } from './_internal/filter-kit';
 import { repository } from './_internal/repository';
 import { storedIdOf } from './_internal/stored-ids';
-import { toRow } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 import type { ClientSession } from 'mongoose';

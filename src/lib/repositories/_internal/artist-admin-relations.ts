@@ -8,13 +8,14 @@
  * Read with one query per relation for the whole page of artists.
  */
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { Artist, ArtistLabelRecord, ArtistScalars } from '@/lib/types/domain/artist';
 import type { ArtistReleaseScalars, ReleaseScalars } from '@/lib/types/domain/release';
 import type { UrlRecord } from '@/lib/types/domain/url';
 
 import { groupBy } from './group-by';
-import { toRow, type Row } from './stored-rows';
 
 import type { AssertExact } from './drift';
 

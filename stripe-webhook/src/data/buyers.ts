@@ -2,14 +2,18 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { toPartialRow } from '@fakefour/data-models';
 import { generateUsername } from 'unique-username-generator';
 
 import { dataModel, isDuplicate } from '../lib/database.js';
 
+/** A stored user's id as the application reads it, by the schema package's reading of a row. */
+const idOf = (stored: unknown): string => toPartialRow('user', stored, ['id']).id;
+
 const userIdBy = async (email: string): Promise<string | undefined> => {
   const users = await dataModel('user');
   const found = await users.findOne({ email }, { _id: 1 }).lean();
-  return found ? String(found._id) : undefined;
+  return found ? idOf(found) : undefined;
 };
 
 /**
@@ -25,7 +29,7 @@ const createGuest = async (email: string): Promise<string> => {
       emailVerified: true,
       username: generateUsername('', 0, 15),
     });
-    return String(created._id);
+    return idOf(created);
   } catch (error) {
     const raced = isDuplicate(error) ? await userIdBy(email) : undefined;
     // The unique username refused it, or the user is gone again: the retry decides.

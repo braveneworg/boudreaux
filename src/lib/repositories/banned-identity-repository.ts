@@ -3,12 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 
 import { banFilter } from './_internal/ban-filter';
 import { allOf } from './_internal/filter-kit';
 import { repository } from './_internal/repository';
-import { toRow, type Row } from './_internal/stored-rows';
 
 interface MatchActiveBanParams {
   userId?: string | null;

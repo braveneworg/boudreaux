@@ -8,6 +8,8 @@
  * only (#765) and no bio, whoever reads them.
  */
 
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   TourDateHeadlinerScalars,
@@ -19,7 +21,6 @@ import type {
 
 import { ARTIST_CREDIT_FIELDS } from './artist-public-fields';
 import { groupBy } from './group-by';
-import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 import { publicArtist } from './visibility';
 
 import type { AssertExact } from './drift';

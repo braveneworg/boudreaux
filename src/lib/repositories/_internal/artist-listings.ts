@@ -11,6 +11,8 @@
  * are few of them, and ADR-0007 records the revisit trigger.
  */
 
+import { projectionOf, toPartialRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   ArtistHomeSearchMatch,
@@ -44,7 +46,6 @@ import {
   SEARCH_IMAGE_FIELDS,
 } from './artist-public-fields';
 import { creditsByRelease, imagesByRelease, playableFormatsByRelease } from './release-graph';
-import { projectionOf, toPartialRow, type Row } from './stored-rows';
 import { listedRelease } from './visibility';
 
 const SEARCH_FIELDS = [...LISTING_NAME_FIELDS, 'slug'] as const;

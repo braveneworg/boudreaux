@@ -4,6 +4,8 @@
 
 import 'server-only';
 
+import { projectionOf, toPartialRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { ArtistReleaseScalars } from '@/lib/types/domain/release';
 import type {
@@ -19,7 +21,6 @@ import {
   readThatStayHiddenAmong,
 } from './_internal/credit-reads';
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow } from './_internal/stored-rows';
 import { listedRelease } from './_internal/visibility';
 
 /** A release the artist is credited on, with the artist of its first credit. */

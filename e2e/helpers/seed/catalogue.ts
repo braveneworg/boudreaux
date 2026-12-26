@@ -1,12 +1,12 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { Row } from '@/lib/repositories/_internal/stored-rows';
 
 import { PLACEHOLDER_COVER_ART } from './seeded-rows';
 import { database } from '../e2e-database';
 
 import type { NewRow } from '../../../scripts/database/open-database';
+import type { Row } from '@fakefour/data-models';
 
 /** The E2E Artist and the three albums it plays on. */
 export interface SeededCatalogue {

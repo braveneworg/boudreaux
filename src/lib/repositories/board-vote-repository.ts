@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { projectionOf, toPartialRow, type Row } from '@fakefour/data-models';
+
 import type { BoardOwnVote } from '@/lib/constants/board';
 import { dataModel } from '@/lib/mongoose';
 import type { BoardVoteOutcome } from '@/lib/types/domain/board';
@@ -17,7 +19,6 @@ import { recountVotes } from './_internal/board-counts';
 import { claimWritingMember } from './_internal/board-member-claim';
 import { claimRow } from './_internal/claim-row';
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 import type { AssertExact } from './_internal/drift';

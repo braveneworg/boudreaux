@@ -9,6 +9,8 @@
  * caller must never see them, and the listing shows them when asked.
  */
 
+import { projectionOf, toPartialRow, toRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   Artist,
@@ -24,7 +26,6 @@ import { withAdminRelations } from './artist-admin-relations';
 import { artistFilter } from './artist-filter';
 import { bioImageFilter } from './bio-media-filter';
 import { containsText, equalsText, isPresent } from './filter-kit';
-import { projectionOf, toPartialRow, toRow } from './stored-rows';
 
 /**
  * The keys a typed artist name is looked up by. An empty or absent slug,

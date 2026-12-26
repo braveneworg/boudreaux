@@ -4,13 +4,14 @@
 
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 
 import { isUnset } from './_internal/filter-kit';
 import { collectionOf, type CollectionPurchase } from './_internal/purchase-collection';
 import { purchaseFilter } from './_internal/purchase-filter';
 import { repository } from './_internal/repository';
-import { toRow, type Row } from './_internal/stored-rows';
 
 /** A release bought through Stripe checkout. */
 export type ReleasePurchase = Row<'releasePurchase'>;

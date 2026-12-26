@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   AddPlaylistItemData,
@@ -17,7 +19,6 @@ import { containsText } from './_internal/filter-kit';
 import { givenFields } from './_internal/given-fields';
 import { playlistItems, toItemRecord } from './_internal/playlist-items';
 import { repository } from './_internal/repository';
-import { toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 import type { AssertExact } from './_internal/drift';

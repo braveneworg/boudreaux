@@ -6,12 +6,13 @@ import { DELETE_RULES } from '@fakefour/data-models';
 import { lineOf, repositorySources } from '@/test-utils/repository-sources';
 
 // MongoDB applies no delete rule, and Mongoose only through hooks this
-// project does not use (ADR-0036). `deleteRecords` applies them, so this
-// spec is the seam: a repository that deletes a parent model, or a model it
-// cannot name, any other way fails here. A model that is no rule's parent
-// may be deleted directly, written as `dataModel('<key>')`.
+// project does not use (ADR-0036). `deleteRecords` has the schema package
+// apply them, so this spec is the seam: a repository that deletes a parent
+// model, or a model it cannot name, any other way fails here. A model that
+// is no rule's parent may be deleted directly, written as
+// `dataModel('<key>')`.
 
-/** The one module allowed to delete a parent: it applies the rules. */
+/** The one module allowed to delete a parent: it hands the delete to the package's rules. */
 const DELETE_FUNCTION = '/_internal/delete-records.ts';
 
 const PARENTS = new Set<string>(DELETE_RULES.map(({ parent }) => parent));

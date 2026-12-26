@@ -225,7 +225,7 @@ describe('PlaylistRepository', () => {
   });
 
   describe('delete', () => {
-    it('hard-deletes a playlist by id, its items first', async () => {
+    it('hard-deletes a playlist by id, and the items that name it', async () => {
       playlists.findOne.mockReturnValueOnce(fakeQuery(STORED));
       playlists.find.mockReturnValueOnce(fakeQuery([{ _id: PLAYLIST_ID }]));
       items.find.mockReturnValueOnce(fakeQuery([{ _id: ITEM_ID }]));
@@ -233,7 +233,7 @@ describe('PlaylistRepository', () => {
       playlists.deleteMany.mockReturnValueOnce(fakeQuery({ deletedCount: 1 }));
 
       expect(await PlaylistRepository.delete(PLAYLIST_ID)).toBeUndefined();
-      expect(items.deleteMany.mock.calls).toEqual([[{ _id: { $in: [ITEM_ID] } }]]);
+      expect(items.deleteMany.mock.calls).toEqual([[{ playlistId: { $in: [PLAYLIST_ID] } }]]);
       expect(playlists.deleteMany.mock.calls).toEqual([[{ _id: { $in: [PLAYLIST_ID] } }]]);
     });
 

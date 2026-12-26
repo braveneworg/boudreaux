@@ -56,7 +56,8 @@ const CASES: RollbackCase[] = [
     },
   },
   {
-    name: 'a delete that fails at the tour itself',
+    // The tour goes first and its images last: the write that fails has the others before it.
+    name: 'a delete that fails at the tour’s images, its last write',
     prepare: async () => {
       const tourId = await seed('tour');
       const tourDateId = await seed('tourDate', { tourId });
@@ -64,7 +65,7 @@ const CASES: RollbackCase[] = [
       await seed('tourDateImage', { tourDateId });
       await seed('tourImage', { tourId });
       return {
-        step: { model: 'tour', operation: 'delete' },
+        step: { model: 'tourImage', operation: 'delete' },
         places: [
           { model: 'tour', match: { id: tourId } },
           { model: 'tourDate', match: { tourId } },

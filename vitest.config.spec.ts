@@ -131,10 +131,11 @@ describe('vitest.config — db-contract specs', () => {
     expect(db?.test?.include).toEqual([...DB_CONTRACT_SPECS]);
   });
 
-  it('counts a script’s contract spec as one, so it runs only against the database', () => {
+  it('counts a script’s contract spec and the schema package’s as one, so each runs only against the database', () => {
     expect(DB_CONTRACT_SPECS).toEqual([
       'src/**/*.contract.spec.ts',
       'scripts/**/*.contract.spec.ts',
+      'packages/**/*.contract.spec.ts',
     ]);
   });
 

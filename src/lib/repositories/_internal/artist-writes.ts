@@ -8,6 +8,8 @@
  * every row referencing the artist with it.
  */
 
+import { toRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   Artist,
@@ -23,7 +25,6 @@ import { artistFilter } from './artist-filter';
 import { renumberCredits } from './credit-positions';
 import { deleteRecords } from './delete-records';
 import { givenFields } from './given-fields';
-import { toRow } from './stored-rows';
 import { runTransaction } from './transaction';
 
 import type { ClientSession } from 'mongoose';

@@ -4,7 +4,7 @@
 import { Double, Long } from 'mongodb';
 import { Types } from 'mongoose';
 
-import { projectionOf, toPartialRow, toRow } from './stored-rows';
+import { projectionOf, toPartialRow, toRow } from './read-row';
 
 const RELEASE_ID = new Types.ObjectId('64b7f0c2a1b2c3d4e5f60718');
 const IMAGE_ID = new Types.ObjectId('64b7f0c2a1b2c3d4e5f60719');

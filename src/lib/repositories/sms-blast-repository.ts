@@ -3,11 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { CreateSmsBlastData, SmsBlastRecord } from '@/lib/types/domain';
 
 import { repository } from './_internal/repository';
-import { toRow, type Row } from './_internal/stored-rows';
 
 import type { AssertExact } from './_internal/drift';
 

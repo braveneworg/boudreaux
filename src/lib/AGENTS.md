@@ -6,7 +6,9 @@ Read with [`src/AGENTS.md`](../AGENTS.md).
   its args with Zod, wraps work in `try`/`catch`, and revalidates as needed.
 - `repositories/` — ALL database access lives here, through Mongoose (repository pattern); keep DB
   logic out of components and routes. Multi-step writes run in
-  `runTransaction`, deletes go through the delete rules, and filters are built
+  `runTransaction`, deletes go through the delete rules
+  (`_internal/delete-records.ts`, which has the schema package apply them),
+  rows are read with the package's `toRow`, and filters are built
   from the `_internal/` fragments. Load `docs/lessons/mongo/` before
   query or seed work.
 - A repository is declared through `repository({...})`
@@ -15,9 +17,10 @@ Read with [`src/AGENTS.md`](../AGENTS.md).
   and types, no other value. No method takes a session. Behind a
   repository's edge no query is wrapped, and `runTransaction` lets a
   failure through as it was thrown. A `catch` there holds what was thrown:
-  the driver's error, Mongoose's, or a `DataError` the code inside built.
-  One that reads a failure's code reads it through `toDataError(error)`,
-  which answers for all three. `repositories/repository-seam.spec.ts`
+  the driver's error, Mongoose's, the schema package's `DeleteRefusedError`
+  around a delete, or a `DataError` the code inside built. One that reads
+  a failure's code reads it through `toDataError(error)`, which answers
+  for all four. `repositories/repository-seam.spec.ts`
   fails on a repository declared any other way.
 - `services/` — business logic; components stay presentation-focused.
 - `decorators/` — `withAuth`, `withAdmin`, `withRateLimit`; gate every

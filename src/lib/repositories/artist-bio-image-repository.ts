@@ -4,6 +4,8 @@
 
 import 'server-only';
 
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   ArtistBioImageRecord,
@@ -14,7 +16,6 @@ import type {
 import { batchImage, nextImageSortOrder, poolOf, uploadedImage } from './_internal/bio-image-pool';
 import { bioImageFilter } from './_internal/bio-media-filter';
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 import type { AssertExact } from './_internal/drift';

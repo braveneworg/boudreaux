@@ -4,6 +4,8 @@
 
 import 'server-only';
 
+import { toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { dataModel } from '@/lib/mongoose';
 import type { DownloadMode } from '@/lib/services/download-gate/types';
@@ -17,7 +19,6 @@ import {
   type FormatDownloads,
 } from './_internal/download-analytics';
 import { repository } from './_internal/repository';
-import { toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 /** A logged download: who, what, under which rules, and how it went. */
 export type DownloadEvent = Row<'downloadEvent'>;

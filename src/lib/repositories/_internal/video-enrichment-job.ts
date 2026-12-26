@@ -8,6 +8,8 @@
  * the status endpoint polls.
  */
 
+import { projectionOf, toPartialRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { Video } from '@/lib/types/domain/video';
 import type { VideoEnrichmentState } from '@/lib/types/domain/video-enrichment';
@@ -15,7 +17,6 @@ import type { AsyncJobStatus } from '@/utils/async-job-lifecycle';
 
 import { mayBeginRunFilter } from './async-job-filter';
 import { jobWrites } from './job-writes';
-import { projectionOf, toPartialRow } from './stored-rows';
 
 const STATE_FIELDS = [
   'id',

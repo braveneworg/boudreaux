@@ -2,11 +2,14 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { Types } from 'mongoose';
+
 import {
   claimConfirmationEmail,
   createPurchase,
   heldPurchaseOf,
   markRefunded,
+  purchaseIdOfPayment,
   releaseTitleOf,
   replacePayment,
 } from './purchases.js';
@@ -30,6 +33,7 @@ const PAYMENT = {
   paymentIntentId: 'pi_1',
   sessionId: 'cs_1',
 };
+const STORED_ID = '64b7f0c2a1b2c3d4e5f60718';
 const duplicate = Object.assign(new Error('E11000'), { code: 11000 });
 
 const findOne = vi.fn();
@@ -116,6 +120,28 @@ describe('heldPurchaseOf', () => {
       paymentIntentId: 'pi_0',
       isRefunded,
     });
+  });
+});
+
+describe('a purchase’s id, which MongoDB stores as an ObjectId', () => {
+  const id = new Types.ObjectId(STORED_ID);
+
+  it('is answered as text for a purchase just stored', async () => {
+    create.mockResolvedValueOnce({ _id: id });
+
+    expect(await createPurchase(PAYMENT)).toBe(STORED_ID);
+  });
+
+  it('is answered as text for the purchase a buyer holds', async () => {
+    finding({ _id: id, stripePaymentIntentId: 'pi_0' });
+
+    expect((await heldPurchaseOf(PAYMENT))?.id).toBe(STORED_ID);
+  });
+
+  it('is answered as text for the purchase of a payment', async () => {
+    finding({ _id: id });
+
+    expect(await purchaseIdOfPayment('pi_1')).toBe(STORED_ID);
   });
 });
 

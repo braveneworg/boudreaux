@@ -10,6 +10,8 @@
  * order, and the only format is the playable one, with its first track.
  */
 
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { PublicArtistRelease } from '@/lib/types/domain/artist';
 import type { ReleaseDigitalFormatRecord, ReleaseUrlRecord } from '@/lib/types/domain/release';
@@ -18,7 +20,6 @@ import { ARTIST_CREDIT_FIELDS } from './artist-public-fields';
 import { creditSort } from './credit-order';
 import { groupBy } from './group-by';
 import { playableFormatFilter } from './playable-formats';
-import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 
 import type { ClientSession } from 'mongoose';
 

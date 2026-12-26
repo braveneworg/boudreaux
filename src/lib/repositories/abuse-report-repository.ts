@@ -3,12 +3,13 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 
 import { containsText, isPresent } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 import type { Types } from 'mongoose';
 

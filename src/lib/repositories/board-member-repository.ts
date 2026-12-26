@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import type { BoardMemberRole } from '@/lib/constants/board';
 import { dataModel } from '@/lib/mongoose';
 import type {
@@ -17,7 +19,6 @@ import { findAuthors } from './_internal/board-rows';
 import { containsText, inTexts, isPresent } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 import type { AssertExact } from './_internal/drift';
 

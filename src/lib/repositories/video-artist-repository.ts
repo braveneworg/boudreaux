@@ -3,11 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { projectionOf, toPartialRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { VideoArtistRole } from '@/lib/types/domain/video-artist';
 
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 /** Artist identity projection joined onto each VideoArtist row for enrichment. */

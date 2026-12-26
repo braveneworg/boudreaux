@@ -8,10 +8,10 @@
  * writes, the next `sortOrder` after the artist's highest, and the pool read.
  */
 
+import { projectionOf, toPartialRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { CreateArtistBioImageData } from '@/lib/types/domain/artist';
-
-import { projectionOf, toPartialRow, type Row } from './stored-rows';
 
 /** The fields a single upload or curated addition stores. */
 export const uploadedImage = (

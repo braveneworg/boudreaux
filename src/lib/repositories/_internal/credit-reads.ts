@@ -8,6 +8,8 @@
  * leads each release. Related records come in a second query, by id.
  */
 
+import { projectionOf, toPartialRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import {
   toCreditAwaitingConfirmation,
@@ -19,7 +21,6 @@ import type { DisplayImageCandidate } from '@/lib/utils/display-images';
 
 import { awaitingConfirmationGate, staysHiddenGate } from './artist-filter';
 import { creditSort } from './credit-order';
-import { projectionOf, toPartialRow } from './stored-rows';
 
 import type { ClientSession } from 'mongoose';
 

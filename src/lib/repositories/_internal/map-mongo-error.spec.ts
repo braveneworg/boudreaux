@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { DeleteRefusedError } from '@fakefour/data-models';
 import {
   MongoNetworkError,
   MongoNetworkTimeoutError,
@@ -126,6 +127,44 @@ describe('toDataError', () => {
     const error = Object.assign(new Error('Validation failed'), { name: 'ValidationError' });
 
     expect(toDataError(error).code).toBe('UNKNOWN');
+  });
+
+  // The schema package words it "Cannot remove …", as the database tools read
+  // it; a repository's caller has always read "Cannot delete …".
+  it('reads a delete the rules refused as VALIDATION, in the application’s words', () => {
+    const refusal = new DeleteRefusedError({
+      parent: 'venue',
+      child: 'tourDate',
+      field: 'venueId',
+      rule: 'restrict',
+    });
+
+    expect(toDataError(refusal)).toMatchObject({
+      name: 'DataError',
+      code: 'VALIDATION',
+      message: 'Cannot delete venue: tourDate.venueId still points at it',
+      cause: refusal,
+    });
+  });
+
+  it('tells a refused delete by its name, whichever copy of the package threw it', () => {
+    const refusal = Object.assign(new Error('Cannot remove venue'), {
+      name: 'DeleteRefusedError',
+      rule: { parent: 'venue', child: 'tourDate', field: 'venueId', rule: 'restrict' },
+    });
+
+    expect(toDataError(refusal).message).toBe(
+      'Cannot delete venue: tourDate.venueId still points at it'
+    );
+  });
+
+  it('keeps the words of a refused delete that carries no rule', () => {
+    const refusal = Object.assign(new Error('Cannot remove venue'), { name: 'DeleteRefusedError' });
+
+    expect(toDataError(refusal)).toMatchObject({
+      code: 'VALIDATION',
+      message: 'Cannot remove venue',
+    });
   });
 
   it('passes a DataError on as it is', () => {

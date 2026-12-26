@@ -4,6 +4,8 @@
 
 /** The reads of many releases: the admin's listing and the public's. */
 
+import { projectionOf, toPartialRow, toRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   PublishedReleaseFilters,
@@ -27,7 +29,6 @@ import {
   publicListingFilter,
   releaseIdsCrediting,
 } from './release-listing-filter';
-import { projectionOf, toPartialRow, toRow } from './stored-rows';
 import { listedRelease } from './visibility';
 
 /** How many covers an admin listing row carries. */
