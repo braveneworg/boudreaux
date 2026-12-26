@@ -45,8 +45,39 @@ const startBundle = (format: string): string => {
   }
 };
 
+/** The source files esbuild puts into the bundles of both functions of `template.yaml`. */
+const bundledSources = (): string[] => {
+  const outdir = mkdtempSync(join(tmpdir(), 'webhook-bundle-'));
+  try {
+    const metafile = join(outdir, 'meta.json');
+    execFileSync('node_modules/.bin/esbuild', [
+      'src/handler.ts',
+      'src/refresh-ip-allowlist-handler.ts',
+      '--bundle',
+      '--platform=node',
+      '--external:@aws-sdk/*',
+      '--log-level=error',
+      `--metafile=${metafile}`,
+      `--outdir=${outdir}`,
+    ]);
+    const { inputs } = JSON.parse(readFileSync(metafile, 'utf8')) as { inputs: object };
+    return Object.keys(inputs);
+  } finally {
+    rmSync(outdir, { recursive: true });
+  }
+};
+
 describe('the bundled webhook', () => {
   it('starts, built the way the template says', () => {
     expect(startBundle(templateFormat())).toBe('');
+  });
+
+  it('holds its own handler, and nothing of the local runner', () => {
+    const sources = bundledSources();
+
+    expect({
+      handler: sources.includes('src/handler.ts'),
+      localRunner: sources.filter((source) => source.includes('local-runner')),
+    }).toEqual({ handler: true, localRunner: [] });
   });
 });
