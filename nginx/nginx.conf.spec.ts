@@ -39,6 +39,12 @@ describe('nginx.conf rate-limit zones', () => {
     expect(CONFIG).not.toMatch(/zone=auth[\s:]/);
   });
 
+  // The location it limited went with the app's Stripe webhook route
+  // (docs/adr/0038); a zone nothing uses would read as a limit in force.
+  it('defines no `webhook` zone', () => {
+    expect(CONFIG).not.toMatch(/zone=webhook[\s:]/);
+  });
+
   it('keeps the general /api/ zone defined', () => {
     expect(CONFIG).toMatch(/limit_req_zone \$binary_remote_addr zone=api:/);
   });
