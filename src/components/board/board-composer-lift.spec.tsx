@@ -8,6 +8,7 @@ import {
   BoardLiftScene,
   boardLiftWindow,
   installBoardLiftWindow,
+  liftedBox,
   liftField,
   liftPlace,
 } from '@/test-utils/board-lift-scene';
@@ -66,6 +67,27 @@ describe('the composer, lifted over the messages', () => {
     act(() => boardLiftWindow.listeners.forEach((listener) => listener()));
 
     expect(liftPlace()).toBe('lifted');
+  });
+
+  it('is put over the last message again once the messages have been scrolled', async () => {
+    const { container } = render(<BoardLiftScene />);
+    const sized = (selector: string, top: () => number, height: number): void => {
+      const [element] = container.querySelectorAll<HTMLElement>(selector);
+      element.getBoundingClientRect = () => new DOMRect(0, top(), 900, height);
+    };
+    let messageTop = 400;
+    sized('[data-board-frame]', () => 0, 900);
+    sized('[data-board-scroller]', () => 0, 800);
+    sized('[data-board-composer]', () => 100, 200);
+    sized('[data-board-message]', () => messageTop, 100);
+    await userEvent.click(liftField());
+    const lowerEdge = (): number => 900 - Number.parseFloat(liftedBox()?.style.bottom ?? '');
+    expect(lowerEdge()).toBe(400 - 24);
+
+    messageTop = 500;
+    fireEvent.scroll(screen.getByTestId('messages'));
+
+    await waitFor(() => expect(lowerEdge()).toBe(500 - 24));
   });
 
   it('is not taken hold of by another mouse button', async () => {

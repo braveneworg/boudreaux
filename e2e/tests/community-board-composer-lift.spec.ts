@@ -96,7 +96,8 @@ test.beforeAll(async () => {
     topicId: shortTopicId,
     parentText: ONLY_LINE,
     authorId,
-    text: ANSWER_LINE,
+    // Long enough for its thread to run on under the panel.
+    text: `${ANSWER_LINE} ${'A warped flexi still plays. '.repeat(40)}`,
   });
 });
 
@@ -155,6 +156,32 @@ test('it covers no votes of the last message, in a short topic or under an open 
   await only.getByRole('button', { name: '1 reply' }).click();
   await expect(only.getByText(ANSWER_LINE)).toBeVisible();
   expect((await lift()).bottom).toBeLessThan((await edgesOf(votes)).top);
+
+  // The votes go up as the rest of the thread is scrolled to.
+  const messages = page.locator('[data-board-panel="messages"] [data-board-scroller]');
+  const scrolled = await messages.evaluate((list) => {
+    const from = list.scrollTop;
+    list.scrollTo({ top: from + 40 });
+
+    return list.scrollTop - from;
+  });
+  expect(scrolled).toBe(40);
+  await expect
+    .poll(async () => (await edgesOf(votes)).top - (await edgesOf(composer(page))).bottom)
+    .toBeGreaterThan(0);
+
+  await page.context().close();
+});
+
+test('it covers no votes in the shortest window it lifts in', async ({ browser }) => {
+  const page = await openBoardPageAs(browser, reader);
+  await openBoard(page, { width: 1280, height: 608 });
+  const votes = boardMessageRow(page, LAST_LINE).getByRole('button', { name: /^Thumbs up/ });
+
+  await field(page).click();
+  await expect(composer(page)).toHaveAttribute('data-board-composer', 'lifted');
+
+  expect((await edgesOf(composer(page))).bottom).toBeLessThan((await edgesOf(votes)).top);
 
   await page.context().close();
 });

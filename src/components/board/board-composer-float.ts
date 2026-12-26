@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { boardComposerPlace, boardFieldHeights, boardOffsetInFrame } from './board-composer-place';
 import { BoardFlip } from './board-flip';
+import { coveredAtTop } from './board-glide';
 
 import type {
   BoardBox,
@@ -38,9 +39,13 @@ const lastMessageIn = (list: HTMLElement): BoardLastMessage | null => {
   const isOnScreen = top < list.getBoundingClientRect().bottom;
   const toEnd = isOnScreen ? 0 : list.scrollHeight - list.clientHeight - list.scrollTop;
   // The first in the row is its own: those of its replies come after.
-  const votes = last.querySelector(VOTES)?.getBoundingClientRect().top ?? bottom;
+  const votes = last.querySelector(VOTES)?.getBoundingClientRect() ?? { top: bottom, bottom };
 
-  return { top: top - toEnd, bottom: bottom - toEnd, votes: votes - toEnd };
+  return {
+    top: top - toEnd,
+    bottom: bottom - toEnd,
+    votes: { top: votes.top - toEnd, bottom: votes.bottom - toEnd },
+  };
 };
 
 /**
@@ -66,6 +71,11 @@ export class BoardComposerFloat {
   /** Whether there are messages here to lift it over. */
   get hasRoom(): boolean {
     return this.frame !== null && this.list !== null;
+  }
+
+  /** The messages it is lifted over, which scroll under it. */
+  get list(): HTMLElement | null {
+    return this.frame?.querySelector<HTMLElement>(LIST) ?? null;
   }
 
   /** Where its parts are, taken before it is lifted or put back. */
@@ -98,7 +108,7 @@ export class BoardComposerFloat {
     this.flip.play(this.box, before);
   }
 
-  /** Something around it, or in it, changed size. It moves over if it has not been dragged. */
+  /** Something around it, or in it, changed size, or the messages were scrolled. It moves over if it has not been dragged. */
   resettle(): void {
     const was = this.place;
     const before = this.measure();
@@ -113,10 +123,11 @@ export class BoardComposerFloat {
     this.moveTo({ x: this.offset.x + x, y: this.offset.y + y });
   }
 
-  /** Put it back where it was lifted to. */
+  /** Put it back over the last message, wherever that is by now. */
   recentre(): void {
     const before = this.measure();
     this.moveTo(STILL);
+    this.settle();
     this.flip.play(this.box, before);
   }
 
@@ -171,10 +182,6 @@ export class BoardComposerFloat {
     return this.slot.closest<HTMLElement>(FRAME);
   }
 
-  private get list(): HTMLElement | null {
-    return this.frame?.querySelector<HTMLElement>(LIST) ?? null;
-  }
-
   /** Place it for what is around it now, and keep it in the frame if it was dragged. */
   private settle(): void {
     const { frame, list } = this;
@@ -185,6 +192,7 @@ export class BoardComposerFloat {
     const place = boardComposerPlace({
       frame: frame.getBoundingClientRect(),
       list: list.getBoundingClientRect(),
+      covered: coveredAtTop(list),
       last: lastMessageIn(list),
     });
     const isDragged = this.offset.x !== 0 || this.offset.y !== 0;

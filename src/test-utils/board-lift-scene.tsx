@@ -42,7 +42,7 @@ export const BoardLiftScene = ({
     <>
       <div data-board-frame="">
         <section data-board-panel="messages">
-          <div data-board-scroller="">
+          <div data-board-scroller="" data-testid="messages">
             <div>
               <button type="button" data-board-message="m1">
                 A message

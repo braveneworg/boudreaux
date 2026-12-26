@@ -693,7 +693,7 @@ a **draft**).
 **composer** — where a **member** writes a **message** or a reply: the
 words with their **pictures**, and the **draft attachment** going with them.
 On a desktop, the one under the board lifts over the messages while it is
-written in, and can be dragged. What is typed for a
+written in, clear of the last one's votes, and can be dragged. What is typed for a
 **topic** stays with that topic while the page is open. A file on its way
 belongs to the member, not to a topic, and shows wherever they are writing.
 _Avoid_: editor (the text field alone), input box, compose bar.

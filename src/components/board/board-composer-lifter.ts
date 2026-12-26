@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { BoardComposerFloat } from './board-composer-float';
+import { whenScrollRests } from './board-scroll-rest';
 
 import type { BoardFlipBefore } from './board-flip';
 
@@ -141,7 +142,8 @@ export class BoardComposerLifter {
   }
 
   /**
-   * Keep it in its place while it is lifted, as what is around it changes size.
+   * Keep it in its place while it is lifted, as what is around it changes
+   * size and once the messages under it have been scrolled.
    *
    * @returns Stops that.
    */
@@ -151,6 +153,8 @@ export class BoardComposerLifter {
     float?.surroundings().forEach((element) => {
       observer.observe(element);
     });
+    const list = float?.list ?? null;
+    const stopHearing = list && whenScrollRests(list, () => float?.resettle());
     const media = globalThis.matchMedia(LIFTS_WHERE);
     const onWindow = (): void => {
       if (!media.matches) {
@@ -161,6 +165,7 @@ export class BoardComposerLifter {
 
     return () => {
       observer.disconnect();
+      stopHearing?.();
       media.removeEventListener('change', onWindow);
     };
   }

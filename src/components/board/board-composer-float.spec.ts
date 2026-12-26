@@ -175,6 +175,19 @@ describe('BoardComposerFloat', () => {
     expect(box.style.transform).toBe('');
   });
 
+  it('goes back over the last message there is by then', () => {
+    const { box, float, heights } = lifted();
+    const bottom = Number.parseFloat(box.style.bottom);
+    float.moveBy({ x: -20, y: -30 });
+    heights.last = 140;
+    float.resettle();
+
+    float.recentre();
+
+    expect(box.style.transform).toBe('');
+    expect(Number.parseFloat(box.style.bottom)).toBe(bottom + 40);
+  });
+
   it('is left on the bar by a drag that was still under way when it was put back', () => {
     const { box, slot, float } = scene();
     float.holdPlace();

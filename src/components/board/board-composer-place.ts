@@ -42,8 +42,8 @@ export interface BoardBox {
 export interface BoardLastMessage {
   top: number;
   bottom: number;
-  /** The top of its votes, which stand over its replies; its bottom when it has none. */
-  votes: number;
+  /** Its votes, which stand over its replies; its lower edge when it has none. */
+  votes: { top: number; bottom: number };
 }
 
 interface BoardComposerSurroundings {
@@ -51,6 +51,8 @@ interface BoardComposerSurroundings {
   frame: BoardBox;
   /** The part of the messages' panel that scrolls. */
   list: BoardBox;
+  /** How much of the top of the list is under the header that stays over it. */
+  covered: number;
   /** `null` when there is none. */
   last: BoardLastMessage | null;
 }
@@ -75,29 +77,56 @@ const roomOver = (lower: number, { frame, list }: BoardComposerSurroundings): nu
     Math.min(COMFORTABLE_ROOM_PX, lower - frame.top - TOP_PX)
   );
 
-/** The places over the last message for the composer's lower edge, the best first. */
-const edgesOver = (last: BoardLastMessage, { list }: BoardComposerSurroundings): number[] => {
-  const atEnd = Math.min(last.bottom, list.bottom) - (list.bottom - list.top) * LAST_MESSAGE_SHARE;
+interface BoardRestingPlace {
+  /** The composer's lower edge, in the window. */
+  lower: number;
+  /** How tall it can be there. */
+  room: number;
+}
+
+/** The places the composer could rest, the best first: the first with room for it is taken. */
+const restingPlaces = (
+  last: BoardLastMessage,
+  around: BoardComposerSurroundings
+): BoardRestingPlace[] => {
+  const { list, covered } = around;
+  const over = (top: number): BoardRestingPlace => {
+    const lower = top - GAP_PX;
+
+    return { lower, room: roomOver(lower, around) };
+  };
+  // At the panel's foot, and no taller than keeps it clear of what is over it.
+  const under = (bottom: number): BoardRestingPlace => {
+    const lower = list.bottom - GAP_PX;
+
+    return { lower, room: lower - bottom - GAP_PX };
+  };
+  const { bottom, votes } = last;
+  const atEnd = Math.min(bottom, list.bottom) - (list.bottom - list.top) * LAST_MESSAGE_SHARE;
   const shown = Math.max(last.top, atEnd);
 
-  // A long message shows its end; one with a long thread open, its votes too.
-  return [Math.min(shown, last.votes) - GAP_PX, shown - GAP_PX];
+  return [
+    // A long message shows its end; one with a long thread open, its votes too.
+    over(Math.min(shown, votes.top)),
+    under(bottom),
+    // Where there is no room to leave its words in view, its votes still are.
+    over(votes.top),
+    ...(votes.top >= list.top + covered ? [under(votes.bottom)] : []),
+    over(shown),
+  ];
 };
 
-/** Where the composer's lower edge goes, in the window, and how tall it can be there. */
-const restingPlace = (around: BoardComposerSurroundings): { lower: number; room: number } => {
+const restingPlace = (around: BoardComposerSurroundings): BoardRestingPlace => {
   const { list, last } = around;
-  const over = last === null ? [] : edgesOver(last, around);
-  const lower = over.find((edge) => roomOver(edge, around) >= LEAST_ROOM_PX);
-  if (lower !== undefined) {
-    return { lower, room: roomOver(lower, around) };
-  }
-
+  const places = last === null ? [] : restingPlaces(last, around);
   const foot = list.bottom - GAP_PX;
-  const underLast = last === null ? 0 : foot - last.bottom - GAP_PX;
 
-  // Under a message that high it covers nothing, as long as it grows no further than that.
-  return { lower: foot, room: underLast >= LEAST_ROOM_PX ? underLast : roomOver(foot, around) };
+  return (
+    places.find(({ room }) => room >= LEAST_ROOM_PX) ?? {
+      lower: foot,
+      room: roomOver(foot, around),
+    }
+  );
 };
 
 /** Where the composer goes when it is lifted, and has not been dragged. */
