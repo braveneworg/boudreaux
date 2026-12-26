@@ -6,10 +6,12 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '../fixtures/base.fixture';
 import {
   boardTopicLink,
+  boardTopicPath,
   confirmBoardQuestion,
   deleteBoardUsers,
   gotoBoard,
   openBoardPageAs,
+  seedBoardTopic,
   writeInBoardEditor,
 } from '../helpers/board';
 import { BOARD_PICTURE_ADDRESS, attachToBoard, insertBoardPicture } from '../helpers/board-media';
@@ -34,6 +36,7 @@ const SONG = { name: 'demo.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('e2
 
 let member: StampedUser | undefined;
 let moderator: StampedUser | undefined;
+let openTopicId = '';
 
 const about = (page: Page): Locator => page.getByRole('region', { name: 'About this topic' });
 
@@ -46,6 +49,11 @@ test.beforeAll(async () => {
     userId: member.id,
     attachAllowedAt: new Date(),
     attachAllowedBy: moderator.id,
+  });
+  openTopicId = await seedBoardTopic({
+    creatorId: moderator.id,
+    title: `E2E open already ${STAMP}`,
+    messages: [{ authorId: moderator.id, text: `Said before, run ${STAMP}.` }],
   });
 });
 
@@ -65,7 +73,8 @@ test('a description with a picture and audio waits for a moderator; its topic do
   let topicPath = '';
 
   await test.step('a member starts a topic with both in its description', async () => {
-    await gotoBoard(memberPage);
+    // A topic is open behind the dialog, with an attachment row of its own.
+    await gotoBoard(memberPage, boardTopicPath(openTopicId));
     await memberPage.getByRole('button', { name: 'Create', exact: true }).click();
     const dialog = memberPage.getByRole('dialog', { name: 'Start a topic' });
     await dialog.getByLabel('Title').fill(TITLE);
@@ -74,14 +83,14 @@ test('a description with a picture and audio waits for a moderator; its topic do
       dialog.getByRole('textbox', { name: 'Description' }),
       WORDS
     );
-    await attachToBoard(memberPage, SONG);
+    await attachToBoard(memberPage, SONG, dialog);
     await expect(dialog.getByText('demo.mp3 will be posted with this topic.')).toBeVisible({
       timeout: 30_000,
     });
     await insertBoardPicture(memberPage, ALT);
 
     await dialog.getByRole('button', { name: 'Create topic' }).click();
-    await memberPage.waitForURL(/\/community\?topic=[a-f0-9]{24}$/);
+    await expect(memberPage.getByRole('heading', { level: 2, name: TITLE })).toBeVisible();
     topicPath = new URL(memberPage.url()).pathname + new URL(memberPage.url()).search;
   });
 

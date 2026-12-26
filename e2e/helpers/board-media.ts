@@ -5,7 +5,7 @@ import { expect } from '@playwright/test';
 
 import { confirmBoardQuestion } from './board';
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /** One white pixel. */
 const FLYER = {
@@ -52,10 +52,17 @@ interface AttachedFile {
  * agreement for it. The button takes no file until the page has read the
  * member's draft, and by then the page answers: a file set before that is
  * lost without a trace.
+ *
+ * @param row - What holds the row: the form that starts a topic has one of
+ *   its own, over the composer's.
  */
-export const attachToBoard = async (page: Page, file: AttachedFile): Promise<void> => {
-  await expect(page.getByRole('button', { name: 'Attach video or audio' })).toBeEnabled();
-  await page.getByLabel('File to attach').setInputFiles(file);
+export const attachToBoard = async (
+  page: Page,
+  file: AttachedFile,
+  row: Page | Locator = page
+): Promise<void> => {
+  await expect(row.getByRole('button', { name: 'Attach video or audio' })).toBeEnabled();
+  await row.getByLabel('File to attach').setInputFiles(file);
 
   await expect(page.getByRole('alertdialog', { name: 'Before you attach a file' })).toBeVisible();
   await confirmBoardQuestion(page, 'Agree and attach');
