@@ -6,7 +6,9 @@ Read with [`src/AGENTS.md`](../AGENTS.md).
   its args with Zod, wraps work in `try`/`catch`, and revalidates as needed.
 - `repositories/` — ALL database access lives here, through Mongoose (repository pattern); keep DB
   logic out of components and routes. Multi-step writes run in
-  `runTransaction`, deletes go through the delete rules, and filters are built
+  `runTransaction`, deletes go through the delete rules
+  (`_internal/delete-records.ts`, which has the schema package apply them),
+  rows are read with the package's `toRow`, and filters are built
   from the `_internal/` fragments. Load `docs/lessons/mongo/` before
   query or seed work.
 - A repository is declared through `repository({...})`
