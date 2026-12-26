@@ -36,7 +36,7 @@ describe('BoardMessageRepository', () => {
       expect(messages.aggregate.mock.calls).toEqual([
         [
           [
-            { $match: { createdAt: { $gte: SINCE }, ...boardMessageFilter.public } },
+            { $match: { createdAt: { $gte: SINCE }, ...boardMessageFilter.listed } },
             { $group: { _id: '$topicId', count: { $sum: 1 } } },
           ],
         ],
@@ -58,7 +58,7 @@ describe('BoardMessageRepository', () => {
       expect(messages.aggregate.mock.calls).toEqual([
         [
           [
-            { $match: { topicId: new Types.ObjectId(TOPIC_ID), ...boardMessageFilter.public } },
+            { $match: { topicId: new Types.ObjectId(TOPIC_ID), ...boardMessageFilter.listed } },
             { $group: { _id: '$authorId', firstAt: { $min: '$createdAt' } } },
             { $sort: { firstAt: 1, _id: 1 } },
           ],

@@ -25,10 +25,10 @@ export interface BoardVoteCounts {
   downCount: number;
 }
 
-/** Rewrite a topic's count of the messages anyone can see, replies included. */
+/** Rewrite a topic's count of the messages anyone can see, replies included and its description not. */
 export const recountTopic = async (topicId: string, session: ClientSession): Promise<void> => {
   const replyCount = await dataModel('boardMessage')
-    .countDocuments({ topicId, ...boardMessageFilter.public })
+    .countDocuments({ topicId, ...boardMessageFilter.listed })
     .session(session);
   await dataModel('boardTopic')
     .updateOne({ _id: topicId }, { $set: { replyCount } })

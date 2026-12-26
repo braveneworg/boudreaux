@@ -51,6 +51,7 @@ const message: BoardMessageInTopicRecord = {
   upCount: 3,
   downCount: 1,
   replyCount: 2,
+  isDescription: false,
   createdAt: CREATED,
   updatedAt: CREATED,
   author: ann,

@@ -74,6 +74,12 @@ export const boardTopic = defineModel(
   { timestamps: CREATED_AND_UPDATED, indexes: [index({ createdAt: 1 }), index({ creatorId: 1 })] }
 );
 
+/**
+ * A message in a topic. One with `isDescription` is what the topic's creator
+ * wrote about it (ADR-0039): the topic's header shows it, and no list or
+ * count of messages does. A row without the field is a message like any
+ * other.
+ */
 export const boardMessage = defineModel(
   'BoardMessage',
   'boardMessages',
@@ -91,6 +97,7 @@ export const boardMessage = defineModel(
     upCount: withDefault(Int64, 0),
     downCount: withDefault(Int64, 0),
     replyCount: withDefault(Int64, 0),
+    isDescription: withDefault(Boolean, false),
     createdAt: stampedNow,
     updatedAt: stampedNow,
   },

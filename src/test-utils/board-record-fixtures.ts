@@ -128,6 +128,7 @@ export const boardMessageRecord = (
   upCount: 0,
   downCount: 0,
   replyCount: 0,
+  isDescription: false,
   createdAt: new Date(`2026-12-17T10:00:0${id.slice(-1)}.000Z`),
   updatedAt: BOARD_FIXTURE_NOW,
   author: BOARD_BOB,

@@ -55,6 +55,7 @@ const held = {
   upCount: 0,
   downCount: 0,
   replyCount: 0,
+  isDescription: false,
   createdAt: NOW,
   updatedAt: NOW,
   author: bob,

@@ -55,7 +55,7 @@ describe('recountTopic', () => {
     await recountTopic(TOPIC_ID, session);
 
     expect(messages.countDocuments.mock.calls).toEqual([
-      [{ topicId: TOPIC_ID, ...boardMessageFilter.public }],
+      [{ topicId: TOPIC_ID, ...boardMessageFilter.listed }],
     ]);
     expect(topics.updateOne.mock.calls).toEqual([[{ _id: TOPIC_ID }, { $set: { replyCount: 7 } }]]);
     expect([counting?.chain, updating.chain]).toEqual([IN_SESSION, REQUIRED_IN_SESSION]);
