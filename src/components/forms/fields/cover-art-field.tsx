@@ -7,7 +7,15 @@ import Image from 'next/image';
 
 import { Loader2, X } from 'lucide-react';
 
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { isInlineCover } from '@/lib/validation/cover-art-schema';
 
 import { CoverArtDropZone } from './cover-art-drop-zone';
 import { CoverArtImageCombobox } from './cover-art-image-combobox';
@@ -145,6 +153,13 @@ export const CoverArtField = <
               onFileChange={handleFileSelect}
             />
           </FormControl>
+
+          {isInlineCover(field.value) && (
+            <FormDescription>
+              This cover is stored inline instead of as an image file, which slows the pages that
+              show it. Please upload it again.
+            </FormDescription>
+          )}
 
           <CoverArtImageCombobox
             artistIds={artistIds}

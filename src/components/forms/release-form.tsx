@@ -48,7 +48,7 @@ import { type Format } from '@/lib/types/media-models';
 import { error } from '@/lib/utils/console-logger';
 import { formatValidationErrors } from '@/lib/utils/forms/format-validation-errors';
 import { generateObjectId } from '@/lib/utils/generate-object-id';
-import { createReleaseSchema } from '@/lib/validation/create-release-schema';
+import { createReleaseSchema, editReleaseSchema } from '@/lib/validation/create-release-schema';
 import type { ReleaseFormData } from '@/lib/validation/create-release-schema';
 
 import type { UseFormReturn, UseFormSetValue } from 'react-hook-form';
@@ -194,6 +194,10 @@ const applyExtractedMetadata = (
 const pendingImages = (images: ImageItem[]): ImageItem[] =>
   images.filter((img) => img.file && !img.uploadedUrl);
 
+/** The edit form lets a stored inline cover through; the server compares it. */
+const schemaFor = (releaseId: string | undefined) =>
+  releaseId ? editReleaseSchema : createReleaseSchema;
+
 const computeIsDirty = (
   formIsDirty: boolean,
   imagesReordered: boolean,
@@ -286,7 +290,7 @@ export const ReleaseForm = ({ releaseId: initialReleaseId }: ReleaseFormProps) =
   });
 
   const releaseForm = useForm<ReleaseFormData>({
-    resolver: zodResolver(createReleaseSchema),
+    resolver: zodResolver(schemaFor(initialReleaseId)),
     defaultValues: buildReleaseDefaults(user?.id),
   });
   const { control, setValue } = releaseForm;

@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 
 import { ReleaseForm } from '@/components/forms/release-form';
 import { type ReleaseDetail, useReleaseDetailQuery } from '@/hooks/queries/use-release-query';
+import { updateReleaseAction } from '@/lib/actions/update-release-action';
 import {
   CDN_URL,
   everyStepSucceeds,
@@ -166,5 +167,35 @@ describe('ReleaseForm — an MP3 added to a release that exists', () => {
 
     await waitFor(() => expect(s3.put).toHaveBeenCalledTimes(1));
     expect(s3.presign).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ReleaseForm — a release that stores an inline cover', () => {
+  const INLINE_COVER = 'data:image/png;base64,iVBORw0KGgo=';
+  const CREDITED = [
+    { id: 'ar-1', artistId: 'a'.repeat(24), releaseId: RELEASE_ID },
+  ] as ReleaseDetail['artistReleases'];
+
+  it('sends its other fields to the server, with the stored cover as it is', async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateReleaseAction).mockResolvedValue({ fields: {}, success: true });
+    serveRelease(
+      releaseDetail({
+        id: RELEASE_ID,
+        title: 'Old',
+        coverArt: INLINE_COVER,
+        artistReleases: CREDITED,
+      })
+    );
+    render(<ReleaseForm releaseId={RELEASE_ID} />);
+
+    await user.type(await screen.findByLabelText(/title/i), 'er');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(updateReleaseAction).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(updateReleaseAction).mock.calls[0]).toMatchObject([
+      RELEASE_ID,
+      { title: 'Older', coverArt: INLINE_COVER },
+    ]);
   });
 });

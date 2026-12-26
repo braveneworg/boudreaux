@@ -683,6 +683,23 @@ describe('FeaturedArtistForm', () => {
       });
     });
 
+    it('sends an entry that stores an inline cover to the update action', async () => {
+      const inlineCover = 'data:image/png;base64,iVBORw0KGgo=';
+      const loaded = useFeaturedArtistQueryMock(featuredArtistId, { enabled: true });
+      useFeaturedArtistQueryMock.mockReturnValue({
+        ...loaded,
+        data: { ...loaded.data, coverArt: inlineCover },
+      } as never);
+      render(<FeaturedArtistForm featuredArtistId={featuredArtistId} />);
+
+      const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
+      await save(user);
+
+      await waitFor(() => {
+        expect(vi.mocked(updateFeaturedArtistAction).mock.calls[0]?.[1].coverArt).toBe(inlineCover);
+      });
+    });
+
     it('carries the loaded artist ids through to the update action', async () => {
       render(<FeaturedArtistForm featuredArtistId={featuredArtistId} />);
 

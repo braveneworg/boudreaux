@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 
 import { Form } from '@/components/ui/form';
@@ -23,7 +23,9 @@ vi.mock('@/lib/actions/finalize-cover-art-upload-action', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('./cover-art-image-combobox', () => ({ CoverArtImageCombobox: () => null }));
 
+const INLINE_COVER = 'data:image/png;base64,iVBORw0KGgo=';
 const CDN_URL = 'https://cdn.example.com/media/releases/1/cover.png';
+const NOTICE = /stored inline instead of as an image file/i;
 
 interface HarnessProps {
   coverArt?: string;
@@ -64,6 +66,34 @@ afterEach(() => {
   vi.restoreAllMocks();
   s3.presign.mockReset();
   s3.put.mockReset();
+});
+
+describe('CoverArtField with an inline cover', () => {
+  it('asks for the cover to be uploaded again', () => {
+    render(<Harness coverArt={INLINE_COVER} />);
+
+    expect(screen.getByText(NOTICE)).toHaveTextContent('Please upload it again.');
+  });
+
+  it('describes the upload control with the notice', () => {
+    render(<Harness coverArt={INLINE_COVER} />);
+
+    expect(dropZone()).toHaveAccessibleDescription(NOTICE);
+  });
+
+  it('drops the notice once a new cover is uploaded', async () => {
+    render(<Harness coverArt={INLINE_COVER} />);
+
+    fireEvent.drop(dropZone(), { dataTransfer: { files: [picture()] } });
+
+    await waitFor(() => expect(screen.queryByText(NOTICE)).not.toBeInTheDocument());
+  });
+
+  it.each(['', CDN_URL])('says nothing for the cover "%s"', (coverArt) => {
+    render(<Harness coverArt={coverArt} />);
+
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
 });
 
 describe('CoverArtField upload', () => {
