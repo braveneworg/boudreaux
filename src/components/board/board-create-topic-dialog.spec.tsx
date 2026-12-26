@@ -7,13 +7,19 @@ import { toast } from 'sonner';
 
 import { createBoardTopicAction } from '@/lib/actions/board-actions';
 import type { BoardViewer } from '@/lib/types/domain/board';
+import { installBoardComposerServer, memberWhoAttaches } from '@/test-utils/board-composer-scene';
 import { boardReReadsPage } from '@/test-utils/board-re-reads';
 import { fakeAction } from '@/test-utils/fake-action';
 import { pendingAction } from '@/test-utils/press-and-confirm';
 
+import { BoardComposerProvider } from './board-composer';
 import { BoardCreateTopicDialog } from './board-create-topic-dialog';
 
 vi.mock('@/lib/actions/board-actions', () => ({ createBoardTopicAction: vi.fn() }));
+vi.mock('@/lib/actions/board-moderation-actions', () => ({}));
+vi.mock('@/lib/actions/board-attaching-actions', () => ({}));
+vi.mock('@/lib/actions/board-attachment-actions', () => ({}));
+vi.mock('@/lib/actions/submit-abuse-report-action', () => ({}));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 const createTopic = fakeAction(createBoardTopicAction);
@@ -35,12 +41,14 @@ const onCreated = vi.fn();
 const renderDialog = (viewer: BoardViewer | null = member): (() => unknown[]) => {
   const { wrapper, reReads } = boardReReadsPage();
   render(
-    <BoardCreateTopicDialog
-      open
-      viewer={viewer}
-      onOpenChange={onOpenChange}
-      onCreated={onCreated}
-    />,
+    <BoardComposerProvider viewerState={{ ...memberWhoAttaches(), viewer }}>
+      <BoardCreateTopicDialog
+        open
+        viewer={viewer}
+        onOpenChange={onOpenChange}
+        onCreated={onCreated}
+      />
+    </BoardComposerProvider>,
     { wrapper }
   );
 
@@ -55,6 +63,8 @@ const fill = async (title: string, tags = ''): Promise<void> => {
 const submit = (): Promise<void> =>
   userEvent.click(screen.getByRole('button', { name: 'Create topic' }));
 
+installBoardComposerServer();
+
 beforeEach(() => {
   createTopic.mockReset();
   vi.mocked(toast.error).mockReset();
@@ -67,7 +77,6 @@ describe('BoardCreateTopicDialog', () => {
     renderDialog();
 
     await fill('Flexi discs', 'flexi, 7-inch');
-    await userEvent.type(screen.getByLabelText('Description'), 'Thin, bendy, loud.');
     await submit();
 
     await waitFor(() => expect(onCreated.mock.calls).toEqual([[row]]));
@@ -75,13 +84,27 @@ describe('BoardCreateTopicDialog', () => {
       [
         {
           title: 'Flexi discs',
-          description: 'Thin, bendy, loud.',
+          description: '',
           category: 'GENERAL',
           tags: ['flexi', '7-inch'],
         },
       ],
     ]);
     expect(onOpenChange.mock.calls).toEqual([[false]]);
+  });
+
+  // A browser submits the form a field belongs to when Enter is pressed in
+  // it; that it does is in `community-board.spec.ts`.
+  it('has its fields and its button belong to the one form', () => {
+    renderDialog();
+
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Create topic' });
+    const formsOf = ['Title', 'Tags'].map(
+      (name) => screen.getByLabelText<HTMLInputElement>(name).form
+    );
+
+    expect(button.form).not.toBeNull();
+    expect(formsOf).toEqual([button.form, button.form]);
   });
 
   it('refuses a title that is too short before asking the server', async () => {

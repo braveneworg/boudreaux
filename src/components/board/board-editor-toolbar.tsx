@@ -18,15 +18,18 @@ import { BoardMentionMenu } from './board-mention-menu';
 import { BoardPictureDialog } from './board-picture-dialog';
 import { boardPictureCount, insertBoardPicture } from './board-picture-extension';
 
+import type { BoardWriting } from './board-writing';
 import type { Editor } from '@tiptap/react';
 
 interface BoardEditorToolbarProps {
   editor: Editor;
+  /** What is written in it; a message unless said. */
+  writing?: BoardWriting;
   /** The composer's buttons are a little larger than a thread reply's. */
   variant: 'composer' | 'reply';
   /** The usernames the mention button offers. */
   mentionNames: string[];
-  /** Whether a message with a picture in it waits for a moderator. */
+  /** Whether what is written waits for a moderator when it holds a picture. */
   picturesWait: boolean;
 }
 
@@ -61,6 +64,7 @@ const applyLink = (editor: Editor, url: string): void => {
 /** The editor's buttons: bold, italic, an emoji, a link, a picture and a mention. */
 export const BoardEditorToolbar = ({
   editor,
+  writing = 'message',
   variant,
   mentionNames,
   picturesWait,
@@ -121,6 +125,7 @@ export const BoardEditorToolbar = ({
         <Link2 aria-hidden="true" className={icon} />
       </Button>
       <BoardPictureDialog
+        writing={writing}
         trigger={
           <Button type="button" variant="ghost" aria-label="Picture" className={tool}>
             <ImagePlus aria-hidden="true" className={icon} />
@@ -140,6 +145,7 @@ export const BoardEditorToolbar = ({
         onChoose={(name) => editor.chain().focus().insertContent(`@${name} `).run()}
       />
       <BoardLinkDialog
+        writing={writing}
         open={linkOpen}
         onOpenChange={setLinkOpen}
         onApply={(url) => applyLink(editor, url)}

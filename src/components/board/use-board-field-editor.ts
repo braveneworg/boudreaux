@@ -3,46 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
-import { useEditor } from '@tiptap/react';
-import { StarterKit } from '@tiptap/starter-kit';
-
-import { isHttpsUrl } from '@/lib/utils/is-https-url';
-
-import { BoardPictureExtension } from './board-picture-extension';
+import { useBoardRichText } from './use-board-rich-text';
 
 import type { BoardComposerField } from './board-composer';
 import type { Editor } from '@tiptap/react';
-
-/**
- * What a message can hold: paragraphs, line breaks, bold, italic, https
- * links and pictures. Everything else StarterKit offers is off, so a paste carrying a
- * list or a heading lands as plain paragraphs. The server sanitizes again
- * and marks the mentions: this is a convenience, never the control.
- */
-const EXTENSIONS = [
-  StarterKit.configure({
-    blockquote: false,
-    bulletList: false,
-    orderedList: false,
-    listItem: false,
-    listKeymap: false,
-    code: false,
-    codeBlock: false,
-    horizontalRule: false,
-    strike: false,
-    underline: false,
-    heading: false,
-    link: {
-      openOnClick: false,
-      autolink: true,
-      defaultProtocol: 'https',
-      isAllowedUri: (url) => isHttpsUrl(url),
-    },
-  }),
-  BoardPictureExtension,
-];
 
 interface BoardFieldEditorOptions {
   /** The field's name for assistive technology. */
@@ -70,23 +36,13 @@ export const useBoardFieldEditor = (
   { written, write, sending }: BoardComposerField,
   { label, className }: BoardFieldEditorOptions
 ): Editor | null => {
-  const [startsWith] = useState(written);
   const wasSending = useRef(false);
-  const editor = useEditor({
-    immediatelyRender: false,
-    extensions: EXTENSIONS,
-    content: startsWith,
-    // What is kept is the editor's own HTML, which has no space that is not written.
-    parseOptions: { preserveWhitespace: 'full' },
-    onUpdate: ({ editor: now }) => write(now.isEmpty ? '' : now.getHTML()),
-    editorProps: {
-      attributes: {
-        'aria-label': label,
-        role: 'textbox',
-        'aria-multiline': 'true',
-        class: className,
-      },
-    },
+  // Sets whether it can be written in before the effect below puts the caret back.
+  const editor = useBoardRichText({
+    startsWith: written,
+    onWrite: write,
+    isEditable: !sending,
+    attributes: { 'aria-label': label, class: className },
   });
 
   // Read when a send ends, and no reason of its own to follow the send again.
@@ -96,7 +52,6 @@ export const useBoardFieldEditor = (
       return;
     }
 
-    editor.setEditable(!sending, false);
     if (wasSending.current && !sending) {
       if (holdsNothing()) {
         editor.commands.clearContent();

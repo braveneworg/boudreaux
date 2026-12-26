@@ -2,11 +2,12 @@
 
 - **Status**: Proposed. The owner asked on 2026-12-26 for pictures in topics
   and threads, with the text running round each in one of three ways and an
-  optional song under it; for a moderator to approve a picture before other
+  optional song under it, and for the topic editor to be the same editor,
+  with music and video too; for a moderator to approve a picture before other
   users see it; and that "when the moderator approves any content (video,
   audio, or pictures), they can choose to make the user that created it a
   super user that can upload content without any future approval needed".
-  What a message can hold, where the files live and which songs can be
+  What a message can hold, how a description is stored, where the files live and which songs can be
   picked are this record's choices; merging the change that carries it
   accepts them.
 - **Date**: 2026-12-26
@@ -51,17 +52,28 @@ author is a moderator, an admin or a super user.**
   leave to attach with it. A moderator can make someone one while approving a
   message of theirs that carries a file. The server is given the message, and
   refuses one that is not approved or carries no file, so a moderator cannot
-  do it for a member whose uploads nobody has seen. That replaces ADR-0034's rule that
-  only an admin can. From the list of who can attach it is still an admin's
-  switch, and a moderator ends it there by taking the leave to attach back.
+  do it for a member whose uploads nobody has seen. That replaces ADR-0034's
+  rule that only an admin can. From the list of who can attach it is still
+  an admin's switch, and a moderator ends it there by taking the leave to
+  attach back.
 - **A link still holds a message**, a super user's too. The owner's words
   are about uploads.
 - **The song is one of the label's own**, picked by a search of the songs on
   published releases, by any member. It is not an upload, so there is nothing
   in it to approve. A song whose release is taken down goes quiet: the
   picture stays, without its player.
-- **A topic's description stays plain text.** A picture for a topic goes in
-  its first message.
+- **A topic's description is a message of that topic**, marked
+  `isDescription`. The owner asked for the topic editor to be the message
+  editor, with pictures and with video and audio, so a description follows
+  every rule a message does: who may attach, what is held, whose yes makes a
+  super user, where the files live. It is shown under the topic's header, and
+  is in no list, count or search; it takes no votes and no replies. It may be
+  empty, and holds up to 600 characters.
+- **The topic is listed at once; only its description waits.** The title and
+  tags carry no files. Holding the whole topic would hide a conversation
+  that others could already join.
+- **A topic started before this keeps its plain text**, which is shown as it
+  was. Nothing is migrated.
 
 ## Alternatives considered
 
@@ -70,6 +82,9 @@ author is a moderator, an admin or a super user.**
 - **An `<img>` with its address in the stored body.** The address changes
   when a message is approved or its author removed, so every change of
   standing would rewrite bodies.
+- **A description with files of its own**, beside the message's. It would
+  need its own queue, its own approval and its own rules for who may read a
+  file: the message's, written twice.
 - **Super user as a new field beside the exemption.** Two names for one fact,
   and two places to end it.
 
@@ -83,6 +98,10 @@ author is a moderator, an admin or a super user.**
   of the window: in a narrow message each picture has a line of its own.
 - After a rollback the older version knows nothing of pictures. A message
   with one that a moderator approves there is public without its files, and
-  its picture stays broken once this version is back. Removing its author from
-  the board and letting them back publishes the files again. A member removed there keeps their approved pictures on the
-  CDN until they are removed again here.
+  its picture stays broken once this version is back. Removing its author
+  from the board and letting them back publishes the files again. A member
+  removed there keeps their approved pictures on the CDN until they are
+  removed again here.
+- The older version shows a description written here as the topic's first
+  message, and counts nothing for it. It is back in its place once this
+  version is.

@@ -33,6 +33,16 @@ describe('useBoardScroll', () => {
       expect(viewport().scrollTop).toBe(660);
     });
 
+    it('leaves a topic with no messages at its top, so what it is for is read from its start', () => {
+      render(<Harness shown={null} rows={[]} />);
+
+      // The picture in its description loaded.
+      layout.scrollHeight = 1400;
+      resize();
+
+      expect(viewport().scrollTop).toBe(0);
+    });
+
     it('keeps them there when the window gets shorter', () => {
       render(<Harness {...opened} />);
 

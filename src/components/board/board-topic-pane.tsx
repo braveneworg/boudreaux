@@ -61,10 +61,10 @@ const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
 
 /**
  * An open topic: its header, what it is for and its messages, in one list
- * that scrolls. A
- * topic that no longer exists says it is gone. What the topic's read shows
- * while it loads, when it failed, and when a later read fails is
- * `boardReadOnScreen`'s to decide; its line goes under the messages' own.
+ * that scrolls. A topic that no longer exists says it is gone. What the
+ * topic's read shows while it loads, when it failed, and when a later read
+ * fails is `boardReadOnScreen`'s to decide; its line goes under the
+ * messages' own.
  */
 export const BoardTopicPane = ({ topicQuery, viewer, mentionNames }: BoardTopicPaneProps) => {
   const { inPlace, line } = boardReadOnScreen({

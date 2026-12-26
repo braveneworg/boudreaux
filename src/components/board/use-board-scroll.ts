@@ -44,9 +44,9 @@ export interface BoardScrollControls {
  * at the newest message when a topic opens, on the same message when older
  * ones load above it, and at a new message when one arrives or the reader
  * sends one. The rules are `boardScrollTarget`'s; `BoardScrollKeeper`
- * measures the list and applies them. A new message is scrolled to smoothly, so the reader sees
- * the others go by. The rest is done before the browser paints, so nothing
- * is seen to jump.
+ * measures the list and applies them. A new message is scrolled to smoothly,
+ * so the reader sees the others go by. The rest is done before the browser
+ * paints, so nothing is seen to jump. With no messages it stays at its top.
  *
  * A reader at the bottom also stays there when the list or anything in it
  * changes size on its own: the window is resized, text wraps again once a
@@ -74,11 +74,9 @@ export const useBoardScroll = (shown: BoardScrollShown | null): BoardScrollContr
   };
 
   const place = useEffectEvent((): void => {
-    if (viewportRef.current === null || shown === null) {
-      keeper.forget();
-    } else {
-      keeper.place(viewportRef.current, shown);
-    }
+    withList((viewport) =>
+      shown === null ? keeper.forget(viewport) : keeper.place(viewport, shown)
+    );
   });
   // One value for what the list shows, so it is placed again only when that changes.
   const shownKey = shown && [shown.topicId, shown.jumpToken, ...shown.ids].join(' ');

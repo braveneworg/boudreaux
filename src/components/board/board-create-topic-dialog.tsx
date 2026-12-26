@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
+import { useId } from 'react';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
@@ -22,9 +24,12 @@ import { boardTopicFormSchema, splitBoardTags } from '@/lib/validation/board-sch
 import type { BoardTopicFormValues } from '@/lib/validation/board-schema';
 
 import { BOARD_ACTIONS } from './board-action-entries';
+import { useBoardComposerAttachment } from './board-composer';
 import { BoardTakePartNotice } from './board-take-part-notice';
 import { BoardTopicFields } from './board-topic-fields';
 import { useBoardAction } from './use-board-action';
+
+import type { BoardComposerAttachment } from './board-composer';
 
 interface BoardCreateTopicDialogProps {
   open: boolean;
@@ -56,11 +61,20 @@ const namedRefusals = (
     isTopicField(field) && message !== undefined ? [{ field, message }] : []
   );
 
+/** The video or audio file that goes with a topic created now; `null` while none is ready. */
+const readyDraftIdOf = (attachment: BoardComposerAttachment | null): string | null => {
+  const draft = attachment?.state?.draft;
+
+  return draft?.state === 'ready' ? draft.id : null;
+};
+
 /**
  * The dialog that starts a topic. A reader who cannot take part is shown
  * why, and where to put it right, in place of the form. The form applies
  * the action's own rules before sending; whatever the server still refuses
  * is shown on the field it names, or above the buttons when it names none.
+ * A video or audio file the member has ready goes with the topic, as one
+ * goes with their next message.
  */
 export const BoardCreateTopicDialog = ({
   open,
@@ -68,6 +82,8 @@ export const BoardCreateTopicDialog = ({
   viewer,
   onCreated,
 }: BoardCreateTopicDialogProps) => {
+  const formId = useId();
+  const attachment = useBoardComposerAttachment();
   const createTopic = useBoardAction(BOARD_ACTIONS.createTopic);
   const form = useForm<BoardTopicFormValues>({
     resolver: zodResolver(boardTopicFormSchema),
@@ -77,13 +93,21 @@ export const BoardCreateTopicDialog = ({
   const { isSubmitting, errors } = form.formState;
 
   const submit = async (values: BoardTopicFormValues): Promise<void> => {
-    const result = await createTopic.run({ ...values, tags: splitBoardTags(values.tags) });
+    const attachmentId = readyDraftIdOf(attachment);
+    const result = await createTopic.run({
+      ...values,
+      tags: splitBoardTags(values.tags),
+      ...(attachmentId !== null && { attachmentId }),
+    });
     if (result.success) {
       form.reset(EMPTY_TOPIC);
       onOpenChange(false);
       onCreated(result.data);
       return;
     }
+
+    // The refusal may be that the draft that was to go with it is gone.
+    attachment?.readAgain();
 
     const named = namedRefusals(result.fieldErrors);
     named.forEach(({ field, message }) => form.setError(field, { type: 'server', message }));
@@ -94,7 +118,7 @@ export const BoardCreateTopicDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Start a topic</DialogTitle>
           <DialogDescription>
@@ -103,12 +127,18 @@ export const BoardCreateTopicDialog = ({
         </DialogHeader>
         {refusal === null ? (
           <Form {...form}>
-            <form
-              noValidate
-              onSubmit={form.handleSubmit(submit)}
-              className="flex min-w-0 flex-col gap-4"
-            >
-              <BoardTopicFields control={form.control} disabled={isSubmitting} />
+            {/* Beside its fields, not around them: the picture and link dialogs
+                hold forms of their own, whose submit would reach it (React
+                bubbles through portals). */}
+            <form id={formId} noValidate onSubmit={form.handleSubmit(submit)} />
+            <div className="flex min-w-0 flex-col gap-4">
+              <BoardTopicFields
+                control={form.control}
+                formId={formId}
+                disabled={isSubmitting}
+                picturesWait={viewer?.attaches !== 'freely'}
+                attachment={attachment}
+              />
               {errors.root?.message !== undefined && (
                 <p role="alert" className="text-destructive text-sm font-semibold">
                   {errors.root.message}
@@ -118,11 +148,11 @@ export const BoardCreateTopicDialog = ({
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={isSubmitting}>
+                <Button type="submit" form={formId} disabled={isSubmitting}>
                   {isSubmitting ? 'Creating…' : 'Create topic'}
                 </Button>
               </DialogFooter>
-            </form>
+            </div>
           </Form>
         ) : (
           <BoardTakePartNotice refusal={refusal} className="min-w-0" />

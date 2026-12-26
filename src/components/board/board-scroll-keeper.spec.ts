@@ -29,14 +29,23 @@ afterEach(() => {
 });
 
 describe('BoardScrollKeeper', () => {
-  it('keeps a list at its bottom that grows before any message is shown', () => {
-    const size = { scrollHeight: 1000 };
-    const viewport = viewportOf(size);
+  it('leaves a list with no messages at its top when it grows', () => {
+    const viewport = viewportOf({ scrollHeight: 1000 });
     const keeper = new BoardScrollKeeper(vi.fn());
 
     keeper.resized(viewport);
 
-    expect(viewport.scrollTop).toBe(600);
+    expect(viewport.scrollTop).toBe(0);
+  });
+
+  it('goes to the top when a topic with no messages takes the place of one', () => {
+    const viewport = viewportOf({ scrollHeight: 1000 });
+    const keeper = new BoardScrollKeeper(vi.fn());
+    keeper.place(viewport, shown('m1'));
+
+    keeper.forget(viewport);
+
+    expect(viewport.scrollTop).toBe(0);
   });
 
   it('goes to the bottom of a list with no messages in it', () => {

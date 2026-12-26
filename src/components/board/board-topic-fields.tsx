@@ -19,26 +19,39 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import {
   BOARD_CATEGORY_OPTIONS,
-  BOARD_DESCRIPTION_MAX,
   BOARD_TAGS_MAX,
   BOARD_TITLE_MAX,
   boardCategoryLabel,
 } from '@/lib/constants/board';
 import type { BoardTopicFormValues } from '@/lib/validation/board-schema';
 
+import { BoardDescriptionField } from './board-description-field';
+
+import type { BoardComposerAttachment } from './board-composer';
 import type { Control } from 'react-hook-form';
 
 interface BoardTopicFieldsProps {
   control: Control<BoardTopicFormValues>;
+  /** The id of the form they belong to, which does not contain them. */
+  formId: string;
   /** While the topic is being created. */
   disabled: boolean;
+  /** Whether a description with a picture in it waits for a moderator. */
+  picturesWait: boolean;
+  /** What a member who can attach goes on with; `null` for one who cannot. */
+  attachment: BoardComposerAttachment | null;
 }
 
 /** The four fields of a new topic: its title, description, category and tags. */
-export const BoardTopicFields = ({ control, disabled }: BoardTopicFieldsProps) => (
+export const BoardTopicFields = ({
+  control,
+  formId,
+  disabled,
+  picturesWait,
+  attachment,
+}: BoardTopicFieldsProps) => (
   <>
     <FormField
       control={control}
@@ -47,25 +60,23 @@ export const BoardTopicFields = ({ control, disabled }: BoardTopicFieldsProps) =
         <FormItem>
           <FormLabel>Title</FormLabel>
           <FormControl>
-            <Input {...field} maxLength={BOARD_TITLE_MAX} disabled={disabled} autoComplete="off" />
+            <Input
+              {...field}
+              form={formId}
+              maxLength={BOARD_TITLE_MAX}
+              disabled={disabled}
+              autoComplete="off"
+            />
           </FormControl>
           <FormMessage />
         </FormItem>
       )}
     />
-    <FormField
+    <BoardDescriptionField
       control={control}
-      name="description"
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>Description</FormLabel>
-          <FormControl>
-            <Textarea {...field} rows={3} maxLength={BOARD_DESCRIPTION_MAX} disabled={disabled} />
-          </FormControl>
-          <FormDescription>Optional. What the topic is for, in a sentence or two.</FormDescription>
-          <FormMessage />
-        </FormItem>
-      )}
+      disabled={disabled}
+      picturesWait={picturesWait}
+      attachment={attachment}
     />
     <FormField
       control={control}
@@ -100,6 +111,7 @@ export const BoardTopicFields = ({ control, disabled }: BoardTopicFieldsProps) =
           <FormControl>
             <Input
               {...field}
+              form={formId}
               disabled={disabled}
               autoComplete="off"
               placeholder="vinyl, merch-table"

@@ -19,8 +19,11 @@ import { BOARD_PICTURES_FULL_MESSAGE } from '@/lib/constants/board-pictures';
 import { BoardPictureForm } from './board-picture-form';
 
 import type { BoardPictureNodeAttributes } from './board-picture-extension';
+import type { BoardWriting } from './board-writing';
 
 interface BoardPictureDialogProps {
+  /** What the picture goes in. */
+  writing: BoardWriting;
   /** The control that opens it. Focus goes back there when nothing is inserted. */
   trigger: ReactElement;
   /** Whether a message with a picture waits for a moderator. */
@@ -37,6 +40,7 @@ interface BoardPictureDialogProps {
  * picture is held for a moderator, when it is, so the wait is no surprise.
  */
 export const BoardPictureDialog = ({
+  writing,
   trigger,
   isHeld,
   isFull,
@@ -63,7 +67,7 @@ export const BoardPictureDialog = ({
           <DialogTitle>Add a picture</DialogTitle>
           <DialogDescription>
             {isHeld
-              ? 'A message with a picture waits for a moderator before anyone else can see it.'
+              ? `A ${writing} with a picture waits for a moderator before anyone else can see it.`
               : 'Everyone on the board sees it as soon as you post.'}
           </DialogDescription>
         </DialogHeader>

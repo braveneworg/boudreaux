@@ -81,9 +81,13 @@ export class BoardScrollKeeper {
    */
   constructor(private readonly onMissed: (messageId: string | null) => void) {}
 
-  /** Nothing is shown: the next messages are a topic opening. */
-  forget(): void {
+  /**
+   * No message is shown: what heads the list is read from its start, and the
+   * next messages are a topic opening.
+   */
+  forget(viewport: HTMLElement): void {
     this.drawn = null;
+    this.move(viewport, 0);
   }
 
   /** Scroll the list to where its reader expects after a change, and note what it shows now. */
@@ -112,9 +116,13 @@ export class BoardScrollKeeper {
 
   /** The list, or something in it, changed size. */
   resized(viewport: HTMLElement): void {
-    if (this.drawn !== null) {
-      this.drawn = { ...this.drawn, tops: boardRowTops(viewport) };
+    // With no messages there is no newest one to stay at: what heads the
+    // list is read from its start.
+    if (this.drawn === null) {
+      return;
     }
+
+    this.drawn = { ...this.drawn, tops: boardRowTops(viewport) };
 
     // A smooth scroll asks where the bottom is on every frame: it takes the growth in.
     if (isGlidingIn(viewport)) {

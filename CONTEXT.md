@@ -583,7 +583,7 @@ _Defined in_ `src/lib/services/tours/tour-images/`.
 _Avoid_: tour photo, `Image` (the release image table), bio image.
 
 **attachment** — one video or audio file a **member** uploaded, carried by a
-**message** that starts a thread: at most one each, never an image; see
+**message** that starts a thread or by a **topic**'s **description**: at most one each, never an image; see
 [ADR-0034](docs/adr/0034-a-board-message-carries-one-re-encoded-video-or-audio-file.md).
 _Avoid_: upload, media, asset, file (any stored object).
 
@@ -628,10 +628,18 @@ A reader without an account, or without a username, reads only.
 _Avoid_: chat user, participant (one who wrote in a given topic).
 
 **topic** — one titled conversation on the **message board**, started by a
-**member**: a title, an optional description, one category and up to five
-tags, over its **messages**. The topic list sorts by Trending (a week's
+**member**: a title, an optional **description**, one category and up to
+five tags, over its **messages**. The topic list sorts by Trending (a week's
 public messages and votes), Most recent or Oldest.
 _Avoid_: channel, thread (a message's replies), post.
+
+**description** (of a topic) — what a **topic** is for, in its creator's
+words, shown under its title. It is a **message** of the topic, so it may
+hold **pictures** and carry an **attachment**, and may be a **held
+message**: the topic is listed meanwhile, without it. It is not among the
+topic's messages: it is not counted, searched, voted on or replied to. A
+topic started before it could hold those has plain text instead.
+_Avoid_: first message, opening post, summary.
 
 **message** — what a **member** writes in a **topic**: text with bold,
 italic, links, mentions and **pictures**, with a thumbs up or down from each member at

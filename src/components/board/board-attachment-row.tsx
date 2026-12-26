@@ -16,22 +16,51 @@ import { COMPOSER_CELL } from './board-editor';
 import type { BoardComposerAttachment } from './board-composer';
 import type { BoardUploadInFlight } from './use-board-attachment-upload';
 
-const HELD_NOTE = 'A moderator will look at the message before anyone else can see it.';
-const GOES_WITHOUT = 'A message you post before it is ready goes without it.';
 const READ_FAILED = 'Your attachment could not be read.';
 const SMALL_BUTTON =
   'h-8.5 border-2 border-black bg-zinc-50 px-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200';
-// Where one column fits, the row is no box of its own: its parts are cells
-// of the composer's grid. A file name with no space in it breaks anywhere, so
-// it never runs under Send.
-const ROW =
-  'contents text-sm text-zinc-950 md:flex md:basis-full md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1.5';
-const CONTROLS = cn(
-  COMPOSER_CELL.besideSend,
-  'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 wrap-anywhere'
-);
+// A file name with no space in it breaks anywhere, so it never runs under Send.
+const CONTROLS = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 wrap-anywhere';
+
+/** How the row says what the file goes with. */
+interface RowWords {
+  goesWith: string;
+  held: string;
+  goesWithout: string;
+}
+
+/** What the row says, and the classes of its parts. */
+interface RowKind extends RowWords {
+  row: string;
+  controls: string;
+  line: string;
+}
+
+/** The row under a message. */
+const WITH_A_MESSAGE: RowKind = {
+  goesWith: 'your next message',
+  held: 'A moderator will look at the message before anyone else can see it.',
+  goesWithout: 'A message you post before it is ready goes without it.',
+  // Where one column fits, the row is no box of its own: its parts are cells
+  // of the composer's grid.
+  row: 'contents text-sm text-zinc-950 md:flex md:basis-full md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1.5',
+  controls: cn(COMPOSER_CELL.besideSend, CONTROLS),
+  line: COMPOSER_CELL.ownRow,
+};
+
+/** The row under the description of a topic being started, in its dialog: one part under another. */
+const WITH_A_TOPIC: RowKind = {
+  goesWith: 'this topic',
+  held: 'A moderator will look at the description before anyone else can see it.',
+  goesWithout: 'A topic you create before it is ready starts without it.',
+  row: 'grid gap-y-1.5 text-sm text-zinc-950',
+  controls: CONTROLS,
+  line: '',
+};
 
 interface BoardAttachmentRowProps {
+  /** What the file is posted with: a message, unless said, or the topic being started. */
+  goesWith?: 'message' | 'topic';
   /**
    * What the composer holds for the member: their draft attachment, the
    * file on its way, and what can be done with them.
@@ -46,8 +75,10 @@ interface BoardAttachmentRowProps {
  */
 const Uploading = ({
   upload: { fileName, fraction, cancelled },
+  words,
   onCancel,
 }: {
+  words: RowWords;
   upload: BoardUploadInFlight;
   onCancel: () => void;
 }) =>
@@ -61,12 +92,18 @@ const Uploading = ({
       <Button type="button" variant="ghost" className={SMALL_BUTTON} onClick={onCancel}>
         Cancel upload
       </Button>
-      <span>{GOES_WITHOUT}</span>
+      <span>{words.goesWithout}</span>
     </>
   );
 
+interface DraftStatusProps {
+  draft: BoardDraftAttachment;
+  isHeld: boolean;
+  words: RowWords;
+}
+
 /** Where the member's draft stands, in words. A failed one says why, as an alert. */
-const DraftStatus = ({ draft, isHeld }: { draft: BoardDraftAttachment; isHeld: boolean }) => {
+const DraftStatus = ({ draft, isHeld, words }: DraftStatusProps) => {
   const { fileName, state, error, progress } = draft;
   if (state === 'failed') {
     return <span role="alert">{`${fileName}: ${error ?? 'It could not be processed.'}`}</span>;
@@ -78,23 +115,23 @@ const DraftStatus = ({ draft, isHeld }: { draft: BoardDraftAttachment; isHeld: b
     return (
       <span role="status">
         {percent === undefined ? `Processing ${fileName}.` : `Processing ${fileName}: ${percent}%.`}
-        {` ${GOES_WITHOUT}`}
+        {` ${words.goesWithout}`}
       </span>
     );
   }
 
   return (
     <span role="status">
-      {`${fileName} will be posted with your next message.`}
-      {isHeld && ` ${HELD_NOTE}`}
+      {`${fileName} will be posted with ${words.goesWith}.`}
+      {isHeld && ` ${words.held}`}
     </span>
   );
 };
 
 /**
- * The row under the composer of a member who can attach (ADR-0034): the
- * button that picks a file, the file on its way, or the draft that goes with
- * their next message. A member holds one draft at a time, so the button
+ * The row under the composer of a member who can attach (ADR-0034), and
+ * under the description of a topic they start: the button that picks a file,
+ * the file on its way, or the draft that goes with what they post next. A member holds one draft at a time, so the button
  * gives way to whatever is attached.
  *
  * A file goes with a message only once it is ready, and the row says so
@@ -107,6 +144,7 @@ const DraftStatus = ({ draft, isHeld }: { draft: BoardDraftAttachment; isHeld: b
  * the open topic's, so the composer hands it to whichever bar is on screen.
  */
 export const BoardAttachmentRow = ({
+  goesWith = 'message',
   attachment: {
     state,
     readFailed,
@@ -121,17 +159,18 @@ export const BoardAttachmentRow = ({
   },
 }: BoardAttachmentRowProps) => {
   const draft = state?.draft ?? null;
+  const kind = goesWith === 'topic' ? WITH_A_TOPIC : WITH_A_MESSAGE;
 
   /** What stands in for the button that attaches, or `null` when it shows. */
   const status = (): ReactNode => {
     if (onItsWay !== null) {
-      return <Uploading upload={onItsWay} onCancel={cancel} />;
+      return <Uploading words={kind} upload={onItsWay} onCancel={cancel} />;
     }
 
     if (draft !== null) {
       return (
         <>
-          <DraftStatus draft={draft} isHeld={isHeld} />
+          <DraftStatus draft={draft} isHeld={isHeld} words={kind} />
           <Button
             type="button"
             variant="ghost"
@@ -163,8 +202,8 @@ export const BoardAttachmentRow = ({
   const shown = status();
 
   return (
-    <div data-board-flip="move" className={ROW}>
-      <div className={CONTROLS}>
+    <div data-board-flip="move" className={kind.row}>
+      <div className={kind.controls}>
         {shown ?? (
           <BoardAttachButton
             needsAgreement={state?.agreed === false}
@@ -174,10 +213,10 @@ export const BoardAttachmentRow = ({
         )}
       </div>
       {shown === null && (
-        <span className={cn(COMPOSER_CELL.ownRow, 'text-zinc-800')}>{ATTACHMENT_LIMITS_NOTE}</span>
+        <span className={cn(kind.line, 'text-zinc-800')}>{ATTACHMENT_LIMITS_NOTE}</span>
       )}
       {error !== null && (
-        <p role="alert" className={cn(COMPOSER_CELL.ownRow, 'm-0 basis-full font-semibold')}>
+        <p role="alert" className={cn(kind.line, 'm-0 basis-full font-semibold')}>
           {error}
         </p>
       )}

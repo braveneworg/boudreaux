@@ -15,6 +15,7 @@ import {
   seedBoardTopic,
   writeInBoardEditor,
 } from '../helpers/board';
+import { BOARD_PICTURE_ADDRESS, insertBoardPicture } from '../helpers/board-media';
 import { database } from '../helpers/e2e-database';
 import { createStampedUser } from '../helpers/stamped-user';
 
@@ -35,18 +36,6 @@ const OPENING_LINE = `Post your flyers, run ${STAMP}.`;
 const FIRST_LINE = `Basement show in Hamden, run ${STAMP}.`;
 const SECOND_LINE = `The next one, run ${STAMP}.`;
 
-// One white pixel.
-const FLYER = {
-  name: 'flyer.png',
-  mimeType: 'image/png',
-  buffer: Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
-    'base64'
-  ),
-};
-// The board address a picture that is not public is read from.
-const BOARD_ADDRESS = /^\/api\/board\/pictures\/[a-f0-9]{24}\/file\?part=(copy|card)$/;
-
 let starter: StampedUser | undefined;
 let member: StampedUser | undefined;
 let moderator: StampedUser | undefined;
@@ -61,22 +50,7 @@ const postPicture = async (page: Page, text: string, alt: string): Promise<void>
     page.getByRole('textbox', { name: `Message ${TOPIC_TITLE}` }),
     text
   );
-  await page.getByRole('button', { name: 'Picture', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add a picture' });
-  const chooser = dialog.getByRole('button', { name: /Choose a picture/ });
-  const agreement = dialog.getByRole('switch');
-  // The dialog first reads whether the member has accepted the upload agreement.
-  await expect(chooser.and(page.locator(':enabled')).or(agreement).first()).toBeVisible();
-  if (await agreement.isVisible()) {
-    await agreement.click();
-  }
-  await expect(chooser).toBeEnabled();
-  await dialog.getByLabel('Picture to add').setInputFiles(FLYER);
-  await dialog.getByLabel('What it shows').fill(alt);
-  await dialog.getByText('Text on the left').click();
-  await expect(dialog.getByText('Ready to insert.')).toBeVisible({ timeout: 30_000 });
-  await dialog.getByRole('button', { name: 'Insert picture' }).click();
-  await expect(dialog).toBeHidden();
+  await insertBoardPicture(page, alt);
   await page.getByRole('button', { name: 'Send', exact: true }).click();
 };
 
@@ -117,7 +91,7 @@ test('a member’s picture waits, and its approval can make them a super user', 
         'Has a picture. Only you and moderators can see this until a moderator approves it.'
       )
     ).toBeVisible();
-    await expect(picture(held, 'A hand-drawn flyer')).toHaveAttribute('src', BOARD_ADDRESS);
+    await expect(picture(held, 'A hand-drawn flyer')).toHaveAttribute('src', BOARD_PICTURE_ADDRESS);
     boardAddress = (await picture(held, 'A hand-drawn flyer').getAttribute('src')) ?? '';
   });
 
