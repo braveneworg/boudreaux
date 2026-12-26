@@ -65,14 +65,14 @@ describe('BoardEditor', () => {
     expect(screen.getByText('Attach a file')).toBeInTheDocument();
   });
 
-  it('offers bold, italic, emoji, a link and a mention', async () => {
+  it('offers bold, italic, emoji, a link, a picture and a mention', async () => {
     await renderEditor();
 
     expect(
       within(screen.getByRole('toolbar', { name: 'Formatting' }))
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label'))
-    ).toEqual(['Bold', 'Italic', 'Emoji', 'Link', 'Mention someone']);
+    ).toEqual(['Bold', 'Italic', 'Emoji', 'Link', 'Picture', 'Mention someone']);
   });
 
   it('names the field and says it takes more than one line', async () => {
@@ -165,6 +165,7 @@ describe('BoardEditor', () => {
     const field = (sending: boolean): EditorProps['field'] => ({
       written: () => held.words,
       write: vi.fn(),
+      holdsPictures: false,
       sending,
       refusal: null,
       send: vi.fn(async () => undefined),
@@ -185,6 +186,7 @@ describe('BoardEditor', () => {
     const field = (sending: boolean): EditorProps['field'] => ({
       written: () => '<p>Rain damage.</p>',
       write: vi.fn(),
+      holdsPictures: false,
       sending,
       refusal: null,
       send: vi.fn(async () => undefined),

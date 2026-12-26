@@ -142,12 +142,17 @@ export const BoardEditor = ({
         )}
       >
         {editor ? (
-          <BoardEditorToolbar editor={editor} variant={variant} mentionNames={mentionNames} />
+          <BoardEditorToolbar
+            editor={editor}
+            variant={variant}
+            mentionNames={mentionNames}
+            holdsPictures={field.holdsPictures}
+          />
         ) : (
           <div aria-hidden="true" className="h-9 border-b border-black" />
         )}
         <div className={style.row}>
-          <div className="relative min-w-0 flex-1" onKeyDownCapture={sendOnModEnter}>
+          <div className="@container relative min-w-0 flex-1" onKeyDownCapture={sendOnModEnter}>
             {isEmpty && (
               <span
                 aria-hidden="true"

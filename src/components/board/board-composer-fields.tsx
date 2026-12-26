@@ -42,7 +42,10 @@ export const BoardComposerPostedContext = createContext<ReadonlyMap<string, numb
 );
 
 interface BoardComposerFieldsPartProps {
-  /** How the member attaches: a message carries their draft attachment only when they can. */
+  /**
+   * How the member attaches: a message carries their draft attachment only
+   * when they can, and its pictures are held unless they attach freely.
+   */
   attaches: BoardAttaches;
   children: ReactNode;
 }
@@ -136,6 +139,7 @@ export const BoardComposerFieldsPart = ({ attaches, children }: BoardComposerFie
 
     return {
       ...(sends.get(key) ?? NOTHING_SENT),
+      holdsPictures: attaches !== 'freely',
       written: () => written.current.get(key) ?? '',
       write: (bodyHtml) => {
         if (bodyHtml === '') {

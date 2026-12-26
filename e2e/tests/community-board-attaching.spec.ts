@@ -89,7 +89,7 @@ test('a moderator lets a member attach, an admin exempts them, and it is taken b
     await moderatorPage.getByRole('button', { name: 'Let attach' }).click();
 
     await expect(moderatorPage.getByText(`${name} can now attach.`)).toBeVisible();
-    await expect(rowOf(moderatorPage, name)).toContainText('Held for approval');
+    await expect(rowOf(moderatorPage, name)).toContainText('What they upload waits for approval');
     expect(await attachesOf(memberPage)).toBe('held');
   });
 
@@ -103,7 +103,7 @@ test('a moderator lets a member attach, an admin exempts them, and it is taken b
   await test.step('the admin exempts the member from approval', async () => {
     await gotoBoard(adminPage, ATTACHING_PATH);
     const exemption = rowOf(adminPage, name).getByRole('switch', {
-      name: `Exempt ${name} from approval`,
+      name: `Make ${name} a super user`,
     });
     await exemption.click();
 
@@ -111,13 +111,13 @@ test('a moderator lets a member attach, an admin exempts them, and it is taken b
       adminPage.getByText(`What ${name} attaches no longer waits for approval.`)
     ).toBeVisible();
     await expect(exemption).toBeChecked();
-    await expect(rowOf(adminPage, name)).toContainText('Exempt from approval');
+    await expect(rowOf(adminPage, name)).toContainText('Super user: nothing they upload waits');
     expect(await attachesOf(memberPage)).toBe('freely');
   });
 
   await test.step('the moderator takes the leave back, and the exemption goes with it', async () => {
     await gotoBoard(moderatorPage, ATTACHING_PATH);
-    await expect(rowOf(moderatorPage, name)).toContainText('Exempt from approval');
+    await expect(rowOf(moderatorPage, name)).toContainText('Super user: nothing they upload waits');
     await moderatorPage.getByRole('button', { name: `Stop letting ${name} attach` }).click();
     await confirmBoardQuestion(moderatorPage, 'Stop letting attach');
 
@@ -130,7 +130,7 @@ test('a moderator lets a member attach, an admin exempts them, and it is taken b
     await moderatorPage.getByRole('textbox', { name: 'Username' }).fill(name);
     await moderatorPage.getByRole('button', { name: 'Let attach' }).click();
 
-    await expect(rowOf(moderatorPage, name)).toContainText('Held for approval');
+    await expect(rowOf(moderatorPage, name)).toContainText('What they upload waits for approval');
     expect(await attachesOf(memberPage)).toBe('held');
   });
 

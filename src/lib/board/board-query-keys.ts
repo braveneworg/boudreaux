@@ -39,4 +39,6 @@ export const boardQueryKeys = {
   attaching: () => [...all, 'attaching'] as const,
   /** The viewer's draft: the file they uploaded and have not posted. */
   draftAttachment: () => [...all, 'draftAttachment'] as const,
+  /** Where a picture the viewer uploaded and has not posted stands. */
+  picture: (id: string) => [...all, 'picture', id] as const,
 };

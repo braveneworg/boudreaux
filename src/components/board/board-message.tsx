@@ -28,13 +28,17 @@ interface BoardMessageProps {
 
 type WrittenProps = Pick<BoardMessageProps, 'message' | 'viewer' | 'variant'>;
 
-/** A public message's words, and the video or audio it was posted with. */
+/** A public message's words and pictures, and the video or audio it was posted with. */
 const Posted = ({
-  message: { bodyHtml, attachment, author },
+  message: { bodyHtml, pictures, attachment, author },
   variant,
 }: Pick<BoardMessageProps, 'message' | 'variant'>) => (
   <>
-    <BoardBody html={bodyHtml} className={cn('mt-0.5', variant === 'reply' && 'text-[15px]')} />
+    <BoardBody
+      html={bodyHtml}
+      pictures={pictures}
+      className={cn('mt-0.5', variant === 'reply' && 'text-[15px]')}
+    />
     {attachment !== null && (
       <BoardAttachmentPlayer
         attachment={attachment}

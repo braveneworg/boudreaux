@@ -27,7 +27,8 @@ interface BoardAttachingViewProps {
 
 /**
  * Where a moderator says which members can attach video and audio to a
- * message, and an admin exempts a member's attachments from approval.
+ * message, and an admin makes a member a super user, whose uploads are not
+ * held for approval.
  * Moderators and admins always can, and are not listed. Anyone else is
  * told it is not theirs to see, and nothing is read for them.
  */
@@ -94,8 +95,8 @@ export const BoardAttachingView = ({ viewerState, topicId }: BoardAttachingViewP
             void sayOnceRead(
               exemptAttaching.run({ username, exempt: exempted }),
               exempted
-                ? `What ${username} attaches no longer waits for approval.`
-                : `What ${username} attaches waits for approval again.`
+                ? `${username} is now a super user. What they upload no longer waits.`
+                : `${username} is no longer a super user. What they upload waits for approval.`
             )
           }
         />
@@ -106,7 +107,7 @@ export const BoardAttachingView = ({ viewerState, topicId }: BoardAttachingViewP
     <BoardViewFrame
       title="Who can attach"
       topicId={topicId}
-      note="A member here can attach video and audio to a message. It waits for a moderator’s approval unless an admin exempts them."
+      note="A member here can attach video and audio to a message. It waits for a moderator’s approval unless they are a super user, who can also post pictures without waiting."
       foot={line}
     >
       {isModerator && (

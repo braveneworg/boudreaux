@@ -452,7 +452,12 @@
       // dependency-light (no next/image) — its heading is a plain <img>.
       // link-preview-card renders a bounded, self-generated `data:` webp
       // thumbnail (no remote host to enumerate), so `next/image` adds nothing.
+      // The board's picture form previews a local `blob:` file, and its editor
+      // node reads a private address only the author can open: nothing there
+      // can be optimized either.
       "files": [
+        "src/components/board/board-picture-form.tsx",
+        "src/components/board/board-picture-node-view.tsx",
         "src/components/ui/bio-figure-node-view.tsx",
         "src/app/global-error.tsx",
         "src/components/forms/link-preview-card.tsx"
@@ -551,11 +556,15 @@
       }
     },
     {
-      // A board message's audio attachment is a file a member uploaded; no
-      // caption track exists for it, and an empty `<track>` would claim one.
-      // The rule cannot be met truthfully for this player, so it is off for
-      // its file alone. Every other player on the site is built by video.js.
-      "files": ["src/components/board/board-attachment-player.tsx"],
+      // A board message's audio attachment is a file a member uploaded, and
+      // the song under a picture is one of the label's tracks; no caption
+      // track exists for either, and an empty `<track>` would claim one. The
+      // rule cannot be met truthfully for these players, so it is off for
+      // their files alone. Every other player on the site is built by video.js.
+      "files": [
+        "src/components/board/board-attachment-player.tsx",
+        "src/components/board/board-picture-player.tsx"
+      ],
       "rules": {
         "jsx-a11y/media-has-caption": "off"
       }

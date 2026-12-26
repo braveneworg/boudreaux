@@ -10,12 +10,14 @@ import { StarterKit } from '@tiptap/starter-kit';
 
 import { isHttpsUrl } from '@/lib/utils/is-https-url';
 
+import { BoardPictureExtension } from './board-picture-extension';
+
 import type { BoardComposerField } from './board-composer';
 import type { Editor } from '@tiptap/react';
 
 /**
- * What a message can hold: paragraphs, line breaks, bold, italic and https
- * links. Everything else StarterKit offers is off, so a paste carrying a
+ * What a message can hold: paragraphs, line breaks, bold, italic, https
+ * links and pictures. Everything else StarterKit offers is off, so a paste carrying a
  * list or a heading lands as plain paragraphs. The server sanitizes again
  * and marks the mentions: this is a convenience, never the control.
  */
@@ -39,6 +41,7 @@ const EXTENSIONS = [
       isAllowedUri: (url) => isHttpsUrl(url),
     },
   }),
+  BoardPictureExtension,
 ];
 
 interface BoardFieldEditorOptions {
