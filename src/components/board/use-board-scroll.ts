@@ -25,8 +25,8 @@ export interface BoardScrollControls {
   /** Goes on that element's `onScroll`: it notes whether the reader is at the bottom. */
   onScroll: () => void;
   /**
-   * Goes on the messages, for a click or a key press inside one: the reader
-   * is doing something there, and the list must not move under them.
+   * Goes on what the list holds, for a click or a key press inside it: the
+   * reader is doing something there, and the list must not move under them.
    */
   onInteract: () => void;
   /**
@@ -46,25 +46,26 @@ export interface BoardScrollControls {
  * sends one. The rules are `boardScrollTarget`'s; `BoardScrollKeeper`
  * measures the list and applies them. A new message is scrolled to smoothly,
  * so the reader sees the others go by. The rest is done before the browser
- * paints, so nothing is seen to jump. With no messages it stays at its top.
+ * paints, so nothing is seen to jump. A topic with no messages opens at its
+ * top.
  *
  * A reader at the bottom also stays there when the list or anything in it
  * changes size on its own: the window is resized, text wraps again once a
- * font loads. What grows because of something the reader did inside a
+ * font loads. One reading further up stays on their message. What grows because of something the reader did inside a
  * message does not move them: a thread they opened stays where they opened
  * it. If it took them off the bottom, or they are writing a reply, a new
  * message does not move them either, until they scroll; it is reported as
  * missed instead.
  *
  * @param shown - The topic, its messages on screen and the count of the
- *   reader's own posts; `null` while there are no messages to show.
+ *   reader's own posts; `null` until its messages are read.
  */
 export const useBoardScroll = (shown: BoardScrollShown | null): BoardScrollControls => {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [missedId, setMissedId] = useState<string | null>(null);
   const [keeper] = useState(() => new BoardScrollKeeper(setMissedId));
   const topicId = shown?.topicId ?? null;
-  const hasMessages = shown !== null;
+  const hasMessages = shown !== null && shown.ids.length > 0;
 
   /** Do something with the list, when it is on screen. */
   const withList = (work: (viewport: HTMLElement) => void): void => {
@@ -74,9 +75,11 @@ export const useBoardScroll = (shown: BoardScrollShown | null): BoardScrollContr
   };
 
   const place = useEffectEvent((): void => {
-    withList((viewport) =>
-      shown === null ? keeper.forget(viewport) : keeper.place(viewport, shown)
-    );
+    if (viewportRef.current === null || shown === null) {
+      keeper.forget();
+    } else {
+      keeper.place(viewportRef.current, shown);
+    }
   });
   // One value for what the list shows, so it is placed again only when that changes.
   const shownKey = shown && [shown.topicId, shown.jumpToken, ...shown.ids].join(' ');

@@ -46,7 +46,7 @@ const MESSAGE_GONE_MESSAGE = 'That message is no longer here.';
 
 /**
  * Whether a message can be voted on and replied to: a public one in its
- * topic's list. A topic's description is not one: it is read in the header.
+ * topic's list. A topic's description is not one: it is read under the topic's title.
  */
 const isOpenToMembers = (message: BoardMessageRecord): boolean =>
   isBoardMessagePublic(message) && !message.isDescription;

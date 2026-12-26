@@ -11,7 +11,7 @@ import type { BoardScrollChange, BoardScrollShown } from '@/lib/board/board-scro
 
 import { coveredAtTop, endGlideIn, glideTo, isGlidingIn } from './board-glide';
 import { isListInHand } from './board-list-in-hand';
-import { boardRowTop, boardRowTops } from './board-rows';
+import { boardRowShift, boardRowTop, boardRowTops } from './board-rows';
 
 /** Where a reply is written, inside a message. */
 const WRITING = '[contenteditable="true"]';
@@ -81,13 +81,9 @@ export class BoardScrollKeeper {
    */
   constructor(private readonly onMissed: (messageId: string | null) => void) {}
 
-  /**
-   * No message is shown: what heads the list is read from its start, and the
-   * next messages are a topic opening.
-   */
-  forget(viewport: HTMLElement): void {
+  /** No topic's messages are read yet: the next ones are a topic opening. */
+  forget(): void {
     this.drawn = null;
-    this.move(viewport, 0);
   }
 
   /** Scroll the list to where its reader expects after a change, and note what it shows now. */
@@ -114,27 +110,34 @@ export class BoardScrollKeeper {
     }
   }
 
-  /** The list, or something in it, changed size. */
+  /**
+   * The list, or something in it, changed size. A reader at the newest
+   * message stays there; any other stays on the message they are reading,
+   * which what heads the messages may have pushed down.
+   */
   resized(viewport: HTMLElement): void {
-    // With no messages there is no newest one to stay at: what heads the
-    // list is read from its start.
     if (this.drawn === null) {
       return;
     }
 
-    this.drawn = { ...this.drawn, tops: boardRowTops(viewport) };
-
+    const { shown, tops: before } = this.drawn;
+    const tops = boardRowTops(viewport);
+    this.drawn = { shown, tops };
     // A smooth scroll asks where the bottom is on every frame: it takes the growth in.
     if (isGlidingIn(viewport)) {
       return;
     }
 
-    if (this.pinned && !this.busy && !isListInHand(viewport)) {
-      this.move(viewport, bottomOf(viewport));
-    } else {
-      // Left where they are: whether that is still the bottom is asked again.
-      this.pinned = isBoardScrollPinned(viewport);
+    if (!isListInHand(viewport)) {
+      const { scrollTop } = viewport;
+      const staysAtBottom = this.pinned && !this.busy && shown.ids.length > 0;
+      const shift = boardRowShift(before, tops, scrollTop + coveredAtTop(viewport));
+      if (staysAtBottom || shift !== 0) {
+        this.move(viewport, staysAtBottom ? bottomOf(viewport) : scrollTop + shift);
+      }
     }
+    // Whether that is still the bottom is asked again.
+    this.pinned = isBoardScrollPinned(viewport);
   }
 
   /**
@@ -187,6 +190,7 @@ export class BoardScrollKeeper {
         change,
         pinned: this.pinned && !isOccupied,
         busy: this.busy || isOccupied,
+        isEmpty: next.ids.length === 0,
         scrollHeight,
         clientHeight,
       }),

@@ -96,7 +96,7 @@ export interface BoardMessageRecord {
   upCount: number;
   downCount: number;
   replyCount: number;
-  /** Whether it is its topic's description, which the header shows and no list does. */
+  /** Whether it is its topic's description, which is shown under its title and no list does. */
   isDescription: boolean;
   createdAt: Date;
   updatedAt: Date;

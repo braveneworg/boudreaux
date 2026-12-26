@@ -120,7 +120,7 @@ export const BoardMessageList = ({
   const messages = [...(data?.pages ?? [])].reverse().flatMap(({ rows }) => rows);
   const ids = messages.map(({ id }) => id);
   const { viewportRef, onScroll, onInteract, missedId, goToNewest } = useBoardScroll(
-    ids.length === 0 ? null : { topicId, ids, jumpToken }
+    data === undefined ? null : { topicId, ids, jumpToken }
   );
   useBoardArrivals({
     listKey: topicId,
@@ -182,7 +182,10 @@ export const BoardMessageList = ({
           )
         }
       >
-        {header}
+        {/* No box of its own, so what stays at the top of the list still does. */}
+        <div className="contents" onClickCapture={onInteract} onKeyDownCapture={onInteract}>
+          {header}
+        </div>
         {inPlace}
       </BoardScrollArea>
       {/* Outside the list that scrolls, so it shows wherever the reader is in it. */}

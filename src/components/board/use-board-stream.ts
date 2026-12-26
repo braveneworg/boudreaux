@@ -22,10 +22,11 @@ import { pacedRun } from '@/lib/utils/paced-run';
  * time between two reads of each. Only what is on screen is fetched.
  *
  * The messages (the open topic's, the open threads' and a moderator's
- * queue) are what the stream is for. The topic lists are read no oftener
- * than they poll, so a board that keeps changing costs its readers nothing
- * more for them. The topic's header and the reader's counts keep to their
- * own polling, and the announcements are read when they are opened.
+ * queue) are what the stream is for. The topic lists and the open topic,
+ * whose description may just have been approved, are read no oftener than
+ * they poll, so a board that keeps changing costs its readers nothing more
+ * for them. The reader's counts keep to their own polling, and the
+ * announcements are read when they are opened.
  */
 const READ_ON_A_CHANGE = [
   {
@@ -36,7 +37,10 @@ const READ_ON_A_CHANGE = [
     ],
     gapMs: BOARD_STREAM_READ_GAP_MS,
   },
-  { queryKeys: [queryKeys.board.topicLists()], gapMs: BOARD_AMBIENT_REFRESH_MS },
+  {
+    queryKeys: [queryKeys.board.topicLists(), queryKeys.board.openTopics()],
+    gapMs: BOARD_AMBIENT_REFRESH_MS,
+  },
 ] as const;
 
 /** The board's event stream, and the two things the page does with it. */

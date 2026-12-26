@@ -14,7 +14,7 @@ export interface BoardScrollBox {
 /** What a message list is showing: enough to tell what changed since it was last drawn. */
 export interface BoardScrollShown {
   topicId: string;
-  /** The messages on screen, the oldest first. Never empty. */
+  /** The messages on screen, the oldest first. Empty when nobody has written yet. */
   ids: readonly string[];
   /** Counts the reader's own posts: a new value asks to be taken to the newest message. */
   jumpToken: number;
@@ -22,7 +22,7 @@ export interface BoardScrollShown {
 
 /**
  * What happened to a message list between two draws:
- * `opened` — a topic's messages are shown for the first time;
+ * `opened` — a topic is shown for the first time, with its messages or none;
  * `jump` — the reader posted, and wants to see it;
  * `arrived` — someone else's message appeared;
  * `older` — only what is above the messages on screen changed: earlier ones
@@ -74,7 +74,7 @@ const PIN_SLACK_PX = 80;
 /**
  * Tell what changed in a message list since it was last drawn.
  *
- * @param previous - What it showed before; `null` when it showed no messages.
+ * @param previous - What it showed before; `null` when no topic's messages were read yet.
  * @param next - What it shows now.
  */
 export const boardScrollChange = (
@@ -111,15 +111,18 @@ interface BoardScrollInput extends Omit<BoardScrollBox, 'scrollTop'> {
   pinned: boolean;
   /** Whether the reader is doing something in a message: a thread they opened, a reply they write. */
   busy: boolean;
+  /** Whether the list shows no message: there is no newest one to be at. */
+  isEmpty: boolean;
 }
 
 /**
  * Where a message list should scroll to after it changed, or `null` to
- * leave it where it is. A topic opens at its newest message; the reader's
- * own post brings them to it, and so does someone else's; what changes above
- * the messages on screen takes nobody anywhere. The one reader a new
- * message does not move is one doing something in a message above the
- * bottom: the list must not slide away under them.
+ * leave it where it is. A topic opens at its newest message, or at its top
+ * when nobody has written in it; the reader's own post brings them to it,
+ * and so does someone else's; what changes above the messages on screen
+ * takes nobody anywhere. The one reader a new message does not move is one
+ * doing something above the bottom, in a message or in what heads them: the
+ * list must not slide away under them.
  *
  * @returns The new `scrollTop`, or `null`.
  */
@@ -127,10 +130,12 @@ export const boardScrollTarget = ({
   change,
   pinned,
   busy,
+  isEmpty,
   scrollHeight,
   clientHeight,
 }: BoardScrollInput): number | null => {
-  const bottom = Math.max(0, scrollHeight - clientHeight);
+  // With no messages the list is at its top: what heads it is read first.
+  const bottom = isEmpty ? 0 : Math.max(0, scrollHeight - clientHeight);
   switch (change) {
     case 'opened':
     case 'jump':

@@ -5,6 +5,7 @@
 
 import { ArrowLeft } from 'lucide-react';
 
+import { isBriefBoardDescription } from '@/lib/board/board-description';
 import type { BoardTopicView, BoardViewer } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
@@ -60,6 +61,31 @@ const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
 );
 
 /**
+ * What heads an open topic's messages. Words alone are part of the header,
+ * and stay over the messages with it; a description with pictures, video or
+ * audio, or one that waits, goes under it and scrolls away with them.
+ */
+const TopicHeads = ({ topic, viewer }: { topic: BoardTopicView; viewer: BoardViewer | null }) => {
+  const about = <BoardTopicDescription topic={topic} viewer={viewer} />;
+  const isBrief = isBriefBoardDescription(topic);
+
+  return (
+    <>
+      <TopicBar title={topic.title} />
+      <BoardTopicHeader
+        topic={topic}
+        about={isBrief ? about : undefined}
+        className={STAYS_WHEN_ROOMY}
+      />
+      {/* Always there, so the list hears of a description that comes once it is approved. */}
+      <div data-board-scroll-watch="">
+        {!isBrief && <div className="border-b border-black bg-zinc-50 px-5 py-3.5">{about}</div>}
+      </div>
+    </>
+  );
+};
+
+/**
  * An open topic: its header, what it is for and its messages, in one list
  * that scrolls. A topic that no longer exists says it is gone. What the
  * topic's read shows while it loads, when it failed, and when a later read
@@ -90,13 +116,7 @@ export const BoardTopicPane = ({ topicQuery, viewer, mentionNames }: BoardTopicP
           topicId={topic.id}
           viewer={viewer}
           mentionNames={mentionNames}
-          header={
-            <>
-              <TopicBar title={topic.title} />
-              <BoardTopicHeader topic={topic} className={STAYS_WHEN_ROOMY} />
-              <BoardTopicDescription topic={topic} viewer={viewer} />
-            </>
-          }
+          header={<TopicHeads topic={topic} viewer={viewer} />}
         />
       ),
   });

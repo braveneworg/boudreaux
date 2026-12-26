@@ -10,18 +10,19 @@ import { BoardMessageContent } from './board-message-content';
 interface BoardTopicDescriptionProps {
   topic: Pick<BoardTopicView, 'description' | 'descriptionMessage'>;
   viewer: BoardViewer | null;
+  className?: string;
 }
 
 /**
  * What a topic is for, under its header (ADR-0039): what its creator wrote,
  * with the pictures and the video or audio that go with it, or the plain
- * text of a topic started before a description could hold them. It scrolls
- * away with the messages, so it covers none of them however tall it is, and
- * takes no room when nothing was said.
+ * text of a topic started before a description could hold them. It takes no
+ * room when nothing was said.
  */
 export const BoardTopicDescription = ({
   topic: { description, descriptionMessage },
   viewer,
+  className,
 }: BoardTopicDescriptionProps) => {
   const said = (): ReactNode => {
     if (descriptionMessage !== null) {
@@ -35,13 +36,7 @@ export const BoardTopicDescription = ({
   const content = said();
 
   return content === null ? null : (
-    <section
-      aria-label="About this topic"
-      // It grows as its pictures load: the list keeps its place by watching it.
-      data-board-scroll-watch=""
-      data-board-description=""
-      className="border-b border-black bg-zinc-50 px-5 py-3.5"
-    >
+    <section aria-label="About this topic" className={className}>
       {content}
     </section>
   );

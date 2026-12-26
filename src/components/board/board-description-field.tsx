@@ -37,7 +37,7 @@ interface BoardDescriptionFieldProps {
 /** Nobody has posted in a topic that is not started: any username can be typed. */
 const NO_NAMES: string[] = [];
 
-/** The editor itself, bound to the form's field: its value is the HTML that is sent. */
+/** The label and the editor, bound to the form's field: its value is the HTML that is sent. */
 const DescriptionEditor = ({
   control,
   disabled,
@@ -52,7 +52,7 @@ const DescriptionEditor = ({
     attributes: {
       id: formItemId,
       'aria-label': 'Description',
-      'aria-describedby': `${formDescriptionId} ${formMessageId}`,
+      'aria-describedby': error ? `${formDescriptionId} ${formMessageId}` : formDescriptionId,
       'aria-invalid': String(error !== undefined),
       class:
         'min-h-24 max-h-[38dvh] overflow-y-auto px-3 pt-2.25 pb-2.5 text-base leading-[1.45] text-zinc-950 focus:outline-none [&_a]:underline [&_a]:underline-offset-4 [&_p+p]:mt-2',
@@ -60,22 +60,29 @@ const DescriptionEditor = ({
   });
 
   return (
-    <div className="border-2 border-black bg-zinc-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-black">
-      {editor === null ? (
-        <div aria-hidden="true" className="h-9 border-b border-black" />
-      ) : (
-        <BoardEditorToolbar
-          editor={editor}
-          writing="description"
-          variant="composer"
-          mentionNames={NO_NAMES}
-          picturesWait={picturesWait}
-        />
-      )}
-      <div className="@container min-w-0">
-        <EditorContent editor={editor} />
+    <>
+      {/* A label's own click finds only a form control, and the editor is none. */}
+      <FormLabel onClick={() => editor?.commands.focus()}>Description</FormLabel>
+      <div className="border-2 border-black bg-zinc-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-black">
+        {editor === null ? (
+          <div aria-hidden="true" className="h-9 border-b border-black" />
+        ) : (
+          // A tool writes in an editor that cannot be typed in, and what it wrote would be lost.
+          <div inert={disabled}>
+            <BoardEditorToolbar
+              editor={editor}
+              writing="description"
+              variant="composer"
+              mentionNames={NO_NAMES}
+              picturesWait={picturesWait}
+            />
+          </div>
+        )}
+        <div className="@container min-w-0">
+          <EditorContent editor={editor} />
+        </div>
       </div>
-    </div>
+    </>
   );
 };
 
@@ -90,13 +97,14 @@ export const BoardDescriptionField = ({ attachment, ...editing }: BoardDescripti
     name="description"
     render={() => (
       <FormItem className="min-w-0">
-        <FormLabel>Description</FormLabel>
         <DescriptionEditor {...editing} />
-        <FormMessage />
+        <FormMessage role="alert" />
         <FormDescription>
           Optional. What the topic is for, in up to {BOARD_DESCRIPTION_MAX} characters.
         </FormDescription>
-        {attachment !== null && <BoardAttachmentRow goesWith="topic" attachment={attachment} />}
+        {attachment !== null && (
+          <BoardAttachmentRow writing="description" attachment={attachment} />
+        )}
       </FormItem>
     )}
   />

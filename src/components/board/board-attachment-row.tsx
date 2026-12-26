@@ -14,6 +14,7 @@ import { BoardAttachButton } from './board-attach-button';
 import { COMPOSER_CELL } from './board-editor';
 
 import type { BoardComposerAttachment } from './board-composer';
+import type { BoardWriting } from './board-writing';
 import type { BoardUploadInFlight } from './use-board-attachment-upload';
 
 const READ_FAILED = 'Your attachment could not be read.';
@@ -59,8 +60,8 @@ const WITH_A_TOPIC: RowKind = {
 };
 
 interface BoardAttachmentRowProps {
-  /** What the file is posted with: a message, unless said, or the topic being started. */
-  goesWith?: 'message' | 'topic';
+  /** What the file is posted with; a message unless said. */
+  writing?: BoardWriting;
   /**
    * What the composer holds for the member: their draft attachment, the
    * file on its way, and what can be done with them.
@@ -144,7 +145,7 @@ const DraftStatus = ({ draft, isHeld, words }: DraftStatusProps) => {
  * the open topic's, so the composer hands it to whichever bar is on screen.
  */
 export const BoardAttachmentRow = ({
-  goesWith = 'message',
+  writing = 'message',
   attachment: {
     state,
     readFailed,
@@ -159,7 +160,7 @@ export const BoardAttachmentRow = ({
   },
 }: BoardAttachmentRowProps) => {
   const draft = state?.draft ?? null;
-  const kind = goesWith === 'topic' ? WITH_A_TOPIC : WITH_A_MESSAGE;
+  const kind = writing === 'description' ? WITH_A_TOPIC : WITH_A_MESSAGE;
 
   /** What stands in for the button that attaches, or `null` when it shows. */
   const status = (): ReactNode => {

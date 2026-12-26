@@ -86,6 +86,14 @@ describe('the description of a new topic', () => {
     ]);
   });
 
+  it('is gone to from its label', async () => {
+    const field = await renderDialog();
+
+    await userEvent.click(screen.getByText('Description'));
+
+    await waitFor(() => expect(field).toHaveFocus());
+  });
+
   it('sends what was written as it was set', async () => {
     await renderDialog();
     await writeLink();
@@ -124,6 +132,9 @@ describe('the description of a new topic', () => {
 
     await submit();
     await waitFor(() => expect(field).toHaveAttribute('contenteditable', 'false'));
+    expect(screen.getByRole('toolbar', { name: 'Formatting' }).parentElement).toHaveAttribute(
+      'inert'
+    );
     settle();
 
     await waitFor(() => expect(field).toHaveAttribute('contenteditable', 'true'));
@@ -142,6 +153,7 @@ describe('the description of a new topic', () => {
       expect(field).toHaveAccessibleDescription(/Keep the description to 600 characters\.$/)
     );
     expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('Keep the description to 600 characters.');
   });
 });
 

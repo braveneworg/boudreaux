@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
+import { readyBoardDraftId } from '@/lib/board/board-draft';
 import type { BoardAttaches } from '@/lib/constants/board-attachments';
 import { queryKeys } from '@/lib/query-keys';
 import type { BoardDraftState } from '@/lib/types/domain/board-attachment';
@@ -80,9 +81,9 @@ export const BoardComposerFieldsPart = ({ attaches, children }: BoardComposerFie
       return null;
     }
 
-    const held = queryClient.getQueryData<BoardDraftState>(queryKeys.board.draftAttachment());
-
-    return held?.draft?.state === 'ready' ? held.draft.id : null;
+    return readyBoardDraftId(
+      queryClient.getQueryData<BoardDraftState>(queryKeys.board.draftAttachment())
+    );
   };
 
   /** Post one body to a place. Resolves to why it was refused, or `null` once it is posted. */

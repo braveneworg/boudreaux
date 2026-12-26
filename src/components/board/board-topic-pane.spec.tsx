@@ -7,7 +7,12 @@ import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-boar
 import type { BoardTopicView } from '@/lib/types/domain/board';
 import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
 
-import { boardMessageFixture, boardTopicFixture, boardViewerFixture } from './board-fixtures';
+import {
+  boardMessageFixture,
+  boardPictureFixture,
+  boardTopicFixture,
+  boardViewerFixture,
+} from './board-fixtures';
 import { BoardTopicPane } from './board-topic-pane';
 
 // The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
@@ -66,6 +71,26 @@ describe('BoardTopicPane', () => {
 
     const scroller = screen.getByRole('list', { name: 'Messages' }).parentElement;
     expect(scroller).toContainElement(screen.getByRole('heading', { level: 2 }));
+  });
+
+  it('has a description of words alone in the header that stays over the messages', () => {
+    renderPane({ data: boardTopicFixture({ description: 'Thin, bendy, loud.' }) });
+
+    const header = screen.getByRole('heading', { level: 2 }).parentElement;
+    expect(header).toContainElement(screen.getByText('Thin, bendy, loud.'));
+  });
+
+  it('has one with a picture under the header, so it covers no message', () => {
+    const descriptionMessage = boardMessageFixture({
+      isDescription: true,
+      bodyHtml: '<p>One of a kind.</p>',
+      pictures: [boardPictureFixture()],
+    });
+    renderPane({ data: boardTopicFixture({ description: '', descriptionMessage }) });
+
+    const header = screen.getByRole('heading', { level: 2 }).parentElement;
+    expect(screen.getByText('One of a kind.')).toBeInTheDocument();
+    expect(header).not.toContainElement(screen.getByText('One of a kind.'));
   });
 
   it('keeps the topic’s name in a bar that stays, for when its header has scrolled away', () => {

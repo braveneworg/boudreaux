@@ -66,8 +66,11 @@ author is a moderator, an admin or a super user.**
   `isDescription`. The owner asked for the topic editor to be the message
   editor, with pictures and with video and audio, so a description follows
   every rule a message does: who may attach, what is held, whose yes makes a
-  super user, where the files live. It is shown under the topic's header, and
-  is in no list, count or search; it takes no votes and no replies. It may be
+  super user, where the files live. It is in no list, count or search, and
+  takes no votes and no replies. Words alone are shown in the topic's header,
+  which stays over the messages in a roomy window. One with a picture, video
+  or audio is shown under it and scrolls away with the messages, or it would
+  cover them. It may be
   empty, and holds up to 600 characters.
 - **The topic is listed at once; only its description waits.** The title and
   tags carry no files. Holding the whole topic would hide a conversation
@@ -102,6 +105,9 @@ author is a moderator, an admin or a super user.**
   from the board and letting them back publishes the files again. A member
   removed there keeps their approved pictures on the CDN until they are
   removed again here.
-- The older version shows a description written here as the topic's first
-  message, and counts nothing for it. It is back in its place once this
-  version is.
+- After a rollback the older version shows a description written here as the
+  topic's first message, and a post there counts it as one. It is back in its
+  place once this version is, and the count is right again from the next
+  message in the topic.
+- A topic opens at its newest message, so in a busy one a description with
+  files is read by scrolling up.

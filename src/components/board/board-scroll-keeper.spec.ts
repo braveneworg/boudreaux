@@ -32,6 +32,7 @@ describe('BoardScrollKeeper', () => {
   it('leaves a list with no messages at its top when it grows', () => {
     const viewport = viewportOf({ scrollHeight: 1000 });
     const keeper = new BoardScrollKeeper(vi.fn());
+    keeper.place(viewport, shown());
 
     keeper.resized(viewport);
 
@@ -43,7 +44,7 @@ describe('BoardScrollKeeper', () => {
     const keeper = new BoardScrollKeeper(vi.fn());
     keeper.place(viewport, shown('m1'));
 
-    keeper.forget(viewport);
+    keeper.place(viewport, { ...shown(), topicId: 't2' });
 
     expect(viewport.scrollTop).toBe(0);
   });

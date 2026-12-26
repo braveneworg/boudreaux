@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Form } from '@/components/ui/form';
+import { readyBoardDraftId } from '@/lib/board/board-draft';
 import { boardTakePartRefusal } from '@/lib/board/board-take-part';
 import type { BoardTopicRow, BoardViewer } from '@/lib/types/domain/board';
 import { boardTopicFormSchema, splitBoardTags } from '@/lib/validation/board-schema';
@@ -28,8 +29,6 @@ import { useBoardComposerAttachment } from './board-composer';
 import { BoardTakePartNotice } from './board-take-part-notice';
 import { BoardTopicFields } from './board-topic-fields';
 import { useBoardAction } from './use-board-action';
-
-import type { BoardComposerAttachment } from './board-composer';
 
 interface BoardCreateTopicDialogProps {
   open: boolean;
@@ -61,13 +60,6 @@ const namedRefusals = (
     isTopicField(field) && message !== undefined ? [{ field, message }] : []
   );
 
-/** The video or audio file that goes with a topic created now; `null` while none is ready. */
-const readyDraftIdOf = (attachment: BoardComposerAttachment | null): string | null => {
-  const draft = attachment?.state?.draft;
-
-  return draft?.state === 'ready' ? draft.id : null;
-};
-
 /**
  * The dialog that starts a topic. A reader who cannot take part is shown
  * why, and where to put it right, in place of the form. The form applies
@@ -93,7 +85,7 @@ export const BoardCreateTopicDialog = ({
   const { isSubmitting, errors } = form.formState;
 
   const submit = async (values: BoardTopicFormValues): Promise<void> => {
-    const attachmentId = readyDraftIdOf(attachment);
+    const attachmentId = readyBoardDraftId(attachment?.state);
     const result = await createTopic.run({
       ...values,
       tags: splitBoardTags(values.tags),

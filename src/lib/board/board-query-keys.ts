@@ -19,8 +19,10 @@ export const boardQueryKeys = {
   /** One topic list, by its order and normalised search. */
   topics: (sort: string, search = '') =>
     [...boardQueryKeys.topicLists(), sort, search.trim().toLowerCase()] as const,
-  /** An open topic's header. */
-  topic: (id: string) => [...all, 'topic', id] as const,
+  /** Every topic that has been opened: what heads each of them. */
+  openTopics: () => [...all, 'topic'] as const,
+  /** An open topic's header, with what it is for. */
+  topic: (id: string) => [...boardQueryKeys.openTopics(), id] as const,
   /** Every topic's messages: whichever topic is open. */
   messageLists: () => [...all, 'messages'] as const,
   /** A topic's messages, a page at a time. */

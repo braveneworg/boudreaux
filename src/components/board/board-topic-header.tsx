@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type { ReactNode } from 'react';
+
 import { getZineAccentClass } from '@/components/ui/zine-panel';
 import { boardCategoryLabel } from '@/lib/constants/board';
 import type { BoardTopicView } from '@/lib/types/domain/board';
@@ -11,6 +13,8 @@ import { BoardTime } from './board-time';
 
 interface BoardTopicHeaderProps {
   topic: BoardTopicView;
+  /** What the topic is for, when it is brief enough to go here. */
+  about?: ReactNode;
   className?: string;
 }
 
@@ -21,7 +25,7 @@ const Participants = ({ participants, participantCount }: ParticipantsProps) => 
   const more = participantCount - participants.length;
 
   return (
-    <div className="col-start-2 row-start-3 mt-2.5 flex shrink-0 items-center self-end pl-5 md:row-start-1 md:mt-0 md:self-start">
+    <div className="col-start-2 row-start-4 mt-2.5 flex shrink-0 items-center self-end pl-5 md:row-start-1 md:mt-0 md:self-start">
       <p className="sr-only">
         {participantCount} {participantCount === 1 ? 'person has' : 'people have'} posted here
       </p>
@@ -40,9 +44,9 @@ const Participants = ({ participants, participantCount }: ParticipantsProps) => 
 /**
  * What heads an open topic: its title, who started it and when, its
  * category and tags, and the people who have posted in it. What it is for
- * is `BoardTopicDescription`'s, under it.
+ * goes over the tags when it is brief (`isBriefBoardDescription`).
  */
-export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) => {
+export const BoardTopicHeader = ({ topic, about, className }: BoardTopicHeaderProps) => {
   const { title, creator, createdAt, category, tags, accent } = topic;
 
   return (
@@ -72,7 +76,8 @@ export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) =>
           started this <BoardTime iso={createdAt} />
         </span>
       </p>
-      <div className="col-start-1 row-start-3 mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
+      <div className="col-span-2 row-start-3 mt-2 empty:hidden">{about}</div>
+      <div className="col-start-1 row-start-4 mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
         <span className="bg-black px-2 py-0.5 font-semibold text-zinc-50">
           {boardCategoryLabel(category)}
         </span>

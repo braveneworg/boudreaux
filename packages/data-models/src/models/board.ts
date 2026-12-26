@@ -76,7 +76,7 @@ export const boardTopic = defineModel(
 
 /**
  * A message in a topic. One with `isDescription` is what the topic's creator
- * wrote about it (ADR-0039): the topic's header shows it, and no list or
+ * wrote about it (ADR-0039): it is shown under the topic's title, and no list or
  * count of messages does. A row without the field is a message like any
  * other.
  */

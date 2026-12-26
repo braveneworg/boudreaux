@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import {
   BOARD_SCROLL_ARRIVED as arrived,
   BOARD_SCROLL_OPENED as opened,
+  BOARD_SCROLL_SHOWN as shown,
   BoardScrollHarness as Harness,
   boardScrollLayout as layout,
   boardScrollViewport as viewport,
@@ -34,7 +35,7 @@ describe('useBoardScroll', () => {
     });
 
     it('leaves a topic with no messages at its top, so what it is for is read from its start', () => {
-      render(<Harness shown={null} rows={[]} />);
+      render(<Harness shown={{ ...shown, ids: [] }} rows={[]} />);
 
       // The picture in its description loaded.
       layout.scrollHeight = 1400;
@@ -50,6 +51,26 @@ describe('useBoardScroll', () => {
       resize();
 
       expect(viewport().scrollTop).toBe(700);
+    });
+
+    it.each([
+      ['on a message, when what heads them grew', 510, 710],
+      ['on what heads the messages, when it grew', 20, 20],
+    ])('keeps a reader who scrolled up %s', (_where, from, to) => {
+      const { rerender } = render(<Harness {...opened} />);
+      scrollUpTo(from - 100);
+      scrollUpTo(from);
+      layout.scrollHeight = 1300;
+      const rows: typeof opened.rows = [
+        ['m5', 240],
+        ['m6', 700],
+      ];
+      // The same messages, further down: only a change of size tells of it.
+      rerender(<Harness {...opened} rows={rows} />);
+
+      resize();
+
+      expect(viewport().scrollTop).toBe(to);
     });
 
     it('leaves a reader who scrolled up where they are', () => {

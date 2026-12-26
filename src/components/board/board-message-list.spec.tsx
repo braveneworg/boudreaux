@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { cloneElement } from 'react';
 import type { ReactNode } from 'react';
 
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -146,6 +147,27 @@ describe('BoardMessageList', () => {
     });
   });
 
+  it('does not take a reader who is playing what heads the topic to its first message', () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    const listed = (
+      <BoardMessageList
+        topicId={TOPIC_ID}
+        viewer={boardViewerFixture()}
+        mentionNames={[]}
+        header={<button type="button">Play</button>}
+      />
+    );
+    answer(pages([]));
+    const { rerender } = render(listed, { wrapper: createBoardComposerWrapper() });
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+
+    answer(pages([message(1, { author: ANN })]));
+    rerender(cloneElement(listed));
+
+    expect(screen.getByRole('button', { name: 'New message from ann' })).toBeInTheDocument();
+  });
+
   it('says earlier messages are loading while the page before is fetched', () => {
     answer({ ...pages([message(1)]), hasNextPage: true, isFetchingNextPage: true });
 
@@ -191,7 +213,9 @@ describe('BoardMessageList', () => {
     expect(screen.getByText('No messages yet')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     // Outside the list that scrolls, so it shows wherever the reader is in it.
-    const scroller = screen.getByRole('heading', { name: 'Flexi discs' }).parentElement;
+    const scroller = screen
+      .getByRole('heading', { name: 'Flexi discs' })
+      .closest('[data-board-scroller]');
     expect(scroller).not.toContainElement(line);
   });
 });

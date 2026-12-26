@@ -17,7 +17,7 @@ import { isUnset } from './filter-kit';
 const notHidden = isUnset('hiddenAt');
 
 /**
- * Not its topic's description, which the header shows in place of the list
+ * Not its topic's description, which is shown under its title in place of the list
  * (ADR-0039). Absent on every message older than the field.
  */
 const notDescription = { isDescription: { $ne: true } };

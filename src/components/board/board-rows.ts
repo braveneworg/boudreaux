@@ -29,3 +29,22 @@ export const boardRowTops = (list: HTMLElement): ReadonlyMap<string, number> => 
     ])
   );
 };
+
+/**
+ * How far the message being read has moved down the list since its rows were
+ * measured: the last one that begins above a place in it. None does while
+ * its reader is still on what heads the messages, and they have not moved.
+ *
+ * @param before - How far down each message sat, in order.
+ * @param after - How far down each sits now.
+ * @param place - The place in the list its reader is at, before the change.
+ */
+export const boardRowShift = (
+  before: ReadonlyMap<string, number>,
+  after: ReadonlyMap<string, number>,
+  place: number
+): number => {
+  const readAt = [...before].findLast(([id, top]) => top <= place && after.has(id));
+
+  return readAt === undefined ? 0 : (after.get(readAt[0]) ?? 0) - readAt[1];
+};

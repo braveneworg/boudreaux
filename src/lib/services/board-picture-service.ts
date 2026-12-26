@@ -40,7 +40,7 @@ const WRONG_KEY_MESSAGE = 'That upload is not yours.';
 const NOT_UPLOADED_MESSAGE = 'That picture did not arrive. Try the file again.';
 const ALREADY_POSTED_MESSAGE = 'That picture was posted already. Add it again.';
 const PROCESSING_MESSAGE = 'Wait until every picture has finished processing.';
-const SONG_GONE_MESSAGE = 'A song in this message can’t be played any more. Choose another.';
+const SONG_GONE_MESSAGE = 'The song under a picture can’t be played any more. Choose another.';
 
 /** What confirming a picture's upload did. */
 interface BoardPictureConfirm {

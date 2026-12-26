@@ -75,10 +75,10 @@ test('a description with a picture and audio waits for a moderator; its topic do
       WORDS
     );
     await attachToBoard(memberPage, SONG);
-    await insertBoardPicture(memberPage, ALT);
     await expect(dialog.getByText('demo.mp3 will be posted with this topic.')).toBeVisible({
       timeout: 30_000,
     });
+    await insertBoardPicture(memberPage, ALT);
 
     await dialog.getByRole('button', { name: 'Create topic' }).click();
     await memberPage.waitForURL(/\/community\?topic=[a-f0-9]{24}$/);
@@ -116,8 +116,7 @@ test('a description with a picture and audio waits for a moderator; its topic do
   });
 
   await test.step('everyone reads, sees and hears it, and it is no message of the list', async () => {
-    await gotoBoard(page, topicPath);
-
+    // The guest has had the topic open since before it was approved.
     await expect(about(page).getByText(WORDS)).toBeVisible();
     await expect(about(page).getByRole('img', { name: ALT })).toHaveAttribute(
       'src',
