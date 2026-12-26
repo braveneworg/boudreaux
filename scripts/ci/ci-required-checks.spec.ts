@@ -131,8 +131,13 @@ describe('ci.yml — what a push to main runs', () => {
   });
 
   // A job that needs a gated job is skipped with it.
-  it('starts no job of the deploy unless that run concluded success', () => {
-    const gate = "\n    if: ${{ github.event.workflow_run.conclusion == 'success' }}\n";
+  // deploy-triggering-run.spec.ts pins each of the gate's three conditions,
+  // and how every job comes by them.
+  it('starts no job of the deploy unless a push to this repository started that run and it concluded success', () => {
+    const gate =
+      "\n    if: github.event.workflow_run.event == 'push' &&\n" +
+      '      github.event.workflow_run.head_repository.full_name == github.repository &&\n' +
+      "      github.event.workflow_run.conclusion == 'success'\n";
     const jobs = deploy
       .slice(deploy.indexOf('\njobs:\n'))
       .split(/\n(?= {2}[\w-]+:\n)/)

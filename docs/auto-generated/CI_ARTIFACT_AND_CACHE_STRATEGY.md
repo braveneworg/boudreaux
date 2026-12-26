@@ -31,7 +31,7 @@ Packaging the full `.next` tree increases artifact size and transfer time withou
 
 ## Cross-Workflow Retrieval
 
-`deploy.yml` is triggered via `workflow_run` when the `ci.yml` run on `main` completes, and deploys only when that run concluded `success`. That run holds the `build` job and the README badges, and no test. `deploy.yml`:
+`deploy.yml` is triggered via `workflow_run` when the `ci.yml` run on `main` completes, and deploys only when a push to this repository started that run and it concluded `success`. That run holds the `build` job and the README badges, and no test. `deploy.yml`:
 
 1. Uses a guard (GitHub Script) to verify the `nextjs-build` artifact exists on the triggering CI run.
 2. Downloads the artifact directly using the triggering run ID.
