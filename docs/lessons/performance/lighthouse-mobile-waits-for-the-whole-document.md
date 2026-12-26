@@ -19,8 +19,9 @@ whatever the real browser streams. The 544 KiB came from:
 - A release whose `coverArt` was a 191 KiB base64 JPEG. It rode in the
   `<img src>` and again in the dehydrated query state: ~380 KiB gzipped.
   The script that could move such covers to S3 was deleted on 2026-12-20
-  (#973). The cover upload refuses a `data:` value, but the release schema
-  still accepts one, and the form fills it from an MP3's embedded art.
+  (#973). Since #988 no write stores a new `data:` cover, and an MP3's
+  embedded art is uploaded to S3 like a chosen file. A row that already
+  holds one keeps it until the cover is uploaded again.
 
 Two more first-paint costs hid behind "both treatments render and CSS
 picks one":

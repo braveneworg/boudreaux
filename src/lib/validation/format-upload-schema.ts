@@ -44,14 +44,15 @@ export const formatUploadConfirmationSchema = z.object({
     )
     .min(1, 'At least one file is required')
     .max(MAX_TRACKS_PER_FORMAT, `Maximum ${MAX_TRACKS_PER_FORMAT} tracks per format`),
+  // Strict, so a caller that still sends a cover is refused rather than
+  // given a release without it: the cover is uploaded once the release exists.
   newRelease: z
-    .object({
+    .strictObject({
       album: albumTitleSchema,
       artist: z.string().optional(),
       albumArtist: z.string().optional(),
       year: z.number().optional(),
       label: z.string().optional(),
-      coverArt: z.string().optional(),
     })
     .optional(),
 });

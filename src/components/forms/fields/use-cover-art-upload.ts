@@ -7,17 +7,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { toast } from 'sonner';
 
-import { finalizeCoverArtUploadAction } from '@/lib/actions/finalize-cover-art-upload-action';
 import { generateImageVariantsAction } from '@/lib/actions/generate-image-variants-action';
-import { getPresignedUploadUrlsAction } from '@/lib/actions/presigned-upload-actions';
-import { uploadFileToS3 } from '@/lib/utils/direct-upload';
+
+import {
+  type CoverArtEntityType,
+  coverArtUploadTarget,
+  finalizeStep,
+  generateVariantsStep,
+  putCoverArt,
+} from './cover-art-upload-steps';
 
 import type { FieldPath, FieldValues, UseFormSetValue } from 'react-hook-form';
 
 export const VALID_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
-type EntityType = 'artists' | 'releases' | 'tracks' | 'notifications' | 'featured-artists';
+type EntityType = CoverArtEntityType;
 
 interface UseCoverArtUploadOptions<
   TFieldValues extends FieldValues,
@@ -28,6 +33,8 @@ interface UseCoverArtUploadOptions<
   entityType: EntityType;
   entityId?: string;
   onUploadComplete?: (cdnUrl: string) => Promise<void>;
+  /** Receives each upload as it starts; the promise ends with it and never rejects. */
+  onUploadStart?: (upload: Promise<void>) => void;
 }
 
 export interface UseCoverArtUploadReturn {
@@ -52,49 +59,6 @@ interface VariantCallbackParams {
   blobUrl: string;
   setLocalPreviewUrl: (url: string) => void;
 }
-
-/**
- * Trigger srcset variant generation for the uploaded cover and surface any
- * failure via toast. Returns whether the step succeeded so the caller can
- * suppress the final success toast when variants are missing.
- */
-const generateVariantsStep = async (cdnUrl: string): Promise<boolean> => {
-  try {
-    const result = await generateImageVariantsAction(cdnUrl);
-    if (result.success) return true;
-    console.warn('[Cover Art] Variant generation reported failure:', result.error);
-    toast.error(
-      `Cover uploaded, but variant generation failed: ${result.error ?? 'unknown error'}. Re-run \`pnpm run images:generate-variants\` to backfill.`
-    );
-    return false;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    console.warn('[Cover Art] Variant generation threw:', err);
-    toast.error(`Cover uploaded, but variant generation threw: ${message}`);
-    return false;
-  }
-};
-
-interface FinalizeStepParams {
-  entityType: EntityType;
-  entityId: string;
-  s3Key: string;
-}
-
-/**
- * Promote the stable-key upload to its canonical record. Failures are logged
- * but non-fatal — the cover is already on S3 at the stable key.
- */
-const finalizeStep = async ({ entityType, entityId, s3Key }: FinalizeStepParams): Promise<void> => {
-  try {
-    const finalizeResult = await finalizeCoverArtUploadAction(entityType, entityId, s3Key);
-    if (!finalizeResult.success) {
-      console.warn('[Cover Art] Finalize step reported failure:', finalizeResult.error);
-    }
-  } catch (err) {
-    console.warn('[Cover Art] Finalize step threw:', err);
-  }
-};
 
 /**
  * Hand the CDN URL to the consumer-provided persistence callback. Returns
@@ -153,16 +117,6 @@ interface UploadContext<TFieldValues extends FieldValues, TName extends FieldPat
   fileInputRef: React.RefObject<HTMLInputElement | null>;
 }
 
-const buildUploadPayload = (file: File, entityType: EntityType, entityId: string | undefined) => {
-  const useStableKey = typeof entityId === 'string' && entityId.length > 0;
-  const targetEntityId = useStableKey ? entityId : crypto.randomUUID();
-  const inferredExtension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-  const stableS3Key = useStableKey
-    ? `media/${entityType}/${entityId}/cover.${inferredExtension}`
-    : undefined;
-  return { useStableKey, targetEntityId, stableS3Key };
-};
-
 interface UploadFileParams<
   TFieldValues extends FieldValues,
   TName extends FieldPath<TFieldValues>,
@@ -194,28 +148,14 @@ const uploadFileAndStore = async <
   cdnUrl: string | undefined;
   s3Key: string;
 }> => {
-  const presignedResult = await getPresignedUploadUrlsAction(entityType, targetEntityId, [
-    {
-      fileName: file.name,
-      contentType: file.type,
-      fileSize: file.size,
-      ...(stableS3Key ? { existingS3Key: stableS3Key } : {}),
-    },
-  ]);
+  const { cdnUrl, s3Key } = await putCoverArt({ file, entityType, targetEntityId, stableS3Key });
 
-  if (!presignedResult.success || !presignedResult.data?.[0]) {
-    throw new Error(presignedResult.error || 'Failed to get upload URL');
-  }
-
-  const uploadResult = await uploadFileToS3(file, presignedResult.data[0]);
-  if (!uploadResult.success) throw new Error(uploadResult.error || 'Upload failed');
-
-  setValue(name, uploadResult.cdnUrl as TFieldValues[TName], {
+  setValue(name, cdnUrl as TFieldValues[TName], {
     shouldDirty: true,
     shouldValidate: true,
   });
 
-  return { cdnUrl: uploadResult.cdnUrl, s3Key: presignedResult.data[0].s3Key };
+  return { cdnUrl, s3Key };
 };
 
 /** Fire-and-forget variant generation for the no-callback upload path. */
@@ -241,7 +181,7 @@ const executeUpload = async <
   ctx: UploadContext<TFieldValues, TName>
 ): Promise<void> => {
   const { entityType, entityId, name, setValue, onUploadComplete, setLocalPreviewUrl } = ctx;
-  const { useStableKey, targetEntityId, stableS3Key } = buildUploadPayload(
+  const { useStableKey, targetEntityId, stableS3Key } = coverArtUploadTarget(
     file,
     entityType,
     entityId
@@ -334,6 +274,7 @@ export const useCoverArtUpload = <
   entityType,
   entityId,
   onUploadComplete,
+  onUploadStart,
 }: UseCoverArtUploadOptions<TFieldValues, TName>): UseCoverArtUploadReturn => {
   const [isUploading, setIsUploading] = useState(false);
   const [localPreviewUrl, setLocalPreviewUrl] = useState('');
@@ -344,7 +285,7 @@ export const useCoverArtUpload = <
 
   const processFile = useCallback(
     async (file: File) => {
-      await runProcessFile(file, {
+      const upload = runProcessFile(file, {
         entityType,
         entityId,
         name,
@@ -354,8 +295,10 @@ export const useCoverArtUpload = <
         setIsUploading,
         fileInputRef,
       });
+      onUploadStart?.(upload);
+      await upload;
     },
-    [entityId, entityType, name, onUploadComplete, setValue]
+    [entityId, entityType, name, onUploadComplete, onUploadStart, setValue]
   );
 
   const handleFileSelect = useCallback(

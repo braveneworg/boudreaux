@@ -38,6 +38,7 @@ interface ReleaseFormContentProps {
   images: ImageItem[];
   onSelectDate: (dateString: string, fieldName: string) => void;
   onCoverArtUploadComplete: ((cdnUrl: string) => Promise<void>) | undefined;
+  onCoverArtUploadStart: (upload: Promise<void>) => void;
   onFormatChange: (format: Format, checked: boolean) => void;
   onReleaseAutoCreated: (result: ReleaseAutoCreatedPayload) => void;
   onMetadataExtracted: (metadata: ExtractedAudioMetadata) => void;
@@ -61,6 +62,7 @@ export const ReleaseFormContent = ({
   images,
   onSelectDate,
   onCoverArtUploadComplete,
+  onCoverArtUploadStart,
   onFormatChange,
   onReleaseAutoCreated,
   onMetadataExtracted,
@@ -91,6 +93,7 @@ export const ReleaseFormContent = ({
       artistName={albumArtistName}
       onSelectDate={onSelectDate}
       onCoverArtUploadComplete={onCoverArtUploadComplete}
+      onCoverArtUploadStart={onCoverArtUploadStart}
     />
 
     <Separator />

@@ -15,10 +15,10 @@ import { CreditConfirmationDialog } from '@/components/credit-confirmation-dialo
 import { useAlbumArtistName } from '@/components/forms/_hooks/use-album-artist-name';
 import { useEntitySubmit } from '@/components/forms/_hooks/use-entity-submit';
 import { useReleaseCreditGate } from '@/components/forms/_hooks/use-release-credit-gate';
+import { useReleaseEmbeddedCover } from '@/components/forms/_hooks/use-release-embedded-cover';
 import type {
   ExistingFormat,
   ExtractedAudioMetadata,
-  ReleaseAutoCreatedPayload,
 } from '@/components/forms/digital-formats/types';
 import { useImageOperations } from '@/components/forms/hooks/use-image-operations';
 import { ReleaseFormContent } from '@/components/forms/sections/release-form-content';
@@ -48,7 +48,7 @@ import { type Format } from '@/lib/types/media-models';
 import { error } from '@/lib/utils/console-logger';
 import { formatValidationErrors } from '@/lib/utils/forms/format-validation-errors';
 import { generateObjectId } from '@/lib/utils/generate-object-id';
-import { createReleaseSchema } from '@/lib/validation/create-release-schema';
+import { createReleaseSchema, editReleaseSchema } from '@/lib/validation/create-release-schema';
 import type { ReleaseFormData } from '@/lib/validation/create-release-schema';
 
 import type { UseFormReturn, UseFormSetValue } from 'react-hook-form';
@@ -167,7 +167,11 @@ const buildReleaseDefaults = (userId: string | undefined): ReleaseFormData => ({
   createdBy: userId,
 });
 
-/** Pre-populate release fields from audio metadata extracted on first upload. */
+/**
+ * Pre-populate release fields from audio metadata extracted on first upload.
+ * The cover is not one of them: the MP3's picture is uploaded, never held as
+ * a value (`release-embedded-cover.ts`).
+ */
 const applyExtractedMetadata = (
   metadata: ExtractedAudioMetadata,
   setValue: UseFormSetValue<ReleaseFormData>
@@ -181,9 +185,6 @@ const applyExtractedMetadata = (
   if (metadata.label) {
     setValue('labels', metadata.label, { shouldDirty: true });
   }
-  if (metadata.coverArt) {
-    setValue('coverArt', metadata.coverArt, { shouldDirty: true });
-  }
   const detectedArtist = metadata.albumArtist ?? metadata.artist;
   if (detectedArtist) {
     toast.success(`Artist "${detectedArtist}" auto-connected to this release.`);
@@ -193,20 +194,11 @@ const applyExtractedMetadata = (
 const pendingImages = (images: ImageItem[]): ImageItem[] =>
   images.filter((img) => img.file && !img.uploadedUrl);
 
-interface SubmittingState {
-  isCreatingRelease: boolean;
-  isUpdatingRelease: boolean;
-  isTransitionPending: boolean;
-  isUploadingImages: boolean;
-}
-
-const computeIsSubmitting = ({
-  isCreatingRelease,
-  isUpdatingRelease,
-  isTransitionPending,
-  isUploadingImages,
-}: SubmittingState): boolean =>
-  isCreatingRelease || isUpdatingRelease || isTransitionPending || isUploadingImages;
+/** The edit form lets a stored inline cover through; the server compares it. */
+const schemaFor = (
+  releaseId: string | undefined
+): typeof createReleaseSchema | typeof editReleaseSchema =>
+  releaseId ? editReleaseSchema : createReleaseSchema;
 
 const computeIsDirty = (
   formIsDirty: boolean,
@@ -300,7 +292,7 @@ export const ReleaseForm = ({ releaseId: initialReleaseId }: ReleaseFormProps) =
   });
 
   const releaseForm = useForm<ReleaseFormData>({
-    resolver: zodResolver(createReleaseSchema),
+    resolver: zodResolver(schemaFor(initialReleaseId)),
     defaultValues: buildReleaseDefaults(user?.id),
   });
   const { control, setValue } = releaseForm;
@@ -443,12 +435,22 @@ export const ReleaseForm = ({ releaseId: initialReleaseId }: ReleaseFormProps) =
     [submitRelease, releaseId, resolveCredits]
   );
 
-  const isSubmitting = computeIsSubmitting({
+  const openRelease = useCallback(
+    (id: string): void => router.replace(`/admin/releases/${id}`, { scroll: false }),
+    [router]
+  );
+  const { isStoringCover, trackCoverUpload, coverThenOpen, fillCover } = useReleaseEmbeddedCover({
+    form: releaseForm,
+    openRelease,
+  });
+
+  const isSubmitting = [
     isCreatingRelease,
     isUpdatingRelease,
     isTransitionPending,
-    isUploadingImages: images.isUploadingImages,
-  });
+    images.isUploadingImages,
+    isStoringCover,
+  ].some(Boolean);
 
   const formats = useWatch({ control, name: 'formats' });
   const watchedArtistIds = useWatch({ control, name: 'artistIds' }) as string[] | undefined;
@@ -463,16 +465,12 @@ export const ReleaseForm = ({ releaseId: initialReleaseId }: ReleaseFormProps) =
     [releaseForm]
   );
 
-  const handleReleaseAutoCreated = useCallback(
-    (result: ReleaseAutoCreatedPayload): void => {
-      router.replace(`/admin/releases/${result.releaseId}`, { scroll: false });
-    },
-    [router]
-  );
-
   const handleMetadataExtracted = useCallback(
-    (metadata: ExtractedAudioMetadata): void => applyExtractedMetadata(metadata, setValue),
-    [setValue]
+    (metadata: ExtractedAudioMetadata): void => {
+      applyExtractedMetadata(metadata, setValue);
+      if (releaseId) void fillCover(releaseId, metadata.embeddedCover);
+    },
+    [setValue, releaseId, fillCover]
   );
 
   const onInvalidSubmit = useCallback((errors: Record<string, { message?: string }>): void => {
@@ -552,8 +550,9 @@ export const ReleaseForm = ({ releaseId: initialReleaseId }: ReleaseFormProps) =
               images={images.images}
               onSelectDate={handleSelectDate}
               onCoverArtUploadComplete={onCoverArtUploadComplete}
+              onCoverArtUploadStart={trackCoverUpload}
               onFormatChange={handleFormatChange}
-              onReleaseAutoCreated={handleReleaseAutoCreated}
+              onReleaseAutoCreated={coverThenOpen}
               onMetadataExtracted={handleMetadataExtracted}
               onImagesChange={images.handleImagesChange}
               onReorder={images.handleReorder}

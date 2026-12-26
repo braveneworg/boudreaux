@@ -16,6 +16,10 @@ beforeEach(() => {
   parseBlobMock.mockReset();
 });
 
+const pictureOf = (format: string, bytes: number[] = [72, 105]) => ({
+  common: { album: 'A', picture: [{ data: new Uint8Array(bytes), format }] },
+});
+
 describe('extractAudioMetadata', () => {
   it('returns parsed album, artist, year, label, and cover art when present', async () => {
     parseBlobMock.mockResolvedValue({
@@ -41,7 +45,48 @@ describe('extractAudioMetadata', () => {
     expect(result.albumArtist).toBe('Album Artist');
     expect(result.year).toBe(2024);
     expect(result.label).toBe('Label X');
-    expect(result.coverArt).toBe(`data:image/jpeg;base64,${btoa('Hi')}`);
+    expect(result.embeddedCover).toBeInstanceOf(File);
+    expect(result.embeddedCover?.type).toBe('image/jpeg');
+    await expect(result.embeddedCover?.text()).resolves.toBe('Hi');
+  });
+
+  it('returns no data: URL for the embedded picture', async () => {
+    parseBlobMock.mockResolvedValue(pictureOf('image/jpeg'));
+
+    const result = await extractAudioMetadata(blob());
+
+    expect(JSON.stringify(result)).not.toContain('data:');
+  });
+
+  it.each([
+    ['image/jpeg', 'cover.jpg', 'image/jpeg'],
+    ['image/png', 'cover.png', 'image/png'],
+    ['image/webp', 'cover.webp', 'image/webp'],
+    ['image/gif', 'cover.gif', 'image/gif'],
+    ['image/jpg', 'cover.jpg', 'image/jpeg'],
+    ['IMAGE/PNG', 'cover.png', 'image/png'],
+  ])('names a %s picture %s, typed %s', async (format, name, type) => {
+    parseBlobMock.mockResolvedValue(pictureOf(format));
+
+    const { embeddedCover } = await extractAudioMetadata(blob());
+
+    expect([embeddedCover?.name, embeddedCover?.type]).toEqual([name, type]);
+  });
+
+  it('keeps the type of a picture the cover upload does not take, with no extension', async () => {
+    parseBlobMock.mockResolvedValue(pictureOf('image/bmp'));
+
+    const { embeddedCover } = await extractAudioMetadata(blob());
+
+    expect([embeddedCover?.name, embeddedCover?.type]).toEqual(['cover', 'image/bmp']);
+  });
+
+  it('skips a picture that holds no bytes', async () => {
+    parseBlobMock.mockResolvedValue(pictureOf('image/jpeg', []));
+
+    const result = await extractAudioMetadata(blob());
+
+    expect(result).toEqual({ album: 'A' });
   });
 
   it('returns an empty object when no metadata fields are populated', async () => {
@@ -53,7 +98,7 @@ describe('extractAudioMetadata', () => {
     parseBlobMock.mockResolvedValue({ common: { album: 'A', picture: [] } });
     const result = await extractAudioMetadata(blob());
     expect(result.album).toBe('A');
-    expect(result.coverArt).toBeUndefined();
+    expect(result.embeddedCover).toBeUndefined();
   });
 
   it('returns {} on parse error', async () => {

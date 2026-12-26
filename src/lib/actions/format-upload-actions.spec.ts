@@ -135,6 +135,19 @@ describe('confirmFormatUploadAction', () => {
     expect(formatUpload.confirm).not.toHaveBeenCalled();
   });
 
+  it.each(['data:image/png;base64,iVBORw0KGgo=', 'https://cdn.example.com/cover.webp'])(
+    'refuses the cover %s for a new release, before the module sees it',
+    async (coverArt) => {
+      const result = await confirmFormatUploadAction({
+        ...confirmation,
+        newRelease: { album: 'New Album', coverArt } as { album: string },
+      });
+
+      expect(result).toEqual({ success: false, error: 'Unrecognized key: "coverArt"' });
+      expect(formatUpload.confirm).not.toHaveBeenCalled();
+    }
+  );
+
   it('confirms as the admin the gate let through, and revalidates a created Release', async () => {
     vi.mocked(formatUpload.confirm).mockResolvedValueOnce({ success: true, data: CONFIRMED });
 

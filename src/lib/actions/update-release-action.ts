@@ -20,11 +20,9 @@ import { readActionInput } from '@/lib/utils/forms/read-action-input';
 import { readCreditDecisions } from '@/lib/utils/forms/read-credit-decisions';
 import { toClearableString } from '@/lib/utils/forms/to-clearable-string';
 import { OBJECT_ID_REGEX } from '@/lib/utils/validation/object-id';
-import {
-  createReleaseSchema,
-  type ReleaseActionInput,
-} from '@/lib/validation/create-release-schema';
+import { editReleaseSchema, type ReleaseActionInput } from '@/lib/validation/create-release-schema';
 
+import { coverToWrite } from './cover-to-write';
 import {
   applyServiceFailure,
   DUPLICATE_TITLE,
@@ -82,7 +80,8 @@ const parseToParagraphs = (value: string | undefined): string[] =>
 const buildReleaseUpdateInput = (data: {
   title: string;
   releasedOn: string;
-  coverArt: string;
+  /** Left undefined, the stored cover stays. */
+  coverArt: string | undefined;
   formats?: string[];
   labels?: string;
   catalogNumber?: string;
@@ -223,7 +222,7 @@ export const updateReleaseAction = async (
     };
   }
 
-  const { formState, parsed } = readActionInput(input, PERMITTED_FIELD_NAMES, createReleaseSchema, {
+  const { formState, parsed } = readActionInput(input, PERMITTED_FIELD_NAMES, editReleaseSchema, {
     blankStrings: 'keep',
   });
 
@@ -240,9 +239,18 @@ export const updateReleaseAction = async (
   }
 
   try {
+    const cover = await coverToWrite(
+      parsed.data.coverArt,
+      () => ReleaseService.getReleaseById(releaseId),
+      formState,
+      UPDATE_RELEASE_FAILURES
+    );
+    if (!cover.ok) return formState;
+    const data = { ...parsed.data, coverArt: cover.coverArt };
+
     const response = await writeRelease({
       releaseId,
-      data: parsed.data,
+      data,
       decisions: credit.decisions,
       adminUserId: session.user.id,
     });
@@ -257,8 +265,8 @@ export const updateReleaseAction = async (
       userId: session.user.id,
       metadata: {
         releaseId,
-        updatedFields: Object.keys(parsed.data).filter(
-          (key) => parsed.data[key as keyof typeof parsed.data] !== undefined
+        updatedFields: Object.keys(data).filter(
+          (key) => data[key as keyof typeof data] !== undefined
         ),
         success: response.success,
       },

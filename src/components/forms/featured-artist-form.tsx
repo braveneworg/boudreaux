@@ -29,6 +29,7 @@ import { error } from '@/lib/utils/console-logger';
 import { generateObjectId } from '@/lib/utils/generate-object-id';
 import {
   createFeaturedArtistSchema,
+  editFeaturedArtistSchema,
   type FeaturedArtistFormData,
 } from '@/lib/validation/create-featured-artist-schema';
 
@@ -76,7 +77,9 @@ export const FeaturedArtistForm = ({
   const formRef = useRef<HTMLFormElement>(null);
 
   const form = useForm<FeaturedArtistFormData>({
-    resolver: zodResolver(createFeaturedArtistSchema),
+    resolver: zodResolver(
+      initialFeaturedArtistId ? editFeaturedArtistSchema : createFeaturedArtistSchema
+    ),
     defaultValues: {
       displayName: '',
       description: '',

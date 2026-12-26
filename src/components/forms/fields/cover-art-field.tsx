@@ -5,13 +5,21 @@
 
 import Image from 'next/image';
 
-import { ImagePlus, Loader2, X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { cn } from '@/lib/utils';
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { isInlineCover } from '@/lib/validation/cover-art-schema';
 
+import { CoverArtDropZone } from './cover-art-drop-zone';
 import { CoverArtImageCombobox } from './cover-art-image-combobox';
-import { VALID_IMAGE_TYPES, useCoverArtUpload } from './use-cover-art-upload';
+import { useCoverArtUpload } from './use-cover-art-upload';
 
 import type { Control, FieldPath, FieldValues, UseFormSetValue } from 'react-hook-form';
 
@@ -42,6 +50,8 @@ interface CoverArtFieldProps<
    * across the entire sequence.
    */
   onUploadComplete?: (cdnUrl: string) => Promise<void>;
+  /** Receives each upload as it starts; the promise ends with it and never rejects. */
+  onUploadStart?: (upload: Promise<void>) => void;
 }
 
 interface PreviewProps {
@@ -78,77 +88,6 @@ const CoverArtPreview = ({ src, isUploading, disabled, onRemove }: PreviewProps)
   </div>
 );
 
-interface DropZoneProps {
-  isUploading: boolean;
-  isDragOver: boolean;
-  disabled: boolean;
-  fileInputRef: React.RefObject<HTMLInputElement | null>;
-  onDrop: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragOver: (e: React.DragEvent<HTMLDivElement>) => void;
-  onDragLeave: (e: React.DragEvent<HTMLDivElement>) => void;
-  onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-}
-
-const CoverArtDropZone = ({
-  isUploading,
-  isDragOver,
-  disabled,
-  fileInputRef,
-  onDrop,
-  onDragOver,
-  onDragLeave,
-  onFileChange,
-}: DropZoneProps) => {
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      fileInputRef.current?.click();
-    }
-  };
-
-  return (
-    <div
-      onDrop={onDrop}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onClick={() => fileInputRef.current?.click()}
-      onKeyDown={handleKeyDown}
-      role="button"
-      tabIndex={0}
-      className={cn(
-        'flex cursor-pointer flex-col items-center justify-center border-2 border-dashed p-4 transition-colors',
-        isDragOver && 'border-primary bg-primary/5',
-        !isDragOver && 'border-muted-foreground/25 hover:border-muted-foreground/50',
-        (disabled || isUploading) && 'cursor-not-allowed opacity-50'
-      )}
-    >
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept={VALID_IMAGE_TYPES.join(',')}
-        onChange={onFileChange}
-        disabled={disabled || isUploading}
-        className="hidden"
-        aria-label="Upload cover art"
-      />
-      {isUploading ? (
-        <>
-          <Loader2 className="mb-2 h-8 w-8 animate-spin text-zinc-950" />
-          <p className="text-sm text-zinc-950">Uploading...</p>
-        </>
-      ) : (
-        <>
-          <ImagePlus className="mb-2 h-8 w-8 text-zinc-950" />
-          <p className="text-center text-sm">
-            <span className="text-foreground font-medium">Click to upload</span> or drag and drop
-          </p>
-          <p className="text-xs text-zinc-950">JPEG, PNG, WebP, GIF up to 50MB</p>
-        </>
-      )}
-    </div>
-  );
-};
-
 export const CoverArtField = <
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
@@ -161,6 +100,7 @@ export const CoverArtField = <
   entityType = 'releases',
   entityId,
   onUploadComplete,
+  onUploadStart,
 }: CoverArtFieldProps<TFieldValues, TName>) => {
   const {
     isUploading,
@@ -172,7 +112,7 @@ export const CoverArtField = <
     handleDragOver,
     handleDragLeave,
     clearPreview,
-  } = useCoverArtUpload({ name, setValue, entityType, entityId, onUploadComplete });
+  } = useCoverArtUpload({ name, setValue, entityType, entityId, onUploadComplete, onUploadStart });
 
   const handleSelectArtistImage = (src: string): void => {
     setValue(name, src as TFieldValues[TName], { shouldDirty: true, shouldValidate: true });
@@ -213,6 +153,13 @@ export const CoverArtField = <
               onFileChange={handleFileSelect}
             />
           </FormControl>
+
+          {isInlineCover(field.value) && (
+            <FormDescription>
+              This cover is stored inline instead of as an image file, which slows the pages that
+              show it. Please upload it again.
+            </FormDescription>
+          )}
 
           <CoverArtImageCombobox
             artistIds={artistIds}

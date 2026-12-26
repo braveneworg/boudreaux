@@ -17,6 +17,7 @@ import {
 } from '@/lib/actions/format-upload-actions';
 import { getFileExtensionForFormat, getDefaultMimeType } from '@/lib/constants/digital-formats';
 import { FORMAT_CONFIGS } from '@/lib/constants/format-configs';
+import type { NewReleaseMetadata } from '@/lib/services/format-upload/types';
 import type { DigitalFormatType, UploadState } from '@/types/digital-format';
 
 import { extractAudioMetadata, extractTrackMetadata } from './audio-metadata';
@@ -182,6 +183,28 @@ const createsRelease = (ctx: UploadContext, formatType: DigitalFormatType): bool
 /** The title a new Release takes from the extracted album metadata. */
 const newReleaseTitle = (metadata: ExtractedAudioMetadata): string =>
   metadata.album ?? 'Untitled Release';
+
+/**
+ * What the confirm creates the Release from: the album metadata, never the
+ * embedded picture. The form uploads that as the cover once the Release
+ * exists (`onReleaseAutoCreated`), so the Release stores a URL (#988).
+ */
+const newReleaseOf = (metadata: ExtractedAudioMetadata): NewReleaseMetadata => ({
+  album: newReleaseTitle(metadata),
+  artist: metadata.artist,
+  albumArtist: metadata.albumArtist,
+  year: metadata.year,
+  label: metadata.label,
+});
+
+/** The metadata as the console shows it: the picture is named, not printed. */
+const loggedMetadata = ({
+  embeddedCover,
+  ...album
+}: ExtractedAudioMetadata): Record<string, unknown> => ({
+  ...album,
+  embeddedCover: embeddedCover ? `(${embeddedCover.type}, ${embeddedCover.size} bytes)` : undefined,
+});
 
 /**
  * Create mode: why the album title is refused, asked before any file is sent,
@@ -367,10 +390,7 @@ const extractBatchMetadata = async (
   }
   if (Object.keys(extractedMetadata).length > 0) {
     ctx.callbacks.onMetadataExtracted?.(extractedMetadata);
-    console.info(`[batch-upload] Extracted album metadata:`, {
-      ...extractedMetadata,
-      coverArt: extractedMetadata.coverArt ? '(base64 data URL)' : undefined,
-    });
+    console.info(`[batch-upload] Extracted album metadata:`, loggedMetadata(extractedMetadata));
   } else {
     console.info('[batch-upload] Could not extract metadata from first file');
   }
@@ -474,7 +494,7 @@ const confirmUploadedFiles = async (
     formatType,
     files,
     ...(createsRelease(ctx, formatType) && {
-      newRelease: { ...extractedMetadata, album: newReleaseTitle(extractedMetadata) },
+      newRelease: newReleaseOf(extractedMetadata),
     }),
   });
 };
@@ -639,10 +659,7 @@ const extractSingleFileMetadata = async (
   const extractedMetadata = await extractAudioMetadata(file);
   if (Object.keys(extractedMetadata).length > 0) {
     ctx.callbacks.onMetadataExtracted?.(extractedMetadata);
-    console.info('[upload] MP3_320KBPS: extracted metadata', {
-      ...extractedMetadata,
-      coverArt: extractedMetadata.coverArt ? '(base64 data URL)' : undefined,
-    });
+    console.info('[upload] MP3_320KBPS: extracted metadata', loggedMetadata(extractedMetadata));
   } else {
     console.info('[upload] MP3_320KBPS: could not extract metadata');
   }
