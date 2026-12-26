@@ -136,7 +136,7 @@ changed with it:
   switch deploy those are Prisma's, on a renamed database. The switch runbook
   (#984) has to rule that out, and until it does the switch must not run.
 
-## Note (2026-12-26): a rollback across ADR-0038's version fails at boot
+## Note (2026-12-25): a rollback across ADR-0038's version fails at boot
 
 After the version that ships [ADR-0038](0038-the-app-records-no-purchases.md),
 Rollback to an earlier version fails at boot: the older image requires

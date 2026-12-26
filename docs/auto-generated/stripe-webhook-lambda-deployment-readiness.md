@@ -295,6 +295,11 @@ The handler at `src/app/api/stripe/webhook/route.ts` is now **gated to developme
 
 No manual action required — the code change is already applied.
 
+> Since 2026-12-25 the route is deleted
+> ([ADR-0038](../adr/0038-the-app-records-no-purchases.md)). Locally the
+> Lambda's local runner serves its handler: `pnpm run stripe:webhook`, then
+> `pnpm run stripe`.
+
 ### Step 10: Bootstrap the Stripe IP allowlist refresh Lambda
 
 The SAM template includes a second Lambda (`RefreshIpAllowlistFunction`) that fetches `https://stripe.com/files/ips/ips_webhooks.json` on a daily schedule and writes the result to `/fakefour/stripe/webhook-ip-ranges`. Stripe does not warn before rotating IPs, so this keeps the webhook Lambda's allowlist current without manual intervention.

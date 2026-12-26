@@ -342,14 +342,14 @@ pnpm run dev
 
 The app records no purchases
 ([ADR-0038](docs/adr/0038-the-app-records-no-purchases.md)): the Stripe
-webhook Lambda's handler does, and locally its runner serves that same
-handler. Install the Lambda's packages once:
+webhook Lambda's handler does, and locally its local runner serves that
+same handler. Install the Lambda's packages once:
 
 ```bash
 pnpm --dir stripe-webhook install --frozen-lockfile
 ```
 
-Start the runner in a second terminal. It listens on
+Start the local runner in a second terminal. It listens on
 `http://127.0.0.1:4242/webhooks/stripe` and needs `STRIPE_SECRET_KEY`,
 `STRIPE_WEBHOOK_SECRET` (the signing secret `stripe listen` prints) and
 `DATABASE_URL`. It reads them from the environment, then from `.env` and
@@ -368,8 +368,8 @@ Then forward Stripe's events to it from a third terminal:
 pnpm run stripe
 ```
 
-Until the runner has stored a purchase, the purchase status poll answers
-`confirmed: false`. Set `STRIPE_WEBHOOK_PAUSED=true` on the runner's command
+Until the local runner has stored a purchase, the purchase status poll
+answers `confirmed: false`. Set `STRIPE_WEBHOOK_PAUSED=true` on its command
 to see production's answer while deliveries are paused (503). It sends the
 confirmation email through SES where `EMAIL_FROM` is set.
 
@@ -430,4 +430,7 @@ aws ssm get-parameter --name /fakefour/stripe/webhook-ip-ranges \
 The Lambda's local runner (see [Stripe CLI](#stripe-cli)) runs the same
 check with an allowlist of this machine's own addresses, `127.0.0.1` and
 `::1`: it listens on `127.0.0.1` only, and `stripe listen` forwards from
-there. It reads no `STRIPE_WEBHOOK_IP_RANGES`.
+there. It reads no `STRIPE_WEBHOOK_IP_RANGES`. A `SKIP_STRIPE_IP_CHECK=true`
+left in your `.env` files from the old route still skips the check in the
+handler, as it does in the Lambda; remove it. The listening address and the
+signature check hold either way.

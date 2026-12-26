@@ -1,9 +1,9 @@
 # ADR-0038: The app records no purchases
 
 - **Status**: Accepted. The owner chose the shape for card 10 of the
-  architecture review of 2026-12-23, and on 2026-12-26 chose to take
+  architecture review of 2026-12-23, and on 2026-12-25 chose to take
   `STRIPE_WEBHOOK_SECRET` out of the app's deploy at once.
-- **Date**: 2026-12-26
+- **Date**: 2026-12-25
 
 ## Context
 
@@ -46,16 +46,16 @@ payment becomes a purchase, in production and on a developer's machine.**
   handlers are the ones production runs.
 - **A seam in the handler.** `webhookHandler(config)` takes a `WebhookConfig`:
   how to read the pause, and how to load the secrets. `lambdaHandler` is the
-  handler built with the SSM config. The runner builds one with a config
+  handler built with the SSM config. The local runner builds one with a config
   that reads the environment: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
   and `DATABASE_URL` for the secrets, `STRIPE_WEBHOOK_PAUSED=true` for the
   pause, and an allowlist of this machine's own addresses, since it listens
   on no other. An HTTP adapter hands a delivery over as API Gateway does.
-- **Two scripts.** `pnpm run stripe:webhook` starts the runner with the
-  root's `tsx`; `pnpm run stripe` forwards Stripe's events to it. The runner
+- **Two scripts.** `pnpm run stripe:webhook` starts the local runner with
+  the root's `tsx`; `pnpm run stripe` forwards Stripe's events to it. It
   is no part of the deployed bundle: `handler.ts` imports nothing from it,
   and `stripe-webhook/src/bundle.spec.ts` holds that.
-- **The runner writes to a database, so it has ask rules**
+- **The local runner writes to a database, so it has ask rules**
   (`.claude/settings.json`), and the ask-rule check lists its entry by name.
   The root script loads `.env` and `.env.local`, so a run with no
   `DATABASE_URL` on the command writes to the database those files name.
@@ -83,15 +83,15 @@ payment becomes a purchase, in production and on a developer's machine.**
 
 - Locality: what happens to a payment changes in the Lambda package alone.
   Leverage: every local test of a purchase runs production's rules. The
-  runner is shallow by design, an adapter on each side of a handler it does
-  not change.
+  local runner is shallow by design, an adapter on each side of a handler it
+  does not change.
 - **After this version, Rollback to an earlier version fails at boot.** The
   older image's boot check requires `STRIPE_WEBHOOK_SECRET`, and the deploy
   no longer passes it: a rollback runs main's `roll-host.yml` with the older
   image ([ADR-0021](0021-a-rollback-is-code-only-and-targets-a-version-tag.md)).
   The owner chose this. To roll back across this version, fix forward or
   restore the name to `roll-host.yml` and `docker-compose.prod.yml` first.
-- A local purchase is confirmed only while the runner and `stripe listen`
+- A local purchase is confirmed only while the local runner and `stripe listen`
   are both running. Without them the poll answers `confirmed: false` until
   it gives up, where the fallback used to store the purchase.
 - Locally the confirmation email is the Lambda's: its own template, sent
@@ -101,6 +101,10 @@ payment becomes a purchase, in production and on a developer's machine.**
 - Merging a change to the Lambda package redeploys the Lambda
   (`deploy-stripe-webhook.yml`). The change to `handler.ts` here is the
   seam; no check and no event handler changed.
+- The handler reads `SKIP_STRIPE_IP_CHECK` from the process, as it did. A
+  `true` left in a developer's `.env` files from the route skips the
+  address check in the local runner too. It listens on `127.0.0.1` only and
+  checks the signature either way.
 - nginx still has a location and a rate-limit zone for
   `/api/stripe/webhook`. With the route gone it proxies to a 404. It goes in
   a later clean-up.
