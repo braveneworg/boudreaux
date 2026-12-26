@@ -17,10 +17,13 @@ export interface DirectUploadResult {
 
 /**
  * Upload a single file directly to S3 using a presigned URL
+ *
+ * @param signal - Aborts the PUT, which then resolves as a failure.
  */
 export const uploadFileToS3 = async (
   file: File,
-  presignedUrl: PresignedUrlResult
+  presignedUrl: PresignedUrlResult,
+  signal?: AbortSignal
 ): Promise<DirectUploadResult> => {
   console.info('[S3 Upload] Starting upload:', {
     fileName: file.name,
@@ -40,6 +43,7 @@ export const uploadFileToS3 = async (
       headers: {
         'Content-Type': file.type,
       },
+      signal,
     });
 
     console.info('[S3 Upload] Response received:', {

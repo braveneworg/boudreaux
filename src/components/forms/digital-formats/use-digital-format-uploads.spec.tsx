@@ -53,10 +53,10 @@ const confirmed = (releaseTitle = 'My Album') => ({
   data: { releaseId: mockReleaseId, releaseTitle, formatId: 'fmt', fileCount: 1, created: true },
 });
 
-/** The arguments of every confirm the hook sent, in order. */
 /** The picture an MP3 carries, as `extractAudioMetadata` returns it. */
 const embeddedCover = (): File => new File(['art'], 'cover.png', { type: 'image/png' });
 
+/** The arguments of every confirm the hook sent, in order. */
 const confirmCalls = () =>
   vi.mocked(confirmFormatUploadAction).mock.calls.map(([params]) => params);
 

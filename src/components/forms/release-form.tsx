@@ -15,13 +15,12 @@ import { CreditConfirmationDialog } from '@/components/credit-confirmation-dialo
 import { useAlbumArtistName } from '@/components/forms/_hooks/use-album-artist-name';
 import { useEntitySubmit } from '@/components/forms/_hooks/use-entity-submit';
 import { useReleaseCreditGate } from '@/components/forms/_hooks/use-release-credit-gate';
+import { useReleaseEmbeddedCover } from '@/components/forms/_hooks/use-release-embedded-cover';
 import type {
   ExistingFormat,
   ExtractedAudioMetadata,
-  ReleaseAutoCreatedPayload,
 } from '@/components/forms/digital-formats/types';
 import { useImageOperations } from '@/components/forms/hooks/use-image-operations';
-import { coverCreatedRelease, fillEmptyCover } from '@/components/forms/release-embedded-cover';
 import { ReleaseFormContent } from '@/components/forms/sections/release-form-content';
 import { ReleaseFormFooter } from '@/components/forms/sections/release-form-footer';
 import { ReleaseCardHeader } from '@/components/forms/sections/release-form-header';
@@ -194,21 +193,6 @@ const applyExtractedMetadata = (
 
 const pendingImages = (images: ImageItem[]): ImageItem[] =>
   images.filter((img) => img.file && !img.uploadedUrl);
-
-interface SubmittingState {
-  isCreatingRelease: boolean;
-  isUpdatingRelease: boolean;
-  isTransitionPending: boolean;
-  isUploadingImages: boolean;
-}
-
-const computeIsSubmitting = ({
-  isCreatingRelease,
-  isUpdatingRelease,
-  isTransitionPending,
-  isUploadingImages,
-}: SubmittingState): boolean =>
-  isCreatingRelease || isUpdatingRelease || isTransitionPending || isUploadingImages;
 
 const computeIsDirty = (
   formIsDirty: boolean,
@@ -445,12 +429,22 @@ export const ReleaseForm = ({ releaseId: initialReleaseId }: ReleaseFormProps) =
     [submitRelease, releaseId, resolveCredits]
   );
 
-  const isSubmitting = computeIsSubmitting({
+  const openRelease = useCallback(
+    (id: string): void => router.replace(`/admin/releases/${id}`, { scroll: false }),
+    [router]
+  );
+  const { isStoringCover, trackCoverUpload, coverThenOpen, fillCover } = useReleaseEmbeddedCover({
+    form: releaseForm,
+    openRelease,
+  });
+
+  const isSubmitting = [
     isCreatingRelease,
     isUpdatingRelease,
     isTransitionPending,
-    isUploadingImages: images.isUploadingImages,
-  });
+    images.isUploadingImages,
+    isStoringCover,
+  ].some(Boolean);
 
   const formats = useWatch({ control, name: 'formats' });
   const watchedArtistIds = useWatch({ control, name: 'artistIds' }) as string[] | undefined;
@@ -465,22 +459,12 @@ export const ReleaseForm = ({ releaseId: initialReleaseId }: ReleaseFormProps) =
     [releaseForm]
   );
 
-  // The cover is stored before the release opens, so its page loads with it.
-  const handleReleaseAutoCreated = useCallback(
-    (result: ReleaseAutoCreatedPayload): void => {
-      void coverCreatedRelease(result).finally(() => {
-        router.replace(`/admin/releases/${result.releaseId}`, { scroll: false });
-      });
-    },
-    [router]
-  );
-
   const handleMetadataExtracted = useCallback(
     (metadata: ExtractedAudioMetadata): void => {
       applyExtractedMetadata(metadata, setValue);
-      if (releaseId) void fillEmptyCover(releaseId, metadata.embeddedCover, releaseForm);
+      if (releaseId) void fillCover(releaseId, metadata.embeddedCover);
     },
-    [setValue, releaseId, releaseForm]
+    [setValue, releaseId, fillCover]
   );
 
   const onInvalidSubmit = useCallback((errors: Record<string, { message?: string }>): void => {
@@ -560,8 +544,9 @@ export const ReleaseForm = ({ releaseId: initialReleaseId }: ReleaseFormProps) =
               images={images.images}
               onSelectDate={handleSelectDate}
               onCoverArtUploadComplete={onCoverArtUploadComplete}
+              onCoverArtUploadStart={trackCoverUpload}
               onFormatChange={handleFormatChange}
-              onReleaseAutoCreated={handleReleaseAutoCreated}
+              onReleaseAutoCreated={coverThenOpen}
               onMetadataExtracted={handleMetadataExtracted}
               onImagesChange={images.handleImagesChange}
               onReorder={images.handleReorder}

@@ -1,53 +1,45 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import {
+  callOrder,
+  CDN_URL,
+  cover,
+  everyStepSucceeds,
+  PRESIGNED,
+  RELEASE_ID,
+  s3,
+  S3_KEY,
+} from '@/test-utils/cover-upload-boundary';
+
 import { storeEmbeddedCover } from './release-embedded-cover';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
-// The S3 boundary: the cover actions and the browser's PUT.
-const s3 = vi.hoisted(() => ({
-  presign: vi.fn(),
-  put: vi.fn(),
-  variants: vi.fn(),
-  finalize: vi.fn(),
-  store: vi.fn(),
-}));
-vi.mock('@/lib/actions/presigned-upload-actions', () => ({
-  getPresignedUploadUrlsAction: s3.presign,
-}));
-vi.mock('@/lib/utils/direct-upload', () => ({ uploadFileToS3: s3.put }));
-vi.mock('@/lib/actions/generate-image-variants-action', () => ({
-  generateImageVariantsAction: s3.variants,
-}));
-vi.mock('@/lib/actions/finalize-cover-art-upload-action', () => ({
-  finalizeCoverArtUploadAction: s3.finalize,
-}));
-vi.mock('@/lib/actions/update-release-cover-art-action', () => ({
-  updateReleaseCoverArtAction: s3.store,
-}));
-
-const RELEASE_ID = '507f1f77bcf86cd799439011';
-const S3_KEY = `media/releases/${RELEASE_ID}/cover.jpg`;
-const CDN_URL = `https://cdn.example.com/${S3_KEY}`;
-const PRESIGNED = { uploadUrl: 'https://s3.example.com/put', s3Key: S3_KEY, cdnUrl: CDN_URL };
-
-const cover = (type = 'image/jpeg', name = 'cover.jpg'): File => new File(['art'], name, { type });
-
-/** The order the boundary was called in, by name. */
-const callOrder = (): string[] =>
-  Object.entries(s3)
-    .flatMap(([name, mock]) => mock.mock.invocationCallOrder.map((order) => ({ name, order })))
-    .toSorted((a, b) => a.order - b.order)
-    .map(({ name }) => name);
+vi.mock(
+  '@/lib/actions/presigned-upload-actions',
+  async () => (await import('@/test-utils/cover-upload-boundary')).coverUploadModules.presign
+);
+vi.mock(
+  '@/lib/utils/direct-upload',
+  async () => (await import('@/test-utils/cover-upload-boundary')).coverUploadModules.directUpload
+);
+vi.mock(
+  '@/lib/actions/generate-image-variants-action',
+  async () => (await import('@/test-utils/cover-upload-boundary')).coverUploadModules.variants
+);
+vi.mock(
+  '@/lib/actions/finalize-cover-art-upload-action',
+  async () => (await import('@/test-utils/cover-upload-boundary')).coverUploadModules.finalize
+);
+vi.mock(
+  '@/lib/actions/update-release-cover-art-action',
+  async () => (await import('@/test-utils/cover-upload-boundary')).coverUploadModules.store
+);
 
 beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  s3.presign.mockResolvedValue({ success: true, data: [PRESIGNED] });
-  s3.put.mockResolvedValue({ success: true, s3Key: S3_KEY, cdnUrl: CDN_URL });
-  s3.variants.mockResolvedValue({ success: true, variantsGenerated: 3 });
-  s3.finalize.mockResolvedValue({ success: true });
-  s3.store.mockResolvedValue({ success: true });
+  everyStepSucceeds();
 });
 
 afterEach(() => {
@@ -147,6 +139,32 @@ describe('storeEmbeddedCover', () => {
 
     expect(result).toEqual({ success: false, error: 'Release not found' });
   });
+
+  it('hands the signal to the PUT', async () => {
+    const { signal } = new AbortController();
+
+    await storeEmbeddedCover(RELEASE_ID, cover(), signal);
+
+    expect(s3.put.mock.calls).toEqual([[expect.any(File), PRESIGNED, signal]]);
+  });
+
+  it.each(Object.entries(s3).filter(([step]) => step !== 'store'))(
+    'stores nothing when it is aborted during the %s step',
+    async (step, mock) => {
+      const controller = new AbortController();
+      const answer = await mock.getMockImplementation()?.();
+      mock.mockImplementation(async () => {
+        controller.abort();
+        return answer;
+      });
+
+      const result = await storeEmbeddedCover(RELEASE_ID, cover(), controller.signal);
+
+      expect(result.success).toBe(false);
+      expect(s3.store).not.toHaveBeenCalled();
+      expect(callOrder().at(-1)).toBe(step);
+    }
+  );
 
   it('returns a failure instead of throwing when a step throws', async () => {
     s3.store.mockRejectedValue(new Error('network down'));

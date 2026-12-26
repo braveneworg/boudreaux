@@ -1,26 +1,24 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type React from 'react';
-
 import { render as rtlRender, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 
 import { ReleaseForm } from '@/components/forms/release-form';
-import { type ReleaseDetail, useReleaseDetailQuery } from '@/hooks/queries/use-release-query';
+import { useReleaseDetailQuery } from '@/hooks/queries/use-release-query';
+import {
+  CDN_URL,
+  everyStepSucceeds,
+  PUT_DONE,
+  RELEASE_ID,
+  s3,
+} from '@/test-utils/cover-upload-boundary';
 import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
-import { releaseDetail } from '@/test-utils/release-detail';
+import { chosen, mp3, resetCoverScene } from '@/test-utils/release-form-cover-scene';
 
-import type { DigitalFormatsAccordionProps, ExtractedAudioMetadata } from './digital-formats/types';
-import type * as ReactHookForm from 'react-hook-form';
-
-/**
- * What the release form does with the picture an MP3 carries (#988). The
- * accordion stand-in reports an MP3 the way the real one does; the cover
- * field stand-in shows the value the form holds; S3 is stood in for at its
- * boundary.
- */
+/** What the release form does with the picture of an MP3 that creates the
+ * release (#988). S3 is stood in for at its boundary. */
 const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: createQueryWrapper() });
 
 const routerReplace = vi.hoisted(() => vi.fn());
@@ -35,7 +33,14 @@ vi.mock('@/hooks/use-session', () => ({
   }),
 }));
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+    loading: vi.fn(),
+    dismiss: vi.fn(),
+  },
 }));
 
 vi.mock('@/lib/actions/create-release-action', () => ({ createReleaseAction: vi.fn() }));
@@ -47,104 +52,54 @@ vi.mock('@/lib/actions/release-image-actions', () => ({
   reorderReleaseImagesAction: vi.fn(),
 }));
 vi.mock('@/lib/utils/console-logger', () => ({ error: vi.fn() }));
-// The S3 boundary: the cover actions and the browser's PUT.
-const s3 = vi.hoisted(() => ({
-  presign: vi.fn(),
-  put: vi.fn(),
-  variants: vi.fn(),
-  finalize: vi.fn(),
-  store: vi.fn(),
-}));
-vi.mock('@/lib/actions/presigned-upload-actions', () => ({
-  getPresignedUploadUrlsAction: s3.presign,
-}));
-vi.mock('@/lib/utils/direct-upload', () => ({ uploadFileToS3: s3.put, uploadFilesToS3: vi.fn() }));
-vi.mock('@/lib/actions/generate-image-variants-action', () => ({
-  generateImageVariantsAction: s3.variants,
-}));
-vi.mock('@/lib/actions/finalize-cover-art-upload-action', () => ({
-  finalizeCoverArtUploadAction: s3.finalize,
-}));
-vi.mock('@/lib/actions/update-release-cover-art-action', () => ({
-  updateReleaseCoverArtAction: s3.store,
-}));
+vi.mock(
+  '@/lib/actions/presigned-upload-actions',
+  async () => (await import('@/test-utils/cover-upload-boundary')).coverUploadModules.presign
+);
+vi.mock(
+  '@/lib/utils/direct-upload',
+  async () => (await import('@/test-utils/cover-upload-boundary')).coverUploadModules.directUpload
+);
+vi.mock(
+  '@/lib/actions/generate-image-variants-action',
+  async () => (await import('@/test-utils/cover-upload-boundary')).coverUploadModules.variants
+);
+vi.mock(
+  '@/lib/actions/finalize-cover-art-upload-action',
+  async () => (await import('@/test-utils/cover-upload-boundary')).coverUploadModules.finalize
+);
+vi.mock(
+  '@/lib/actions/update-release-cover-art-action',
+  async () => (await import('@/test-utils/cover-upload-boundary')).coverUploadModules.store
+);
 vi.mock('@/hooks/queries/use-release-query', () => ({ useReleaseDetailQuery: vi.fn() }));
-
-const RELEASE_ID = '507f1f77bcf86cd799439011';
-const S3_KEY = `media/releases/${RELEASE_ID}/cover.png`;
-const CDN_URL = `https://cdn.example.com/${S3_KEY}`;
-
-/** What the stand-in accordion reports; each case sets it before it renders. */
-const mp3 = vi.hoisted(() => ({ metadata: {} as Record<string, unknown> }));
-
-vi.mock('@/components/forms/digital-formats-accordion', () => ({
-  DigitalFormatsAccordion: ({
-    onMetadataExtracted,
-    onReleaseAutoCreated,
-  }: DigitalFormatsAccordionProps) => (
-    <div>
-      <button
-        type="button"
-        onClick={() => onMetadataExtracted?.(mp3.metadata as ExtractedAudioMetadata)}
-      >
-        Read the MP3
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          onReleaseAutoCreated?.({
-            releaseId: RELEASE_ID,
-            releaseTitle: 'My Album',
-            metadata: mp3.metadata as ExtractedAudioMetadata,
-          })
-        }
-      >
-        Create the release
-      </button>
-    </div>
-  ),
-}));
+vi.mock(
+  '@/components/forms/digital-formats-accordion',
+  async () =>
+    (await import('@/test-utils/release-form-cover-scene')).releaseFormStandIns.digitalFormats
+);
+vi.mock(
+  '@/components/forms/fields/cover-art-field',
+  async () =>
+    (await import('@/test-utils/release-form-cover-scene')).releaseFormStandIns.coverArtField
+);
 vi.mock('@/components/forms/fields/artist-multi-select', () => ({
   ArtistMultiSelect: () => <div data-testid="artist-multi-select" />,
-}));
-vi.mock('@/components/forms/fields/cover-art-field', async () => {
-  const { useWatch } = await vi.importActual<typeof ReactHookForm>('react-hook-form');
-  const CoverArtField = ({ control, name }: { control: never; name: string }) => (
-    <output data-testid="cover-value">{useWatch({ control, name })}</output>
-  );
-  return { CoverArtField };
-});
-// Edit mode draws the download figures, which would fetch over the network.
-vi.mock('@/components/download-analytics-dashboard', () => ({
-  DownloadAnalyticsDashboard: () => <div data-testid="download-analytics" />,
 }));
 vi.mock('@/components/ui/image-uploader', () => ({
   ImageUploader: () => <div data-testid="image-uploader" />,
 }));
 
-const embeddedCover = (): File => new File(['art'], 'cover.png', { type: 'image/png' });
-
-const serveRelease = (data: ReleaseDetail | null): void => {
+beforeEach(() => {
+  resetCoverScene();
   vi.mocked(useReleaseDetailQuery).mockReturnValue({
-    data,
+    data: null,
     isPending: false,
     isError: false,
     error: null,
     refetch: vi.fn(),
   });
-};
-
-beforeEach(() => {
-  mp3.metadata = { album: 'My Album', embeddedCover: embeddedCover() };
-  serveRelease(null);
-  s3.presign.mockResolvedValue({
-    success: true,
-    data: [{ uploadUrl: 'https://s3.example.com/put', s3Key: S3_KEY, cdnUrl: CDN_URL }],
-  });
-  s3.put.mockResolvedValue({ success: true, s3Key: S3_KEY, cdnUrl: CDN_URL });
-  s3.variants.mockResolvedValue({ success: true, variantsGenerated: 2 });
-  s3.finalize.mockResolvedValue({ success: true, deletedKeys: [] });
-  s3.store.mockResolvedValue({ success: true });
+  everyStepSucceeds();
 });
 
 afterEach(() => {
@@ -172,7 +127,7 @@ describe('ReleaseForm — an MP3 that creates the release', () => {
 
   it('opens the created release and says it has no cover when the upload fails', async () => {
     const user = userEvent.setup();
-    s3.put.mockResolvedValue({ success: false, s3Key: S3_KEY, cdnUrl: CDN_URL, error: 'Refused' });
+    s3.put.mockResolvedValue({ ...PUT_DONE, success: false, error: 'Refused' });
     render(<ReleaseForm />);
 
     await user.click(screen.getByRole('button', { name: 'Create the release' }));
@@ -212,7 +167,8 @@ describe('ReleaseForm — an MP3 that creates the release', () => {
 
   it('never takes a data: URL from the metadata as the cover', async () => {
     const user = userEvent.setup();
-    mp3.metadata = { album: 'My Album', coverArt: 'data:image/png;base64,abc' };
+    const metadata = { album: 'My Album', coverArt: 'data:image/png;base64,abc' };
+    mp3.metadata = metadata;
     render(<ReleaseForm />);
 
     await user.click(screen.getByRole('button', { name: 'Read the MP3' }));
@@ -222,28 +178,61 @@ describe('ReleaseForm — an MP3 that creates the release', () => {
   });
 });
 
-describe('ReleaseForm — an MP3 added to a release that exists', () => {
-  it("fills a release that has no cover with the MP3's picture", async () => {
+describe('ReleaseForm — while the cover of a created release is stored', () => {
+  /** Hold the last step, so the cover is being stored until the case ends it. */
+  const holdStore = () => {
+    let end: (result: { success: boolean }) => void = () => {};
+    s3.store.mockReturnValue(new Promise((resolve) => (end = resolve)));
+    return () => end({ success: true });
+  };
+
+  it('says so and takes no second release', async () => {
     const user = userEvent.setup();
-    serveRelease(releaseDetail({ id: RELEASE_ID, coverArt: '' }));
-    render(<ReleaseForm releaseId={RELEASE_ID} />);
+    holdStore();
+    render(<ReleaseForm />);
 
-    await user.click(await screen.findByRole('button', { name: 'Read the MP3' }));
+    await user.click(screen.getByRole('button', { name: 'Create the release' }));
 
-    await waitFor(() => expect(screen.getByTestId('cover-value')).toHaveTextContent(CDN_URL));
-    expect(s3.store.mock.calls).toEqual([[RELEASE_ID, CDN_URL]]);
+    expect(await screen.findByRole('button', { name: 'Creating...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Create & Publish' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Choose a cover' })).toBeDisabled();
+    expect(vi.mocked(toast.loading)).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves the cover the release already has', async () => {
+  it('stays closed to a submit while the release opens', async () => {
     const user = userEvent.setup();
-    const stored = 'https://cdn.example.com/media/releases/x/cover.webp';
-    serveRelease(releaseDetail({ id: RELEASE_ID, coverArt: stored }));
-    render(<ReleaseForm releaseId={RELEASE_ID} />);
+    render(<ReleaseForm />);
 
-    await user.click(await screen.findByRole('button', { name: 'Read the MP3' }));
+    await user.click(screen.getByRole('button', { name: 'Create the release' }));
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledTimes(1));
 
-    await waitFor(() => expect(screen.getByLabelText(/title/i)).toHaveValue('My Album'));
-    expect(s3.presign).not.toHaveBeenCalled();
-    expect(screen.getByTestId('cover-value')).toHaveTextContent(stored);
+    expect(screen.getByRole('button', { name: 'Creating...' })).toBeDisabled();
+  });
+
+  it('does not bring back an admin who has left the page', async () => {
+    const user = userEvent.setup();
+    const endStore = holdStore();
+    const { unmount } = render(<ReleaseForm />);
+    await user.click(screen.getByRole('button', { name: 'Create the release' }));
+    await waitFor(() => expect(s3.store).toHaveBeenCalledTimes(1));
+
+    unmount();
+    endStore();
+    await waitFor(() => expect(vi.mocked(toast.dismiss)).toHaveBeenCalledTimes(1));
+
+    expect(routerReplace).not.toHaveBeenCalled();
+  });
+
+  it('stores the cover the admin was uploading, not the picture', async () => {
+    const user = userEvent.setup();
+    chosen.coverArt = 'https://cdn.example.com/chosen.webp';
+    render(<ReleaseForm />);
+
+    await user.click(screen.getByRole('button', { name: 'Choose a cover' }));
+    await user.click(screen.getByRole('button', { name: 'Create the release' }));
+
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledTimes(1));
+    expect(s3.store.mock.calls).toEqual([[RELEASE_ID, 'https://cdn.example.com/chosen.webp']]);
+    expect(s3.put).not.toHaveBeenCalled();
   });
 });

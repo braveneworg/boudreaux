@@ -33,6 +33,8 @@ interface UseCoverArtUploadOptions<
   entityType: EntityType;
   entityId?: string;
   onUploadComplete?: (cdnUrl: string) => Promise<void>;
+  /** Receives each upload as it starts; the promise ends with it and never rejects. */
+  onUploadStart?: (upload: Promise<void>) => void;
 }
 
 export interface UseCoverArtUploadReturn {
@@ -272,6 +274,7 @@ export const useCoverArtUpload = <
   entityType,
   entityId,
   onUploadComplete,
+  onUploadStart,
 }: UseCoverArtUploadOptions<TFieldValues, TName>): UseCoverArtUploadReturn => {
   const [isUploading, setIsUploading] = useState(false);
   const [localPreviewUrl, setLocalPreviewUrl] = useState('');
@@ -282,7 +285,7 @@ export const useCoverArtUpload = <
 
   const processFile = useCallback(
     async (file: File) => {
-      await runProcessFile(file, {
+      const upload = runProcessFile(file, {
         entityType,
         entityId,
         name,
@@ -292,8 +295,10 @@ export const useCoverArtUpload = <
         setIsUploading,
         fileInputRef,
       });
+      onUploadStart?.(upload);
+      await upload;
     },
-    [entityId, entityType, name, onUploadComplete, setValue]
+    [entityId, entityType, name, onUploadComplete, onUploadStart, setValue]
   );
 
   const handleFileSelect = useCallback(

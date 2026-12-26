@@ -32,6 +32,7 @@ interface ReleaseBasicInfoSectionProps {
   artistName: string | null;
   onSelectDate: (dateString: string, fieldName: string) => void;
   onCoverArtUploadComplete: ((cdnUrl: string) => Promise<void>) | undefined;
+  onCoverArtUploadStart: (upload: Promise<void>) => void;
 }
 
 export const ReleaseBasicInfoSection = ({
@@ -44,6 +45,7 @@ export const ReleaseBasicInfoSection = ({
   artistName,
   onSelectDate,
   onCoverArtUploadComplete,
+  onCoverArtUploadStart,
 }: ReleaseBasicInfoSectionProps) => (
   <section className="space-y-4 pt-0">
     <h2 className="font-semibold">Basic Information</h2>
@@ -119,6 +121,7 @@ export const ReleaseBasicInfoSection = ({
       disabled={isSubmitting}
       entityId={preGeneratedId}
       onUploadComplete={onCoverArtUploadComplete}
+      onUploadStart={onCoverArtUploadStart}
     />
     <ReleaseDescriptionField control={control} setValue={setValue} artistName={artistName} />
   </section>

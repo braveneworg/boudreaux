@@ -43,19 +43,23 @@ interface PutCoverArtParams {
   entityType: CoverArtEntityType;
   targetEntityId: string;
   stableS3Key: string | undefined;
+  /** Stops a PUT that has not started, and aborts one that has. */
+  signal?: AbortSignal;
 }
 
 /**
  * Presign and `PUT` the cover.
  *
  * @returns The cover's CDN URL (possibly empty) and the S3 key it went to.
- * @throws Error with the reason when the presign or the `PUT` fails.
+ * @throws Error with the reason when the presign or the `PUT` fails, or the
+ *   signal aborts.
  */
 export const putCoverArt = async ({
   file,
   entityType,
   targetEntityId,
   stableS3Key,
+  signal,
 }: PutCoverArtParams): Promise<{ cdnUrl: string | undefined; s3Key: string }> => {
   const presignedResult = await getPresignedUploadUrlsAction(entityType, targetEntityId, [
     {
@@ -70,7 +74,12 @@ export const putCoverArt = async ({
     throw new Error(presignedResult.error || 'Failed to get upload URL');
   }
 
-  const uploadResult = await uploadFileToS3(file, presignedResult.data[0]);
+  signal?.throwIfAborted();
+  const uploadResult = await uploadFileToS3(
+    file,
+    presignedResult.data[0],
+    ...(signal ? [signal] : [])
+  );
   if (!uploadResult.success) throw new Error(uploadResult.error || 'Upload failed');
 
   return { cdnUrl: uploadResult.cdnUrl, s3Key: presignedResult.data[0].s3Key };
