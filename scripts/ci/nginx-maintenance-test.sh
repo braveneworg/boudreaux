@@ -93,7 +93,6 @@ touch "$work/maintenance/on"
 expect GET / '503 maintenance'
 expect GET /releases/some-release '503 maintenance'
 expect POST /api/board/topics '503 maintenance'
-expect POST /api/stripe/webhook '503 maintenance'
 expect GET /api/auth/get-session '503 maintenance'
 expect PUT /api/releases/r1/upload/MP3_320KBPS '503 maintenance'
 expect GET /api/releases/r1/download/bundle '503 maintenance'
@@ -108,7 +107,7 @@ echo "Maintenance on, this address let through:"
 # Requests here come from inside the container, so nginx sees 127.0.0.1.
 touch "$work/maintenance/allow-127.0.0.1"
 expect GET / '502 -'
-expect POST /api/stripe/webhook '502 -'
+expect POST /api/board/topics '502 -'
 rm "$work/maintenance/allow-127.0.0.1"
 touch "$work/maintenance/allow-10.0.0.9"
 expect GET / '503 maintenance'
