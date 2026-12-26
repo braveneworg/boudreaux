@@ -249,7 +249,8 @@ Five workflows are relevant:
   or Gemini.
 
 **`.github/workflows/deploy.yml`** — app image build/deploy. It starts when `ci.yml`'s run on
-`main` completes, and deploys only when that run concluded `success`.
+`main` completes, and deploys only when a push to this repository started that run and it
+concluded `success`.
 
 - Injects `BIO_GENERATOR_LAMBDA_NAME=${{ vars.BIO_GENERATOR_LAMBDA_NAME || 'fakefour-bio-generator' }}`
   into the production environment. Set the repo **variable** if your function name differs.
