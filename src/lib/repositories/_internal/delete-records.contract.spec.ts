@@ -18,6 +18,7 @@ import type { ContractModel } from '@/test-utils/contract-db/stored-rows';
 
 import { deleteRecord, deleteRecords } from './delete-records';
 import { runTransaction } from './transaction';
+import { TourRepository } from '../tours/tour-repository';
 
 // Contract: the one delete function (ADR-0036) applies every delete rule the
 // contract expects, in a transaction. The rules it is held
@@ -197,8 +198,10 @@ describe('deleteRecord (Docker Mongo contract)', () => {
     ]);
   });
 
+  // Asked of the tour repository, whose `delete` is this function: the code
+  // is given at a repository's edge (ADR-0037), not here.
   it('is NOT_FOUND when no record has the id', async () => {
-    await expect(deleteRecord('tour', new ObjectId().toHexString())).rejects.toMatchObject({
+    await expect(TourRepository.delete(new ObjectId().toHexString())).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
