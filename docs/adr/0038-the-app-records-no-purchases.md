@@ -105,9 +105,9 @@ payment becomes a purchase, in production and on a developer's machine.**
   `true` left in a developer's `.env` files from the route skips the
   address check in the local runner too. It listens on `127.0.0.1` only and
   checks the signature either way.
-- nginx still has a location and a rate-limit zone for
-  `/api/stripe/webhook`. With the route gone it proxies to a 404. It goes in
-  a later clean-up.
+- nginx had a location and a rate-limit zone for `/api/stripe/webhook`,
+  which proxied to a 404 once the route was gone. A later clean-up removed
+  both, and the general `/api/` location now answers the path.
 - The GitHub Actions secret `STRIPE_WEBHOOK_SECRET` is read by no workflow.
   The Lambda's signing secret is the SSM parameter
   `/fakefour/stripe/webhook-secret`, which `scripts/setup-ssm-params.sh`
