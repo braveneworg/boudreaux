@@ -238,7 +238,7 @@ The project uses these performance optimizations in `vitest.config.ts`:
 
 ### GitHub Actions Workflow
 
-The CI pipeline runs on every push and pull request:
+The CI pipeline runs these on every pull request, where the `main-branch` ruleset requires each check. After the merge, the run on `main` repeats only the build:
 
 1. **Tests with Coverage** - Runs all tests and generates coverage report
 2. **Coverage Regression Check** - Fails if coverage drops below baseline

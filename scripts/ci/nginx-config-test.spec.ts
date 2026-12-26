@@ -204,7 +204,7 @@ describe('nginx-config-test.sh', () => {
 });
 
 describe('ci.yml wiring', () => {
-  it('runs the gate on every push and pull request', () => {
+  it('runs the gate on every pull request', () => {
     const workflow = readFileSync(CI_WORKFLOW, 'utf8');
 
     expect(workflow).toMatch(/run: bash scripts\/ci\/nginx-config-test\.sh/);

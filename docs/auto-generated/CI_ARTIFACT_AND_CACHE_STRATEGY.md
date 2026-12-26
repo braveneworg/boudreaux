@@ -4,7 +4,8 @@ This document explains how the CI pipeline produces and reuses the Next.js build
 
 ## Goals
 
-- Run lint, type check, tests, and the Next.js build exactly once per commit (in `ci.yml`).
+- Run lint, type check and tests on the pull request, where the `main-branch` ruleset requires each of them and requires the branch to be up to date with `main`. Do not repeat them after the merge.
+- Build the app for production once, in the `ci.yml` run on `main` that the merge starts.
 - Reuse that build output in `deploy.yml` without rebuilding or re-running validations.
 - Minimize artifact size to speed up upload/download.
 - Accelerate subsequent builds with deterministic caching.
@@ -30,7 +31,7 @@ Packaging the full `.next` tree increases artifact size and transfer time withou
 
 ## Cross-Workflow Retrieval
 
-`deploy.yml` is triggered via `workflow_run` after `ci.yml` succeeds. It:
+`deploy.yml` is triggered via `workflow_run` when the `ci.yml` run on `main` completes, and deploys only when that run concluded `success`. That run holds the `build` job and the README badges, and no test. `deploy.yml`:
 
 1. Uses a guard (GitHub Script) to verify the `nextjs-build` artifact exists on the triggering CI run.
 2. Downloads the artifact directly using the triggering run ID.
@@ -47,7 +48,7 @@ The `Dockerfile` checks (in order):
 This ensures:
 
 - No rebuild occurs during deploy if CI produced the artifact.
-- Reproducibility: the image matches what was tested.
+- Reproducibility: the image holds the build CI made on `main`, from the tree the pull request tested.
 
 ## Prisma Client Generation
 

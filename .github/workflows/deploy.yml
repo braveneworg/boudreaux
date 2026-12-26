@@ -1,8 +1,13 @@
 name: CI/CD - Build, Publish, Deploy
 
-# This workflow handles deployment to production
-# Quality checks (tests, lint, typecheck) are performed by ci.yml
-# This workflow only runs after ci.yml passes on the main branch
+# This workflow handles deployment to production.
+#
+# The quality checks (lint, type check, tests, E2E) run in ci.yml on the pull
+# request, where the `main-branch` ruleset requires every one of them. None
+# of them runs again after the merge: ci.yml's run on main builds the app and
+# updates the README badges. This workflow starts when that run completes,
+# deploys only when it concluded `success`, and ships the `nextjs-build`
+# artifact that run uploaded.
 
 on:
   workflow_run:

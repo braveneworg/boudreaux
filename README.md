@@ -242,7 +242,7 @@ Remove all version labels to skip the version bump entirely.
 ### What Happens Automatically
 
 1. PR merges into `main`
-2. CI runs (tests, lint, typecheck, build, e2e)
+2. CI builds the app on `main` (tests, lint, typecheck and e2e ran on the PR, where the `main-branch` ruleset requires each of them)
 3. Deploy workflow builds Docker images and deploys to EC2
 4. **Version bump job** (after successful deploy):
    - Reads the merged PR's label to determine bump type

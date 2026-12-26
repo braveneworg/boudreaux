@@ -6,18 +6,15 @@ This repository uses GitHub Actions for continuous integration and deployment wi
 
 ## Available Badges
 
-### 1. CI Status Badge (All Quality Gates)
+### 1. CI Status Badge (the build on `main`)
 
 ```markdown
 [![CI](https://github.com/braveneworg/boudreaux/actions/workflows/ci.yml/badge.svg)](https://github.com/braveneworg/boudreaux/actions/workflows/ci.yml)
 ```
 
-Shows the combined status of:
+Shows the latest `ci.yml` run on `main`. That run builds the app for the deploy and updates the coverage and version badges, and nothing else, so a green badge says the build on `main` passed.
 
-- ✅ Unit tests with Vitest
-- ✅ ESLint (no errors or warnings)
-- ✅ TypeScript type checking (`tsc --noEmit`)
-- ✅ Build verification
+Lint, the type check, the unit tests, the contract specs and E2E run on the pull request. The `main-branch` ruleset requires each of them by name, with the branch up to date with `main`, and they are not repeated after the merge.
 
 ### 2. Deployment Status Badge
 
@@ -27,19 +24,13 @@ Shows the combined status of:
 
 Shows the status of the production deployment pipeline including multi-arch Docker builds and EC2 deployment.
 
-### 3. Code Coverage Badge (Codecov)
+### 3. Code Coverage and Version Badges (gists)
 
-```markdown
-[![codecov](https://codecov.io/gh/braveneworg/boudreaux/branch/main/graph/badge.svg)](https://codecov.io/gh/braveneworg/boudreaux)
-```
+The README reads both from shields.io endpoint files in two public gists, `coverage-badge.json` and `version-badge.json`. The `badges` job of `ci.yml` writes them on a push to `main`, through `scripts/ci/update-readme-badges.sh` and the `GIST_TOKEN` secret. A gist that cannot be written is a warning in that job, never a failed run.
 
-**Setup Required:**
+No test runs on `main`, so the coverage badge is not a fresh measurement. It shows the Lines row of the summary table in `COVERAGE_METRICS.md`: the committed baseline that `scripts/check-coverage-regression.ts` holds every pull request to. The real figure on `main` can be up to 2 points under the badge, which is the tolerance of that check. It can also be over it, until somebody commits the `COVERAGE_METRICS.md` that `pnpm run test:coverage:check` rewrites when coverage improves.
 
-1. Go to [codecov.io](https://codecov.io)
-2. Sign in with GitHub
-3. Add the `braveneworg/boudreaux` repository
-4. Copy the token
-5. Add `CODECOV_TOKEN` secret to GitHub repo settings
+The version badge shows `version` in `package.json` at the merged commit. The version bump is committed after the deploy with `[skip ci]`, so the badge shows the version before the one that merge ships.
 
 ### 4. License Badge
 
@@ -109,7 +100,7 @@ Auto-enabled when you enable Dependabot in GitHub repo settings.
 
 ### CI Workflow (`ci.yml`)
 
-Runs on **all branches** and **pull requests**:
+Runs on every pull request to `main`, where the `main-branch` ruleset requires each check. The run on `main` after the merge repeats only the build:
 
 ```
 ┌─────────────┐  ┌──────────┐  ┌─────────────┐  ┌──────────────┐
@@ -131,7 +122,7 @@ Runs on **all branches** and **pull requests**:
 
 ### Deploy Workflow (`deploy.yml`)
 
-Runs only on **main branch** after CI passes:
+Runs when the `ci.yml` run on `main` concludes `success`. That run is the build; the quality gates below ran on the pull request:
 
 ```
 ┌──────────────────┐
