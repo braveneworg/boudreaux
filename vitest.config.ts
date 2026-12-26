@@ -57,8 +57,8 @@ export const SHELL_SCRIPT_SPECS = [
   'vitest.config.exported-address.spec.ts',
 ];
 
-// Database contract specs: prove what a repository reads and writes against a
-// real MongoDB, not a mocked model (see
+// Database contract specs: prove what a repository, a database tool or the
+// schema package reads and writes against a real MongoDB, not a mocked model (see
 // docs/lessons/mongo/gate-where-shapes-need-a-live-probe.md). They need the
 // Docker Mongo on localhost:27018, so they run only under `pnpm run test:db` (`VITEST_DB_SPECS=1`) and the CI
 // `db-contract` job — never in the unit shards, which have no database.

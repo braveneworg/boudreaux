@@ -10,7 +10,10 @@ import type { ClientSession, Connection } from 'mongoose';
 
 type Call = [model: string, method: string, ...args: unknown[]];
 
-/** The session a caller's transaction would hand over. */
+/**
+ * The session a caller's transaction would hand over.
+ * Safe: the walker hands it on to each query and never reads it.
+ */
 const SESSION = { id: 'the-callers-session' } as unknown as ClientSession;
 
 /**
@@ -70,7 +73,7 @@ describe('applyDeleteRules', () => {
       connection,
       'tour',
       { title: 'Spring' },
-      { session: SESSION, restricted: 'refuse' }
+      { session: SESSION, onRestrict: 'refuse' }
     );
 
     expect({ removed, writes: writesOf(calls) }).toEqual({
@@ -91,7 +94,7 @@ describe('applyDeleteRules', () => {
       'TourDate.find': [{ _id: 'date' }],
     });
 
-    await applyDeleteRules(connection, 'tour', {}, { session: null, restricted: 'refuse' });
+    await applyDeleteRules(connection, 'tour', {}, { session: null, onRestrict: 'refuse' });
 
     const methods = calls.map(([, method]) => method);
     expect(methods.lastIndexOf('find')).toBeLessThan(methods.indexOf('deleteMany'));
@@ -104,7 +107,7 @@ describe('applyDeleteRules', () => {
         'Release.find': [{ _id: 'release' }],
       });
 
-      await applyDeleteRules(connection, 'release', {}, { session, restricted: 'refuse' });
+      await applyDeleteRules(connection, 'release', {}, { session, onRestrict: 'refuse' });
 
       expect(sessions).toEqual(calls.map(() => session));
     }
@@ -113,7 +116,7 @@ describe('applyDeleteRules', () => {
   it('clears the link of a row a set null rule keeps', async () => {
     const { connection, calls } = fakeConnection({ 'Release.find': [{ _id: 'release' }] });
 
-    await applyDeleteRules(connection, 'release', {}, { session: null, restricted: 'refuse' });
+    await applyDeleteRules(connection, 'release', {}, { session: null, onRestrict: 'refuse' });
 
     expect(writesOf(calls)).toContainEqual([
       'Image',
@@ -133,7 +136,7 @@ describe('applyDeleteRules', () => {
       connection,
       'venue',
       {},
-      { session: null, restricted: 'refuse' }
+      { session: null, onRestrict: 'refuse' }
     ).catch((error: unknown) => error);
 
     expect(refusal).toBeInstanceOf(DeleteRefusedError);
@@ -154,7 +157,7 @@ describe('applyDeleteRules', () => {
       'TourDate.exists': { _id: 'date' },
     });
 
-    await applyDeleteRules(connection, 'venue', {}, { session: null, restricted: 'take' });
+    await applyDeleteRules(connection, 'venue', {}, { session: null, onRestrict: 'take' });
 
     expect({
       asked: calls.some(([, method]) => method === 'exists'),
@@ -177,7 +180,7 @@ describe('applyDeleteRules', () => {
       connection,
       'tour',
       { title: 'None' },
-      { session: null, restricted: 'refuse' }
+      { session: null, onRestrict: 'refuse' }
     );
 
     expect({ removed, calls }).toEqual({

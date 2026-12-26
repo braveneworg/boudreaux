@@ -7,7 +7,8 @@ import { countRows } from '@/test-utils/contract-db/contract-database';
 import type { DeleteRule } from '@/test-utils/contract-db/delete-rules';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
-import { applyDeleteRules, type RuleOptions } from './apply-delete-rules';
+import { applyDeleteRules, type RemovalOptions } from './apply-delete-rules';
+import { modelNameOf } from './registry';
 import {
   RULE_CASES,
   isStored,
@@ -15,8 +16,7 @@ import {
   openContractConnection,
   outcomeOf,
   seedPair,
-} from './contract-support';
-import { modelNameOf } from './registry';
+} from '../test-utils/contract-support';
 
 import type { ClientSession, Connection } from 'mongoose';
 
@@ -30,7 +30,7 @@ const { seed, removeSeeded } = sampleSeeder(prefix);
 
 let connection: Connection;
 
-const TAKING: RuleOptions = { session: null, restricted: 'take' };
+const TAKING: RemovalOptions = { session: null, onRestrict: 'take' };
 
 const RESTRICT_CASES = RULE_CASES.filter(({ rule }) => rule.rule === 'restrict');
 
@@ -105,11 +105,11 @@ describe('applyDeleteRules, told to take the rows that would refuse', () => {
       const storing = seed('tourImage', { tourId }).then((id) => {
         lateImage = id;
       });
-      const held = {
+      const delayed = {
         session: (session: ClientSession | null) => storing.then(() => sent.session(session)),
       };
       // Safe: the walker asks the query for its session and awaits that, no more.
-      return held as unknown as ReturnType<typeof tours.deleteMany>;
+      return delayed as unknown as ReturnType<typeof tours.deleteMany>;
     });
 
     try {

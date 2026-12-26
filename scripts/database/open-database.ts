@@ -132,7 +132,7 @@ export const openDatabase = (url: string): ToolDatabase => {
       const opened = await connection();
       const named = requireNamed(model, filter);
       await opened.transaction((session) =>
-        applyDeleteRules(opened, model, named, { session, restricted: 'refuse' })
+        applyDeleteRules(opened, model, named, { session, onRestrict: 'refuse' })
       );
     },
     // In no transaction: the schema package removes a parent first and what
@@ -141,7 +141,7 @@ export const openDatabase = (url: string): ToolDatabase => {
     purge: async (model, filter) => {
       const opened = await connection();
       const named = requireNamed(model, filter);
-      await applyDeleteRules(opened, model, named, { session: null, restricted: 'take' });
+      await applyDeleteRules(opened, model, named, { session: null, onRestrict: 'take' });
     },
     connection,
     close: async () => {

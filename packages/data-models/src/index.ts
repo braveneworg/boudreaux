@@ -19,6 +19,6 @@ export type { IndexSpec, ModelDefinition } from './kit';
 export type { JsonValue, StoredRow } from './stored-row';
 export { DELETE_RULES, type DeleteRule, type DeleteRuleKind } from './delete-rules';
 export { applyDeleteRules, DeleteRefusedError } from './apply-delete-rules';
-export type { RecordFilter, RuleOptions } from './apply-delete-rules';
+export type { RecordFilter, RemovalOptions } from './apply-delete-rules';
 export { projectionOf, toPartialRow, toRow } from './read-row';
 export type { Row } from './read-row';

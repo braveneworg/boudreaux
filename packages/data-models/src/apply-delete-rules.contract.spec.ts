@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { DeleteRule, DeleteRuleKind } from '@/test-utils/contract-db/delete-rules';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
-import { applyDeleteRules, type RuleOptions } from './apply-delete-rules';
+import { applyDeleteRules, type RemovalOptions } from './apply-delete-rules';
 import {
   RULE_CASES,
   isStored,
@@ -14,7 +14,7 @@ import {
   openContractConnection,
   outcomeOf,
   seedPair,
-} from './contract-support';
+} from '../test-utils/contract-support';
 
 import type { Connection } from 'mongoose';
 
@@ -30,7 +30,7 @@ const { seed, removeSeeded } = sampleSeeder(prefix);
 
 let connection: Connection;
 
-const REFUSING: RuleOptions = { session: null, restricted: 'refuse' };
+const REFUSING: RemovalOptions = { session: null, onRestrict: 'refuse' };
 
 const refusalOf = (rule: DeleteRule): object => ({
   name: 'DeleteRefusedError',
@@ -184,7 +184,7 @@ describe('applyDeleteRules (Docker Mongo contract)', () => {
         connection,
         'user',
         { _id: userId },
-        { session, restricted: 'refuse' }
+        { session, onRestrict: 'refuse' }
       );
       throw failure;
     });

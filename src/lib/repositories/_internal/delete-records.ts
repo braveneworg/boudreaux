@@ -20,7 +20,7 @@ const deleteWithin = (
   filter: RecordFilter,
   session: ClientSession
 ): Promise<number> =>
-  applyDeleteRules(dataConnection(), model, filter, { session, restricted: 'refuse' });
+  applyDeleteRules(dataConnection(), model, filter, { session, onRestrict: 'refuse' });
 
 /**
  * The one way a repository deletes records (ADR-0036): every record of

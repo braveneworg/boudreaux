@@ -38,11 +38,11 @@ describe('a purge (Docker Mongo contract)', () => {
       const storing = seed('tourImage', { tourId }).then((id) => {
         lateImage = id;
       });
-      const held = {
+      const delayed = {
         session: (session: ClientSession | null) => storing.then(() => sent.session(session)),
       };
       // Safe: the purge asks the query for its session and awaits that, no more.
-      return held as unknown as ReturnType<typeof tours.deleteMany>;
+      return delayed as unknown as ReturnType<typeof tours.deleteMany>;
     });
 
     try {

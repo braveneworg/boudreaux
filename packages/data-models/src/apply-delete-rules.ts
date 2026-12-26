@@ -19,7 +19,7 @@ export type RecordFilter = Record<string, unknown>;
 type RecordId = Types.ObjectId | string;
 
 /** How one removal runs. Both are the caller's to choose, so neither has a default. */
-export interface RuleOptions {
+export interface RemovalOptions {
   /**
    * The transaction the reads and writes join, or `null` for none. It is
    * passed by hand to every query: `transactionAsyncLocalStorage` stays off
@@ -31,7 +31,7 @@ export interface RuleOptions {
    * `'refuse'` throws {@link DeleteRefusedError} before anything is
    * written; `'take'` removes that row too, with whatever points at it.
    */
-  restricted: 'refuse' | 'take';
+  onRestrict: 'refuse' | 'take';
 }
 
 /**
@@ -59,52 +59,60 @@ interface Step {
 }
 
 /** One removal: where it reads and writes, and how. */
-interface Walk extends RuleOptions {
+interface Removal extends RemovalOptions {
   connection: Connection;
 }
 
 /** A model with no document type: the rules name fields as text. */
-const modelOf = ({ connection }: Walk, key: ModelKey): Model<RecordFilter> =>
+const modelOf = ({ connection }: Removal, key: ModelKey): Model<RecordFilter> =>
   connection.model<RecordFilter>(modelNameOf(key));
 
-const idsOf = async (walk: Walk, model: ModelKey, filter: RecordFilter): Promise<RecordId[]> => {
-  const found = await modelOf(walk, model)
+const idsOf = async (
+  removal: Removal,
+  model: ModelKey,
+  filter: RecordFilter
+): Promise<RecordId[]> => {
+  const found = await modelOf(removal, model)
     .find(filter, { _id: 1 })
-    .session(walk.session)
+    .session(removal.session)
     .lean<Array<{ _id: RecordId }>>();
   return found.map(({ _id }) => _id);
 };
 
 /** The writes that take the rows `pointing` matches, and what points at them in turn. */
 const takingSteps = async (
-  walk: Walk,
+  removal: Removal,
   child: ModelKey,
   pointing: RecordFilter
 ): Promise<Step[]> => {
-  const ids = await idsOf(walk, child, pointing);
+  const ids = await idsOf(removal, child, pointing);
   // By their link, not by the ids just read: outside a transaction a row
   // stored since then goes too.
-  return [{ model: child, filter: pointing }, ...(await stepsBelow(walk, child, ids))];
+  return [{ model: child, filter: pointing }, ...(await stepsBelow(removal, child, ids))];
 };
 
-const refuse = async (walk: Walk, rule: DeleteRule, pointing: RecordFilter): Promise<Step[]> => {
-  const found = await modelOf(walk, rule.child).exists(pointing).session(walk.session);
+const refuse = async (
+  removal: Removal,
+  rule: DeleteRule,
+  pointing: RecordFilter
+): Promise<Step[]> => {
+  const found = await modelOf(removal, rule.child).exists(pointing).session(removal.session);
   if (found) throw new DeleteRefusedError(rule);
   return [];
 };
 
 /** The writes one rule asks for, once the records `ids` name are removed. */
-const stepsOf = (walk: Walk, rule: DeleteRule, ids: RecordId[]): Promise<Step[]> => {
+const stepsOf = (removal: Removal, rule: DeleteRule, ids: RecordId[]): Promise<Step[]> => {
   const pointing = { [rule.field]: { $in: ids } };
   switch (rule.rule) {
     case 'cascade':
-      return takingSteps(walk, rule.child, pointing);
+      return takingSteps(removal, rule.child, pointing);
     case 'set null':
       return Promise.resolve([{ model: rule.child, filter: pointing, cleared: rule.field }]);
     case 'restrict':
-      return walk.restricted === 'take'
-        ? takingSteps(walk, rule.child, pointing)
-        : refuse(walk, rule, pointing);
+      return removal.onRestrict === 'take'
+        ? takingSteps(removal, rule.child, pointing)
+        : refuse(removal, rule, pointing);
     default: {
       const unhandled: never = rule.rule;
       throw new Error(`No delete rule of kind ${String(unhandled)}`);
@@ -113,25 +121,25 @@ const stepsOf = (walk: Walk, rule: DeleteRule, ids: RecordId[]): Promise<Step[]>
 };
 
 /** The writes every rule of `parent` asks for, in the table's order. */
-const stepsBelow = async (walk: Walk, parent: ModelKey, ids: RecordId[]): Promise<Step[]> => {
+const stepsBelow = async (removal: Removal, parent: ModelKey, ids: RecordId[]): Promise<Step[]> => {
   if (ids.length === 0) return [];
   const steps: Step[] = [];
   for (const rule of DELETE_RULES) {
-    if (rule.parent === parent) steps.push(...(await stepsOf(walk, rule, ids)));
+    if (rule.parent === parent) steps.push(...(await stepsOf(removal, rule, ids)));
   }
   return steps;
 };
 
 /** Carry out one step, answering how many rows it removed or changed. */
-const carryOut = async (walk: Walk, { model, filter, cleared }: Step): Promise<number> => {
-  const rows = modelOf(walk, model);
+const carryOut = async (removal: Removal, { model, filter, cleared }: Step): Promise<number> => {
+  const rows = modelOf(removal, model);
   if (cleared === undefined) {
-    const { deletedCount } = await rows.deleteMany(filter).session(walk.session);
+    const { deletedCount } = await rows.deleteMany(filter).session(removal.session);
     return deletedCount;
   }
   const { modifiedCount } = await rows
     .updateMany(filter, { $set: { [cleared]: null } })
-    .session(walk.session);
+    .session(removal.session);
   return modifiedCount;
 };
 
@@ -151,20 +159,20 @@ const carryOut = async (walk: Walk, { model, filter, cleared }: Step): Promise<n
  *   part way leaves the earlier ones in place.
  * @returns how many records of `model` were removed: 0 when none matched.
  * @throws DeleteRefusedError when a restrict rule refuses, under
- *   `restricted: 'refuse'`. Anything Mongoose or the driver throws comes
+ *   `onRestrict: 'refuse'`. Anything Mongoose or the driver throws comes
  *   through as it is.
  */
 export const applyDeleteRules = async (
   connection: Connection,
   model: ModelKey,
   filter: RecordFilter,
-  options: RuleOptions
+  options: RemovalOptions
 ): Promise<number> => {
-  const walk: Walk = { ...options, connection };
-  const ids = await idsOf(walk, model, filter);
+  const removal: Removal = { ...options, connection };
+  const ids = await idsOf(removal, model, filter);
   if (ids.length === 0) return 0;
-  const below = await stepsBelow(walk, model, ids);
-  const removed = await carryOut(walk, { model, filter: { _id: { $in: ids } } });
-  for (const step of below) await carryOut(walk, step);
+  const below = await stepsBelow(removal, model, ids);
+  const removed = await carryOut(removal, { model, filter: { _id: { $in: ids } } });
+  for (const step of below) await carryOut(removal, step);
   return removed;
 };

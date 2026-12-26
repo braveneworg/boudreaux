@@ -12,12 +12,14 @@ import { DELETE_RULES, type DeleteRule } from '@/test-utils/contract-db/delete-r
 import type { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 import type { ContractModel } from '@/test-utils/contract-db/stored-rows';
 
-import { bindModels } from './bind';
+import { bindModels } from '../src/bind';
 
 /**
  * What this package's contract specs share. It is not part of the package:
- * `index.ts` does not export it, and nothing but a `*.contract.spec.ts`
- * here imports it.
+ * it sits outside `src/`, `index.ts` does not export it, and nothing but a
+ * `*.contract.spec.ts` here imports it. The connection it opens is the
+ * spec's, on the Docker MongoDB, where the application's contract helpers
+ * (`src/test-utils/contract-db`) seed and read.
  */
 
 /**
