@@ -74,13 +74,6 @@ export const getSubmissionUploadsBucket = (): string | undefined =>
 export const getSubmissionReencoderLambdaName = (): string | undefined =>
   valueOf(process.env.SUBMISSION_REENCODER_LAMBDA_NAME);
 
-/** The Stripe webhook source CIDRs; empty switches the IP allowlist off. */
-export const getStripeWebhookIpRanges = (): string[] =>
-  (process.env.STRIPE_WEBHOOK_IP_RANGES ?? '')
-    .split(',')
-    .map((range) => range.trim())
-    .filter((range) => range.length > 0);
-
 const oauthPair = (
   clientId: string | undefined,
   clientSecret: string | undefined

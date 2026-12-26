@@ -7,7 +7,6 @@ import {
   getAuthUrl,
   getCloudFrontDistributionId,
   getOAuthClient,
-  getStripeWebhookIpRanges,
   getSubmissionReencoderLambdaName,
   getSubmissionUploadsBucket,
   isFeatureEnabled,
@@ -40,7 +39,6 @@ describe('runtime-config getters', () => {
       'AWS_S3_BUCKET_NAME',
       'S3_BUCKET',
       'CLOUDFRONT_DISTRIBUTION_ID',
-      'STRIPE_WEBHOOK_IP_RANGES',
       'SUBMISSION_UPLOADS_BUCKET',
       'SUBMISSION_REENCODER_LAMBDA_NAME',
     ]) {
@@ -112,18 +110,6 @@ describe('runtime-config getters', () => {
 
     it('returns undefined when unset', () => {
       expect(getSubmissionReencoderLambdaName()).toBeUndefined();
-    });
-  });
-
-  describe('getStripeWebhookIpRanges', () => {
-    it('splits, trims and drops empty entries', () => {
-      vi.stubEnv('STRIPE_WEBHOOK_IP_RANGES', ' 3.18.12.63/32, ,3.130.192.231/32,');
-
-      expect(getStripeWebhookIpRanges()).toEqual(['3.18.12.63/32', '3.130.192.231/32']);
-    });
-
-    it('returns no ranges when unset', () => {
-      expect(getStripeWebhookIpRanges()).toEqual([]);
     });
   });
 

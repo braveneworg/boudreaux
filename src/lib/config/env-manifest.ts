@@ -230,9 +230,6 @@ export const ENV_MANIFEST: readonly EnvVarSpec[] = [
   local('NEXT_PUBLIC_E2E_MODE', 'E2E build switch.'),
   local('BIO_GENERATOR_FAKE', 'Deterministic bio-generation fixture for E2E.'),
   local('BIO_GENERATOR_FAKE_DELAY_MS', 'Delay of the bio-generation fixture.'),
-  // Stripe's webhooks go to the stripe-webhook Lambda, whose allowlist a
-  // daily Lambda refreshes from Stripe's list. The app has no webhook route.
-  local('STRIPE_WEBHOOK_IP_RANGES', 'CIDRs Stripe sends webhooks from.'),
   local('SHOW_DEV_LOGS', 'Verbose development logging.'),
   local('NEXT_PUBLIC_CLOUDFLARE_TEST_SITE_KEY', 'Turnstile test site key for E2E.'),
   local('NEXT_PUBLIC_DISABLE_QUERY_CACHE', 'Disables TanStack Query caching (E2E).'),
