@@ -6,10 +6,14 @@ import { boardComposerPlace, boardFieldHeights, boardOffsetInFrame } from './boa
 /** A desktop window: the frame, and in it the part of the messages' panel that scrolls. */
 const FRAME = { left: 80, top: 128, right: 1360, bottom: 900 };
 const LIST = { left: 492, top: 238, right: 1332, bottom: 726 };
+/** A short message at the end of a list that fills its panel, its votes at its foot. */
+const LAST = { top: 602, bottom: 710, votes: 680 };
+/** The room under the composer: its shadow, and clear space over the message. */
+const GAP = 24;
 
 /** The composer's lower edge in the window, and its sides. */
 const placed = (over: Partial<Parameters<typeof boardComposerPlace>[0]> = {}) => {
-  const around = { frame: FRAME, list: LIST, contentHeight: 2000, lastHeight: 124, ...over };
+  const around = { frame: FRAME, list: LIST, last: LAST, ...over };
   const { left, width, bottom, room } = boardComposerPlace(around);
 
   return {
@@ -24,9 +28,13 @@ describe('boardComposerPlace', () => {
   it('is just above the last message, inside the panel', () => {
     const { left, right, lower } = placed();
 
-    expect(lower).toBe(726 - 124 - 14);
+    expect(lower).toBe(LAST.top - GAP);
     expect(left).toBeGreaterThan(LIST.left);
     expect(right).toBeLessThan(LIST.right);
+  });
+
+  it('is above the last message of a topic that does not fill its panel', () => {
+    expect(placed({ last: { top: 457, bottom: 540, votes: 510 } }).lower).toBe(457 - GAP);
   });
 
   it('leaves the names down the left in view where the panel is wide', () => {
@@ -36,23 +44,48 @@ describe('boardComposerPlace', () => {
     expect(left - LIST.left).toBeGreaterThan(300);
   });
 
-  it('keeps the end of a message too long to stay whole in view', () => {
-    expect(placed({ lastHeight: 900 }).lower).toBeCloseTo(726 - 488 * 0.4 - 14);
+  it('keeps the end of a message too long to stay whole in view, with its votes', () => {
+    const { lower } = placed({ last: { top: -200, bottom: 710, votes: 680 } });
+
+    expect(lower).toBeCloseTo(710 - 488 * 0.4 - GAP);
+  });
+
+  it('keeps the votes in view of a message with a long thread open under them', () => {
+    expect(placed({ last: { top: 380, bottom: 710, votes: 470 } }).lower).toBe(470 - GAP);
+  });
+
+  it('goes over the votes of a message whose open thread runs on under the panel', () => {
+    expect(placed({ last: { top: 457, bottom: 960, votes: 510 } }).lower).toBe(510 - GAP);
+  });
+
+  it('gives up votes too high in the panel for the composer to go above', () => {
+    const { lower } = placed({ last: { top: 200, bottom: 710, votes: 290 } });
+
+    expect(lower).toBeCloseTo(710 - 488 * 0.4 - GAP);
   });
 
   it('reaches up over the panel’s search before it covers the last message', () => {
     // A laptop: 308px of messages.
-    const list = { ...LIST, bottom: 546 };
-    const { lower, room } = placed({ list, frame: { ...FRAME, bottom: 720 } });
+    const { lower, room } = placed({
+      list: { ...LIST, bottom: 546 },
+      frame: { ...FRAME, bottom: 720 },
+      last: { top: 440, bottom: 530, votes: 500 },
+    });
 
-    expect(lower).toBeCloseTo(546 - 0.4 * 308 - 14);
+    expect(lower).toBe(440 - GAP);
     expect(lower - room).toBeGreaterThan(FRAME.top);
     expect(room).toBeGreaterThan(210);
   });
 
-  it('is at the foot of a topic too short to go above anything', () => {
-    expect(placed({ contentHeight: 150, lastHeight: 100 }).lower).toBe(712);
-    expect(placed({ contentHeight: 0, lastHeight: 0 }).lower).toBe(712);
+  it('is at the foot of a topic whose message is too high to go above, and grows no further than under it', () => {
+    const { lower, room } = placed({ last: { top: 290, bottom: 380, votes: 350 } });
+
+    expect(lower).toBe(LIST.bottom - GAP);
+    expect(lower - room).toBe(380 + GAP);
+  });
+
+  it('is at the foot of a topic with no messages', () => {
+    expect(placed({ last: null }).lower).toBe(LIST.bottom - GAP);
   });
 });
 

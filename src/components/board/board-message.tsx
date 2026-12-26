@@ -84,7 +84,7 @@ export const BoardMessage = ({
           <Written message={message} viewer={viewer} variant={variant} />
         )}
         {(isPublic || actions !== undefined) && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+          <div data-board-votes="" className="mt-1.5 flex flex-wrap items-center gap-2.5">
             {isPublic && <BoardVoteButtons message={message} viewer={viewer} />}
             {actions}
           </div>

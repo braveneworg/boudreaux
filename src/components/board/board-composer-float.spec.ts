@@ -26,7 +26,7 @@ const element = (attribute: string, within?: HTMLElement): HTMLElement => {
 };
 
 /** A frame of 1000 by 800 with a list in it, and a composer that rests at its lower right. */
-const scene = ({ messages = 1, hasField = true } = {}) => {
+const scene = ({ messages = 1, hasField = true, scrollTop = 0 } = {}) => {
   const frame = element('data-board-frame');
   const panel = element('data-board-panel', frame);
   panel.dataset.boardPanel = 'messages';
@@ -37,10 +37,16 @@ const scene = ({ messages = 1, hasField = true } = {}) => {
   list.getBoundingClientRect = () => rect(300, 100, 1000, 700);
   slot.getBoundingClientRect = () => rect(0, 700, 1000, 800);
   Object.defineProperty(list, 'scrollHeight', { value: 2000 });
-  const heights = { last: 100 };
+  list.scrollTop = scrollTop;
+  Object.defineProperty(list, 'clientHeight', { value: 600 });
+  /** How far up from the end of the list the last message and its votes begin. */
+  const heights = { last: 100, votes: 0 };
+  const end = 2100 - scrollTop;
   Array.from({ length: messages }, () => {
-    element('data-board-message', list).getBoundingClientRect = () =>
-      rect(300, 2100 - heights.last, 1000, 2100);
+    const row = element('data-board-message', list);
+    row.getBoundingClientRect = () => rect(300, end - heights.last, 1000, end);
+    element('data-board-votes', row).getBoundingClientRect = () =>
+      rect(360, end - heights.votes, 1000, end);
   });
   if (hasField) {
     const field = element('contenteditable', box);
@@ -97,6 +103,25 @@ describe('BoardComposerFloat', () => {
       Number.parseFloat(lifted({ messages }).box.style.bottom);
 
     expect(bottomOf(0)).toBe(bottomOf(1) - 100);
+  });
+
+  it('goes over the votes of a last message with a long thread open under them', () => {
+    const { box, heights, float } = lifted();
+    heights.last = 400;
+    float.resettle();
+    const overItsEnd = Number.parseFloat(box.style.bottom);
+
+    heights.votes = 300;
+    float.resettle();
+
+    expect(Number.parseFloat(box.style.bottom)).toBeGreaterThan(overItsEnd);
+  });
+
+  it('goes over a message where it is on screen, when the list is not at its end', () => {
+    // The message ends at 700 once the list is at its end, 50 lower now.
+    const { box } = lifted({ scrollTop: 1350 });
+
+    expect(Number.parseFloat(box.style.bottom)).toBe(800 - (650 - 24));
   });
 
   it('sizes the field, and does without one', () => {

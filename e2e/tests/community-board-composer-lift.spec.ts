@@ -10,6 +10,7 @@ import {
   deleteBoardUsers,
   gotoBoard,
   openBoardPageAs,
+  seedBoardReply,
   seedBoardTopic,
   writeInBoardEditor,
 } from '../helpers/board';
@@ -30,6 +31,9 @@ import type { Locator, Page } from '@playwright/test';
 const STAMP = randomUUID().slice(0, 8);
 const TOPIC_TITLE = `E2E lifted ${STAMP}`;
 const LAST_LINE = `The last word, run ${STAMP}.`;
+const SHORT_TITLE = `E2E short ${STAMP}`;
+const ONLY_LINE = `The only word, run ${STAMP}.`;
+const ANSWER_LINE = `And its answer, run ${STAMP}.`;
 const POSTED_LINE = `Written up here, run ${STAMP}.`;
 const ARRIVED_LINE = `And another thing, run ${STAMP}.`;
 
@@ -39,6 +43,7 @@ const LAPTOP = { width: 1280, height: 720 };
 let reader: StampedUser | undefined;
 let other: StampedUser | undefined;
 let topicId = '';
+let shortTopicId = '';
 
 const field = (page: Page): Locator =>
   page.getByRole('textbox', { name: `Message ${TOPIC_TITLE}` });
@@ -82,6 +87,17 @@ test.beforeAll(async () => {
       { authorId, text: LAST_LINE },
     ],
   });
+  shortTopicId = await seedBoardTopic({
+    creatorId: authorId,
+    title: SHORT_TITLE,
+    messages: [{ authorId, text: ONLY_LINE }],
+  });
+  await seedBoardReply({
+    topicId: shortTopicId,
+    parentText: ONLY_LINE,
+    authorId,
+    text: ANSWER_LINE,
+  });
 });
 
 test.afterAll(async () => {
@@ -115,6 +131,33 @@ for (const [name, size] of [
     await page.context().close();
   });
 }
+
+test('it covers no votes of the last message, in a short topic or under an open thread', async ({
+  browser,
+}) => {
+  const page = await openBoardPageAs(browser, reader);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize(DESKTOP);
+  await gotoBoard(page, boardTopicPath(shortTopicId));
+  const only = boardMessageRow(page, ONLY_LINE);
+  const votes = only.getByRole('button', { name: /^Thumbs up/ }).first();
+  const lift = async (): Promise<Edges> => {
+    await page.getByRole('textbox', { name: `Message ${SHORT_TITLE}` }).click();
+    await expect(composer(page)).toHaveAttribute('data-board-composer', 'lifted');
+
+    return edgesOf(composer(page));
+  };
+
+  expect((await lift()).bottom).toBeLessThan((await edgesOf(only)).top);
+  await page.keyboard.press('Escape');
+  await expect(composer(page)).toHaveAttribute('data-board-composer', 'docked');
+
+  await only.getByRole('button', { name: '1 reply' }).click();
+  await expect(only.getByText(ANSWER_LINE)).toBeVisible();
+  expect((await lift()).bottom).toBeLessThan((await edgesOf(votes)).top);
+
+  await page.context().close();
+});
 
 test('it is dragged by its tape, no further than the board, and stays there', async ({
   browser,

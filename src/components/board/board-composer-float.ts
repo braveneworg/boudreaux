@@ -4,12 +4,18 @@
 import { boardComposerPlace, boardFieldHeights, boardOffsetInFrame } from './board-composer-place';
 import { BoardFlip } from './board-flip';
 
-import type { BoardBox, BoardComposerPlace, BoardOffset } from './board-composer-place';
+import type {
+  BoardBox,
+  BoardComposerPlace,
+  BoardLastMessage,
+  BoardOffset,
+} from './board-composer-place';
 import type { BoardFlipBefore } from './board-flip';
 
 const FRAME = '[data-board-frame]';
 const LIST = '[data-board-panel="messages"] [data-board-scroller]';
 const MESSAGE = '[data-board-message]';
+const VOTES = '[data-board-votes]';
 const FIELD = '[contenteditable]';
 const FIELD_LEAST = '--board-field-least';
 const FIELD_MOST = '--board-field-most';
@@ -18,16 +24,23 @@ const STILL: BoardOffset = { x: 0, y: 0 };
 /** How much of the frame's height it may take once the reader has put it somewhere themselves. */
 const DRAGGED_SHARE = 0.75;
 
-/** Where the last message starts, measured up from the end of the list. */
-const lastHeightIn = (list: HTMLElement): number => {
+/**
+ * Where the last message is: on screen when it begins there, or else once
+ * the list is scrolled to its end. `null` when there is none.
+ */
+const lastMessageIn = (list: HTMLElement): BoardLastMessage | null => {
   const last = [...list.querySelectorAll(MESSAGE)].at(-1);
   if (last === undefined) {
-    return 0;
+    return null;
   }
 
-  const end = list.getBoundingClientRect().top - list.scrollTop + list.scrollHeight;
+  const { top, bottom } = last.getBoundingClientRect();
+  const isOnScreen = top < list.getBoundingClientRect().bottom;
+  const toEnd = isOnScreen ? 0 : list.scrollHeight - list.clientHeight - list.scrollTop;
+  // The first in the row is its own: those of its replies come after.
+  const votes = last.querySelector(VOTES)?.getBoundingClientRect().top ?? bottom;
 
-  return end - last.getBoundingClientRect().top;
+  return { top: top - toEnd, bottom: bottom - toEnd, votes: votes - toEnd };
 };
 
 /**
@@ -172,8 +185,7 @@ export class BoardComposerFloat {
     const place = boardComposerPlace({
       frame: frame.getBoundingClientRect(),
       list: list.getBoundingClientRect(),
-      contentHeight: list.scrollHeight,
-      lastHeight: lastHeightIn(list),
+      last: lastMessageIn(list),
     });
     const isDragged = this.offset.x !== 0 || this.offset.y !== 0;
     this.box.style.left = `${place.left}px`;
