@@ -132,11 +132,16 @@ const heightsAlongSlide = (box: Locator): Promise<number[]> =>
  */
 const roomPastFocusOutline = (box: Locator): Promise<{ right: number; bottom: number }> =>
   box.evaluate((clip) => {
-    let outlined = document.activeElement;
-    while (outlined !== null && getComputedStyle(outlined).outlineStyle === 'none') {
-      outlined = outlined.parentElement;
+    // The outline is on the sheet behind the field, which is no ancestor of it.
+    let around = document.activeElement;
+    let outlined: Element | undefined;
+    while (around !== null && outlined === undefined) {
+      outlined = [around, ...around.children].find(
+        (element) => getComputedStyle(element).outlineStyle !== 'none'
+      );
+      around = around.parentElement;
     }
-    if (outlined === null || !clip.contains(outlined)) {
+    if (outlined === undefined || !clip.contains(outlined)) {
       throw new Error('No focus outline is drawn inside the thread');
     }
     const style = getComputedStyle(outlined);

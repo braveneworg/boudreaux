@@ -94,7 +94,7 @@ export const glideTo = (
 };
 
 /** How much of the top of a list is under what stays over it. */
-const coveredAtTop = (list: HTMLElement): number =>
+export const coveredAtTop = (list: HTMLElement): number =>
   [...list.querySelectorAll(HEADS)]
     .filter((head) => getComputedStyle(head).position === 'sticky')
     .reduce((covered, head) => covered + head.getBoundingClientRect().height, 0);

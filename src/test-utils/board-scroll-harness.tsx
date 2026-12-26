@@ -130,6 +130,13 @@ export const installBoardScrollLayout = (): void => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(
     this: HTMLElement
   ) {
+    // A row the spec gave no place, as in a real list, is at the end of it.
+    if (this.dataset.boardMessage !== undefined && this.dataset.top === undefined) {
+      const list = this.closest('[data-board-scroller]');
+
+      return { top: boardScrollLayout.scrollHeight - (list?.scrollTop ?? 0) } as DOMRect;
+    }
+
     const scrolled = this.dataset.top === undefined ? 0 : (this.parentElement?.scrollTop ?? 0);
 
     return { top: Number(this.dataset.top ?? 0) - scrolled } as DOMRect;

@@ -163,7 +163,7 @@ export const BoardAttachmentRow = ({
   const shown = status();
 
   return (
-    <div className={ROW}>
+    <div data-board-flip="move" className={ROW}>
       <div className={CONTROLS}>
         {shown ?? (
           <BoardAttachButton

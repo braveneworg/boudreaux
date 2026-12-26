@@ -59,9 +59,12 @@ export const COMPOSER_CELL = {
 /** How each size of the editor is set. */
 const COMPOSER = {
   wrap: 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 md:flex md:flex-wrap md:items-stretch md:gap-x-4.5',
-  box: 'shadow-zine-md col-span-2 md:flex-[1_1_26rem]',
+  box: 'col-span-2 md:flex-[1_1_26rem]',
+  sheet: 'shadow-zine-md',
   row: '',
-  field: 'max-h-40 overflow-y-auto px-3 pt-2.25 pb-2.5 text-base leading-[1.4]',
+  // As tall as what is written, up to a limit; lifted over the messages, the bar sets both.
+  field:
+    'min-h-(--board-field-least,0px) max-h-(--board-field-most,10rem) overflow-y-auto px-3 pt-2.25 pb-2.5 text-base leading-[1.4]',
   placeholder: 'top-2.25 left-3 text-base',
   // The label is in the cutout face, whose letters are all capitals: they
   // stand on the baseline and leave the room under it empty, so they are
@@ -74,6 +77,7 @@ const COMPOSER = {
 const REPLY = {
   wrap: '',
   box: '',
+  sheet: '',
   row: 'flex items-end gap-2.5 py-1.5 pr-1.5 pl-3',
   field: 'max-h-32 overflow-y-auto py-1.5 text-[15px] leading-[1.4]',
   placeholder: 'top-1.5 left-0 text-[15px]',
@@ -125,6 +129,7 @@ export const BoardEditor = ({
       variant="ghost"
       disabled={isEmpty || sending}
       aria-busy={sending}
+      data-board-flip="move"
       className={style.send}
       onClick={() => void send()}
     >
@@ -136,34 +141,46 @@ export const BoardEditor = ({
   return (
     <div className={style.wrap}>
       <div
+        data-board-field-box=""
         className={cn(
-          'min-w-0 border-2 border-black bg-zinc-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-black',
+          // The room its border takes: that is drawn on the sheet behind, which can stretch.
+          'group/box relative min-w-0 p-0.5',
           style.box
         )}
       >
-        {editor ? (
-          <BoardEditorToolbar
-            editor={editor}
-            variant={variant}
-            mentionNames={mentionNames}
-            holdsPictures={field.holdsPictures}
-          />
-        ) : (
-          <div aria-hidden="true" className="h-9 border-b border-black" />
-        )}
-        <div className={style.row}>
-          <div className="@container relative min-w-0 flex-1" onKeyDownCapture={sendOnModEnter}>
-            {isEmpty && (
-              <span
-                aria-hidden="true"
-                className={cn('pointer-events-none absolute text-zinc-600', style.placeholder)}
-              >
-                {placeholder}
-              </span>
-            )}
-            <EditorContent editor={editor} />
+        <span
+          aria-hidden="true"
+          data-board-flip="stretch"
+          className={cn(
+            'absolute inset-0 border-2 border-black bg-zinc-50 group-focus-within/box:outline-2 group-focus-within/box:outline-offset-2 group-focus-within/box:outline-black',
+            style.sheet
+          )}
+        />
+        <div data-board-flip="move" className="relative">
+          {editor ? (
+            <BoardEditorToolbar
+              editor={editor}
+              variant={variant}
+              mentionNames={mentionNames}
+              holdsPictures={field.holdsPictures}
+            />
+          ) : (
+            <div aria-hidden="true" className="h-9 border-b border-black" />
+          )}
+          <div className={style.row}>
+            <div className="@container relative min-w-0 flex-1" onKeyDownCapture={sendOnModEnter}>
+              {isEmpty && (
+                <span
+                  aria-hidden="true"
+                  className={cn('pointer-events-none absolute text-zinc-600', style.placeholder)}
+                >
+                  {placeholder}
+                </span>
+              )}
+              <EditorContent editor={editor} />
+            </div>
+            {!isComposer && sendButton}
           </div>
-          {!isComposer && sendButton}
         </div>
       </div>
       {isComposer && sendButton}
@@ -171,6 +188,7 @@ export const BoardEditor = ({
       {refusal !== null && (
         <p
           role="alert"
+          data-board-flip="move"
           className={cn(
             COMPOSER_CELL.ownRow,
             'mt-1.5 basis-full text-sm font-semibold text-zinc-950'

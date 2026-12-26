@@ -82,6 +82,25 @@ describe('useBoardScroll', () => {
     expect(viewport().scrollTop).toBe(1000);
   });
 
+  it('shows a message longer than the list from its top', () => {
+    const { rerender } = render(<Harness {...opened} />);
+
+    layout.scrollHeight = 1700;
+    rerender(
+      <Harness
+        {...arrived}
+        rows={[
+          ['m5', 0],
+          ['m6', 500],
+          ['m7', 1000],
+        ]}
+      />
+    );
+    finishBoardGlide();
+
+    expect(viewport().scrollTop).toBe(988);
+  });
+
   it('stops where it is when the reader scrolls for themselves', () => {
     const { rerender } = render(<Harness {...opened} />);
     scrollUpTo(100);

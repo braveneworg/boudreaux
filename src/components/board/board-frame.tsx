@@ -85,6 +85,8 @@ interface FrameProps extends ComponentProps<'div'> {
 
 /**
  * The frame's box, the grid of its panels in it, and its foot under them.
+ * The composer in the foot is placed against it (`relative`) when it is
+ * lifted over the messages, and is never dragged out of it.
  *
  * It is as tall as the window less the site header (`SITE_HEADER_HEIGHT`),
  * in `svh`: the window with the browser's toolbar showing. The site footer
@@ -95,8 +97,13 @@ interface FrameProps extends ComponentProps<'div'> {
  */
 const Frame = ({ foot, className, children, ...props }: FrameProps) => (
   <div
+    data-board-frame=""
     {...props}
-    className={cn('zine-accent-orchid flex flex-col', SITE_HEADER_HEIGHT.windowBelow, className)}
+    className={cn(
+      'zine-accent-orchid relative flex flex-col',
+      SITE_HEADER_HEIGHT.windowBelow,
+      className
+    )}
   >
     <div className={PANELS_CLASS}>{children}</div>
     {foot}
@@ -169,6 +176,7 @@ export const BoardPanel = ({ side, shownInOneColumn, children }: BoardPanelProps
   return (
     <Landmark
       aria-label={label}
+      data-board-panel={side}
       className={cn(
         PANEL_CHROME_CLASS,
         PANEL_BOX_CLASS,

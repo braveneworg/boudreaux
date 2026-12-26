@@ -62,11 +62,7 @@ const attachButton = (page: Page): Locator =>
 const composer = (page: Page): Locator =>
   page.locator('footer').filter({ has: page.getByRole('textbox') });
 /** The field with its toolbar, as the box drawn around both. */
-const fieldBox = (page: Page): Locator =>
-  composer(page)
-    .locator('div')
-    .filter({ has: page.getByRole('textbox') })
-    .nth(1);
+const fieldBox = (page: Page): Locator => composer(page).locator('[data-board-field-box]');
 
 const openComposer = async (page: Page): Promise<void> => {
   await page.setViewportSize(PHONE);

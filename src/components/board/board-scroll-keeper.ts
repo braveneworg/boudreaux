@@ -9,7 +9,7 @@ import {
 } from '@/lib/board/board-scroll';
 import type { BoardScrollChange, BoardScrollShown } from '@/lib/board/board-scroll';
 
-import { glideTo } from './board-glide';
+import { coveredAtTop, glideTo } from './board-glide';
 
 /** Where a reply is written, inside a message. */
 const WRITING = '[contenteditable="true"]';
@@ -35,6 +35,20 @@ interface BoardScrollDrawn {
   shown: BoardScrollShown;
   firstTop: number;
 }
+
+/** The room left over a message that is shown from its top. */
+const ABOVE_PX = 12;
+
+/**
+ * Where to go for a message: the bottom of the list, or the message's top
+ * when it is longer than the list shows at once, so it is read from its start.
+ */
+const placeOf = (viewport: HTMLElement, messageId: string | undefined): number => {
+  const bottom = bottomOf(viewport);
+  const top = rowTop(viewport, messageId);
+
+  return top === null ? bottom : Math.min(bottom, top - coveredAtTop(viewport) - ABOVE_PX);
+};
 
 /** The newest of the messages that appeared between two draws. */
 const newestArrival = (before: BoardScrollShown | null, next: BoardScrollShown): string | null =>
@@ -86,6 +100,7 @@ export class BoardScrollKeeper {
   /** Scroll the list to where its reader expects after a change, and note what it shows now. */
   place(viewport: HTMLElement, next: BoardScrollShown): void {
     const { change, target, arrivedId } = this.step(viewport, next);
+    this.drawn = { shown: next, firstTop: rowTop(viewport, next.ids[0]) ?? 0 };
 
     if (target === null) {
       if (arrivedId !== null) {
@@ -102,8 +117,6 @@ export class BoardScrollKeeper {
     if (change === 'opened') {
       this.onMissed(null);
     }
-
-    this.drawn = { shown: next, firstTop: rowTop(viewport, next.ids[0]) ?? 0 };
   }
 
   /** The list, or something in it, changed size. */
@@ -203,7 +216,7 @@ export class BoardScrollKeeper {
 
     let ended = false;
     const end = glideTo(viewport, {
-      target: () => bottomOf(viewport),
+      target: () => placeOf(viewport, this.drawn?.shown.ids.at(-1)),
       onMove: (scrollTop) => {
         this.lastTop = scrollTop;
       },

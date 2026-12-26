@@ -1,0 +1,127 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import {
+  BoardLiftScene,
+  boardLiftWindow,
+  installBoardLiftWindow,
+  liftField,
+  liftPlace,
+} from '@/test-utils/board-lift-scene';
+
+// When the composer lifts and goes back. Where it goes is in `board-composer-place.spec.ts`,
+// and what a browser makes of it in `community-board-composer-lift.spec.ts`.
+
+installBoardLiftWindow();
+
+describe('the composer, lifted over the messages', () => {
+  it('lifts when the reader puts the caret in it, and says how to put it back', async () => {
+    render(<BoardLiftScene />);
+    expect(liftPlace()).toBe('docked');
+
+    await userEvent.click(liftField());
+
+    expect(liftPlace()).toBe('lifted');
+    expect(liftField()).toHaveFocus();
+    expect(screen.getByText('Press Escape to put the message box back here.')).toBeInTheDocument();
+  });
+
+  it('waits for the press to end, so the field is not moved from under it', () => {
+    render(<BoardLiftScene />);
+
+    fireEvent.pointerDown(liftField());
+    act(() => liftField().focus());
+    expect(liftPlace()).toBe('docked');
+
+    fireEvent.pointerUp(document.body);
+    expect(liftPlace()).toBe('lifted');
+  });
+
+  it('stays on its bar on a phone', async () => {
+    boardLiftWindow.matches = false;
+    render(<BoardLiftScene />);
+
+    await userEvent.click(liftField());
+
+    expect(liftPlace()).toBe('docked');
+  });
+
+  it('goes back when the window has no room for it any more', async () => {
+    render(<BoardLiftScene />);
+    await userEvent.click(liftField());
+
+    boardLiftWindow.matches = false;
+    act(() => boardLiftWindow.listeners.forEach((listener) => listener()));
+
+    expect(liftPlace()).toBe('docked');
+  });
+
+  it('goes back on Escape, and stays while the reader writes on', async () => {
+    render(<BoardLiftScene />);
+    await userEvent.click(liftField());
+
+    await userEvent.keyboard('{Escape}');
+    fireEvent.input(liftField());
+    expect(liftPlace()).toBe('docked');
+    expect(liftField()).toHaveFocus();
+
+    await userEvent.click(liftField());
+    expect(liftPlace()).toBe('lifted');
+  });
+
+  it('goes back from its own button', async () => {
+    render(<BoardLiftScene />);
+    await userEvent.click(liftField());
+    await userEvent.click(screen.getByRole('button', { name: 'Put the message box back' }));
+
+    expect(liftPlace()).toBe('docked');
+  });
+
+  it.each([
+    ['goes back', 'nothing is written', '', 'docked'],
+    ['stays', 'something is written', '<p>Rust.</p>', 'lifted'],
+  ])('%s when a message is pressed and %s', async (_does, _when, written, expected) => {
+    render(<BoardLiftScene written={written} />);
+    await userEvent.click(liftField());
+
+    await userEvent.click(screen.getByRole('button', { name: 'A message' }));
+
+    expect(liftPlace()).toBe(expected);
+  });
+
+  it('stays when something outside the board is pressed, as a dialog of its own is', async () => {
+    render(<BoardLiftScene />);
+    await userEvent.click(liftField());
+    await userEvent.click(screen.getByRole('button', { name: 'Outside the board' }));
+
+    expect(liftPlace()).toBe('lifted');
+  });
+
+  it('goes back once the message is posted, and lifts again with the next words', async () => {
+    render(<BoardLiftScene written="<p>Rust.</p>" />);
+    await userEvent.click(liftField());
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(liftPlace()).toBe('docked'));
+
+    // The editor takes the caret back by itself: that is not the reader's doing.
+    act(() => liftField().focus());
+    expect(liftPlace()).toBe('docked');
+
+    fireEvent.input(liftField());
+    expect(liftPlace()).toBe('lifted');
+  });
+
+  it('stays when the message was refused', async () => {
+    render(<BoardLiftScene written="<p>Rust.</p>" refusal="Too fast." />);
+    await userEvent.click(liftField());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(liftPlace()).toBe('lifted');
+  });
+});

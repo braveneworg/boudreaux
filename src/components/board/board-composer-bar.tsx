@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 
 import { BoardAttachmentRow } from './board-attachment-row';
 import { useBoardComposerAttachment, useBoardComposerField } from './board-composer';
+import { BoardComposerLifted } from './board-composer-lift';
 import { BoardEditor } from './board-editor';
 import { BoardTakePartNotice } from './board-take-part-notice';
 
@@ -36,7 +37,8 @@ type TopicFieldProps = Pick<BoardComposerBarProps, 'mentionNames'> & { topic: Op
  * The field for a message of the open topic's own, with the attachment row
  * under it for a member who can attach video and audio (ADR-0034). Both
  * show what the composer holds: the words written for this topic, and the
- * member's draft attachment or the file on its way to becoming one.
+ * member's draft attachment or the file on its way to becoming one. On a
+ * desktop the whole of it lifts over the messages while it is written in.
  */
 const TopicField = ({ topic, mentionNames }: TopicFieldProps) => {
   const field = useBoardComposerField({ topicId: topic.id, parentId: null });
@@ -44,15 +46,17 @@ const TopicField = ({ topic, mentionNames }: TopicFieldProps) => {
   const label = `Message ${topic.title}`;
 
   return (
-    <BoardEditor
-      variant="composer"
-      label={label}
-      placeholder={label}
-      sendLabel="Send"
-      mentionNames={mentionNames}
-      field={field}
-      below={attachment === null ? undefined : <BoardAttachmentRow attachment={attachment} />}
-    />
+    <BoardComposerLifted field={field}>
+      <BoardEditor
+        variant="composer"
+        label={label}
+        placeholder={label}
+        sendLabel="Send"
+        mentionNames={mentionNames}
+        field={field}
+        below={attachment === null ? undefined : <BoardAttachmentRow attachment={attachment} />}
+      />
+    </BoardComposerLifted>
   );
 };
 
