@@ -23,9 +23,8 @@ Rules:
 
 - For anything Stripe-webhook shaped, read `stripe-webhook/` and nothing
   else. There is no second implementation to compare it with.
-- `nginx/nginx.conf` still has a location and a rate-limit zone for
-  `/api/stripe/webhook` until a later clean-up. It proxies to a 404. It is
-  no evidence of a route.
+- `nginx/nginx.conf` names `/api/stripe/webhook` nowhere. A request to it
+  falls to the general `/api/` location, which is no evidence of a route.
 - The app does not read `STRIPE_WEBHOOK_SECRET`, `STRIPE_WEBHOOK_IP_RANGES`
   or `SKIP_STRIPE_IP_CHECK`. The Lambda reads its secrets from SSM and its
   local runner reads them from the environment. A claim about one of these names

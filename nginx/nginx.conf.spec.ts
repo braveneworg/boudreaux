@@ -39,6 +39,12 @@ describe('nginx.conf rate-limit zones', () => {
     expect(CONFIG).not.toMatch(/zone=auth[\s:]/);
   });
 
+  // The location it limited went with the app's Stripe webhook route
+  // (docs/adr/0038); a zone nothing uses would read as a limit in force.
+  it('defines no `webhook` zone', () => {
+    expect(CONFIG).not.toMatch(/zone=webhook[\s:]/);
+  });
+
   it('keeps the general /api/ zone defined', () => {
     expect(CONFIG).toMatch(/limit_req_zone \$binary_remote_addr zone=api:/);
   });
@@ -121,12 +127,18 @@ describe('nginx.conf OAuth callback routing', () => {
   });
 });
 
-describe('nginx.conf Stripe webhook client IP', () => {
-  // The route's IP allowlist trusts only X-Real-IP; it must be the TCP peer.
-  it('sets X-Real-IP to $remote_addr on the webhook location', () => {
+describe('nginx.conf Stripe webhook', () => {
+  // The app has no Stripe webhook route (docs/adr/0038): Stripe posts to the
+  // Lambda behind API Gateway, never to this nginx. A location for the old
+  // path would look like a route.
+  it('names /api/stripe/webhook nowhere', () => {
+    expect(CONFIG).not.toContain('/api/stripe/webhook');
+  });
+
+  it('leaves /api/stripe/webhook to the general /api/ location', () => {
     const location = resolveLocation(appLocations, '/api/stripe/webhook');
 
-    expect(location?.body).toMatch(/proxy_set_header X-Real-IP \$remote_addr;/);
+    expect(location).toMatchObject({ modifier: '', pattern: '/api/' });
   });
 });
 
@@ -143,10 +155,10 @@ describe('nginx.conf security headers', () => {
 });
 
 describe('nginx.conf location resolver (parser sanity)', () => {
-  it('sees the exact-match Stripe webhook location', () => {
-    const location = resolveLocation(appLocations, '/api/stripe/webhook');
+  it('sees the exact-match health check location ahead of the catch-all', () => {
+    const location = resolveLocation(appLocations, '/health');
 
-    expect(location).toMatchObject({ modifier: '=', pattern: '/api/stripe/webhook' });
+    expect(location).toMatchObject({ modifier: '=', pattern: '/health' });
   });
 
   it('sees the regex bundle-download location ahead of the /api/ prefix', () => {
