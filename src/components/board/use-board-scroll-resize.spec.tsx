@@ -5,11 +5,13 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
+  BOARD_SCROLL_ARRIVED as arrived,
   BOARD_SCROLL_OPENED as opened,
   BoardScrollHarness as Harness,
   boardScrollLayout as layout,
   boardScrollViewport as viewport,
   boardScrollWatching as watching,
+  finishBoardGlide,
   installBoardScrollLayout,
   reportBoardResize as resize,
   scrollBoardTo as scrollUpTo,
@@ -113,7 +115,8 @@ describe('useBoardScroll', () => {
       await openThread();
 
       layout.scrollHeight = 1500;
-      rerender(<Harness {...opened} lastId="m7" />);
+      rerender(<Harness {...arrived} />);
+      finishBoardGlide();
 
       expect(viewport().scrollTop).toBe(600);
     });
@@ -124,7 +127,8 @@ describe('useBoardScroll', () => {
       scrollUpTo(900);
 
       layout.scrollHeight = 1500;
-      rerender(<Harness {...opened} lastId="m7" />);
+      rerender(<Harness {...arrived} />);
+      finishBoardGlide();
 
       expect(viewport().scrollTop).toBe(1100);
     });
@@ -136,7 +140,8 @@ describe('useBoardScroll', () => {
       resize();
 
       layout.scrollHeight = 1200;
-      rerender(<Harness {...opened} lastId="m7" />);
+      rerender(<Harness {...arrived} />);
+      finishBoardGlide();
 
       expect(viewport().scrollTop).toBe(800);
     });

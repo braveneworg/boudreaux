@@ -15,7 +15,7 @@ import {
   serveBoardRead,
   writeAndSend,
 } from '@/test-utils/board-composer-scene';
-import { installBoardScrollLayout } from '@/test-utils/board-scroll-harness';
+import { finishBoardGlide, installBoardScrollLayout } from '@/test-utils/board-scroll-harness';
 
 import { useBoardComposerField, useBoardPostedCount } from './board-composer';
 import { MESSAGE_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
@@ -149,13 +149,18 @@ describe('what the composer says was posted', () => {
       ),
     });
     await screen.findByText('Rain damage is just provenance.');
-    const list = screen.getByTestId('messages').firstElementChild ?? document.body;
+    const list =
+      screen.getByRole('list', { name: 'Messages' }).closest('[data-board-scroller]') ??
+      document.body;
     // The member scrolls up to read: nothing but their own post brings them back down.
     list.scrollTop = 100;
     fireEvent.scroll(list);
 
     await writeAndSend();
 
-    await waitFor(() => expect(list.scrollTop).toBe(600));
+    await waitFor(() => {
+      finishBoardGlide();
+      expect(list.scrollTop).toBe(600);
+    });
   });
 });

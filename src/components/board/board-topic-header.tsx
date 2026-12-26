@@ -50,6 +50,7 @@ export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) =>
     // up. The scroll hook watches its size (`data-board-scroll-watch`).
     <div
       data-board-scroll-watch=""
+      data-board-heads=""
       className={cn(
         'grid grid-cols-[minmax(0,1fr)_auto] border-b-2 border-black bg-zinc-50 px-5 pt-3.5 pb-3',
         getZineAccentClass(accent),

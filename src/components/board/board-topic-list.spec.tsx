@@ -146,7 +146,8 @@ describe('BoardTopicList', () => {
 
     renderList();
 
-    expect(screen.getByRole('list').parentElement).toHaveClass('overflow-y-auto');
+    const scroller = screen.getByRole('list').closest('[data-board-scroller]');
+    expect(scroller?.parentElement).toHaveClass('min-h-0', 'flex-1');
   });
 
   it('says more topics are loading while the next page is fetched', () => {

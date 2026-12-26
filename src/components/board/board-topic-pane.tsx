@@ -39,7 +39,7 @@ const BackToTopics = () => (
  * with them, or a short window would be all header.
  */
 const STAYS_WHEN_ROOMY =
-  'md:[@media(min-height:56rem)]:sticky md:[@media(min-height:56rem)]:top-0 md:[@media(min-height:56rem)]:z-10';
+  'md:[@media(min-height:44rem)]:sticky md:[@media(min-height:44rem)]:top-0 md:[@media(min-height:44rem)]:z-10';
 
 /**
  * Where one column fits, the bar that stays over the messages: the way
@@ -47,7 +47,10 @@ const STAYS_WHEN_ROOMY =
  * name is for the eye: the header's heading already says it.
  */
 const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
-  <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-black bg-zinc-50 px-5 py-2 md:hidden">
+  <div
+    data-board-heads=""
+    className="sticky top-0 z-10 flex items-center gap-3 border-b border-black bg-zinc-50 px-5 py-2 md:hidden"
+  >
     <BackToTopics />
     <span aria-hidden="true" className="min-w-0 flex-1 truncate text-right text-sm text-zinc-800">
       {title}
