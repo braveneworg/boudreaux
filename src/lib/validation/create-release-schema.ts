@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { FORMATS } from '@/lib/types/media-models';
 import type { CreditDecisions } from '@/lib/utils/credit-confirmation';
 
+import { coverArtUrl, editedCoverArtUrl } from './cover-art-schema';
 import { objectId } from './primitives';
 
 const formatValues = Object.values(FORMATS);
@@ -18,10 +19,7 @@ export const releaseBaseSchema = z.object({
     .min(1, { message: 'Title is required' })
     .max(200, { message: 'Title must be less than 200 characters' }),
   releasedOn: z.string().min(1, { message: 'Release date is required' }),
-  coverArt: z
-    .string()
-    .min(1, { message: 'Cover art URL is required' })
-    .url({ message: 'Cover art must be a valid URL' }),
+  coverArt: coverArtUrl,
   formats: z
     .array(z.enum(formatValues as [string, ...string[]]))
     .min(1, { message: 'At least one format is required' }),
@@ -132,6 +130,13 @@ export const createReleaseSchema = releaseBaseSchema.refine(
     path: ['artistIds'],
   }
 );
+
+/**
+ * {@link createReleaseSchema} for a release that exists: it lets an inline
+ * cover through, because the release may store one from before #988. The
+ * update action refuses any that is not the stored one.
+ */
+export const editReleaseSchema = createReleaseSchema.safeExtend({ coverArt: editedCoverArtUrl });
 
 export type ReleaseFormData = z.infer<typeof createReleaseSchema>;
 

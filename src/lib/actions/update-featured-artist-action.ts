@@ -16,13 +16,14 @@ import { readActionInput } from '@/lib/utils/forms/read-action-input';
 import { toClearableString } from '@/lib/utils/forms/to-clearable-string';
 import { cache } from '@/lib/utils/simple-cache';
 import {
+  editFeaturedArtistActionSchema,
   type FeaturedArtistActionInput,
-  featuredArtistActionSchema,
 } from '@/lib/validation/create-featured-artist-schema';
 import { logSecurityEvent } from '@/utils/audit-log';
 import { setUnknownError } from '@/utils/auth/auth-utils';
 
-import { refusedFormState } from './form-state-helpers';
+import { coverToWrite } from './cover-to-write';
+import { type FailureFieldTable, refusedFormState } from './form-state-helpers';
 
 const PERMITTED_FIELD_NAMES = [
   'displayName',
@@ -38,6 +39,9 @@ const PERMITTED_FIELD_NAMES = [
 ] as const;
 
 type ParsedData = FeaturedArtistActionInput;
+
+/** A failed read of the row shows the service's own copy, as a failed write does. */
+const READ_FAILURES: FailureFieldTable = { fields: new Map() };
 
 /**
  * Projects the parsed form values onto the repository's update shape.
@@ -95,7 +99,7 @@ export const updateFeaturedArtistAction = async (
   const { formState, parsed } = readActionInput(
     input,
     PERMITTED_FIELD_NAMES,
-    featuredArtistActionSchema,
+    editFeaturedArtistActionSchema,
     { blankStrings: 'keep' }
   );
 
@@ -108,9 +112,18 @@ export const updateFeaturedArtistAction = async (
   const { artistIds } = parsed.data;
 
   try {
+    const cover = await coverToWrite(
+      parsed.data.coverArt,
+      () => FeaturedArtistsService.getFeaturedArtistById(featuredArtistId),
+      formState,
+      READ_FAILURES
+    );
+    if (!cover.ok) return formState;
+    const data = { ...parsed.data, coverArt: cover.coverArt };
+
     const response = await FeaturedArtistsService.updateFeaturedArtist(
       featuredArtistId,
-      buildUpdateData(parsed.data, artistIds)
+      buildUpdateData(data, artistIds)
     );
 
     logSecurityEvent({
@@ -118,8 +131,8 @@ export const updateFeaturedArtistAction = async (
       userId: session.user.id,
       metadata: {
         featuredArtistId,
-        updatedFields: Object.keys(parsed.data).filter(
-          (key) => parsed.data[key as keyof typeof parsed.data] !== undefined
+        updatedFields: Object.keys(data).filter(
+          (key) => data[key as keyof typeof data] !== undefined
         ),
         artistCount: artistIds.length,
         success: response.success,

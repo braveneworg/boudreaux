@@ -59,14 +59,16 @@ export interface ConfirmFile {
   duration?: number;
 }
 
-/** The album metadata a create-mode confirm creates its Release from. */
+/**
+ * The album metadata a create-mode confirm creates its Release from. It holds
+ * no cover: the release form uploads the MP3's picture once the Release exists.
+ */
 export interface NewReleaseMetadata {
   album: string;
   artist?: string;
   albumArtist?: string;
   year?: number;
   label?: string;
-  coverArt?: string;
 }
 
 /** What confirm takes: the files of one format, and the new Release's metadata in create mode. */

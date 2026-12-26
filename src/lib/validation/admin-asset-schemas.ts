@@ -7,30 +7,24 @@ import { VALID_FORMAT_TYPES } from '@/lib/constants/digital-formats';
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { OBJECT_ID_REGEX } from '@/lib/utils/validation/object-id';
 
+import { coverArtUrl } from './cover-art-schema';
+
 /**
  * Zod schemas for the admin asset Server Actions (cover art, image variants,
  * format-file deletion). Error messages mirror the actions' historical manual
  * checks so callers and specs observe identical failures.
  */
 
-const httpUrlSchema = z
-  .string({ error: 'Cover art URL is required' })
-  .trim()
-  .min(1, 'Cover art URL is required')
-  // HTTP(S) only — data: URIs crush SSR HTML payload; everything else is
-  // not a CDN URL and has no business in the cover art column.
-  .regex(/^https?:\/\//, 'Cover art must be an HTTP(S) URL');
-
 export const updateReleaseCoverArtSchema = z.object({
   releaseId: z.string({ error: 'Invalid release ID' }).regex(OBJECT_ID_REGEX, 'Invalid release ID'),
-  coverArt: httpUrlSchema,
+  coverArt: coverArtUrl,
 });
 
 export const updateFeaturedArtistCoverArtSchema = z.object({
   featuredArtistId: z
     .string({ error: 'Invalid featured artist ID' })
     .regex(OBJECT_ID_REGEX, 'Invalid featured artist ID'),
-  coverArt: httpUrlSchema,
+  coverArt: coverArtUrl,
 });
 
 export const generateImageVariantsSchema = z.object({

@@ -753,7 +753,7 @@ describe('FormatUpload.confirm', () => {
       ]);
     });
 
-    it('is dated today without a usable year, and keeps its cover art', async () => {
+    it('is dated today without a usable year, and has no cover', async () => {
       const s3Key = keyFor('one.flac');
       await seed(s3Key);
       vi.mocked(ReleaseService.findTitleById).mockResolvedValueOnce(null);
@@ -761,13 +761,13 @@ describe('FormatUpload.confirm', () => {
 
       await upload.confirm(
         confirmInput([fileOf(s3Key)], {
-          newRelease: { album: 'Undated', year: 1800, coverArt: 'data:image/png;base64,abc' },
+          newRelease: { album: 'Undated', year: 1800 },
         })
       );
 
       const [[created]] = vi.mocked(ReleaseService.createRelease).mock.calls;
       expect(created.releasedOn.getTime()).toBeGreaterThanOrEqual(before);
-      expect(created).toMatchObject({ labels: [], coverArt: 'data:image/png;base64,abc' });
+      expect(created).toMatchObject({ labels: [], coverArt: '' });
     });
 
     it('credits the track artist when there is no album artist', async () => {

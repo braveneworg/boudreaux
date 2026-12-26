@@ -87,7 +87,7 @@ const createRelease = async (
     releasedOn: releaseDateFrom(metadata.year),
     formats: ['DIGITAL'],
     labels: metadata.label ? [metadata.label.trim()] : [],
-    coverArt: metadata.coverArt || '',
+    coverArt: '',
   });
 
   if (!created.success) {
