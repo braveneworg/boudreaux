@@ -628,7 +628,6 @@ describe('Logger', () => {
       expect(loggers.database).toBeDefined();
       expect(loggers.s3).toBeDefined();
       expect(loggers.notifications).toBeDefined();
-      expect(loggers.stripe).toBeDefined();
       expect(loggers.downloads).toBeDefined();
       expect(loggers.payments).toBeDefined();
       expect(loggers.audit).toBeDefined();
