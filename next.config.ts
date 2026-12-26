@@ -228,6 +228,13 @@ const config = {
   },
   // Output configuration
   output: 'standalone',
+  // Only a local E2E run names a folder (playwright.config.ts): its dev server
+  // would otherwise write over the one a developer has running here. Next.js
+  // adds the folder's types to the tsconfig it is given, so it gets its own.
+  ...(process.env.E2E_DIST_DIR && {
+    distDir: process.env.E2E_DIST_DIR,
+    typescript: { tsconfigPath: 'tsconfig.e2e.json' },
+  }),
   // NOTE: trailingSlash set to false because Auth.js API routes don't work with trailing slashes
   // Auth.js expects /api/auth/session, not /api/auth/session/
   trailingSlash: false,

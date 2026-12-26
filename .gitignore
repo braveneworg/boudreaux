@@ -18,6 +18,8 @@
 test-results.xml
 # Temporary TypeScript config files generated during testing (e.g., tsconfig.abc123xyz.json)
 tsconfig.*.json
+# The local E2E dev server's own (next.config.ts)
+!tsconfig.e2e.json
 
 # next.js
 /.next/

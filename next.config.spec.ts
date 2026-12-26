@@ -120,3 +120,29 @@ describe('next.config redirects', () => {
     });
   });
 });
+
+describe('next.config build folder', () => {
+  const configWith = async (distDir: string | undefined) => {
+    vi.stubEnv('E2E_DIST_DIR', distDir);
+    vi.resetModules();
+
+    return (await import('./next.config')).default;
+  };
+
+  it.each([undefined, ''])(
+    'is the one Next.js uses by itself when none is named (%j)',
+    async (none) => {
+      const { distDir, typescript } = await configWith(none);
+
+      expect(distDir).toBeUndefined();
+      expect(typescript?.tsconfigPath).toBeUndefined();
+    }
+  );
+
+  it('is the one a local E2E run names, with a tsconfig Next.js may write to', async () => {
+    const { distDir, typescript } = await configWith('.next/e2e');
+
+    expect(distDir).toBe('.next/e2e');
+    expect(typescript?.tsconfigPath).toBe('tsconfig.e2e.json');
+  });
+});

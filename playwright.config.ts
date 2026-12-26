@@ -12,6 +12,8 @@ const E2E_DATABASE_URL = requireE2eDatabaseUrl();
 
 const IS_CI = !!process.env.CI;
 const E2E_PORT = IS_CI ? '3000' : '3099';
+/** A local run's build folder: `.next` itself is for the developer's own dev server. */
+const LOCAL_DIST_DIR = '.next/e2e';
 // Use 127.0.0.1 (not "localhost") so the standalone server's internal
 // SSR fetches resolve to the same interface the server is bound to.
 // On macOS, Node resolves "localhost" to IPv6 (::1) first while the
@@ -64,7 +66,7 @@ export default defineConfig({
   webServer: {
     command: IS_CI
       ? 'node .next/standalone/server.js'
-      : `rm -f .next/dev/lock && next dev --turbopack -p ${E2E_PORT}`,
+      : `rm -f ${LOCAL_DIST_DIR}/dev/lock && next dev --turbopack -p ${E2E_PORT}`,
     url: E2E_BASE_URL,
     reuseExistingServer: false,
     timeout: IS_CI ? 60_000 : 120_000, // 1 min in CI (pre-built), 2 min locally
@@ -76,6 +78,8 @@ export default defineConfig({
       HOSTNAME: '0.0.0.0',
       PORT: E2E_PORT,
       E2E_MODE: 'true',
+      // CI serves a build that already has its folder.
+      ...(!IS_CI && { E2E_DIST_DIR: LOCAL_DIST_DIR }),
       DATABASE_URL: E2E_DATABASE_URL,
       AUTH_SECRET,
       AUTH_URL: E2E_BASE_URL,

@@ -40,6 +40,8 @@ these rules are what keep E2E runs on the container.
   cut duplication; keep tests deterministic and parallel-safe.
 - Commands: `pnpm run e2e:docker:up` / `e2e:docker:down` for the isolated
   Mongo (localhost:27018); `pnpm run test:e2e` for the suite.
+- A local run builds into `.next/e2e`, so it can go beside a dev server of the
+  same checkout. Two runs at once in one checkout still collide.
 - Import `test` and `expect` from `e2e/fixtures/base.fixture`, never from
   `@playwright/test`. The fixture routes `cdn.fakefourrecords.com` to a local
   image, so no spec waits on the live CDN. Any context a spec creates with
