@@ -53,7 +53,8 @@ export const Providers = ({ children }: { children: React.ReactNode }) => {
   // React context provider, so the legacy `SessionProvider` wrapper is gone.
   return (
     <QueryClientProvider client={client}>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+      {/* Forced: a theme saved in the browser would win over a default, and there is no dark one. */}
+      <ThemeProvider attribute="class" forcedTheme="light" enableSystem={false}>
         {children}
       </ThemeProvider>
     </QueryClientProvider>

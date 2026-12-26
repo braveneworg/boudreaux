@@ -58,6 +58,16 @@ describe('Providers', () => {
     expect(screen.getByText('Test Child')).toBeInTheDocument();
   });
 
+  it('keeps the light theme when the browser has a dark one saved for this address', () => {
+    localStorage.setItem('theme', 'dark');
+    onTestFinished(() => localStorage.removeItem('theme'));
+
+    render(<Providers>words</Providers>);
+
+    expect(document.documentElement).toHaveClass('light');
+    expect(document.documentElement).not.toHaveClass('dark');
+  });
+
   it('renders nested children (theme + query providers compose)', () => {
     render(
       <Providers>

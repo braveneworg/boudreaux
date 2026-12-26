@@ -16,7 +16,7 @@ import {
 import { createStampedUser } from '../helpers/stamped-user';
 
 import type { StampedUser } from '../helpers/stamped-user';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * The site has one theme, a light one, whatever the reader's computer is set
@@ -54,19 +54,30 @@ test.afterAll(async () => {
   await deleteBoardUsers([reader]);
 });
 
-test('a hovered button looks the same on a computer in dark mode', async ({ browser }) => {
-  const page = await openBoardPageAs(browser, reader);
-  await page.emulateMedia({ colorScheme: 'light' });
+/** The colours of a message's open "1 reply" button under the pointer. */
+const hoveredColours = async (page: Page): Promise<{ background: string; words: string }> => {
   await gotoBoard(page, boardTopicPath(topicId));
   const toggle = boardMessageRow(page, LINE).getByRole('button', { name: '1 reply' });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await toggle.hover();
-  const inLight = await settledColours(toggle);
+
+  return settledColours(toggle);
+};
+
+test('a hovered button looks the same whatever theme the computer or browser asks for', async ({
+  browser,
+}) => {
+  const page = await openBoardPageAs(browser, reader);
+  await page.emulateMedia({ colorScheme: 'light' });
+  const inLight = await hoveredColours(page);
 
   await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await hoveredColours(page)).toEqual(inLight);
 
-  expect(await settledColours(toggle)).toEqual(inLight);
+  // Any site served from the same address, as localhost:3000 is, may have saved this.
+  await page.evaluate(() => localStorage.setItem('theme', 'dark'));
+  expect(await hoveredColours(page)).toEqual(inLight);
 
   await page.context().close();
 });
