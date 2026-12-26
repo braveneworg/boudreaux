@@ -5,6 +5,7 @@ import 'server-only';
 
 import { toRow } from '@fakefour/data-models';
 
+import { BOARD_PICTURE_GONE_MESSAGE } from '@/lib/constants/board-pictures';
 import { dataModel } from '@/lib/mongoose';
 import type { BoardMessageCursor } from '@/lib/types/domain/board';
 import type { BoardPictureRef } from '@/lib/types/domain/board-picture';
@@ -46,7 +47,6 @@ import { runTransaction } from './_internal/transaction';
 import type { ClientSession } from 'mongoose';
 
 const DRAFT_GONE_MESSAGE = 'That attachment is no longer waiting.';
-const PICTURE_GONE_MESSAGE = 'A picture in this message is no longer waiting. Add it again.';
 
 /**
  * Make an author's draft the attachment of a message just stored, inside the
@@ -86,7 +86,7 @@ const postPicturesWith = async (
       )
       .session(session);
     if (matchedCount !== 1) {
-      throw new DataError('NOT_FOUND', PICTURE_GONE_MESSAGE);
+      throw new DataError('NOT_FOUND', BOARD_PICTURE_GONE_MESSAGE);
     }
   }
 };

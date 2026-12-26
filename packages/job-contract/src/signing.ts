@@ -26,7 +26,8 @@ export const JOB_SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 /**
  * The async jobs the job runner dispatches; part of the key derivation input.
  * The bio-generator Lambda runs the first three, the re-encode Lambda the
- * last two: a submission's attachment and a board message's.
+ * last three: a submission's attachment, a board message's, and a picture in
+ * one.
  */
 export type JobKind =
   | 'bio-generation'

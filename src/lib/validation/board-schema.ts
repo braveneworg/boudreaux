@@ -132,6 +132,9 @@ export const boardDecisionInputSchema = z.object({
   status: z.enum(['APPROVED', 'REMOVED']),
 });
 
+/** The approved message whose author a moderator makes a super user. */
+export const boardSuperUserInputSchema = z.object({ messageId: objectId });
+
 /** The member a moderator removes from the board, or an admin lets back. */
 export const boardMemberInputSchema = z.object({ userId: objectId });
 
@@ -154,4 +157,5 @@ export type PostBoardMessageInput = z.infer<typeof postBoardMessageInputSchema>;
 /** What the composer sends: a message with no draft need not say so. */
 export type PostBoardMessageRequest = z.input<typeof postBoardMessageInputSchema>;
 export type BoardVoteInput = z.infer<typeof boardVoteInputSchema>;
+export type BoardSuperUserInput = z.infer<typeof boardSuperUserInputSchema>;
 export type BoardDecisionInput = z.infer<typeof boardDecisionInputSchema>;

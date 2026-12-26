@@ -109,7 +109,8 @@ const messageShape = {
   replyCount: z.number(),
   createdAt: z.string(),
   attachment: attachmentSchema.nullable(),
-  pictures: z.array(pictureSchema),
+  // The version before pictures sends none, and may answer an open page after a rollback.
+  pictures: z.array(pictureSchema).default([]),
 };
 
 export const boardMessageViewSchema = z.object(messageShape) satisfies z.ZodType<BoardMessageView>;

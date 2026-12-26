@@ -15,6 +15,7 @@ import type { BoardActionResult, BoardMessageView } from '@/lib/types/domain/boa
 import {
   boardDecisionInputSchema,
   boardMemberInputSchema,
+  boardSuperUserInputSchema,
   boardUsernameInputSchema,
 } from '@/lib/validation/board-schema';
 
@@ -56,27 +57,28 @@ export const decideBoardMessageAction = async (
 };
 
 /**
- * Make a member a super user, so what they attach and the pictures they post
- * need no approval from now on. Moderators only.
+ * Make the author of an approved message with a picture, video or audio a
+ * super user, so nothing they upload needs approval from now on. Moderators
+ * only.
  */
 export const makeBoardSuperUserAction = async (
   input: unknown
-): Promise<BoardActionResult<{ userId: string }>> => {
+): Promise<BoardActionResult<{ messageId: string }>> => {
   const gate = await gateAction('signed-in');
   if (!gate.success) return gate;
 
   return runBoardAction(
     gate.session,
     {
-      schema: boardMemberInputSchema,
+      schema: boardSuperUserInputSchema,
       input,
       fallback: SUPER_USER_FAILED,
       signalsChange: false,
     },
-    async (viewer, { userId }) => {
-      await BoardStandingService.makeSuperUser(viewer, userId);
+    async (viewer, { messageId }) => {
+      await BoardStandingService.makeSuperUser(viewer, messageId);
 
-      return { userId };
+      return { messageId };
     }
   );
 };

@@ -28,7 +28,7 @@ import {
   withMediaViews,
 } from './board-message-media';
 
-import type { BoardMessageWithAttachment, PostedMedia } from './board-message-media';
+import type { BoardMessageWithMedia, PostedMedia } from './board-message-media';
 
 /**
  * Where the files of a posted attachment and of a message's pictures are
@@ -73,7 +73,7 @@ export class BoardAttachmentFiles {
     data: CreateBoardMessageData,
     draft: BoardAttachmentRecord | null,
     pictures: BoardPictureRecord[] = []
-  ): Promise<BoardMessageWithAttachment> {
+  ): Promise<BoardMessageWithMedia> {
     const media: PostedMedia = { attachment: draft, pictures };
     const store = (): Promise<BoardMessageWithAuthorRecord> =>
       BoardMessageRepository.create(
@@ -104,7 +104,7 @@ export class BoardAttachmentFiles {
   static async messageApproved(
     messageId: string,
     approve: () => Promise<BoardMessageWithAuthorRecord | null>
-  ): Promise<BoardMessageWithAttachment<BoardMessageWithAuthorRecord | null>> {
+  ): Promise<BoardMessageWithMedia<BoardMessageWithAuthorRecord | null>> {
     const media = await mediaOf(messageId);
 
     return withMediaViews(await withMediaPublished(media, approve), media);
@@ -125,7 +125,7 @@ export class BoardAttachmentFiles {
   static async messageRemoved(
     messageId: string,
     remove: () => Promise<BoardMessageWithAuthorRecord | null>
-  ): Promise<BoardMessageWithAttachment<BoardMessageWithAuthorRecord | null>> {
+  ): Promise<BoardMessageWithMedia<BoardMessageWithAuthorRecord | null>> {
     const media = await mediaOf(messageId);
     const message = await remove();
     if (message !== null) {
@@ -165,6 +165,21 @@ export class BoardAttachmentFiles {
    */
   static async memberLetBack(userId: string, restore: () => Promise<void>): Promise<void> {
     await withMemberFilesPublished(userId, await approvedKeysOf(userId), restore);
+  }
+
+  /**
+   * Who posted a message a moderator let everyone see, when it carries an
+   * attachment or a picture; `null` for any other message.
+   */
+  static async authorOfApprovedMedia(messageId: string): Promise<string | null> {
+    const message = await BoardMessageRepository.findById(messageId);
+    if (message === null || message.status !== 'APPROVED') {
+      return null;
+    }
+
+    const { attachment, pictures } = await mediaOf(messageId);
+
+    return attachment !== null || pictures.length > 0 ? message.authorId : null;
   }
 
   /**

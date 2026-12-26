@@ -25,6 +25,12 @@ const message = {
   pictures: [],
 };
 
+it('reads a message the version before pictures answered', () => {
+  const { pictures: _none, ...before } = message;
+
+  expect(boardMessageViewSchema.parse(before).pictures).toEqual([]);
+});
+
 const attachment = {
   id: 'a1',
   kind: 'VIDEO',

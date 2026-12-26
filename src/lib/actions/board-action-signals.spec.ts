@@ -155,7 +155,7 @@ describe.each([
     { uploadKey: `uploads/${ID}/11111111-2222-3333`, fileName: 'take.mp3' },
   ],
   ['removeBoardDraftAction', removeBoardDraftAction, { attachmentId: ID }],
-  ['makeBoardSuperUserAction', makeBoardSuperUserAction, { userId: ID }],
+  ['makeBoardSuperUserAction', makeBoardSuperUserAction, { messageId: ID }],
   [
     'requestBoardPictureAction',
     requestBoardPictureAction,

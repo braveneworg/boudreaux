@@ -146,7 +146,7 @@ export const boardActionRows = (fakes: BoardActionFakes): BoardActionRow[] => {
     makeSuperUser: row(
       'makeSuperUser',
       () => useBoardAction(BOARD_ACTIONS.makeSuperUser),
-      MEMBER,
+      { messageId: ID },
       expected(fakes.makeBoardSuperUserAction, TOAST, BOARD)
     ),
     kick: [
@@ -223,7 +223,7 @@ export const boardActionRows = (fakes: BoardActionFakes): BoardActionRow[] => {
       'requestPicture',
       () => useBoardAction(BOARD_ACTIONS.requestPicture),
       { contentType: 'image/jpeg', fileSize: 1024, acceptAgreement: true },
-      expected(fakes.requestBoardPictureAction, CONTROL, 'nothing')
+      expected(fakes.requestBoardPictureAction, CONTROL, DRAFT)
     ),
     confirmPicture: row(
       'confirmPicture',

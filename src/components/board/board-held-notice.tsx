@@ -43,7 +43,7 @@ const deletedWith = ({ attachment, pictures }: BoardMessageView): string => {
 };
 
 /** The author a moderator may make a super user: someone else, whose message carries a file. */
-const authorToTrust = (
+const superUserFrom = (
   { author, attachment, pictures }: BoardMessageView,
   viewer: BoardViewer | null
 ): BoardMessageView['author'] =>
@@ -93,7 +93,8 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
         <div className="mt-2 flex flex-wrap gap-2">
           <BoardApproveButton
             disabled={decide.busy}
-            canTrust={authorToTrust(message, viewer)}
+            messageId={id}
+            superUserToBe={superUserFrom(message, viewer)}
             onApprove={() => settle('APPROVED')}
           />
           <BoardConfirm

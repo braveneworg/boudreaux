@@ -15,11 +15,12 @@ import { useBoardAction } from './use-board-action';
 
 interface BoardApproveButtonProps {
   disabled: boolean;
+  messageId: string;
   /**
    * The author, when what they posted lets the moderator make them a super
    * user; `null` when it does not.
    */
-  canTrust: BoardAuthor | null;
+  superUserToBe: BoardAuthor | null;
   /** Approves the message. Resolves to whether it was. */
   onApprove: () => Promise<boolean>;
 }
@@ -30,17 +31,22 @@ interface BoardApproveButtonProps {
  * nothing they upload waits for approval again. That is done only once the
  * message is approved, and is said on its own, since either may fail.
  */
-export const BoardApproveButton = ({ disabled, canTrust, onApprove }: BoardApproveButtonProps) => {
+export const BoardApproveButton = ({
+  disabled,
+  messageId,
+  superUserToBe,
+  onApprove,
+}: BoardApproveButtonProps) => {
   const switchId = useId();
-  const trust = useBoardAction(BOARD_ACTIONS.makeSuperUser);
-  const [isTrusted, setIsTrusted] = useState(false);
-  const name = canTrust?.username ?? 'this member';
+  const makeSuperUser = useBoardAction(BOARD_ACTIONS.makeSuperUser);
+  const [makesSuperUser, setMakesSuperUser] = useState(false);
+  const name = superUserToBe?.username ?? 'this member';
 
   const approve = async (): Promise<void> => {
     const isApproved = await onApprove();
-    if (isApproved && isTrusted && canTrust !== null) {
-      await trust.run(
-        { userId: canTrust.id },
+    if (isApproved && makesSuperUser && superUserToBe !== null) {
+      await makeSuperUser.run(
+        { messageId },
         { done: `${name} is now a super user. What they upload no longer waits.` }
       );
     }
@@ -63,12 +69,12 @@ export const BoardApproveButton = ({ disabled, canTrust, onApprove }: BoardAppro
       confirmLabel="Approve"
       onConfirm={approve}
     >
-      {canTrust !== null && (
+      {superUserToBe !== null && (
         <div className="flex items-start gap-3 border-2 border-black bg-zinc-50 p-3">
           <Switch
             id={switchId}
-            checked={isTrusted}
-            onCheckedChange={setIsTrusted}
+            checked={makesSuperUser}
+            onCheckedChange={setMakesSuperUser}
             aria-describedby={`${switchId}-help`}
             className="mt-0.5"
           />

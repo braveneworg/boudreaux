@@ -33,6 +33,13 @@ export const requireBoardUser = async (username: string): Promise<NamedBoardUser
   return { user, member: await BoardMemberRepository.findByUserId(user.id) };
 };
 
+/** A user by id, with their member row; `null` for an account that is no longer stored. */
+export const storedBoardUserOf = async (userId: string): Promise<NamedBoardUser | null> => {
+  const user = await UserRepository.findById(userId);
+
+  return user && { user, member: await BoardMemberRepository.findByUserId(userId) };
+};
+
 /**
  * The standing of a stored user, as their account and their member row are
  * stored now: what a change to someone else is decided from, and what the
@@ -41,10 +48,7 @@ export const requireBoardUser = async (username: string): Promise<NamedBoardUser
  * @returns `null` for an account that is no longer stored.
  */
 export const storedBoardStandingOf = async (userId: string): Promise<BoardStanding | null> => {
-  const user = await UserRepository.findById(userId);
-  if (user === null) {
-    return null;
-  }
+  const stored = await storedBoardUserOf(userId);
 
-  return boardStandingOf(user, await BoardMemberRepository.findByUserId(userId));
+  return stored && boardStandingOf(stored.user, stored.member);
 };

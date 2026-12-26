@@ -27,8 +27,8 @@ import { isAdminRole } from '@/lib/utils/roles';
  * - `admin`: an admin, by their site role. They moderate and attach without
  *   the board's leave.
  * - `moderator`: a board moderator.
- * - `exempt`: a super user: a member who can attach and is exempt from
- *   approval.
+ * - `exempt`: a super user: a member who can attach, and nothing they upload
+ *   is held.
  * - `attaching`: a member a moderator let attach; what they attach is held.
  * - `plain`: a member with nothing more.
  */

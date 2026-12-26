@@ -40,6 +40,7 @@ import type {
 } from '@/lib/validation/board-attachment-schema';
 import type {
   BoardDecisionInput,
+  BoardSuperUserInput,
   BoardVoteInput,
   CreateBoardTopicInput,
   PostBoardMessageRequest,
@@ -146,7 +147,7 @@ export const BOARD_ACTIONS = {
     refusalSaid: 'in a toast',
   },
   makeSuperUser: {
-    action: (input: MemberInput) => makeBoardSuperUserAction(input),
+    action: (input: BoardSuperUserInput) => makeBoardSuperUserAction(input),
     notReached: NOT_REACHED,
     readsAgain: 'every board read',
     refusalSaid: 'in a toast',
@@ -222,11 +223,12 @@ export const BOARD_ACTIONS = {
     readsWhen: 'whatever it answers',
     refusalSaid: 'in a toast',
   },
-  // A picture is in no read until it is posted: the dialog asks after its own.
+  // A picture is in no read until it is posted: the dialog asks after its own. Its
+  // request can accept the upload agreement, which is read with the draft attachment.
   requestPicture: {
     action: (input: RequestBoardUploadInput) => requestBoardPictureAction(input),
     notReached: NOT_REACHED,
-    readsAgain: 'nothing',
+    readsAgain: 'the draft attachment',
     refusalSaid: 'by its control',
   },
   confirmPicture: {

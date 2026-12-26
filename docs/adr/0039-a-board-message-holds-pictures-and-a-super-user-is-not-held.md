@@ -49,7 +49,9 @@ author is a moderator, an admin or a super user.**
 - **Super user** is the name for a member who was "exempt from approval", and
   the stored field is the same. It now covers pictures too, and it brings the
   leave to attach with it. A moderator can make someone one while approving a
-  message of theirs that carries a file. That replaces ADR-0034's rule that
+  message of theirs that carries a file. The server is given the message, and
+  refuses one that is not approved or carries no file, so a moderator cannot
+  do it for a member whose uploads nobody has seen. That replaces ADR-0034's rule that
   only an admin can. From the list of who can attach it is still an admin's
   switch, and a moderator ends it there by taking the leave to attach back.
 - **A link still holds a message**, a super user's too. The owner's words
@@ -79,3 +81,8 @@ author is a moderator, an admin or a super user.**
   moderator can take that back, but not what was posted meanwhile.
 - The words that wrap a picture are laid out by the width of the message, not
   of the window: in a narrow message each picture has a line of its own.
+- After a rollback the older version knows nothing of pictures. A message
+  with one that a moderator approves there is public without its files, and
+  its picture stays broken once this version is back, until someone takes the
+  message down. A member removed there keeps their approved pictures on the
+  CDN until they are removed again here.

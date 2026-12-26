@@ -72,7 +72,7 @@ describe.each([
     'signed-in',
   ],
   ['kickBoardMemberAction', kickBoardMemberAction, { userId: ID }, 'signed-in'],
-  ['makeBoardSuperUserAction', makeBoardSuperUserAction, { userId: ID }, 'signed-in'],
+  ['makeBoardSuperUserAction', makeBoardSuperUserAction, { messageId: ID }, 'signed-in'],
   ['grantBoardModeratorAction', grantBoardModeratorAction, { username: 'fan' }, 'admin'],
   ['removeBoardModeratorAction', removeBoardModeratorAction, { username: 'fan' }, 'admin'],
   ['restoreBoardMemberAction', restoreBoardMemberAction, { userId: ID }, 'admin'],
@@ -175,10 +175,10 @@ describe('restoreBoardMemberAction', () => {
 });
 
 describe('makeBoardSuperUserAction', () => {
-  it('makes the member a super user, and answers who', async () => {
-    await expect(makeBoardSuperUserAction({ userId: ID })).resolves.toEqual({
+  it('makes the author of the message a super user', async () => {
+    await expect(makeBoardSuperUserAction({ messageId: ID })).resolves.toEqual({
       success: true,
-      data: { userId: ID },
+      data: { messageId: ID },
     });
     expect(vi.mocked(BoardStandingService.makeSuperUser).mock.calls).toEqual([[viewer, ID]]);
   });

@@ -81,6 +81,12 @@ describe('boardBodyPictures', () => {
     ]);
   });
 
+  it('stores a picture once, however often the body repeats it', () => {
+    expect(sanitizeBoardBody(`${figure(ONE)}<p>hi</p>${figure(ONE, 'right')}`, NOBODY)).toBe(
+      `${figure(ONE)}<p>hi</p>`
+    );
+  });
+
   it('answers none for a body with no pictures, or with a figure that names none', () => {
     expect(boardBodyPictures('<p>hi</p><figure>x</figure>')).toEqual([]);
   });

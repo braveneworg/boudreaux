@@ -32,7 +32,7 @@ import { boardPictureViewsOf } from './board-picture-views';
  */
 
 /** A message as it was written, with what it was posted with as a reader sees it. */
-export interface BoardMessageWithAttachment<Message = BoardMessageWithAuthorRecord> {
+export interface BoardMessageWithMedia<Message = BoardMessageWithAuthorRecord> {
   message: Message;
   /** `null` for a message that carries none, and for one whose attachment was deleted. */
   attachment: BoardAttachmentView | null;
@@ -73,7 +73,7 @@ export const withMediaPublished = <Message extends BoardMessageWithAuthorRecord 
 export const withMediaViews = async <Message extends BoardMessageWithAuthorRecord | null>(
   message: Message,
   { attachment, pictures }: PostedMedia
-): Promise<BoardMessageWithAttachment<Message>> => ({
+): Promise<BoardMessageWithMedia<Message>> => ({
   message,
   attachment:
     message === null || attachment === null ? null : boardAttachmentViewOf(attachment, message),

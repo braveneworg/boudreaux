@@ -119,6 +119,15 @@ export const BoardMemberRepository = repository({
   allowAttaching: async (userId: string, by: string, at: Date): Promise<void> =>
     upsertMember(userId, { attachAllowedAt: at, attachAllowedBy: by }),
 
+  /** Make a user with no leave to attach a super user: the leave and the exemption, in one write. */
+  allowAttachingExempt: async (userId: string, by: string, at: Date): Promise<void> =>
+    upsertMember(userId, {
+      attachAllowedAt: at,
+      attachAllowedBy: by,
+      attachExemptAt: at,
+      attachExemptBy: by,
+    }),
+
   /** Take a user's leave to attach back, and with it any exemption from approval. */
   disallowAttaching: async (userId: string): Promise<void> =>
     updateMember(userId, {

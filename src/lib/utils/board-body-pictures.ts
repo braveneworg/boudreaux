@@ -32,16 +32,28 @@ export const storedFigureAttributes = (
     : null;
 };
 
-const FIGURE_OPENS = /<figure [^>]*>/g;
+const FIGURE_OPENS = /<figure data-picture="([^"]*)"[^>]*>/g;
 const FIGURE_CLOSES = /<\/figure>/g;
 
 /**
  * Close each figure of a sanitized body where it opens. A picture stands in
  * for the whole figure on the page, so anything typed inside one would be
- * posted and never shown; this leaves it beside the picture instead.
+ * posted and never shown; this leaves it beside the picture instead. A
+ * picture is shown once: a figure that repeats one is dropped, so a body
+ * cannot draw more pictures than a message may hold.
  */
-export const emptyFigures = (body: string): string =>
-  body.replace(FIGURE_CLOSES, '').replace(FIGURE_OPENS, (open) => `${open}</figure>`);
+export const emptyFigures = (body: string): string => {
+  const shown = new Set<string>();
+
+  return body.replace(FIGURE_CLOSES, '').replace(FIGURE_OPENS, (open, pictureId: string) => {
+    if (shown.has(pictureId)) {
+      return '';
+    }
+    shown.add(pictureId);
+
+    return `${open}</figure>`;
+  });
+};
 
 /**
  * The pictures an editor's HTML asks to post, once each, in order: the id,

@@ -23,9 +23,10 @@ export interface BoardScrollShown {
 /**
  * What happened to a message list between two draws:
  * `opened` — a topic's messages are shown for the first time;
- * `older` — earlier messages were loaded above the ones on screen;
  * `jump` — the reader posted, and wants to see it;
  * `arrived` — someone else's message appeared;
+ * `older` — only what is above the messages on screen changed: earlier ones
+ *   were loaded, or the first is gone;
  * `same` — anything else: no message came or went.
  */
 export type BoardScrollChange = 'opened' | 'older' | 'jump' | 'arrived' | 'same';
@@ -84,15 +85,17 @@ export const boardScrollChange = (
     return 'opened';
   }
 
-  if (previous.ids[0] !== next.ids[0]) {
-    return 'older';
-  }
-
   if (previous.jumpToken !== next.jumpToken) {
     return 'jump';
   }
 
-  return boardArrivals(previous.ids, next.ids).length > 0 ? 'arrived' : 'same';
+  // Asked before what became of the first message: a topic is read thirty
+  // messages at a time, so a new one can push the oldest off the list.
+  if (boardArrivals(previous.ids, next.ids).length > 0) {
+    return 'arrived';
+  }
+
+  return previous.ids[0] === next.ids[0] ? 'same' : 'older';
 };
 
 /** Whether the list is at its bottom, or close enough that new messages should keep it there. */
@@ -102,21 +105,19 @@ export const isBoardScrollPinned = ({
   clientHeight,
 }: BoardScrollBox): boolean => scrollHeight - scrollTop - clientHeight <= PIN_SLACK_PX;
 
-interface BoardScrollInput extends BoardScrollBox {
+interface BoardScrollInput extends Omit<BoardScrollBox, 'scrollTop'> {
   change: BoardScrollChange;
   /** Whether the list was at its bottom before the change. */
   pinned: boolean;
   /** Whether the reader is doing something in a message: a thread they opened, a reply they write. */
   busy: boolean;
-  /** How far down the message that was first has moved: the height of what loaded above it. */
-  shift: number;
 }
 
 /**
  * Where a message list should scroll to after it changed, or `null` to
  * leave it where it is. A topic opens at its newest message; the reader's
- * own post brings them to it, and so does someone else's; older messages
- * loading above leave the same message in view. The one reader a new
+ * own post brings them to it, and so does someone else's; what changes above
+ * the messages on screen takes nobody anywhere. The one reader a new
  * message does not move is one doing something in a message above the
  * bottom: the list must not slide away under them.
  *
@@ -126,8 +127,6 @@ export const boardScrollTarget = ({
   change,
   pinned,
   busy,
-  shift,
-  scrollTop,
   scrollHeight,
   clientHeight,
 }: BoardScrollInput): number | null => {
@@ -137,7 +136,7 @@ export const boardScrollTarget = ({
     case 'jump':
       return bottom;
     case 'older':
-      return scrollTop + shift;
+      return null;
     case 'arrived':
       return pinned || !busy ? bottom : null;
     case 'same':

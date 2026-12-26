@@ -13,15 +13,10 @@ import type { BoardMessageView } from '@/lib/types/domain/board';
 import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 import { boardQuestion } from '@/test-utils/press-and-confirm';
 
-import {
-  ANN,
-  boardMessageFixture,
-  boardPictureFixture,
-  boardViewerFixture,
-} from './board-fixtures';
+import { boardMessageFixture, boardPictureFixture, boardViewerFixture } from './board-fixtures';
 import { BoardHeldNotice } from './board-held-notice';
 
-// A held message with pictures, and the moderator's yes that trusts its author.
+// A held message with pictures, and the moderator's yes that makes its author a super user.
 
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
   decideBoardMessageAction: vi.fn(),
@@ -30,7 +25,7 @@ vi.mock('@/lib/actions/board-moderation-actions', () => ({
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const decide = vi.mocked(decideBoardMessageAction);
-const trust = vi.mocked(makeBoardSuperUserAction);
+const makeSuperUser = vi.mocked(makeBoardSuperUserAction);
 const picture = boardPictureFixture();
 const WITH_PICTURE = {
   pictures: [picture],
@@ -51,9 +46,9 @@ const renderHeld = (
   );
 };
 
-const approve = async ({ trusting }: { trusting: boolean }): Promise<void> => {
+const approve = async ({ asSuperUser }: { asSuperUser: boolean }): Promise<void> => {
   await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
-  if (trusting) {
+  if (asSuperUser) {
     await userEvent.click(within(boardQuestion()).getByRole('switch', { name: SWITCH }));
   }
   await userEvent.click(within(boardQuestion()).getByRole('button', { name: 'Approve' }));
@@ -62,7 +57,9 @@ const approve = async ({ trusting }: { trusting: boolean }): Promise<void> => {
 
 beforeEach(() => {
   decide.mockReset().mockResolvedValue({ success: true, data: boardMessageFixture() });
-  trust.mockReset().mockResolvedValue({ success: true, data: { userId: ANN.id } } as never);
+  makeSuperUser
+    .mockReset()
+    .mockResolvedValue({ success: true, data: { messageId: 'm1' } } as never);
   vi.mocked(toast.success).mockReset();
 });
 
@@ -107,19 +104,21 @@ describe('BoardHeldNotice, a yes that makes the author a super user', () => {
   it('leaves the author as they are unless the moderator says so', async () => {
     renderHeld();
 
-    await approve({ trusting: false });
+    await approve({ asSuperUser: false });
 
     expect(decide).toHaveBeenCalledOnce();
-    expect(trust).not.toHaveBeenCalled();
+    expect(makeSuperUser).not.toHaveBeenCalled();
   });
 
   it('makes them one once the message is approved, and says so', async () => {
     renderHeld();
 
-    await approve({ trusting: true });
+    await approve({ asSuperUser: true });
 
-    expect(trust.mock.calls).toEqual([[{ userId: ANN.id }]]);
-    expect(decide.mock.invocationCallOrder[0]).toBeLessThan(trust.mock.invocationCallOrder[0] ?? 0);
+    expect(makeSuperUser.mock.calls).toEqual([[{ messageId: boardMessageFixture().id }]]);
+    expect(decide.mock.invocationCallOrder[0]).toBeLessThan(
+      makeSuperUser.mock.invocationCallOrder[0] ?? 0
+    );
     expect(toast.success).toHaveBeenCalledWith(
       'ann is now a super user. What they upload no longer waits.'
     );
@@ -129,9 +128,9 @@ describe('BoardHeldNotice, a yes that makes the author a super user', () => {
     decide.mockResolvedValue({ success: false, error: 'It is gone.', code: 'NOT_FOUND' });
     renderHeld();
 
-    await approve({ trusting: true });
+    await approve({ asSuperUser: true });
 
-    expect(trust).not.toHaveBeenCalled();
+    expect(makeSuperUser).not.toHaveBeenCalled();
   });
 
   it.each([

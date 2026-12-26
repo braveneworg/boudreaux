@@ -36,6 +36,18 @@ describe('boardScrollChange', () => {
     expect(boardScrollChange(shown, { ...shown, ids: ['m5', 'h1', 'm6'] })).toBe('arrived');
   });
 
+  // Thirty messages are read at a time: one more, and the oldest is read no longer.
+  it.each([
+    ['someone else’s message', 0, 'arrived'],
+    ['the reader’s own post', 1, 'jump'],
+  ])('reads %s as itself when the oldest message goes as it comes', (_what, jumpToken, change) => {
+    expect(boardScrollChange(shown, { ...shown, ids: ['m6', 'm7'], jumpToken })).toBe(change);
+  });
+
+  it('reads a new message that comes with older ones as one that arrived', () => {
+    expect(boardScrollChange(shown, { ...shown, ids: ['m1', 'm5', 'm6', 'm7'] })).toBe('arrived');
+  });
+
   it('reads the same messages, or one fewer, as nothing new', () => {
     expect(boardScrollChange(shown, { ...shown })).toBe('same');
     expect(boardScrollChange(shown, { ...shown, ids: ['m5'] })).toBe('same');
@@ -76,21 +88,15 @@ describe('isBoardScrollPinned', () => {
 
 describe('boardScrollTarget', () => {
   it('opens a topic at its newest message, the bottom', () => {
-    expect(
-      boardScrollTarget({ change: 'opened', pinned: false, busy: false, shift: 0, ...box })
-    ).toBe(500);
+    expect(boardScrollTarget({ change: 'opened', pinned: false, busy: false, ...box })).toBe(500);
   });
 
   it('goes to the bottom after the reader’s own post, wherever they were', () => {
-    expect(
-      boardScrollTarget({ change: 'jump', pinned: false, busy: false, shift: 0, ...box })
-    ).toBe(500);
+    expect(boardScrollTarget({ change: 'jump', pinned: false, busy: false, ...box })).toBe(500);
   });
 
-  it('keeps the same message in view when older ones load above it', () => {
-    expect(
-      boardScrollTarget({ change: 'older', pinned: false, busy: false, shift: 320, ...box })
-    ).toBe(720);
+  it('goes nowhere when older messages load above', () => {
+    expect(boardScrollTarget({ change: 'older', pinned: true, busy: false, ...box })).toBeNull();
   });
 
   it.each([
@@ -98,17 +104,15 @@ describe('boardScrollTarget', () => {
     ['had scrolled up to read', false, false],
     ['was at the bottom, doing something there', true, true],
   ])('goes to a new message for a reader who %s', (_who, pinned, busy) => {
-    expect(boardScrollTarget({ change: 'arrived', pinned, busy, shift: 0, ...box })).toBe(500);
+    expect(boardScrollTarget({ change: 'arrived', pinned, busy, ...box })).toBe(500);
   });
 
   it('leaves a reader who is doing something in an earlier message where they are', () => {
-    expect(
-      boardScrollTarget({ change: 'arrived', pinned: false, busy: true, shift: 0, ...box })
-    ).toBeNull();
+    expect(boardScrollTarget({ change: 'arrived', pinned: false, busy: true, ...box })).toBeNull();
   });
 
   it('moves nobody but a reader at the bottom when nothing arrived', () => {
-    const same = { change: 'same', busy: false, shift: 0, ...box } as const;
+    const same = { change: 'same', busy: false, ...box } as const;
 
     expect(boardScrollTarget({ ...same, pinned: false })).toBeNull();
     expect(boardScrollTarget({ ...same, pinned: true })).toBe(500);
@@ -120,8 +124,7 @@ describe('boardScrollTarget', () => {
         change: 'opened',
         pinned: true,
         busy: false,
-        shift: 0,
-        scrollTop: 0,
+
         scrollHeight: 300,
         clientHeight: 500,
       })

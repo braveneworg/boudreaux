@@ -10,6 +10,7 @@ import { attachmentStateOf } from '@/lib/community/attachment-state';
 import {
   BOARD_PICTURES_FULL_MESSAGE,
   BOARD_PICTURES_PER_MESSAGE,
+  BOARD_PICTURE_GONE_MESSAGE,
   BOARD_PICTURES_WAITING_MAX,
 } from '@/lib/constants/board-pictures';
 import { BoardPictureRepository } from '@/lib/repositories/board-picture-repository';
@@ -38,7 +39,6 @@ import {
 const WRONG_KEY_MESSAGE = 'That upload is not yours.';
 const NOT_UPLOADED_MESSAGE = 'That picture did not arrive. Try the file again.';
 const ALREADY_POSTED_MESSAGE = 'That picture was posted already. Add it again.';
-const GONE_MESSAGE = 'A picture in this message is no longer waiting. Add it again.';
 const PROCESSING_MESSAGE = 'Wait until every picture has finished processing.';
 const SONG_GONE_MESSAGE = 'A song in this message can’t be played any more. Choose another.';
 
@@ -207,12 +207,12 @@ export class BoardPictureService {
     return refs.map(({ pictureId, alt, songFileId }) => {
       const picture = waiting.find(({ id }) => id === pictureId);
       if (picture === undefined) {
-        return refuse(GONE_MESSAGE, 'NOT_FOUND');
+        return refuse(BOARD_PICTURE_GONE_MESSAGE, 'NOT_FOUND');
       }
 
       const { state } = attachmentStateOf(picture);
       if (state !== 'ready') {
-        refuse(state === 'processing' ? PROCESSING_MESSAGE : GONE_MESSAGE);
+        refuse(state === 'processing' ? PROCESSING_MESSAGE : BOARD_PICTURE_GONE_MESSAGE);
       }
 
       if (songFileId !== null && !songs.has(songFileId)) {

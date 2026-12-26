@@ -46,4 +46,6 @@ export const BOARD_PICTURE_LIMIT_NOTE = `JPEG, PNG, WebP, GIF or AVIF, up to ${M
 export const BOARD_PICTURE_TYPE_MESSAGE =
   'That file is not a picture we can use. Try a JPEG or a PNG.';
 export const BOARD_PICTURE_SIZE_MESSAGE = `A picture can be up to ${MEGABYTES} MB.`;
+export const BOARD_PICTURE_GONE_MESSAGE =
+  'A picture in this message is no longer waiting. Add it again.';
 export const BOARD_PICTURES_FULL_MESSAGE = `A message can hold ${BOARD_PICTURES_PER_MESSAGE} pictures.`;
