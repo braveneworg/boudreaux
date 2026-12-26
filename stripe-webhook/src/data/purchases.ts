@@ -2,7 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { toPartialRow } from '@fakefour/data-models';
+
 import { dataModel, isDuplicate } from '../lib/database.js';
+
+/** A stored purchase's id as the application reads it, by the schema package's reading of a row. */
+const idOf = (stored: unknown): string => toPartialRow('releasePurchase', stored, ['id']).id;
 
 /** A payment for a release, as its checkout reports it. */
 export interface ReleasePayment {
@@ -27,7 +32,7 @@ export const purchaseIdOfPayment = async (paymentIntentId: string): Promise<stri
   const found = await purchases
     .findOne({ stripePaymentIntentId: paymentIntentId }, { _id: 1 })
     .lean();
-  return found ? String(found._id) : null;
+  return found ? idOf(found) : null;
 };
 
 /** The buyer's purchase of the release, or null. The database allows one per user and release. */
@@ -41,7 +46,7 @@ export const heldPurchaseOf = async ({
     .lean();
   return (
     found && {
-      id: String(found._id),
+      id: idOf(found),
       paymentIntentId: found.stripePaymentIntentId,
       isRefunded: Boolean(found.refundedAt),
     }
@@ -109,7 +114,7 @@ export const createPurchase = async (payment: ReleasePayment): Promise<string> =
       confirmationEmailSentAt: null,
       refundedAt: null,
     });
-    return String(created._id);
+    return idOf(created);
   } catch (error) {
     const raced = isDuplicate(error) ? await racedPurchaseId(payment) : null;
     if (!raced) throw error;

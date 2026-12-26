@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { Types } from 'mongoose';
+
 import { emailOfUser, findOrCreateBuyer } from './buyers.js';
 import { dataModel } from '../lib/database.js';
 
@@ -12,6 +14,7 @@ vi.mock('../lib/database.js', async (importOriginal) => ({
 vi.mock('../lib/secrets.js', () => ({ getSecrets: vi.fn() }));
 
 const EMAIL = 'guest@example.com';
+const STORED_ID = '64b7f0c2a1b2c3d4e5f60718';
 const duplicate = Object.assign(new Error('E11000'), { code: 11000 });
 
 const findOne = vi.fn();
@@ -47,6 +50,21 @@ describe('findOrCreateBuyer', () => {
 
     expect(await findOrCreateBuyer(EMAIL)).toBe('known');
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['found', (id: Types.ObjectId): void => finding({ _id: id })],
+    [
+      'made',
+      (id: Types.ObjectId): void => {
+        finding(null);
+        create.mockResolvedValueOnce({ _id: id });
+      },
+    ],
+  ])('answers the id of a user %s as text, as MongoDB stores an ObjectId', async (_name, store) => {
+    store(new Types.ObjectId(STORED_ID));
+
+    expect(await findOrCreateBuyer(EMAIL)).toBe(STORED_ID);
   });
 
   it('answers the user another delivery made in between', async () => {
