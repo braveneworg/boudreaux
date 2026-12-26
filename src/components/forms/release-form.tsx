@@ -195,7 +195,9 @@ const pendingImages = (images: ImageItem[]): ImageItem[] =>
   images.filter((img) => img.file && !img.uploadedUrl);
 
 /** The edit form lets a stored inline cover through; the server compares it. */
-const schemaFor = (releaseId: string | undefined) =>
+const schemaFor = (
+  releaseId: string | undefined
+): typeof createReleaseSchema | typeof editReleaseSchema =>
   releaseId ? editReleaseSchema : createReleaseSchema;
 
 const computeIsDirty = (

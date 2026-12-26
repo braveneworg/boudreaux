@@ -109,6 +109,25 @@ describe('CoverArtField upload', () => {
     expect(await screen.findByRole('img', { name: 'Cover art' })).toHaveAttribute('src', CDN_URL);
   });
 
+  it('does not stay highlighted after a drop while it is disabled', () => {
+    render(<Harness disabled />);
+    const atRest = dropZone().className;
+
+    fireEvent.dragOver(dropZone());
+    fireEvent.drop(dropZone(), { dataTransfer: { files: [picture()] } });
+
+    expect(dropZone().className).toBe(atRest);
+  });
+
+  it('ignores a file from a picker that was open when it was disabled', () => {
+    const onUploadStart = vi.fn();
+    render(<Harness disabled onUploadStart={onUploadStart} />);
+
+    fireEvent.change(screen.getByLabelText('Upload cover art'), { target: { files: [picture()] } });
+
+    expect(onUploadStart).not.toHaveBeenCalled();
+  });
+
   it('ignores a dropped file while it is disabled', () => {
     const onUploadStart = vi.fn();
     render(<Harness disabled onUploadStart={onUploadStart} />);

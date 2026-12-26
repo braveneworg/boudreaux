@@ -11,22 +11,22 @@ import {
   s3,
   S3_KEY,
 } from '@/test-utils/cover-upload-boundary';
+import { reloadToastCall, staleActionError } from '@/test-utils/stale-action-error';
 
 import { coverCreatedRelease, fillEmptyCover } from './release-embedded-cover';
 
 import type { UseFormReturn } from 'react-hook-form';
 
 const toastSuccess = vi.hoisted(() => vi.fn());
+const toastError = vi.hoisted(() => vi.fn());
 const toastWarning = vi.hoisted(() => vi.fn());
-const toastLoading = vi.hoisted(() => vi.fn());
-const toastDismiss = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({
   toast: {
     success: toastSuccess,
     warning: toastWarning,
-    error: vi.fn(),
-    loading: toastLoading,
-    dismiss: toastDismiss,
+    error: toastError,
+    loading: vi.fn(),
+    dismiss: vi.fn(),
   },
 }));
 
@@ -64,13 +64,13 @@ const CHOSEN = 'https://cdn.example.com/media/artists/9/chosen.webp';
 
 /** A form whose cover each case can change while an upload runs. */
 const formHolding = (coverArt: string) => {
-  const cell = { coverArt };
+  let held = coverArt;
   const setValue = vi.fn();
-  const form = {
-    getValues: () => cell.coverArt,
-    setValue,
-  } as unknown as Pick<UseFormReturn<ReleaseFormData>, 'getValues' | 'setValue'>;
-  return { form, setValue, choose: (chosen: string) => (cell.coverArt = chosen) };
+  const form = { getValues: () => held, setValue } as unknown as Pick<
+    UseFormReturn<ReleaseFormData>,
+    'getValues' | 'setValue'
+  >;
+  return { form, setValue, choose: (chosen: string) => (held = chosen) };
 };
 
 describe('coverCreatedRelease', () => {
@@ -141,6 +141,14 @@ describe('coverCreatedRelease with a cover the admin chose', () => {
     expect(s3.store.mock.calls).toEqual([[RELEASE_ID, CDN_URL]]);
   });
 
+  it('raises the reload toast when the page is older than the deploy', async () => {
+    s3.store.mockRejectedValue(staleActionError());
+
+    await coverCreatedRelease(created, formHolding(CHOSEN).form);
+
+    expect(toastError.mock.calls).toEqual([reloadToastCall()]);
+  });
+
   it('names the chosen cover when the release does not take it', async () => {
     s3.store.mockResolvedValue({ success: false, error: 'Release not found' });
 
@@ -188,8 +196,7 @@ describe('fillEmptyCover', () => {
 
     await fillEmptyCover(RELEASE_ID, undefined, form);
 
-    expect(callOrder()).toEqual([]);
-    expect(setValue).not.toHaveBeenCalled();
+    expect([callOrder(), setValue.mock.calls]).toEqual([[], []]);
   });
 
   it('leaves the cover empty and tells the admin when the upload fails', async () => {

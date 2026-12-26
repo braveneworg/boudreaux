@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { toast } from 'sonner';
+
 import {
   callOrder,
   CDN_URL,
@@ -11,6 +13,7 @@ import {
   s3,
   S3_KEY,
 } from '@/test-utils/cover-upload-boundary';
+import { reloadToastCall, staleActionError } from '@/test-utils/stale-action-error';
 
 import { storeEmbeddedCover } from './release-embedded-cover';
 
@@ -165,6 +168,15 @@ describe('storeEmbeddedCover', () => {
       expect(callOrder().at(-1)).toBe(step);
     }
   );
+
+  it('raises the reload toast when the page is older than the deploy', async () => {
+    s3.presign.mockRejectedValue(staleActionError());
+
+    const result = await storeEmbeddedCover(RELEASE_ID, cover());
+
+    expect(result).toEqual({ success: false, error: 'the page is out of date' });
+    expect(vi.mocked(toast.error).mock.calls).toEqual([reloadToastCall()]);
+  });
 
   it('returns a failure instead of throwing when a step throws', async () => {
     s3.store.mockRejectedValue(new Error('network down'));

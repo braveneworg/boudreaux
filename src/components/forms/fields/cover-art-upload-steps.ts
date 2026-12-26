@@ -28,7 +28,7 @@ export const coverArtUploadTarget = (
   file: File,
   entityType: CoverArtEntityType,
   entityId: string | undefined
-) => {
+): { useStableKey: boolean; targetEntityId: string; stableS3Key: string | undefined } => {
   const useStableKey = typeof entityId === 'string' && entityId.length > 0;
   const targetEntityId = useStableKey ? entityId : crypto.randomUUID();
   const inferredExtension = file.name.split('.').pop()?.toLowerCase() || 'jpg';

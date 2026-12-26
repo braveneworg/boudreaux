@@ -17,6 +17,7 @@ import {
 } from '@/lib/actions/format-upload-actions';
 import { getFileExtensionForFormat, getDefaultMimeType } from '@/lib/constants/digital-formats';
 import { FORMAT_CONFIGS } from '@/lib/constants/format-configs';
+import type { NewReleaseMetadata } from '@/lib/services/format-upload/types';
 import type { DigitalFormatType, UploadState } from '@/types/digital-format';
 
 import { extractAudioMetadata, extractTrackMetadata } from './audio-metadata';
@@ -188,13 +189,19 @@ const newReleaseTitle = (metadata: ExtractedAudioMetadata): string =>
  * embedded picture. The form uploads that as the cover once the Release
  * exists (`onReleaseAutoCreated`), so the Release stores a URL (#988).
  */
-const newReleaseOf = ({ embeddedCover: _embeddedCover, ...album }: ExtractedAudioMetadata) => ({
-  ...album,
-  album: newReleaseTitle(album),
+const newReleaseOf = (metadata: ExtractedAudioMetadata): NewReleaseMetadata => ({
+  album: newReleaseTitle(metadata),
+  artist: metadata.artist,
+  albumArtist: metadata.albumArtist,
+  year: metadata.year,
+  label: metadata.label,
 });
 
 /** The metadata as the console shows it: the picture is named, not printed. */
-const loggedMetadata = ({ embeddedCover, ...album }: ExtractedAudioMetadata) => ({
+const loggedMetadata = ({
+  embeddedCover,
+  ...album
+}: ExtractedAudioMetadata): Record<string, unknown> => ({
   ...album,
   embeddedCover: embeddedCover ? `(${embeddedCover.type}, ${embeddedCover.size} bytes)` : undefined,
 });

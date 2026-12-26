@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { toast } from 'sonner';
 
+import { notifyIfStaleServerAction } from '@/components/stale-page-toast';
 import { updateReleaseCoverArtAction } from '@/lib/actions/update-release-cover-art-action';
 import type { ReleaseFormData } from '@/lib/validation/create-release-schema';
 
@@ -32,6 +33,12 @@ export type StoredCoverResult =
 export const COVER_TIME_LIMIT_MS = 60_000;
 
 const TOOK_TOO_LONG: StoredCoverResult = { success: false, error: 'it took too long' };
+
+/** A thrown step as a result. A page older than the deploy also gets the reload toast. */
+const failureOf = (error: unknown): StoredCoverResult => {
+  if (notifyIfStaleServerAction(error)) return { success: false, error: 'the page is out of date' };
+  return { success: false, error: error instanceof Error ? error.message : 'the upload failed' };
+};
 
 const storeCoverUrl = async (releaseId: string, cdnUrl: string): Promise<StoredCoverResult> => {
   const stored = await updateReleaseCoverArtAction(releaseId, cdnUrl);
@@ -77,7 +84,7 @@ export const storeEmbeddedCover = async (
 
     return await storeCoverUrl(releaseId, cdnUrl);
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : 'the upload failed' };
+    return failureOf(error);
   }
 };
 
@@ -101,7 +108,7 @@ const withinTimeLimit = async <T>(
   try {
     return await Promise.race([store(limit.signal), timeUp]);
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : 'the upload failed' };
+    return failureOf(error);
   } finally {
     clearTimeout(timer);
     toast.dismiss(progress);
@@ -132,23 +139,23 @@ export const coverCreatedRelease = async (
 ): Promise<void> => {
   if (!embeddedCover && !coverUpload && !getValues('coverArt')) return;
 
+  let describe = coverUpload ? choiceNotStored : pictureNotStored;
   const stored = await withinTimeLimit(async (signal) => {
     await coverUpload;
     signal.throwIfAborted();
     const chosen = getValues('coverArt');
+    describe = chosen ? choiceNotStored : pictureNotStored;
     if (chosen) return storeCoverUrl(releaseId, chosen);
     return embeddedCover ? storeEmbeddedCover(releaseId, embeddedCover, signal) : undefined;
   });
   if (!stored || stored.success) return;
 
-  const isPicture = embeddedCover && !getValues('coverArt');
-  const describe = isPicture ? pictureNotStored : choiceNotStored;
   toast.warning('Release created without a cover', { description: describe(stored.error) });
 };
 
 /**
- * Edit mode: an MP3's picture fills a release that has no cover. A cover the
- * release already has stays, and so does one the admin is uploading: the
+ * Edit mode: an MP3's picture fills a cover field that is empty. A cover the
+ * field holds stays, and so does one the admin is uploading: the
  * stable key means uploading the picture would replace it at once, before
  * any Save.
  *
@@ -162,15 +169,17 @@ export const fillEmptyCover = async (
 ): Promise<void> => {
   if (!cover || getValues('coverArt')) return;
 
+  let describe = coverUpload ? choiceNotStored : pictureNotStored;
   const stored = await withinTimeLimit(async (signal) => {
     await coverUpload;
     signal.throwIfAborted();
+    describe = pictureNotStored;
     return getValues('coverArt') ? undefined : storeEmbeddedCover(releaseId, cover, signal);
   });
   if (!stored) return;
   if (!stored.success) {
     toast.warning('The cover was not filled from the MP3', {
-      description: pictureNotStored(stored.error),
+      description: describe(stored.error),
     });
     return;
   }

@@ -5,6 +5,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useQueryClient } from '@tanstack/react-query';
+
+import { markReleaseQueriesStale } from '@/hooks/mutations/use-release-mutations';
 import type { ReleaseFormData } from '@/lib/validation/create-release-schema';
 
 import { coverCreatedRelease, fillEmptyCover } from '../release-embedded-cover';
@@ -39,6 +42,7 @@ export const useReleaseEmbeddedCover = ({
   openRelease,
 }: UseReleaseEmbeddedCoverOptions): UseReleaseEmbeddedCoverReturn => {
   const [isStoringCover, setIsStoringCover] = useState(false);
+  const queryClient = useQueryClient();
   const isFilling = useRef(false);
   const isMounted = useRef(false);
   const coverUpload = useRef<Promise<void> | undefined>(undefined);
@@ -60,11 +64,15 @@ export const useReleaseEmbeddedCover = ({
   const coverThenOpen = useCallback(
     async (created: ReleaseAutoCreatedPayload): Promise<void> => {
       setIsStoringCover(true);
-      await coverCreatedRelease(created, form, coverUpload.current);
-      // An admin who left the page meanwhile is not brought back.
-      if (isMounted.current) openRelease(created.releaseId);
+      try {
+        await coverCreatedRelease(created, form, coverUpload.current);
+      } finally {
+        void markReleaseQueriesStale(queryClient);
+        // An admin who left the page meanwhile is not brought back.
+        if (isMounted.current) openRelease(created.releaseId);
+      }
     },
-    [form, openRelease]
+    [form, openRelease, queryClient]
   );
 
   const fillCover = useCallback(
@@ -73,11 +81,15 @@ export const useReleaseEmbeddedCover = ({
       if (isFilling.current) return;
       isFilling.current = true;
       setIsStoringCover(true);
-      await fillEmptyCover(releaseId, cover, form, coverUpload.current);
-      isFilling.current = false;
-      setIsStoringCover(false);
+      try {
+        await fillEmptyCover(releaseId, cover, form, coverUpload.current);
+      } finally {
+        void markReleaseQueriesStale(queryClient);
+        isFilling.current = false;
+        setIsStoringCover(false);
+      }
     },
-    [form]
+    [form, queryClient]
   );
 
   return { isStoringCover, trackCoverUpload, coverThenOpen, fillCover };

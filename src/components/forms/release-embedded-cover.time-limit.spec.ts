@@ -106,7 +106,15 @@ describe('the time a cover may take', () => {
     await covered;
 
     expect(callOrder()).toEqual([]);
-    expect(toastWarning).toHaveBeenCalledTimes(1);
+    expect(toastWarning.mock.calls).toEqual([
+      [
+        'Release created without a cover',
+        {
+          description:
+            'The cover you chose could not be stored (it took too long). Choose it again for the release.',
+        },
+      ],
+    ]);
   });
 
   it('stores nothing when a step ends after the limit', async () => {

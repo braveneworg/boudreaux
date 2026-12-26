@@ -36,6 +36,18 @@ const invalidateReleaseQueries = (queryClient: QueryClient): Promise<unknown> =>
   ]);
 
 /**
+ * Mark the same surfaces stale without reading any that is on screen. For a
+ * write made under an open edit form: reading its release again would reset
+ * the form and lose what the admin has not saved. Each is read again when it
+ * is next opened.
+ */
+export const markReleaseQueriesStale = (queryClient: QueryClient): Promise<unknown> =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.releases.all, refetchType: 'none' }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.artists.all, refetchType: 'none' }),
+  ]);
+
+/**
  * Mutation hook wrapping {@link createReleaseAction}. Passes the validated
  * release values, the optional pre-generated id and the admin's credit
  * decisions (ADR-0015) to the action as they are; the release and artist

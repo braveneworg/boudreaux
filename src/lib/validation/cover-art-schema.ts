@@ -36,7 +36,7 @@ const isBlank = (cover: string): boolean => cover === '';
  * {@link coverArtUrl} for every value `isExempt` does not let through, with
  * its messages. A Zod union would answer "Invalid input" in their place.
  */
-const coverArtUrlUnless = (isExempt: (cover: string) => boolean) =>
+const coverArtUrlUnless = (isExempt: (cover: string) => boolean): z.ZodString =>
   z
     .string({ error: COVER_ART_REQUIRED })
     .trim()

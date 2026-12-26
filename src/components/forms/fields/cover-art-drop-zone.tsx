@@ -36,10 +36,18 @@ export const CoverArtDropZone = ({
 }: CoverArtDropZoneProps) => {
   const isClosed = disabled || isUploading;
 
-  // A closed zone still cancels the drop, or the browser would open the file.
+  // A closed zone still cancels the drop, or the browser would open the file,
+  // and ends the highlight of a drag that began over it.
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    if (isClosed) e.preventDefault();
-    else onDrop(e);
+    if (!isClosed) return onDrop(e);
+    e.preventDefault();
+    onDragLeave(e);
+  };
+
+  // A file picker that was open when the zone closed can still answer.
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!isClosed) return onFileChange(e);
+    e.target.value = '';
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -71,7 +79,7 @@ export const CoverArtDropZone = ({
         ref={fileInputRef}
         type="file"
         accept={VALID_IMAGE_TYPES.join(',')}
-        onChange={onFileChange}
+        onChange={handleFileChange}
         disabled={isClosed}
         className="hidden"
         aria-label="Upload cover art"
