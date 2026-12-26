@@ -229,14 +229,27 @@ These run automatically via Husky:
 
 Five workflows are relevant:
 
-**`.github/workflows/ci.yml`** — unit + E2E on every PR.
+**`.github/workflows/ci.yml`** — every check on every PR; after the merge, the build.
 
+- On a pull request it runs lint and type check, the unit shards, coverage, the database
+  contract specs, the Lambda checks, the nginx config check, the re-encoder image build, both
+  Next.js builds and the E2E shards. The `main-branch` ruleset requires each of them by name
+  and requires the branch to be up to date with `main`, so the run that lets a PR merge has
+  tested the tree that lands.
+- On the push to `main` that the merge makes it repeats none of them. It builds the app (the
+  `nextjs-build` artifact `deploy.yml` ships) and updates the README's coverage and version
+  badges. The coverage badge shows the committed baseline in `COVERAGE_METRICS.md`, not a
+  fresh measurement.
+- Renaming, adding or removing a job changes the ruleset's required checks and
+  `scripts/ci/ci-required-checks.spec.ts` with it. A required check that no job reports blocks
+  every PR.
 - The E2E job sets `BIO_GENERATOR_FAKE: "true"` and `NEXT_PUBLIC_E2E_MODE: "true"`,
   and runs against the isolated Mongo at `mongodb://localhost:27018/boudreaux-e2e`
   (`SKIP_ENV_VALIDATION: "true"`). So CI exercises the admin bio flow **without** AWS
   or Gemini.
 
-**`.github/workflows/deploy.yml`** — app image build/deploy (push to `main`).
+**`.github/workflows/deploy.yml`** — app image build/deploy. It starts when `ci.yml`'s run on
+`main` completes, and deploys only when that run concluded `success`.
 
 - Injects `BIO_GENERATOR_LAMBDA_NAME=${{ vars.BIO_GENERATOR_LAMBDA_NAME || 'fakefour-bio-generator' }}`
   into the production environment. Set the repo **variable** if your function name differs.

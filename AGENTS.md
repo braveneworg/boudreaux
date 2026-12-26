@@ -1,6 +1,6 @@
 # boudreaux — Agent & Contributor Guidelines
 
-Last updated: 2026-12-21
+Last updated: 2026-12-25
 
 Single source of truth for how to work in this repository — for humans and for
 every AI coding agent. Tool-specific files (e.g. `CLAUDE.md`) defer to this
@@ -168,6 +168,13 @@ pnpm run stripe               # Forward Stripe webhooks to localhost:3000
   skips it; CI is the unskippable check), runs `tsc --noEmit`, lint, and
   `test:coverage:check`; **post-merge** reinstalls deps when the
   lockfile changed.
+- CI (`.github/workflows/ci.yml`): every check runs on the pull request, and
+  the `main-branch` ruleset requires each one by name, with the branch up to
+  date with `main`. After a merge the run on `main` repeats none of them: it
+  builds the app the deploy ships and updates the README badges. A CI job
+  renamed, added or removed changes the ruleset's required checks and
+  `scripts/ci/ci-required-checks.spec.ts` with it (see
+  `docs/lessons/git-workflow/a-ci-job-name-is-also-in-the-ruleset.md`).
 
 ## Conventions
 

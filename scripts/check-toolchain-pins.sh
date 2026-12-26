@@ -5,10 +5,11 @@
 # The pre-push hook checks the toolchain a developer is *running*; it is
 # skippable with --no-verify and only exists on machines that ran an install.
 # This check is different: it verifies the versions the repo *declares*, so it
-# can run in CI where branch protection makes it unskippable. CI installs its
-# own toolchain from mise.toml, so it can never catch a wrong local Node — but
-# drift between mise.toml and the Dockerfile or engines fields is exactly the
-# kind of breakage CI would otherwise ship to production.
+# can run in CI, where the `main-branch` ruleset requires its job on every pull
+# request and so makes it unskippable. CI installs its own toolchain from
+# mise.toml, so it can never catch a wrong local Node — but drift between
+# mise.toml and the Dockerfile or engines fields is exactly the kind of
+# breakage CI would otherwise ship to production.
 #
 # Usage: sh scripts/check-toolchain-pins.sh [repo-root]
 set -u
