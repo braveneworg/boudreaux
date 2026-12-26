@@ -340,11 +340,38 @@ Then, run the development server:
 pnpm run dev
 ```
 
-Then run the Stripe CLI to forward webhooks to your local server:
+The app records no purchases
+([ADR-0038](docs/adr/0038-the-app-records-no-purchases.md)): the Stripe
+webhook Lambda's handler does, and locally its runner serves that same
+handler. Install the Lambda's packages once:
 
 ```bash
-stripe listen --forward-to http://localhost:3000/api/stripe/webhook
+pnpm --dir stripe-webhook install --frozen-lockfile
 ```
+
+Start the runner in a second terminal. It listens on
+`http://127.0.0.1:4242/webhooks/stripe` and needs `STRIPE_SECRET_KEY`,
+`STRIPE_WEBHOOK_SECRET` (the signing secret `stripe listen` prints) and
+`DATABASE_URL`. It reads them from the environment, then from `.env` and
+`.env.local`; a value on the command wins. It stores purchases, so name
+the database on the command (the Docker MongoDB of `pnpm run e2e:docker:up`
+here). With no `DATABASE_URL` on the command it writes to the database
+your `.env` files name:
+
+```bash
+DATABASE_URL='mongodb://localhost:27018/<database>?replicaSet=rs0' pnpm run stripe:webhook
+```
+
+Then forward Stripe's events to it from a third terminal:
+
+```bash
+pnpm run stripe
+```
+
+Until the runner has stored a purchase, the purchase status poll answers
+`confirmed: false`. Set `STRIPE_WEBHOOK_PAUSED=true` on the runner's command
+to see production's answer while deliveries are paused (503). It sends the
+confirmation email through SES where `EMAIL_FROM` is set.
 
 Run `npx ncu` to check for dependency updates. Update dependencies in `package.json` and run `pnpm install` to apply them.
 
@@ -366,8 +393,8 @@ See [docs/auto-generated/stripe-webhook-lambda-deployment-readiness.md](docs/aut
 
 Production Stripe webhooks go to the `fakefour-stripe-webhook` Lambda
 (`stripe-webhook/template.yaml`, API Gateway `POST /webhooks/stripe`), not to
-the website. The Next.js route `src/app/api/stripe/webhook/route.ts` returns
-404 in production; it exists for local `stripe listen` testing only.
+the website. The website has no webhook route
+([ADR-0038](docs/adr/0038-the-app-records-no-purchases.md)).
 
 The Lambda keeps its own source-IP allowlist, and nothing in GitHub feeds it:
 
@@ -400,7 +427,7 @@ aws ssm get-parameter --name /fakefour/stripe/webhook-ip-ranges \
 
 ### Local development
 
-The container route reads `STRIPE_WEBHOOK_IP_RANGES` (a `local` name in
-`src/lib/config/env-manifest.ts`, never forwarded to production) and takes
-the source IP from `X-Real-IP` only. Set `SKIP_STRIPE_IP_CHECK=true` to bypass
-the check when forwarding with `stripe listen`.
+The Lambda's local runner (see [Stripe CLI](#stripe-cli)) runs the same
+check with an allowlist of this machine's own addresses, `127.0.0.1` and
+`::1`: it listens on `127.0.0.1` only, and `stripe listen` forwards from
+there. It reads no `STRIPE_WEBHOOK_IP_RANGES`.

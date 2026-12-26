@@ -118,3 +118,8 @@ saves the roll and its downtime.)
   cannot undo, and it needs a roll to change. Forwarding any other name is
   the same change: a manifest line plus the env-file and compose lines the
   drift spec asks for.
+- Since 2026-12-26 the app has no Stripe webhook route
+  ([ADR-0038](0038-the-app-records-no-purchases.md)), so the three names
+  only it read are out of the manifest: `STRIPE_WEBHOOK_SECRET`, which the
+  deploy no longer checks or forwards, and the `local` names
+  `STRIPE_WEBHOOK_IP_RANGES` and `SKIP_STRIPE_IP_CHECK`.
