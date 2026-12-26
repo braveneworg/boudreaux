@@ -7,6 +7,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { build } from 'esbuild';
+
 // The Lambda runs one bundled file, not these modules. A package that cannot be
 // bundled the way `template.yaml` says fails as the Lambda starts, with every
 // other spec green and every purchase refused. So bundle it, and start it.
@@ -46,25 +48,19 @@ const startBundle = (format: string): string => {
 };
 
 /** The source files esbuild puts into the bundles of both functions of `template.yaml`. */
-const bundledSources = (): string[] => {
-  const outdir = mkdtempSync(join(tmpdir(), 'webhook-bundle-'));
-  try {
-    const metafile = join(outdir, 'meta.json');
-    execFileSync('node_modules/.bin/esbuild', [
-      'src/handler.ts',
-      'src/refresh-ip-allowlist-handler.ts',
-      '--bundle',
-      '--platform=node',
-      '--external:@aws-sdk/*',
-      '--log-level=error',
-      `--metafile=${metafile}`,
-      `--outdir=${outdir}`,
-    ]);
-    const { inputs } = JSON.parse(readFileSync(metafile, 'utf8')) as { inputs: object };
-    return Object.keys(inputs);
-  } finally {
-    rmSync(outdir, { recursive: true });
-  }
+const bundledSources = async (): Promise<string[]> => {
+  const { metafile } = await build({
+    entryPoints: ['src/handler.ts', 'src/refresh-ip-allowlist-handler.ts'],
+    bundle: true,
+    platform: 'node',
+    external: ['@aws-sdk/*'],
+    logLevel: 'error',
+    metafile: true,
+    // Nothing is written: only the list of what went in is read.
+    write: false,
+    outdir: 'unwritten',
+  });
+  return Object.keys(metafile.inputs);
 };
 
 describe('the bundled webhook', () => {
@@ -72,8 +68,8 @@ describe('the bundled webhook', () => {
     expect(startBundle(templateFormat())).toBe('');
   });
 
-  it('holds its own handler, and nothing of the local runner', () => {
-    const sources = bundledSources();
+  it('holds its own handler, and nothing of the local runner', async () => {
+    const sources = await bundledSources();
 
     expect({
       handler: sources.includes('src/handler.ts'),
