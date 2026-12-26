@@ -50,6 +50,10 @@ const allowing = (webhookIpRanges: string): WebhookConfig =>
   configWith({ loadSecrets: async () => ({ ...SECRETS, webhookIpRanges }) });
 
 describe('webhookHandler, built with a config of its own', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     constructEvent.mockReturnValue({
       id: 'evt_test',

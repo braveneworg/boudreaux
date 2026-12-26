@@ -213,10 +213,14 @@ describe('the Stripe webhook’s local runner (Docker Mongo contract)', () => {
     });
   });
 
-  it('confirms a purchase by one email through SES, as the local route did', async () => {
+  it('confirms a purchase by one email to the buyer, through SES', async () => {
     const answer = await post(checkoutCompleted('mailed'));
 
-    expect({ answer, emails: send.mock.calls.length }).toEqual({ answer: RECEIVED, emails: 1 });
+    const recipients = send.mock.calls.map(([command]) => command.input.Destination.ToAddresses);
+    expect({ answer, recipients }).toEqual({
+      answer: RECEIVED,
+      recipients: [[`${prefix}@example.com`]],
+    });
   });
 
   it('stores the purchase and sends no email where EMAIL_FROM is not set', async () => {

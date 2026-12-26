@@ -45,6 +45,10 @@ beforeEach(() => {
   handler.mockResolvedValue({ statusCode: 200, body: 'handled' });
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 afterAll(async () => {
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
