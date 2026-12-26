@@ -18,7 +18,7 @@ const SCROLLER = '[data-board-scroller]';
 
 /**
  * Brings a reply that has just appeared in an open thread in from the right,
- * and scrolls the messages to it. A reader who is writing keeps their place:
+ * and scrolls the messages to it. A reader who is writing a reply keeps their place:
  * their own reply lands over the field it was written in, and nobody else's
  * moves the field from under them.
  *
@@ -44,7 +44,8 @@ export const useBoardReplyArrivals = (
       }
 
       const list = row.closest(SCROLLER);
-      const isWriting = document.activeElement?.closest('[contenteditable="true"]') != null;
+      // In a thread, that is: the composer is outside the list, which can move behind it.
+      const isWriting = list?.querySelector('[contenteditable="true"]:focus') != null;
       if (list instanceof HTMLElement && !isWriting) {
         // Measured before the row is set off to the side.
         revealIn(list, row);

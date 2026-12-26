@@ -36,7 +36,7 @@ export const BoardPictureNodeView = ({
   deleteNode,
 }: NodeViewProps) => {
   const { pictureId, wrap, alt, songTitle } = node.attrs as BoardPictureNodeAttributes;
-  const [isMissing, setIsMissing] = useState(false);
+  const [didNotLoad, setDidNotLoad] = useState(false);
 
   return (
     <NodeViewWrapper
@@ -48,15 +48,17 @@ export const BoardPictureNodeView = ({
         selected && 'outline-2 outline-offset-2 outline-black'
       )}
     >
-      {isMissing ? (
-        <p className="m-0 px-3 pt-12 pb-3 text-sm">This picture is no longer here. Take it out.</p>
+      {didNotLoad ? (
+        <p className="m-0 px-3 pt-12 pb-3 text-sm">
+          This picture did not load. You can still send it, or take it out and add it again.
+        </p>
       ) : (
         // Read from the board's own address, which answers its author alone.
         <img
           src={boardPictureFilePath(pictureId, 'card')}
           alt={alt}
           draggable={false}
-          onError={() => setIsMissing(true)}
+          onError={() => setDidNotLoad(true)}
           className="block h-auto max-h-56 max-w-full"
         />
       )}
@@ -73,7 +75,7 @@ export const BoardPictureNodeView = ({
           className={cn(
             'absolute top-1 left-1 flex border-2 border-black bg-zinc-50 transition-opacity',
             !selected &&
-              !isMissing &&
+              !didNotLoad &&
               'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100'
           )}
         >

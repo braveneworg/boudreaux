@@ -3,14 +3,25 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useId, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
 
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useBoardDraftAttachmentQuery } from '@/hooks/queries/use-board-draft-attachment-query';
 import { BOARD_PICTURE_ALT_MAX } from '@/lib/constants/board-pictures';
-import type { BoardPictureWrap } from '@/lib/constants/board-pictures';
+import { boardPictureFormSchema } from '@/lib/validation/board-form-schema';
+import type { BoardPictureFormValues } from '@/lib/validation/board-form-schema';
 
 import { BoardPicturePicker } from './board-picture-picker';
 import { BoardPictureSongChoice } from './board-picture-song-choice';
@@ -18,7 +29,6 @@ import { BoardPictureWrapChoice } from './board-picture-wrap-choice';
 import { useBoardPictureUpload } from './use-board-picture-upload';
 
 import type { BoardPictureNodeAttributes } from './board-picture-extension';
-import type { BoardPictureSongChoiceValue } from './board-picture-song-choice';
 import type { BoardPictureInHand } from './use-board-picture-upload';
 
 interface BoardPictureFormProps {
@@ -68,75 +78,89 @@ const InHand = ({ picture, onClear }: { picture: BoardPictureInHand; onClear: ()
  * the board has it ready to show.
  */
 export const BoardPictureForm = ({ onCancel, onInsert }: BoardPictureFormProps) => {
-  const altId = useId();
   const { data: draftState } = useBoardDraftAttachmentQuery();
   const { picture, error, upload, clear } = useBoardPictureUpload();
-  const [alt, setAlt] = useState('');
-  const [wrap, setWrap] = useState<BoardPictureWrap>('left');
-  const [song, setSong] = useState<BoardPictureSongChoiceValue | null>(null);
+  const form = useForm<BoardPictureFormValues>({
+    resolver: zodResolver(boardPictureFormSchema),
+    defaultValues: { alt: '', wrap: 'left', song: null },
+  });
   const readyId = picture?.stage === 'ready' ? picture.pictureId : null;
 
+  const insert = ({ alt, wrap, song }: BoardPictureFormValues): void => {
+    if (readyId !== null) {
+      onInsert({
+        pictureId: readyId,
+        wrap,
+        alt,
+        songId: song?.id ?? null,
+        songTitle: song?.title ?? null,
+      });
+    }
+  };
+
   return (
-    <div className="min-w-0 space-y-4">
-      {picture === null ? (
-        <BoardPicturePicker
-          needsAgreement={draftState && !draftState.agreed}
-          onPick={(file, acceptAgreement) => void upload(file, acceptAgreement)}
+    <Form {...form}>
+      <form noValidate onSubmit={form.handleSubmit(insert)} className="min-w-0 space-y-4">
+        {picture === null ? (
+          <BoardPicturePicker
+            needsAgreement={draftState && !draftState.agreed}
+            onPick={(file, acceptAgreement) => void upload(file, acceptAgreement)}
+          />
+        ) : (
+          <InHand picture={picture} onClear={clear} />
+        )}
+        {error !== null && (
+          <p role="alert" className="m-0 text-sm font-semibold">
+            {error}
+          </p>
+        )}
+        <FormField
+          control={form.control}
+          name="alt"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>What it shows</FormLabel>
+              <FormControl>
+                <Input maxLength={BOARD_PICTURE_ALT_MAX} autoComplete="off" {...field} />
+              </FormControl>
+              <FormDescription className="text-[13px] text-zinc-700">
+                Read aloud to people who can’t see the picture.
+              </FormDescription>
+              <FormMessage role="alert" />
+            </FormItem>
+          )}
         />
-      ) : (
-        <InHand picture={picture} onClear={clear} />
-      )}
-      {error !== null && (
-        <p role="alert" className="m-0 text-sm font-semibold">
-          {error}
-        </p>
-      )}
-      <div>
-        <label htmlFor={altId} className="text-sm font-semibold">
-          What it shows
-        </label>
-        <Input
-          id={altId}
-          value={alt}
-          maxLength={BOARD_PICTURE_ALT_MAX}
-          autoComplete="off"
-          aria-describedby={`${altId}-help`}
-          onChange={(event) => setAlt(event.target.value)}
-          className="mt-1.5"
+        <FormField
+          control={form.control}
+          name="wrap"
+          render={({ field }) => (
+            <div>
+              <p className="m-0 mb-1.5 text-sm font-semibold">How the text runs round it</p>
+              <BoardPictureWrapChoice wrap={field.value} onWrapChange={field.onChange} />
+            </div>
+          )}
         />
-        <p id={`${altId}-help`} className="m-0 mt-1.5 text-[13px] text-zinc-700">
-          Read aloud to people who can’t see the picture.
-        </p>
-      </div>
-      <div>
-        <p className="m-0 mb-1.5 text-sm font-semibold">How the text runs round it</p>
-        <BoardPictureWrapChoice wrap={wrap} onWrapChange={setWrap} />
-      </div>
-      <BoardPictureSongChoice song={song} onSongChange={setSong} />
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          // Not `disabled`: that drops the focus of whoever is waiting on it.
-          aria-disabled={readyId === null}
-          className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-          onClick={() => {
-            if (readyId !== null) {
-              onInsert({
-                pictureId: readyId,
-                wrap,
-                alt: alt.trim(),
-                songId: song?.id ?? null,
-                songTitle: song?.title ?? null,
-              });
-            }
-          }}
-        >
-          Insert picture
-        </Button>
-      </DialogFooter>
-    </div>
+        <FormField
+          control={form.control}
+          name="song"
+          render={({ field }) => (
+            <BoardPictureSongChoice song={field.value} onSongChange={field.onChange} />
+          )}
+        />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            // Not `disabled`: that drops the focus of whoever is waiting on it.
+            aria-disabled={readyId === null}
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          >
+            Insert picture
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
   );
 };

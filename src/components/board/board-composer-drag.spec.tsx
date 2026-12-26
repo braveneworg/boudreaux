@@ -73,4 +73,19 @@ describe('moving the lifted composer', () => {
     vi.useRealTimers();
     expect(liftedBox()?.style.transform).toBe('translate3d(-50px, -20px, 0)');
   });
+
+  it('stays on its bar when it is put back with the pointer still moving it', async () => {
+    await lift();
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    handle().setPointerCapture = vi.fn();
+    fireEvent.pointerDown(handle(), { button: 0, clientX: 500, clientY: 310 });
+    fireEvent.pointerMove(handle(), { clientX: 450, clientY: 290 });
+
+    fireEvent.keyDown(liftField(), { key: 'Escape' });
+    vi.runAllTimers();
+    vi.useRealTimers();
+
+    expect(liftedBox()?.dataset.boardComposer).toBe('docked');
+    expect(liftedBox()?.style.transform).toBe('');
+  });
 });

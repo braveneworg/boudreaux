@@ -74,7 +74,8 @@ export class BoardComposerFloat {
 
   /** Put it back on the bar, from where its parts were. */
   dock(before: BoardFlipBefore): void {
-    this.flip.stop();
+    // A drag still under way has a move waiting for the next frame.
+    this.end();
     this.offset = STILL;
     this.place = null;
     ['left', 'width', 'bottom', 'transform', FIELD_LEAST, FIELD_MOST].forEach((property) => {

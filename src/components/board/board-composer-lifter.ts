@@ -16,7 +16,7 @@ const BOARD = '[data-board-frame]';
 const FIELD = '[contenteditable]';
 
 /** Why it was put back while the caret was still in it, until the reader leaves it. */
-type HeldDown = 'by Escape' | 'by a send' | null;
+type StaysOnBar = 'by Escape' | 'by a send' | null;
 
 const isField = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest(FIELD) !== null;
@@ -40,7 +40,7 @@ export class BoardComposerLifter {
   private isLifted = false;
   /** Where the composer's parts were before the change that is about to be drawn. */
   private before: BoardFlipBefore | null = null;
-  private heldDown: HeldDown = null;
+  private staysOnBar: StaysOnBar = null;
   private isPressed = false;
 
   /** @param onChange - Told whether the composer is lifted, for it to be drawn so. */
@@ -73,7 +73,7 @@ export class BoardComposerLifter {
   }
 
   focused(target: EventTarget): void {
-    if (isField(target) && !this.isPressed && this.heldDown === null) {
+    if (isField(target) && !this.isPressed && this.staysOnBar === null) {
       this.lift();
     }
   }
@@ -81,7 +81,7 @@ export class BoardComposerLifter {
   /** Focus has left the composer. While a send is on its way that is no doing of the reader's. */
   left(isSending: boolean): void {
     if (!isSending) {
-      this.heldDown = null;
+      this.staysOnBar = null;
     }
   }
 
@@ -93,7 +93,7 @@ export class BoardComposerLifter {
   pressed(target: EventTarget): void {
     if (isField(target)) {
       this.isPressed = true;
-      this.heldDown = null;
+      this.staysOnBar = null;
     }
   }
 
@@ -106,15 +106,23 @@ export class BoardComposerLifter {
   }
 
   typed(): void {
-    if (this.heldDown !== 'by Escape') {
-      this.heldDown = null;
+    if (this.staysOnBar !== 'by Escape') {
+      this.staysOnBar = null;
       this.lift();
     }
   }
 
-  /** The reader put it back. It stays there until they leave the field, or press in it. */
+  /**
+   * The reader put it back. It stays there until they leave the field, or
+   * press in it. What they put it back with goes as it is docked, so the
+   * caret is left in the field.
+   */
   putBack(): void {
     this.dock('by Escape');
+    const field = this.box?.querySelector<HTMLElement>(FIELD);
+    if (field?.contains(document.activeElement) === false) {
+      field.focus({ preventScroll: true });
+    }
   }
 
   posted(): void {
@@ -172,9 +180,9 @@ export class BoardComposerLifter {
     }
   }
 
-  private dock(why: HeldDown): void {
+  private dock(why: StaysOnBar): void {
     if (this.isLifted && this.float !== null) {
-      this.heldDown = why;
+      this.staysOnBar = why;
       this.before = this.float.measure();
       this.isLifted = false;
       this.onChange(false);

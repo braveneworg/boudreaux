@@ -27,7 +27,7 @@ interface BoardEditorToolbarProps {
   /** The usernames the mention button offers. */
   mentionNames: string[];
   /** Whether a message with a picture in it waits for a moderator. */
-  holdsPictures: boolean;
+  picturesWait: boolean;
 }
 
 interface ToolbarState {
@@ -63,7 +63,7 @@ export const BoardEditorToolbar = ({
   editor,
   variant,
   mentionNames,
-  holdsPictures,
+  picturesWait,
 }: BoardEditorToolbarProps) => {
   const [linkOpen, setLinkOpen] = useState(false);
   const { isBold, isItalic, isLink, pictures } = useEditorState({
@@ -126,7 +126,7 @@ export const BoardEditorToolbar = ({
             <ImagePlus aria-hidden="true" className={icon} />
           </Button>
         }
-        isHeld={holdsPictures}
+        isHeld={picturesWait}
         isFull={pictures >= BOARD_PICTURES_PER_MESSAGE}
         onInsert={(picture) => insertBoardPicture(editor, picture)}
       />

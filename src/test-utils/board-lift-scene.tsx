@@ -4,6 +4,7 @@
 import { useState } from 'react';
 
 import { screen } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 
 import type { BoardComposerField } from '@/components/board/board-composer';
 import { BoardComposerLifted } from '@/components/board/board-composer-lift';
@@ -20,7 +21,7 @@ export const boardLiftWindow = { matches: true, listeners: new Set<() => void>()
 const field = (over: Partial<BoardComposerField> = {}): BoardComposerField => ({
   written: () => '',
   write: vi.fn(),
-  holdsPictures: false,
+  picturesWait: false,
   sending: false,
   refusal: null,
   send: vi.fn(async () => undefined),
@@ -57,12 +58,14 @@ export const BoardLiftScene = ({
             suppressContentEditableWarning
             tabIndex={0}
             role="textbox"
+            aria-label="Message"
             // As ProseMirror does with every Escape.
             onKeyDown={(event) => event.key === 'Escape' && event.preventDefault()}
           />
           <button type="button" onClick={() => setSending((now) => !now)}>
             Send
           </button>
+          {createPortal(<input aria-label="In a dialog it opened" />, document.body)}
         </BoardComposerLifted>
       </div>
       <button type="button">Outside the board</button>
@@ -70,7 +73,7 @@ export const BoardLiftScene = ({
   );
 };
 
-export const liftField = (): HTMLElement => screen.getByRole('textbox');
+export const liftField = (): HTMLElement => screen.getByRole('textbox', { name: 'Message' });
 export const liftedBox = (): HTMLElement | null => liftField().closest('[data-board-composer]');
 export const liftPlace = (): string | undefined => liftedBox()?.dataset.boardComposer;
 

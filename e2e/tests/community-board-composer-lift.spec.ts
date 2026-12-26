@@ -74,7 +74,8 @@ test.beforeAll(async () => {
     creatorId: authorId,
     title: TOPIC_TITLE,
     messages: [
-      ...Array.from({ length: 12 }, (_, index) => ({
+      // More than the thirty read at a time: each new message pushes the oldest off the list.
+      ...Array.from({ length: 35 }, (_, index) => ({
         authorId,
         text: `Line ${index + 1}, run ${STAMP}.`,
       })),
@@ -160,7 +161,7 @@ test('it goes back once the message is posted, and a new message is scrolled to'
   await expect(composer(readerPage)).toHaveAttribute('data-board-composer', 'docked');
 
   // The reader looks further up, and another member writes.
-  await boardMessageRow(readerPage, `Line 2, run ${STAMP}.`).scrollIntoViewIfNeeded();
+  await boardMessageRow(readerPage, `Line 20, run ${STAMP}.`).scrollIntoViewIfNeeded();
   await expect(boardMessageRow(readerPage, POSTED_LINE)).not.toBeInViewport();
   await writeInBoardEditor(otherPage, field(otherPage), ARRIVED_LINE);
   await otherPage.getByRole('button', { name: 'Send', exact: true }).click();

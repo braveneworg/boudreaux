@@ -162,7 +162,7 @@ export const BoardEditor = ({
               editor={editor}
               variant={variant}
               mentionNames={mentionNames}
-              holdsPictures={field.holdsPictures}
+              picturesWait={field.picturesWait}
             />
           ) : (
             <div aria-hidden="true" className="h-9 border-b border-black" />

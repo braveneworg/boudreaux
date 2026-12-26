@@ -2,7 +2,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { revealIn } from './board-glide';
+import { endGlideIn, glideTo, revealIn } from './board-glide';
 
 /** A list 500px tall, 100px down the window, scrolled to 400. */
 const listWith = (
@@ -52,5 +52,38 @@ describe('revealIn', () => {
     revealIn(list, child);
 
     expect(list.scrollTop).toBe(354);
+  });
+});
+
+describe('glideTo', () => {
+  const list = (): HTMLElement => document.body.appendChild(document.createElement('div'));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    vi.mocked(globalThis.matchMedia).mockReturnValue({ matches: false } as MediaQueryList);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('ends the glide under way when the same list is sent elsewhere', () => {
+    const element = list();
+    const onEnd = vi.fn();
+    glideTo(element, { target: () => 900, onMove: vi.fn(), onEnd });
+
+    glideTo(element, { target: () => 200, onMove: vi.fn(), onEnd: vi.fn() });
+    expect(onEnd).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1000);
+
+    expect(element.scrollTop).toBe(200);
+  });
+
+  it('can be ended by whoever has the list, and moves it no more', () => {
+    const element = list();
+    glideTo(element, { target: () => 900, onMove: vi.fn(), onEnd: vi.fn() });
+
+    endGlideIn(element);
+    vi.advanceTimersByTime(1000);
+
+    expect(element.scrollTop).toBe(0);
   });
 });

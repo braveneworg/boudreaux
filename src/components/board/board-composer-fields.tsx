@@ -139,7 +139,7 @@ export const BoardComposerFieldsPart = ({ attaches, children }: BoardComposerFie
 
     return {
       ...(sends.get(key) ?? NOTHING_SENT),
-      holdsPictures: attaches !== 'freely',
+      picturesWait: attaches !== 'freely',
       written: () => written.current.get(key) ?? '',
       write: (bodyHtml) => {
         if (bodyHtml === '') {

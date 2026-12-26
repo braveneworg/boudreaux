@@ -16,6 +16,7 @@ import { BoardMessageItem } from './board-message-item';
 import { enterFromTheRight } from './board-motion';
 import { BoardNewMessageButton } from './board-new-message-button';
 import { boardReadOnScreen } from './board-read';
+import { boardRow } from './board-rows';
 import { BoardScrollArea } from './board-scroll-area';
 import { BoardEmptyState } from './board-states';
 import { useBoardArrivals } from './use-board-arrivals';
@@ -126,8 +127,8 @@ export const BoardMessageList = ({
     rows: data === undefined ? null : ids,
     arrived: boardArrivals,
     onArrive: (id) => {
-      const row = viewportRef.current?.querySelector(`[data-board-message="${CSS.escape(id)}"]`);
-      if (row instanceof HTMLElement) {
+      const row = viewportRef.current && boardRow(viewportRef.current, id);
+      if (row !== null) {
         enterFromTheRight(row);
       }
     },

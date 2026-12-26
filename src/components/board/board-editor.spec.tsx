@@ -165,7 +165,7 @@ describe('BoardEditor', () => {
     const field = (sending: boolean): EditorProps['field'] => ({
       written: () => held.words,
       write: vi.fn(),
-      holdsPictures: false,
+      picturesWait: false,
       sending,
       refusal: null,
       send: vi.fn(async () => undefined),
@@ -186,7 +186,7 @@ describe('BoardEditor', () => {
     const field = (sending: boolean): EditorProps['field'] => ({
       written: () => '<p>Rain damage.</p>',
       write: vi.fn(),
-      holdsPictures: false,
+      picturesWait: false,
       sending,
       refusal: null,
       send: vi.fn(async () => undefined),

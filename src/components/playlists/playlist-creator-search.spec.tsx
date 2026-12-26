@@ -27,7 +27,7 @@ const addPlaylistItemAsyncMock = vi.hoisted(() =>
   vi.fn<(input: AddPlaylistItemInput) => Promise<{ item: PlaylistItemPayload }>>()
 );
 
-vi.mock('./_hooks/use-playlist-media-search-query', () => ({
+vi.mock('@/hooks/queries/use-playlist-media-search-query', () => ({
   usePlaylistMediaSearchQuery: searchQueryMock,
 }));
 

@@ -78,6 +78,8 @@ describe('the composer, lifted over the messages', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Put the message box back' }));
 
     expect(liftPlace()).toBe('docked');
+    // The button went with it, so the caret is left where the reader was writing.
+    expect(liftField()).toHaveFocus();
   });
 
   it.each([
@@ -113,6 +115,14 @@ describe('the composer, lifted over the messages', () => {
 
     fireEvent.input(liftField());
     expect(liftPlace()).toBe('lifted');
+  });
+
+  it('is not lifted by what is typed in a dialog it opened', () => {
+    render(<BoardLiftScene />);
+
+    fireEvent.input(screen.getByLabelText('In a dialog it opened'));
+
+    expect(liftPlace()).toBe('docked');
   });
 
   it('stays when the message was refused', async () => {

@@ -7,9 +7,9 @@ import { useId, useState } from 'react';
 
 import { Music, X } from 'lucide-react';
 
-import { usePlaylistMediaSearchQuery } from '@/components/playlists/_hooks/use-playlist-media-search-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { usePlaylistMediaSearchQuery } from '@/hooks/queries/use-playlist-media-search-query';
 import { useDebounce } from '@/hooks/use-debounce';
 import { PLAYLIST_SEARCH_MIN_QUERY_LENGTH } from '@/lib/constants/playlists';
 import type { PlaylistSearchResponse } from '@/lib/types/domain/playlist';
@@ -45,6 +45,26 @@ const songsOf = (found: PlaylistSearchResponse | undefined): FoundSong[] => {
   return [...songs.values()].slice(0, SHOWN_AT_MOST);
 };
 
+interface SongSearch {
+  term: string;
+  isPending: boolean;
+  isError: boolean;
+  /** How many songs it found. */
+  found: number;
+}
+
+/** Where a search for a song stands, in words. */
+const searchWords = ({ term, isPending, isError, found }: SongSearch): string => {
+  if (isError) {
+    return 'The songs could not be searched. Change what you typed to try again.';
+  }
+  if (isPending) {
+    return 'Searching…';
+  }
+
+  return found === 0 ? `No songs match “${term}”.` : 'Pick the song to play under the picture.';
+};
+
 /**
  * The song a picture plays, picked from the label's own by a search. It is
  * optional: with none, the picture is only a picture.
@@ -54,7 +74,7 @@ export const BoardPictureSongChoice = ({ song, onSongChange }: BoardPictureSongC
   const [typed, setTyped] = useState('');
   const term = useDebounce(typed.trim(), 250);
   const isAsked = song === null && term.length >= PLAYLIST_SEARCH_MIN_QUERY_LENGTH;
-  const { data, isPending } = usePlaylistMediaSearchQuery(term, { enabled: isAsked });
+  const { data, isPending, error } = usePlaylistMediaSearchQuery(term, { enabled: isAsked });
   const songs = isAsked ? songsOf(data) : [];
 
   if (song !== null) {
@@ -90,6 +110,12 @@ export const BoardPictureSongChoice = ({ song, onSongChange }: BoardPictureSongC
         placeholder="Search Fake Four songs"
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
+        onKeyDown={(event) => {
+          // Enter searches, which typing does already: it must not insert the picture.
+          if (event.key === 'Enter') {
+            event.preventDefault();
+          }
+        }}
         className="mt-1.5"
       />
       {songs.length > 0 && (
@@ -114,8 +140,8 @@ export const BoardPictureSongChoice = ({ song, onSongChange }: BoardPictureSongC
         </ul>
       )}
       <p role="status" className="m-0 mt-1.5 text-[13px] text-zinc-700">
-        {isAsked && !isPending && songs.length === 0
-          ? `No songs match “${term}”.`
+        {isAsked
+          ? searchWords({ term, isPending, isError: error !== null, found: songs.length })
           : 'A slim player under the picture plays it.'}
       </p>
     </div>

@@ -18,7 +18,7 @@ import type { BoardComposerFloat } from './board-composer-float';
 import type { BoardOffset } from './board-composer-place';
 
 const STEP_PX = 16;
-/** With Shift held. */
+/** With Shift grip. */
 const LONG_STEP_PX = 64;
 
 /** Which way an arrow key moves the composer; `null` for any other key. */
@@ -44,11 +44,11 @@ const arrowOf = (key: string): BoardOffset | null => {
  * composer has arrived under it.
  */
 const Handle = ({ float }: { float: () => BoardComposerFloat | null }) => {
-  const held = useRef<ReturnType<BoardComposerFloat['grab']> | null>(null);
+  const grip = useRef<ReturnType<BoardComposerFloat['grab']> | null>(null);
 
   const letGo = (): void => {
-    held.current?.release();
-    held.current = null;
+    grip.current?.release();
+    grip.current = null;
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -72,10 +72,10 @@ const Handle = ({ float }: { float: () => BoardComposerFloat | null }) => {
       onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
         if (event.button === 0) {
           event.currentTarget.setPointerCapture(event.pointerId);
-          held.current = float()?.grab({ x: event.clientX, y: event.clientY }) ?? null;
+          grip.current = float()?.grab({ x: event.clientX, y: event.clientY }) ?? null;
         }
       }}
-      onPointerMove={({ clientX, clientY }) => held.current?.move({ x: clientX, y: clientY })}
+      onPointerMove={({ clientX, clientY }) => grip.current?.move({ x: clientX, y: clientY })}
       onPointerUp={letGo}
       onPointerCancel={letGo}
       onDoubleClick={() => float()?.recentre()}

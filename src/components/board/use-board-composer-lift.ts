@@ -4,7 +4,7 @@
 'use client';
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import type { FocusEvent, KeyboardEvent, PointerEvent, RefObject } from 'react';
+import type { FocusEvent, KeyboardEvent, PointerEvent, RefObject, SyntheticEvent } from 'react';
 
 import { BoardComposerLifter } from './board-composer-lifter';
 
@@ -26,10 +26,23 @@ export interface BoardComposerLift {
     onFocus: (event: FocusEvent) => void;
     onBlur: (event: FocusEvent) => void;
     onPointerDown: (event: PointerEvent) => void;
-    onInput: () => void;
+    onInput: (event: SyntheticEvent) => void;
     onKeyDown: (event: KeyboardEvent) => void;
   };
 }
+
+/**
+ * Hear only what happens in the composer itself. React also tells it of
+ * what happens in a dialog or a menu it opened, which is elsewhere on the
+ * page: Escape there is its own, and what is typed there is no message.
+ */
+const whenInside =
+  <Happening extends SyntheticEvent>(listener: (event: Happening) => void) =>
+  (event: Happening): void => {
+    if (event.target instanceof Node && event.currentTarget.contains(event.target)) {
+      listener(event);
+    }
+  };
 
 /**
  * Lifts the composer off its bar and over the messages while something is
@@ -112,16 +125,14 @@ export const useBoardComposerLift = ({
         }
       },
       onPointerDown: ({ target }) => lifter.pressed(target),
-      onInput: () => lifter.typed(),
-      onKeyDown: (event) => {
-        // A dialog or a menu it opened is elsewhere on the page, and Escape there is its own.
+      onInput: whenInside(() => lifter.typed()),
+      onKeyDown: whenInside((event) => {
         // Not asked whether it was handled: the editor marks every Escape as its own.
-        const isHere = event.target instanceof Node && event.currentTarget.contains(event.target);
-        if (event.key === 'Escape' && isLifted && isHere) {
+        if (event.key === 'Escape' && isLifted) {
           event.preventDefault();
           lifter.putBack();
         }
-      },
+      }),
     },
   };
 };

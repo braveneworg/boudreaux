@@ -32,8 +32,17 @@ interface GlideOptions {
   onEnd: () => void;
 }
 
+/** The glide under way in each element, by what ends it. */
+const underWay = new WeakMap<HTMLElement, () => void>();
+
+/** End the glide under way in an element, where it is, whoever started it. */
+export const endGlideIn = (element: HTMLElement): void => {
+  underWay.get(element)?.();
+};
+
 /**
- * Scroll an element to a place smoothly, on the browser's own frames. The
+ * Scroll an element to a place smoothly, on the browser's own frames. One
+ * already under way in it ends: an element goes to one place at a time. The
  * reader keeps the last word: a turn of the wheel, a touch or a key ends it
  * where it is.
  *
@@ -46,6 +55,8 @@ export const glideTo = (
   element: HTMLElement,
   { target, onMove, onEnd }: GlideOptions
 ): (() => void) => {
+  endGlideIn(element);
+
   const go = (scrollTop: number): void => {
     element.scrollTop = scrollTop;
     onMove(element.scrollTop);
@@ -70,6 +81,7 @@ export const glideTo = (
 
     cancelAnimationFrame(frame);
     reader.abort();
+    underWay.delete(element);
     onEnd();
   };
 
@@ -89,6 +101,7 @@ export const glideTo = (
     heardOn.addEventListener(event, end, { passive: true, signal: reader.signal });
   });
   frame = requestAnimationFrame(step);
+  underWay.set(element, end);
 
   return end;
 };

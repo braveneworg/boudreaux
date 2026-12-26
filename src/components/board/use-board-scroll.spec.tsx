@@ -101,6 +101,40 @@ describe('useBoardScroll', () => {
     expect(viewport().scrollTop).toBe(988);
   });
 
+  // Thirty messages are read at a time: one more, and the oldest is read no longer.
+  describe('when the oldest message goes as a new one comes', () => {
+    const slid: typeof arrived = {
+      shown: { ...shown, ids: ['m6', 'm7'] },
+      rows: [
+        ['m6', 40],
+        ['m7', 500],
+      ],
+    };
+
+    it('takes the reader to the new one from the message they were reading', () => {
+      const { rerender } = render(<Harness {...opened} />);
+      scrollUpTo(560);
+
+      rerender(<Harness {...slid} />);
+
+      expect(viewport().scrollTop).toBe(100);
+      finishBoardGlide();
+      expect(viewport().scrollTop).toBe(488);
+    });
+
+    it('keeps the message in view of a reader who is writing, and says what they missed', () => {
+      const { rerender } = render(<Harness {...opened} />);
+      scrollUpTo(560);
+      screen.getByRole('textbox', { name: 'Reply' }).focus();
+
+      rerender(<Harness {...slid} />);
+      finishBoardGlide();
+
+      expect(viewport().scrollTop).toBe(100);
+      expect(screen.getByRole('button', { name: 'Missed m7' })).toBeInTheDocument();
+    });
+  });
+
   it('stops where it is when the reader scrolls for themselves', () => {
     const { rerender } = render(<Harness {...opened} />);
     scrollUpTo(100);
@@ -126,6 +160,27 @@ describe('useBoardScroll', () => {
     finishBoardGlide();
     expect(viewport().scrollTop).toBe(800);
     expect(screen.queryByRole('button', { name: 'Missed m7' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a mouse', fireEvent.pointerDown, fireEvent.pointerUp],
+    ['a finger', fireEvent.touchStart, fireEvent.touchEnd],
+  ] as const)('does not move a list its reader holds with %s', (_what, press, letGo) => {
+    const { rerender } = render(<Harness {...opened} />);
+    scrollUpTo(100);
+
+    press(viewport());
+    layout.scrollHeight = 1200;
+    rerender(<Harness {...arrived} />);
+    finishBoardGlide();
+    expect(viewport().scrollTop).toBe(100);
+    expect(screen.getByRole('button', { name: 'Missed m7' })).toBeInTheDocument();
+
+    letGo(document);
+    layout.scrollHeight = 1400;
+    rerender(<Harness {...arrived} shown={{ ...shown, ids: ['m5', 'm6', 'm7', 'm8'] }} />);
+    finishBoardGlide();
+    expect(viewport().scrollTop).toBe(1000);
   });
 
   it('brings a reader who scrolled up down to their own post', () => {
