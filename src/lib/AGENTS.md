@@ -17,9 +17,10 @@ Read with [`src/AGENTS.md`](../AGENTS.md).
   and types, no other value. No method takes a session. Behind a
   repository's edge no query is wrapped, and `runTransaction` lets a
   failure through as it was thrown. A `catch` there holds what was thrown:
-  the driver's error, Mongoose's, or a `DataError` the code inside built.
-  One that reads a failure's code reads it through `toDataError(error)`,
-  which answers for all three. `repositories/repository-seam.spec.ts`
+  the driver's error, Mongoose's, the schema package's `DeleteRefusedError`
+  around a delete, or a `DataError` the code inside built. One that reads
+  a failure's code reads it through `toDataError(error)`, which answers
+  for all four. `repositories/repository-seam.spec.ts`
   fails on a repository declared any other way.
 - `services/` — business logic; components stay presentation-focused.
 - `decorators/` — `withAuth`, `withAdmin`, `withRateLimit`; gate every

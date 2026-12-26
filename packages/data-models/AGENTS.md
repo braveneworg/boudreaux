@@ -4,10 +4,11 @@
   indexes and delete rules (ADR-0036). No connection, environment variable or
   credential belongs here: `applyDeleteRules` (`src/apply-delete-rules.ts`)
   applies the rules on the connection and in the session its caller hands
-  it, and `toRow` (`src/read-row.ts`) reads a stored document as its row.
-  The application, the database tools and the webhook Lambda call those
-  two; none of them walks the rules or converts a document by hand. Inside
-  the app only `src/lib/repositories/` and
+  it, and `toRow` and `toPartialRow` (`src/read-row.ts`) read a stored
+  document as its row. The application and the database tools call both
+  modules; the webhook Lambda deletes nothing, and reads ids with
+  `toPartialRow`. None of the three walks the rules or converts a document
+  by hand. Inside the app only `src/lib/repositories/` and
   `src/lib/mongoose.ts` import it; lint enforces that, and CI fails if it
   reaches the browser bundle.
 - Define a model with `defineModel` (`src/kit.ts`), its fields with the
@@ -15,7 +16,8 @@
   needs its entry in `src/delete-rules.ts`: nothing else cascades, restricts
   or clears it. The specs name what a new model still misses.
 - A `*.contract.spec.ts` here runs only under `pnpm run test:db`, against
-  the dockerized MongoDB, on a connection the spec opens itself.
+  the dockerized MongoDB, on a connection the spec opens itself
+  (`test-utils/contract-support.ts`, which is not part of the package).
 - `pnpm run db:indexes` creates the declared indexes, `pnpm run seed` fills
   the dev database (`scripts/seed/`). Run either only with `DATABASE_URL`
   scoped to the command and pointing at the dockerized MongoDB
