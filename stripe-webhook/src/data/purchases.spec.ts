@@ -123,18 +123,25 @@ describe('heldPurchaseOf', () => {
   });
 });
 
-describe('a purchase’s id', () => {
-  it('reads as text wherever it is answered, as MongoDB stores an ObjectId', async () => {
-    const id = new Types.ObjectId(STORED_ID);
+describe('a purchase’s id, which MongoDB stores as an ObjectId', () => {
+  const id = new Types.ObjectId(STORED_ID);
+
+  it('is answered as text for a purchase just stored', async () => {
     create.mockResolvedValueOnce({ _id: id });
+
+    expect(await createPurchase(PAYMENT)).toBe(STORED_ID);
+  });
+
+  it('is answered as text for the purchase a buyer holds', async () => {
     finding({ _id: id, stripePaymentIntentId: 'pi_0' });
+
+    expect((await heldPurchaseOf(PAYMENT))?.id).toBe(STORED_ID);
+  });
+
+  it('is answered as text for the purchase of a payment', async () => {
     finding({ _id: id });
 
-    expect([
-      await createPurchase(PAYMENT),
-      (await heldPurchaseOf(PAYMENT))?.id,
-      await purchaseIdOfPayment('pi_1'),
-    ]).toEqual([STORED_ID, STORED_ID, STORED_ID]);
+    expect(await purchaseIdOfPayment('pi_1')).toBe(STORED_ID);
   });
 });
 
