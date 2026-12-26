@@ -97,19 +97,10 @@ const messageOf = (error: Error, code: DataErrorCode): string => {
  * on.
  */
 export const toDataError = (error: unknown): DataError => {
-  // Already translated: a repository's own failure raised inside a query.
+  // Already a `DataError`: one a repository built and threw itself.
   if (error instanceof DataError) return error;
   if (!(error instanceof Error))
     return new DataError('UNKNOWN', 'Unexpected database error', error);
   const code = codeOf(error);
   return new DataError(code, messageOf(error, code), error);
-};
-
-/** Run a query, throwing any failure as a {@link DataError}. */
-export const runQuery = async <T>(query: () => Promise<T>): Promise<T> => {
-  try {
-    return await query();
-  } catch (error) {
-    throw toDataError(error);
-  }
 };

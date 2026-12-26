@@ -11,7 +11,7 @@ import {
   requireContractDatabaseUrl,
 } from '@/test-utils/contract-db/contract-database';
 
-import { runQuery } from './map-mongo-error';
+import { toDataError } from './map-mongo-error';
 
 vi.mock('server-only', () => ({}));
 
@@ -51,20 +51,21 @@ const REFUSED = [
 
 describe('an update (Docker Mongo contract)', () => {
   it.each(REFUSED)('refuses %s, and stores nothing', async (_what, change, message) => {
-    const updating = runQuery(async () => {
-      await dataModel('video').updateOne({ _id: id }, { $set: { ...change, artist: 'y' } });
-    });
+    const failure = await dataModel('video')
+      .updateOne({ _id: id }, { $set: { ...change, artist: 'y' } })
+      .catch(toDataError);
 
-    await expect(updating).rejects.toMatchObject({ name: 'DataError', message });
+    expect(failure).toMatchObject({ name: 'DataError', message });
     expect(await readRow('video', id, ['artist'])).toEqual({ artist: 'x' });
   });
 
   it.each(REFUSED)('refuses %s when it reads the row back too', async (_what, change, message) => {
-    const updating = runQuery(async () => {
-      await dataModel('video').findOneAndUpdate({ _id: id }, { $set: change }).lean();
-    });
+    const failure = await dataModel('video')
+      .findOneAndUpdate({ _id: id }, { $set: change })
+      .lean()
+      .catch(toDataError);
 
-    await expect(updating).rejects.toMatchObject({ name: 'DataError', message });
+    expect(failure).toMatchObject({ name: 'DataError', message });
   });
 
   it('refuses many at once', async () => {

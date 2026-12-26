@@ -6,10 +6,10 @@
  * The edge of a repository (ADR-0037): the one seam where what Mongoose and
  * the MongoDB driver throw is translated into a `DataError`. A repository is
  * declared through {@link repository}, so its interface is its methods and
- * every one of them is translated. A module only declared repositories
- * reach translates nothing of its own. `runTransaction`, which the one
- * repository not yet declared also reaches, translates its own until that
- * repository is declared; the edge hands on an error already translated as
+ * every one of them is translated. Behind the edge no query is wrapped, and
+ * `runTransaction` lets a failure through as it was thrown. A method that
+ * acts on a failure's code before it leaves reads the code through
+ * `toDataError` itself. The edge hands on a `DataError` a method raised as
  * it is.
  */
 

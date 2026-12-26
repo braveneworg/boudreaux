@@ -22,9 +22,9 @@ vi.mock('@/lib/repositories/release-digital-format-repository', () => ({
 }));
 
 vi.mock('@/lib/repositories/release-digital-format-file-repository', () => ({
-  ReleaseDigitalFormatFileRepository: class MockFileRepo {
-    findAllByFormatId = findAllByFormatIdMock;
-    deleteAllByFormatId = deleteAllByFormatIdMock;
+  ReleaseDigitalFormatFileRepository: {
+    findAllByFormatId: findAllByFormatIdMock,
+    deleteAllByFormatId: deleteAllByFormatIdMock,
   },
 }));
 

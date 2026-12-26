@@ -80,6 +80,8 @@ overridden per call site; `code` is the stable fact callers branch on.
   the translation moves to the repository's edge, one group of repositories
   at a time
   ([ADR-0037](0037-a-repository-translates-its-failures-at-its-edge.md)).
+  Amended 2026-12-25: every repository has moved. `runQuery` is deleted and
+  `runTransaction` translates nothing.
 
 ## Alternatives considered
 

@@ -613,8 +613,6 @@ const assembleSearchGroups = ({
  * codes to transport-level responses.
  */
 export class PlaylistService {
-  private static readonly trackFileRepository = new ReleaseDigitalFormatFileRepository();
-
   /**
    * Load a playlist and assert ownership. Missing and unowned playlists throw
    * the identical `NOT_FOUND` error so callers cannot probe for existence.
@@ -652,7 +650,7 @@ export class PlaylistService {
     );
     const [files, videos] = await Promise.all([
       trackFileIds.length > 0
-        ? PlaylistService.trackFileRepository.findManyByIdsWithRelease(trackFileIds)
+        ? ReleaseDigitalFormatFileRepository.findManyByIdsWithRelease(trackFileIds)
         : Promise.resolve<TrackFileWithRelease[]>([]),
       videoIds.length > 0
         ? VideoRepository.findManyByIds(videoIds)
@@ -745,7 +743,7 @@ export class PlaylistService {
     );
     const sourceFiles =
       trackFileIds.length > 0
-        ? await PlaylistService.trackFileRepository.findManyByIdsWithRelease(trackFileIds)
+        ? await ReleaseDigitalFormatFileRepository.findManyByIdsWithRelease(trackFileIds)
         : [];
     const sourceById = new Map(
       sourceFiles.map((file): [string, TrackFileWithRelease] => [file.id, file])
@@ -753,7 +751,7 @@ export class PlaylistService {
     const sourceReleaseIds = [...new Set(sourceFiles.map(({ format: f }) => f.releaseId))];
     const targets =
       sourceReleaseIds.length > 0
-        ? await PlaylistService.trackFileRepository.findManyByReleaseIdsAndFormatType(
+        ? await ReleaseDigitalFormatFileRepository.findManyByReleaseIdsAndFormatType(
             sourceReleaseIds,
             format
           )
@@ -926,7 +924,7 @@ export class PlaylistService {
    */
   static async searchMedia(q: string, userId: string): Promise<PlaylistSearchResponse> {
     const [songFiles, videos, publicPlaylists, releases, artistMatch] = await Promise.all([
-      PlaylistService.trackFileRepository.searchTracksByTitle(q, PLAYLIST_SEARCH_GROUP_LIMIT),
+      ReleaseDigitalFormatFileRepository.searchTracksByTitle(q, PLAYLIST_SEARCH_GROUP_LIMIT),
       VideoRepository.searchPublished(q, PLAYLIST_SEARCH_GROUP_LIMIT),
       PlaylistService.searchPublicPlaylistItems(q, userId),
       PlaylistService.searchReleaseMatches(q),
@@ -957,7 +955,7 @@ export class PlaylistService {
     );
     const trackFileIds = rows.flatMap(({ trackFileId }) => (trackFileId ? [trackFileId] : []));
     if (trackFileIds.length === 0) return [];
-    const files = await PlaylistService.trackFileRepository.findManyByIdsWithRelease(trackFileIds);
+    const files = await ReleaseDigitalFormatFileRepository.findManyByIdsWithRelease(trackFileIds);
     const fileById = new Map(files.map((file): [string, TrackFileWithRelease] => [file.id, file]));
     return rows.flatMap((row) => {
       const file = row.trackFileId ? fileById.get(row.trackFileId) : undefined;

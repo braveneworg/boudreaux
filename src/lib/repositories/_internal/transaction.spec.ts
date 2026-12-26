@@ -5,6 +5,7 @@ import { MongoServerError } from 'mongodb';
 
 import { dataConnection } from '@/lib/mongoose';
 
+import { repository } from './repository';
 import { runTransaction } from './transaction';
 
 import type { Connection } from 'mongoose';
@@ -30,13 +31,24 @@ describe('runTransaction', () => {
     await expect(runTransaction((session) => Promise.resolve(session))).resolves.toBe(SESSION);
   });
 
-  it('throws a failure as a DataError', async () => {
+  it('lets a failure through as the database threw it', async () => {
     vi.mocked(dataConnection).mockReturnValueOnce(connectionRunning());
     const duplicate = new MongoServerError({ code: 11000, errmsg: 'E11000 index: Tag_name_key' });
 
-    await expect(runTransaction(() => Promise.reject(duplicate))).rejects.toMatchObject({
+    await expect(runTransaction(() => Promise.reject(duplicate))).rejects.toBe(duplicate);
+  });
+
+  it('has its failure leave a declared repository’s method as a DataError', async () => {
+    vi.mocked(dataConnection).mockReturnValueOnce(connectionRunning());
+    const duplicate = new MongoServerError({ code: 11000, errmsg: 'E11000 index: Tag_name_key' });
+    const { write } = repository({
+      write: (): Promise<void> => runTransaction(() => Promise.reject(duplicate)),
+    });
+
+    await expect(write()).rejects.toMatchObject({
       name: 'DataError',
       code: 'DUPLICATE',
+      cause: duplicate,
     });
   });
 });

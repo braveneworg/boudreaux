@@ -45,15 +45,14 @@ const deleteFormatFilesActionHandler = async (
     }
 
     // Fetch all child files to get their S3 keys
-    const fileRepo = new ReleaseDigitalFormatFileRepository();
-    const files = await fileRepo.findAllByFormatId(format.id);
+    const files = await ReleaseDigitalFormatFileRepository.findAllByFormatId(format.id);
 
     // Delete S3 objects (best-effort — continue even if some fail)
     const s3Promises = files.filter((f) => f.s3Key).map((f) => deleteS3Object(f.s3Key));
     await Promise.allSettled(s3Promises);
 
     // Delete all child file records from DB
-    const deletedCount = await fileRepo.deleteAllByFormatId(format.id);
+    const deletedCount = await ReleaseDigitalFormatFileRepository.deleteAllByFormatId(format.id);
 
     // Reset parent format's cached counts
     await ReleaseDigitalFormatRepository.updateTrackCounts(format.id);

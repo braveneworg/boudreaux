@@ -9,20 +9,11 @@ import type { RepositorySource } from '@/test-utils/repository-sources';
 
 // A repository's failure leaves as a `DataError` because the repository is
 // declared through `repository()` (`_internal/repository.ts`, ADR-0037), which
-// translates every method; a module only declared repositories reach translates
-// nothing. This spec is the seam: it fails on a repository declared any other
-// way, and on a query wrapped by hand in such a module. It is also where "which
+// translates every method; behind a repository no query is wrapped. This spec
+// is the seam: it fails on a repository declared any other way, and on a query
+// wrapped by hand anywhere under `repositories/`. It is also where "which
 // files are repositories" lives: every `*-repository.ts` here, at any depth.
 const IS_REPOSITORY = /-repository\.ts$/;
-
-/**
- * The one repository that still wraps each query itself, the last of
- * ADR-0037's stage 5. It is declared in the change that makes
- * `runTransaction` plain and deletes `runQuery`: with no repository left
- * here, the scan refuses `runQuery` in `_internal/transaction.ts` and in
- * `_internal/map-mongo-error.ts` as well. Nothing is added to the list.
- */
-const NOT_YET_DECLARED = ['/release-digital-format-file-repository.ts'];
 
 /** A value a source exports, its own or another module's. A type is not one. */
 const EXPORTED_VALUE = /^export (?!type\b|interface\b)[^\n]*/gm;
@@ -36,7 +27,10 @@ const DECLARED = /^export const \w+ = repository\s*[<(]/;
 /** The edge brought in from its own module, so `repository` is not another function. */
 const EDGE_IMPORT = /^import \{ repository \} from '[^'\n]*\/_internal\/repository';$/m;
 
-/** What wraps one query by hand. The name alone: an import or a comment counts. */
+/**
+ * The function that wrapped one query by hand until every repository was
+ * declared, when it was deleted. The name alone: an import or a comment counts.
+ */
 const HAND_WRAP = /\brunQuery\b/g;
 
 /** What reads or writes the database: a model, or the connection. */
@@ -67,8 +61,6 @@ const namedBy = (importer: string, quoted: string): string =>
 interface Scan {
   /** The repositories not declared through the edge. */
   undeclared: string[];
-  /** The declared repositories, and each source only declared ones reach. */
-  behindTheEdge: string[];
   /** Each source, other than a repository, that reaches the database. */
   databaseModules: string[];
 }
@@ -85,15 +77,12 @@ const scan = (sources: RepositorySource[]): Scan => {
     for (const named of importsOf(start)) reachOf(named, reached);
     return reached;
   };
-  const reachOfAll = (paths: string[]): Set<string> =>
-    new Set(paths.flatMap((path) => [...reachOf(path)]));
 
-  const repositories = [...sourceAt.keys()].filter((path) => IS_REPOSITORY.test(path));
-  const undeclared = repositories.filter((path) => !isDeclared(sourceAt.get(path) ?? ''));
-  const stillWrapping = reachOfAll(undeclared);
   return {
-    undeclared: undeclared.sort(),
-    behindTheEdge: [...reachOfAll(repositories)].filter((path) => !stillWrapping.has(path)).sort(),
+    undeclared: [...sourceAt.keys()]
+      .filter((path) => IS_REPOSITORY.test(path))
+      .filter((path) => !isDeclared(sourceAt.get(path) ?? ''))
+      .sort(),
     databaseModules: [...sourceAt.keys()]
       .filter((path) => !IS_REPOSITORY.test(path))
       .filter((path) =>
@@ -112,15 +101,14 @@ const importsOfAny = (modules: string[], { path, source }: RepositorySource): st
 /** The line that brings the edge into a repository's source. */
 const EDGE = "import { repository } from '@/lib/repositories/_internal/repository';\n";
 
-/** Two declared repositories, one of them in a folder, and one that is still a class. */
+/** Two declared repositories, one of them in a folder, and one that is a class. */
 const SAMPLE: RepositorySource[] = Object.entries({
-  '/artist-repository.ts': `${EDGE}import './_internal/artist-reads';\nexport const A = repository({});`,
-  '/tours/venue-repository.ts': `${EDGE}import '../_internal/rows';\nimport '@/lib/repositories/_internal/venue-reads';\nexport const V = repository<Methods>({});`,
-  '/release-repository.ts': "import './_internal/rows';\nexport class ReleaseRepository {}",
+  '/artist-repository.ts': `${EDGE}export const A = repository({});`,
+  '/tours/venue-repository.ts': `${EDGE}export const V = repository<Methods>({});`,
+  '/release-repository.ts': 'export class ReleaseRepository {}',
   '/_internal/artist-reads.ts': "import './artist-filter';\ndataModel('artist')",
   '/_internal/artist-filter.ts': 'export const filter = {};',
   '/_internal/venue-reads.ts': "dataModel('venue')",
-  '/_internal/rows.ts': 'export const rows = [];',
 }).map(([path, source]) => ({ path, source }));
 
 describe('the repository seam', () => {
@@ -144,16 +132,9 @@ describe('the repository seam', () => {
     ).toEqual([true, true, true, false, false, false, false, false, false, false, false]);
   });
 
-  it('finds the undeclared, what only the declared reach, and what reaches the database', () => {
+  it('finds the undeclared, and what reaches the database', () => {
     expect(scan(SAMPLE)).toEqual({
       undeclared: ['/release-repository.ts'],
-      behindTheEdge: [
-        '/_internal/artist-filter.ts',
-        '/_internal/artist-reads.ts',
-        '/_internal/venue-reads.ts',
-        '/artist-repository.ts',
-        '/tours/venue-repository.ts',
-      ],
       databaseModules: ['/_internal/artist-reads.ts', '/_internal/venue-reads.ts'],
     });
   });
@@ -183,26 +164,16 @@ describe('the repository seam', () => {
     expect(paths).toContain('/tours/venue-repository.ts');
   });
 
-  it('declares every repository through repository(), but for the ones not yet moved', () => {
+  it('declares every repository through repository()', () => {
     const { undeclared } = scan(repositorySources());
 
-    expect(undeclared.filter((path) => !NOT_YET_DECLARED.includes(path))).toEqual([]);
+    expect(undeclared).toEqual([]);
   });
 
-  it('lists as not yet moved no repository that is declared, or is not there', () => {
-    const { undeclared } = scan(repositorySources());
-
-    expect(NOT_YET_DECLARED.filter((path) => !undeclared.includes(path))).toEqual([]);
-  });
-
-  it('wraps no query by hand in a declared repository, or in a module only they reach', () => {
-    const sources = repositorySources();
-    const { behindTheEdge } = scan(sources);
-    const offenders = sources
-      .filter(({ path }) => behindTheEdge.includes(path))
-      .flatMap(({ path, source }) =>
-        [...source.matchAll(HAND_WRAP)].map(({ index }) => `${path}:${lineOf(source, index)}`)
-      );
+  it('wraps no query by hand, in a repository or in a module beside one', () => {
+    const offenders = repositorySources().flatMap(({ path, source }) =>
+      [...source.matchAll(HAND_WRAP)].map(({ index }) => `${path}:${lineOf(source, index)}`)
+    );
 
     expect(offenders).toEqual([]);
   });

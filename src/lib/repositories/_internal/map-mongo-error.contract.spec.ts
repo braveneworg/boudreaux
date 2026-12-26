@@ -6,10 +6,12 @@ import { randomUUID } from 'node:crypto';
 import { closeDataConnection, dataModel } from '@/lib/mongoose';
 import { deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
-import { runQuery } from './map-mongo-error';
+import { toDataError } from './map-mongo-error';
 
 // Contract: the errors MongoDB and Mongoose really throw get the codes
-// the layers above act on. Runs only under `pnpm run test:db`.
+// the layers above act on. Each case catches what the query throws and hands
+// it to `toDataError`, as a repository's edge does. Runs only under
+// `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
 const takenName = `${prefix}taken`;
@@ -25,24 +27,26 @@ afterAll(async () => {
 
 describe('a Mongoose failure (Docker Mongo contract)', () => {
   it('is DUPLICATE when a unique index already holds the value, naming the index only', async () => {
-    await expect(
-      runQuery(() => dataModel('producer').create({ name: takenName }))
-    ).rejects.toMatchObject({
+    const failure = await dataModel('producer').create({ name: takenName }).catch(toDataError);
+
+    expect(failure).toMatchObject({
       code: 'DUPLICATE',
       message: 'Duplicate key on Producer_name_key',
     });
   });
 
   it('is VALIDATION when a filter holds a malformed id', async () => {
-    await expect(
-      runQuery(() => dataModel('producer').findById('not-an-id').lean())
-    ).rejects.toMatchObject({ code: 'VALIDATION', message: 'Malformed value at _id' });
+    const failure = await dataModel('producer').findById('not-an-id').lean().catch(toDataError);
+
+    expect(failure).toMatchObject({ code: 'VALIDATION', message: 'Malformed value at _id' });
   });
 
   it('is VALIDATION when a write holds a malformed id', async () => {
     const write = { name: `${prefix}malformed`, createdBy: 'not-an-id' };
 
-    await expect(runQuery(() => dataModel('producer').create(write))).rejects.toMatchObject({
+    const failure = await dataModel('producer').create(write).catch(toDataError);
+
+    expect(failure).toMatchObject({
       code: 'VALIDATION',
       message: 'Malformed value at createdBy',
     });
@@ -51,8 +55,12 @@ describe('a Mongoose failure (Docker Mongo contract)', () => {
   it('is NOT_FOUND when a document required to be there is not', async () => {
     const missing = '0123456789abcdef01234567';
 
-    await expect(
-      runQuery(() => dataModel('producer').findById(missing).orFail().lean())
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const failure = await dataModel('producer')
+      .findById(missing)
+      .orFail()
+      .lean()
+      .catch(toDataError);
+
+    expect(failure).toMatchObject({ code: 'NOT_FOUND' });
   });
 });
