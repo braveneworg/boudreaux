@@ -14,6 +14,12 @@ const SERVER_CODE = new Map<number, DataErrorCode>([
 ]);
 
 /**
+ * The schema package's error for a delete a restrict rule refused
+ * (ADR-0036), told by its name like the errors below.
+ */
+const REFUSED_DELETE = 'DeleteRefusedError';
+
+/**
  * Mongoose's and the driver's errors, by name: a name is what survives when
  * two copies of a library are bundled, where `instanceof` does not
  * (`docs/lessons/mongo/a-data-error-is-told-by-its-name.md`).
@@ -69,6 +75,21 @@ const failedPaths = (error: Error): string[] =>
   });
 
 /**
+ * A refused delete, as a repository's caller has always read it:
+ * `VALIDATION`, worded "Cannot delete …". The package words its own
+ * "Cannot remove …", which the database tools show.
+ */
+const refusedDelete = (error: Error): DataError => {
+  const rule = Object(Reflect.get(error, 'rule'));
+  const part = (key: string): string => String(Reflect.get(rule, key));
+  return new DataError(
+    'VALIDATION',
+    `Cannot delete ${part('parent')}: ${part('child')}.${part('field')} still points at it`,
+    error
+  );
+};
+
+/**
  * The message a code is given. MongoDB's and Mongoose's own messages repeat
  * the value that failed, which may be an email or other personal data, so a
  * duplicate names only its index, and a malformed or invalid value only its
@@ -92,7 +113,8 @@ const messageOf = (error: Error, code: DataErrorCode): string => {
 };
 
 /**
- * Translate anything a Mongoose or MongoDB driver call throws into a
+ * Translate anything a Mongoose or MongoDB driver call throws, or the schema
+ * package's refusal of a delete, into a
  * {@link DataError} with the code the layers above the repositories act
  * on.
  */
@@ -101,6 +123,7 @@ export const toDataError = (error: unknown): DataError => {
   if (error instanceof DataError) return error;
   if (!(error instanceof Error))
     return new DataError('UNKNOWN', 'Unexpected database error', error);
+  if (error.name === REFUSED_DELETE) return refusedDelete(error);
   const code = codeOf(error);
   return new DataError(code, messageOf(error, code), error);
 };

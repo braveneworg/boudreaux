@@ -104,7 +104,8 @@ describe('TourRepository writes', () => {
     tourDates.find.mockReturnValueOnce(fakeQuery([{ _id: DATE_ID }]));
     headliners.find.mockReturnValueOnce(fakeQuery([{ _id: HEADLINER_ID }]));
     tourImages.find.mockReturnValueOnce(fakeQuery([{ _id: IMAGE_ID }]));
-    const deleting = [tours, tourDates, headliners, tourImages].map(({ deleteMany }) => {
+    const deleted = [tours, tourDates, headliners, dateImages, tourImages];
+    const deleting = deleted.map(({ deleteMany }) => {
       const query = fakeQuery({ deletedCount: 1 });
       deleteMany.mockReturnValueOnce(query);
       return query;
@@ -119,8 +120,13 @@ describe('TourRepository writes', () => {
       { tourDateId: { $in: [DATE_ID] } },
       { tourId: { $in: [TOUR_ID] } },
     ]);
-    expect(
-      [headliners, tourDates, tourImages, tours].map(({ deleteMany }) => deleteMany.mock.calls)
-    ).toEqual([HEADLINER_ID, DATE_ID, IMAGE_ID, TOUR_ID].map((id) => [[{ _id: { $in: [id] } }]]));
+    // The tour by its id, and each row below it by the link that names its parent.
+    expect(deleted.map(({ deleteMany }) => deleteMany.mock.calls)).toEqual([
+      [[{ _id: { $in: [TOUR_ID] } }]],
+      [[{ tourId: { $in: [TOUR_ID] } }]],
+      [[{ tourDateId: { $in: [DATE_ID] } }]],
+      [[{ tourDateId: { $in: [DATE_ID] } }]],
+      [[{ tourId: { $in: [TOUR_ID] } }]],
+    ]);
   });
 });

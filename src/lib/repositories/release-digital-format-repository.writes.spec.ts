@@ -117,6 +117,7 @@ describe('ReleaseDigitalFormatRepository writes', () => {
       formats.findOne.mockReturnValueOnce(reading);
       formats.find.mockReturnValueOnce(fakeQuery([{ _id: formatId }]));
       files.find.mockReturnValueOnce(fakeQuery([]));
+      files.deleteMany.mockReturnValueOnce(fakeQuery({ deletedCount: 0 }));
       fakes.featuredArtist.updateMany.mockReturnValueOnce(fakeQuery({ modifiedCount: 1 }));
       formats.deleteMany.mockReturnValueOnce(fakeQuery({ deletedCount: 1 }));
 
@@ -130,11 +131,13 @@ describe('ReleaseDigitalFormatRepository writes', () => {
       expect({
         rules: formats.find.mock.calls,
         tracks: files.find.mock.calls[0]?.[0],
+        tracksDeleted: files.deleteMany.mock.calls,
         spotlights: fakes.featuredArtist.updateMany.mock.calls,
         deleted: formats.deleteMany.mock.calls,
       }).toEqual({
         rules: [[{ _id: formatId }, { _id: 1 }]],
         tracks: { formatId: { $in: [formatId] } },
+        tracksDeleted: [[{ formatId: { $in: [formatId] } }]],
         spotlights: [
           [{ digitalFormatId: { $in: [formatId] } }, { $set: { digitalFormatId: null } }],
         ],

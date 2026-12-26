@@ -215,10 +215,12 @@ describe('TourDateRepository writes', () => {
     it('deletes a date, answering it', async () => {
       dates.findOne.mockReturnValueOnce(fakeQuery(storedTourDate()));
       dateImages.find.mockReturnValueOnce(fakeQuery([]));
+      dateImages.deleteMany.mockReturnValueOnce(fakeQuery({ deletedCount: 0 }));
       dates.deleteMany.mockReturnValueOnce(fakeQuery({ deletedCount: 1 }));
 
       expect(await TourDateRepository.delete(DATE_ID)).toEqual(rowOf(storedTourDate()));
       expect(dates.deleteMany.mock.calls).toEqual([[{ _id: { $in: [DATE_ID] } }]]);
+      expect(dateImages.deleteMany.mock.calls).toEqual([[{ tourDateId: { $in: [DATE_ID] } }]]);
     });
 
     it('is NOT_FOUND when no date has the id', async () => {

@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import {
+  applyDeleteRules,
   bindModels,
   boundModel,
   type MODEL_DEFINITIONS,
@@ -12,7 +13,6 @@ import mongoose, { type Connection, type Model } from 'mongoose';
 import { toRow, type Row } from '@/lib/repositories/_internal/stored-rows';
 
 import { requireNamed, type RowFilter } from './filters';
-import { purgeRows, removeRows } from './removals';
 
 type Definition<K extends ModelKey> = (typeof MODEL_DEFINITIONS)[K]['definition'];
 
@@ -128,10 +128,21 @@ export const openDatabase = (url: string): ToolDatabase => {
       const named = requireNamed(model, filter);
       await (await modelOf(model)).updateMany(named, { $set: changes });
     },
-    remove: async (model, filter) =>
-      removeRows(await connection(), model, requireNamed(model, filter)),
-    purge: async (model, filter) =>
-      purgeRows(await connection(), model, requireNamed(model, filter)),
+    remove: async (model, filter) => {
+      const opened = await connection();
+      const named = requireNamed(model, filter);
+      await opened.transaction((session) =>
+        applyDeleteRules(opened, model, named, { session, restricted: 'refuse' })
+      );
+    },
+    // In no transaction: the schema package removes a parent first and what
+    // points at it by its link, so a row the application's background work
+    // stores meanwhile goes with the rest. A transaction would not see it.
+    purge: async (model, filter) => {
+      const opened = await connection();
+      const named = requireNamed(model, filter);
+      await applyDeleteRules(opened, model, named, { session: null, restricted: 'take' });
+    },
     connection,
     close: async () => {
       const opened = opening;

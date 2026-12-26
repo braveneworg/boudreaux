@@ -26,7 +26,7 @@ const prefix = `__contract:${randomUUID()}:`;
 const EARLIER = new Date('2026-01-01T00:00:00.000Z');
 const FORMAT_TYPES = ['MP3_320KBPS', 'FLAC'];
 const TRACK_NUMBERS = [1, 2];
-const INJECTED = new Error(`${prefix}injected failure of the final release delete`);
+const INJECTED = new Error(`${prefix}injected failure of the release delete’s last write`);
 
 type Label = 'deleted' | 'sibling' | 'failed';
 
@@ -195,12 +195,12 @@ beforeAll(async () => {
     deletedView = await ReleaseRepository.delete(releaseOf.deleted);
   });
 
-  // The last step reads the release's rows through its own transaction before
-  // it fails, which shows the failure comes after every child step has written.
+  // The rules' last write, which clears the links of the release's URLs, reads its rows
+  // through its own transaction before it fails: the failure comes after every delete.
   outcome.failed = await withFailingTransactionStep(
     {
-      model: 'release',
-      operation: 'delete',
+      model: 'url',
+      operation: 'updateMany',
       error: INJECTED,
       beforeFailing: async ({ readRowIds }) => {
         seenAtFailure = await rowsOf(readRowIds, releaseOf.failed, seeded.failed.formats);
@@ -295,13 +295,13 @@ describe('a release delete (Docker Mongo contract)', () => {
   });
 
   describe('that fails at its final step', () => {
-    it('rejects with that failure after every child step has written', () => {
+    it('rejects with that failure after every delete has written', () => {
       expect({
         cause: outcome.failed instanceof DataError ? outcome.failed.cause : outcome.failed,
         seenAtFailure,
       }).toEqual({
         cause: INJECTED,
-        seenAtFailure: { ...noRows(), release: seeded.failed.release },
+        seenAtFailure: noRows(),
       });
     });
 

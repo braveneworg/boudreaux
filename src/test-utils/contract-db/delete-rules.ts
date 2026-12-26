@@ -19,8 +19,9 @@ export type DeleteRule = {
 /**
  * What the contract specs expect of every relation, written out rather than
  * read from the schema: a rule that changes there has to change here too.
- * `delete-rule-parity.spec.ts` holds it to the schemas package, and
- * `delete-records.contract.spec.ts` holds the delete function to it.
+ * `delete-rule-parity.spec.ts` holds it to the schemas package,
+ * `delete-records.contract.spec.ts` holds the delete function to it, and
+ * the package's `apply-delete-rules.contract.spec.ts` its own walk.
  */
 export const DELETE_RULES: readonly DeleteRule[] = [
   { parent: 'artist', child: 'tourDateHeadliner', field: 'artistId', rule: 'cascade' },
