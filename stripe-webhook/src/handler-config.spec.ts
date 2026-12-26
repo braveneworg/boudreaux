@@ -46,6 +46,9 @@ const configWith = (overrides: Partial<WebhookConfig> = {}): WebhookConfig => ({
   ...overrides,
 });
 
+const allowing = (webhookIpRanges: string): WebhookConfig =>
+  configWith({ loadSecrets: async () => ({ ...SECRETS, webhookIpRanges }) });
+
 describe('webhookHandler, built with a config of its own', () => {
   beforeEach(() => {
     constructEvent.mockReturnValue({
@@ -97,6 +100,27 @@ describe('webhookHandler, built with a config of its own', () => {
       statusCode: 403,
       body: 'Forbidden',
     });
+  });
+
+  // `handler.spec.ts` stubs the library that matches addresses. These cases
+  // run the real one, so they hold what a range of the allowlist admits.
+  it.each([
+    ['an address inside a range', '192.168.1.0/24', '192.168.1.77', 200],
+    ['an address outside a range', '192.168.1.0/24', '192.168.2.1', 403],
+    ['any address where a range is /0', '0.0.0.0/0', '8.8.8.8', 200],
+    ['the one address of an entry with no prefix', '192.168.1.5', '192.168.1.5', 200],
+    ['another address than an entry with no prefix', '192.168.1.5', '192.168.1.6', 403],
+    ['an address in the second of two ranges', '10.0.0.0/8, 192.168.1.0/24', '192.168.1.77', 200],
+    ['an address under a prefix longer than 32', '192.168.1.0/33', '192.168.1.0', 403],
+    ['an address under a negative prefix', '192.168.1.0/-1', '192.168.1.0', 403],
+    ['an address under a prefix that is no whole number', '192.168.1.0/32.5', '192.168.1.0', 403],
+    ['an IPv6 address against an IPv4 range', '0.0.0.0/0', '::1', 403],
+  ])('answers %s (allowlist %j, from %s) with %i', async (_name, ranges, sourceIp, statusCode) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const answer = await webhookHandler(allowing(ranges))(deliveryFrom(sourceIp));
+
+    expect(answer).toMatchObject({ statusCode });
   });
 
   it('reads nothing from SSM', async () => {
