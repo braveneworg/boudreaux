@@ -184,6 +184,22 @@ const newReleaseTitle = (metadata: ExtractedAudioMetadata): string =>
   metadata.album ?? 'Untitled Release';
 
 /**
+ * What the confirm creates the Release from: the album metadata, never the
+ * embedded picture. The form uploads that as the cover once the Release
+ * exists (`onReleaseAutoCreated`), so the Release stores a URL (#988).
+ */
+const newReleaseOf = ({ embeddedCover: _embeddedCover, ...album }: ExtractedAudioMetadata) => ({
+  ...album,
+  album: newReleaseTitle(album),
+});
+
+/** The metadata as the console shows it: the picture is named, not printed. */
+const loggedMetadata = ({ embeddedCover, ...album }: ExtractedAudioMetadata) => ({
+  ...album,
+  embeddedCover: embeddedCover ? `(${embeddedCover.type}, ${embeddedCover.size} bytes)` : undefined,
+});
+
+/**
  * Create mode: why the album title is refused, asked before any file is sent,
  * or null when the title is free (or the upload creates no Release). A check
  * that cannot be made refuses too, so the format never hangs in `uploading`.
@@ -367,10 +383,7 @@ const extractBatchMetadata = async (
   }
   if (Object.keys(extractedMetadata).length > 0) {
     ctx.callbacks.onMetadataExtracted?.(extractedMetadata);
-    console.info(`[batch-upload] Extracted album metadata:`, {
-      ...extractedMetadata,
-      coverArt: extractedMetadata.coverArt ? '(base64 data URL)' : undefined,
-    });
+    console.info(`[batch-upload] Extracted album metadata:`, loggedMetadata(extractedMetadata));
   } else {
     console.info('[batch-upload] Could not extract metadata from first file');
   }
@@ -474,7 +487,7 @@ const confirmUploadedFiles = async (
     formatType,
     files,
     ...(createsRelease(ctx, formatType) && {
-      newRelease: { ...extractedMetadata, album: newReleaseTitle(extractedMetadata) },
+      newRelease: newReleaseOf(extractedMetadata),
     }),
   });
 };
@@ -639,10 +652,7 @@ const extractSingleFileMetadata = async (
   const extractedMetadata = await extractAudioMetadata(file);
   if (Object.keys(extractedMetadata).length > 0) {
     ctx.callbacks.onMetadataExtracted?.(extractedMetadata);
-    console.info('[upload] MP3_320KBPS: extracted metadata', {
-      ...extractedMetadata,
-      coverArt: extractedMetadata.coverArt ? '(base64 data URL)' : undefined,
-    });
+    console.info('[upload] MP3_320KBPS: extracted metadata', loggedMetadata(extractedMetadata));
   } else {
     console.info('[upload] MP3_320KBPS: could not extract metadata');
   }

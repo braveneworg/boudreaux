@@ -54,6 +54,9 @@ const confirmed = (releaseTitle = 'My Album') => ({
 });
 
 /** The arguments of every confirm the hook sent, in order. */
+/** The picture an MP3 carries, as `extractAudioMetadata` returns it. */
+const embeddedCover = (): File => new File(['art'], 'cover.png', { type: 'image/png' });
+
 const confirmCalls = () =>
   vi.mocked(confirmFormatUploadAction).mock.calls.map(([params]) => params);
 
@@ -1325,11 +1328,76 @@ describe('useDigitalFormatUploads', () => {
     });
   });
 
+  describe("an MP3's embedded picture (#988)", () => {
+    const allMetadata = () => ({
+      album: 'My Album',
+      artist: 'Artist',
+      albumArtist: 'Album Artist',
+      year: 2020,
+      label: 'Label X',
+      embeddedCover: embeddedCover(),
+    });
+    const mp3s = (count: number): File[] =>
+      Array.from(
+        { length: count },
+        (_, index) => new File(['x'], `0${index + 1}.mp3`, { type: 'audio/mpeg' })
+      );
+    const upload = async (
+      result: ReturnType<typeof renderUploads>['result'],
+      files: File[]
+    ): Promise<void> => {
+      await act(async () => {
+        await result.current.handleFileInputChange('MP3_320KBPS', {
+          target: { files },
+        } as unknown as React.ChangeEvent<HTMLInputElement>);
+      });
+    };
+
+    it.each([
+      ['a single file', 1],
+      ['a batch', 2],
+    ])('creates the release from %s without sending the picture', async (_name, count) => {
+      vi.mocked(extractAudioMetadata).mockResolvedValue(allMetadata());
+      const { result } = renderUploads({ onReleaseAutoCreated: vi.fn() });
+
+      await upload(result, mp3s(count));
+
+      expect(confirmCalls().map(({ newRelease }) => newRelease)).toEqual([
+        {
+          album: 'My Album',
+          artist: 'Artist',
+          albumArtist: 'Album Artist',
+          year: 2020,
+          label: 'Label X',
+        },
+      ]);
+    });
+
+    it.each([
+      ['a single file', 1],
+      ['a batch', 2],
+    ])('hands the picture of %s to the form with the created release', async (_name, count) => {
+      const metadata = allMetadata();
+      vi.mocked(extractAudioMetadata).mockResolvedValue(metadata);
+      const onReleaseAutoCreated = vi.fn();
+      const { result } = renderUploads({ onReleaseAutoCreated });
+
+      await upload(result, mp3s(count));
+
+      expect(onReleaseAutoCreated.mock.calls).toEqual([
+        [{ releaseId: mockReleaseId, releaseTitle: 'My Album', metadata }],
+      ]);
+      expect(onReleaseAutoCreated.mock.calls[0][0].metadata.embeddedCover).toBe(
+        metadata.embeddedCover
+      );
+    });
+  });
+
   describe('handleFileUpload — MP3 metadata extraction (single file)', () => {
     it('forwards extracted metadata (with cover art) to onMetadataExtracted', async () => {
       vi.mocked(extractAudioMetadata).mockResolvedValue({
         album: 'My Album',
-        coverArt: 'data:image/png;base64,abc',
+        embeddedCover: embeddedCover(),
       });
       const onMetadataExtracted = vi.fn();
       const onReleaseAutoCreated = vi.fn();
@@ -1348,8 +1416,7 @@ describe('useDigitalFormatUploads', () => {
     });
 
     it('forwards extracted metadata without cover art to onMetadataExtracted', async () => {
-      // Metadata has keys but no coverArt → exercises the `coverArt ? … : undefined`
-      // ternary's false branch in the single-file console.info.
+      // Metadata has keys but no picture → the logged metadata names none.
       vi.mocked(extractAudioMetadata).mockResolvedValue({ album: 'My Album', artist: 'Artist' });
       const onMetadataExtracted = vi.fn();
       const onReleaseAutoCreated = vi.fn();
@@ -1406,10 +1473,10 @@ describe('useDigitalFormatUploads', () => {
   describe('handleBatchUpload — MP3 metadata branches', () => {
     it('forwards metadata with cover art but no album to onMetadataExtracted', async () => {
       // No album → the `if (extractedMetadata.album)` setAlbumTitle branch is skipped,
-      // while non-empty keys still trigger onMetadataExtracted and the coverArt ternary.
+      // while non-empty keys still trigger onMetadataExtracted and the logged picture.
       vi.mocked(extractAudioMetadata).mockResolvedValue({
         artist: 'Some Artist',
-        coverArt: 'data:image/png;base64,abc',
+        embeddedCover: embeddedCover(),
       });
       const onMetadataExtracted = vi.fn();
       const onReleaseAutoCreated = vi.fn();

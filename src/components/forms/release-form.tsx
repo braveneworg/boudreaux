@@ -21,6 +21,7 @@ import type {
   ReleaseAutoCreatedPayload,
 } from '@/components/forms/digital-formats/types';
 import { useImageOperations } from '@/components/forms/hooks/use-image-operations';
+import { coverCreatedRelease, fillEmptyCover } from '@/components/forms/release-embedded-cover';
 import { ReleaseFormContent } from '@/components/forms/sections/release-form-content';
 import { ReleaseFormFooter } from '@/components/forms/sections/release-form-footer';
 import { ReleaseCardHeader } from '@/components/forms/sections/release-form-header';
@@ -167,7 +168,11 @@ const buildReleaseDefaults = (userId: string | undefined): ReleaseFormData => ({
   createdBy: userId,
 });
 
-/** Pre-populate release fields from audio metadata extracted on first upload. */
+/**
+ * Pre-populate release fields from audio metadata extracted on first upload.
+ * The cover is not one of them: the MP3's picture is uploaded, never held as
+ * a value (`release-embedded-cover.ts`).
+ */
 const applyExtractedMetadata = (
   metadata: ExtractedAudioMetadata,
   setValue: UseFormSetValue<ReleaseFormData>
@@ -180,9 +185,6 @@ const applyExtractedMetadata = (
   }
   if (metadata.label) {
     setValue('labels', metadata.label, { shouldDirty: true });
-  }
-  if (metadata.coverArt) {
-    setValue('coverArt', metadata.coverArt, { shouldDirty: true });
   }
   const detectedArtist = metadata.albumArtist ?? metadata.artist;
   if (detectedArtist) {
@@ -463,16 +465,22 @@ export const ReleaseForm = ({ releaseId: initialReleaseId }: ReleaseFormProps) =
     [releaseForm]
   );
 
+  // The cover is stored before the release opens, so its page loads with it.
   const handleReleaseAutoCreated = useCallback(
     (result: ReleaseAutoCreatedPayload): void => {
-      router.replace(`/admin/releases/${result.releaseId}`, { scroll: false });
+      void coverCreatedRelease(result).finally(() => {
+        router.replace(`/admin/releases/${result.releaseId}`, { scroll: false });
+      });
     },
     [router]
   );
 
   const handleMetadataExtracted = useCallback(
-    (metadata: ExtractedAudioMetadata): void => applyExtractedMetadata(metadata, setValue),
-    [setValue]
+    (metadata: ExtractedAudioMetadata): void => {
+      applyExtractedMetadata(metadata, setValue);
+      if (releaseId) void fillEmptyCover(releaseId, metadata.embeddedCover, releaseForm);
+    },
+    [setValue, releaseId, releaseForm]
   );
 
   const onInvalidSubmit = useCallback((errors: Record<string, { message?: string }>): void => {

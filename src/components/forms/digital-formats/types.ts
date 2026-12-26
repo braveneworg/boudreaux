@@ -56,7 +56,11 @@ export interface ExtractedAudioMetadata {
   albumArtist?: string;
   year?: number;
   label?: string;
-  coverArt?: string;
+  /**
+   * The picture the file carries, as a file for the cover upload. Never a
+   * `data:` URL: a cover is stored on S3 and the release holds its URL (#988).
+   */
+  embeddedCover?: File;
 }
 
 /** Per-track audio metadata extracted from a single audio file. */
@@ -68,7 +72,7 @@ export interface ExtractedTrackMetadata {
 export interface ReleaseAutoCreatedPayload {
   releaseId: string;
   releaseTitle: string;
-  metadata: { album?: string; artist?: string; year?: number; label?: string };
+  metadata: ExtractedAudioMetadata;
 }
 
 export interface DigitalFormatsAccordionProps {
@@ -77,7 +81,9 @@ export interface DigitalFormatsAccordionProps {
   /**
    * Called after the first MP3_320KBPS upload in create mode: the release has
    * been auto-created in the DB and the upload confirmed. The parent form should
-   * switch to edit mode and populate fields from the returned metadata.
+   * switch to edit mode and populate fields from the returned metadata. The
+   * release was created without a cover: the metadata's `embeddedCover` is the
+   * parent's to upload.
    */
   onReleaseAutoCreated?: (result: ReleaseAutoCreatedPayload) => void;
   /**

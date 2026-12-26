@@ -12,7 +12,8 @@ import { uploadFileToS3 } from '@/lib/utils/direct-upload';
  * The steps of a cover upload, in the order a cover takes them: presign and
  * `PUT` the file, generate its width variants, then finalize the stable key.
  * The cover field runs them for a file the admin chooses
- * (`use-cover-art-upload.ts`).
+ * (`use-cover-art-upload.ts`) and the release form for the picture an MP3
+ * carries (`release-embedded-cover.ts`), so both store a cover the same way.
  */
 
 export type CoverArtEntityType =

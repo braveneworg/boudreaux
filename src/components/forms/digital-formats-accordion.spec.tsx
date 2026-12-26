@@ -1054,7 +1054,7 @@ describe('DigitalFormatsAccordion', () => {
             albumArtist: 'Album Artist',
             year: 2026,
             label: 'Label Name',
-            coverArt: expect.stringContaining('data:image/jpeg;base64,'),
+            embeddedCover: expect.objectContaining({ name: 'cover.jpg', type: 'image/jpeg' }),
           })
         );
       });

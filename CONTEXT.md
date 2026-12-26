@@ -319,7 +319,9 @@ object-store port, `FormatObjectStore`, with an S3 adapter and a local
 in-memory adapter for E2E (`E2E_MODE`), chosen per call by
 `formatObjectStore`. A new Release takes its album title from the MP3
 metadata; a title another Release holds is refused before any file is
-sent, and again at confirm.
+sent, and again at confirm. The picture the MP3 carries is not part of
+it: the release form uploads it as the cover once the Release exists, the
+way a chosen cover file is uploaded.
 _Defined in_ `src/lib/services/format-upload/`.
 
 **withdrawn format** — a **digital format** an admin has soft-deleted. The
