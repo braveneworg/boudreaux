@@ -331,5 +331,4 @@ After the next deployment runs successfully:
 ---
 
 _Last Updated: 2025-11-13_
-_Author: GitHub Copilot_
 _Related Issue: CDN asset 403 errors due to build/S3 mismatch_

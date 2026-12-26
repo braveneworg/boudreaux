@@ -30,7 +30,7 @@ This file tracks the test coverage metrics for the Boudreaux project.
 
 ## Coverage Targets
 
-Based on the project's [copilot instructions](.github/copilot-instructions.md), the coverage targets are:
+The project's coverage targets are:
 
 - **Minimum Target:** 90-95%+ on all testable files except for branches, which should be at least 92%+.
 - **Ideal Target:** 100% on all testable files, including branches.
