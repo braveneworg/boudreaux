@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { projectionOf, toPartialRow, type Row } from '@fakefour/data-models';
+
 import type { DigitalFormatType } from '@/lib/constants/digital-formats';
 import { dataModel } from '@/lib/mongoose';
 
@@ -8,7 +10,6 @@ import { digitalFormatFilter } from './digital-format-filter';
 import { containsText } from './filter-kit';
 import { playableFormatFilter } from './playable-formats';
 import { creditedArtists, creditsByRelease } from './release-graph';
-import { projectionOf, toPartialRow, type Row } from './stored-rows';
 import { listedRelease } from './visibility';
 
 // `fileSize` is never read: BigInt breaks JSON serialisation.

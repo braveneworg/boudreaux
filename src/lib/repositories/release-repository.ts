@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { projectionOf, toPartialRow, toRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   CreateReleaseData,
@@ -42,7 +44,6 @@ import {
   releaseIdsWithoutByline,
 } from './_internal/release-listings';
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow, toRow } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 import { listedRelease } from './_internal/visibility';
 

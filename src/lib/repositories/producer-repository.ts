@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { projectionOf, toPartialRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import { DataError } from '@/lib/types/domain/errors';
 import type {
@@ -15,7 +17,6 @@ import type {
 import { containsText, equalsText } from './_internal/filter-kit';
 import { toDataError } from './_internal/map-mongo-error';
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 import type { AssertExact } from './_internal/drift';

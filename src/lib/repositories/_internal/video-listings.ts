@@ -8,11 +8,12 @@
  * admin's may name any state.
  */
 
+import { projectionOf, toPartialRow, toRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { Video, VideoCountFilters, VideoListFilters } from '@/lib/types/domain/video';
 
 import { containsText } from './filter-kit';
-import { projectionOf, toPartialRow, toRow } from './stored-rows';
 import { liveVideoFilter, publicVideoFilter, videoFilter } from './video-filter';
 import { publicArtist } from './visibility';
 

@@ -9,6 +9,8 @@
  * endpoints poll. Each job has columns of its own, so both can run at once.
  */
 
+import { projectionOf, toPartialRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   ArtistBioImageRecord,
@@ -21,7 +23,6 @@ import type { AsyncJobStatus } from '@/utils/async-job-lifecycle';
 import { mayBeginRunFilter } from './async-job-filter';
 import { bioLinkFilter } from './bio-media-filter';
 import { jobWrites } from './job-writes';
-import { projectionOf, toPartialRow } from './stored-rows';
 
 const BIO_STATE_FIELDS = [
   'bioStatus',

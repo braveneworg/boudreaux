@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   BoardAuthorRecord,
@@ -12,7 +14,6 @@ import { DataError } from '@/lib/types/domain/errors';
 
 import { joinRows } from './join-rows';
 import { readFullPage } from './read-full-page';
-import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 
 import type { AssertExact } from './drift';
 import type { ClientSession } from 'mongoose';

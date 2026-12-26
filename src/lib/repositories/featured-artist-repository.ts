@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   CreateFeaturedArtistData,
@@ -23,7 +25,6 @@ import {
 import { containsText } from './_internal/filter-kit';
 import { repository } from './_internal/repository';
 import { requireStored } from './_internal/require-stored';
-import { toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 import { publicArtist } from './_internal/visibility';
 

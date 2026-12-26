@@ -11,6 +11,8 @@
  * lives here too, since it reads the same artists.
  */
 
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   FeaturedArtist,
@@ -22,7 +24,6 @@ import type { ReleaseDigitalFormatRecord } from '@/lib/types/domain/release';
 
 import { bioImageFilter } from './bio-media-filter';
 import { groupBy } from './group-by';
-import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 import { publicArtist } from './visibility';
 
 import type { AssertExact } from './drift';

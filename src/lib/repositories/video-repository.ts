@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   CreateVideoData,
@@ -14,7 +16,6 @@ import type {
 import { deleteRecords } from './_internal/delete-records';
 import { givenFields } from './_internal/given-fields';
 import { repository } from './_internal/repository';
-import { toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 import { videoEnrichmentJob } from './_internal/video-enrichment-job';
 import { videoListings } from './_internal/video-listings';

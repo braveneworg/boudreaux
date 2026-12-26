@@ -7,6 +7,8 @@
  * view a delete answers for its S3 clean-up, and the public release page.
  */
 
+import { toRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { ArtistScalars } from '@/lib/types/domain/artist';
 import type {
@@ -27,7 +29,6 @@ import {
   linksByRelease,
 } from './release-graph';
 import { releaseIdsCreditedTo } from './release-listing-filter';
-import { toRow } from './stored-rows';
 import { listedRelease } from './visibility';
 
 import type { ClientSession } from 'mongoose';

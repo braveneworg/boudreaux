@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { toRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import { DataError } from '@/lib/types/domain/errors';
 import type { TourDateScalars, TourDateWithTourAndRelations } from '@/lib/types/tours';
@@ -12,7 +14,6 @@ import { deleteRecord } from '../_internal/delete-records';
 import { givenFields } from '../_internal/given-fields';
 import { repository } from '../_internal/repository';
 import { requireStored } from '../_internal/require-stored';
-import { toRow } from '../_internal/stored-rows';
 import { withVenueAndHeadliners } from '../_internal/tour-graph';
 import { runTransaction } from '../_internal/transaction';
 

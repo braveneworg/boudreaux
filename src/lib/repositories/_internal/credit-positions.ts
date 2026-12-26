@@ -2,10 +2,11 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { toPartialRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 
 import { creditSort } from './credit-order';
-import { toPartialRow } from './stored-rows';
 
 import type { ClientSession } from 'mongoose';
 

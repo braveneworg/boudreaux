@@ -4,11 +4,12 @@
 
 import 'server-only';
 
+import { projectionOf, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { ArtistBioLinkRecord, CreateArtistBioLinkData } from '@/lib/types/domain/artist';
 
 import { repository } from './_internal/repository';
-import { projectionOf, toRow, type Row } from './_internal/stored-rows';
 
 import type { AssertExact } from './_internal/drift';
 

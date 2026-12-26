@@ -5,12 +5,12 @@ import {
   applyDeleteRules,
   bindModels,
   boundModel,
+  toRow,
   type MODEL_DEFINITIONS,
   type ModelKey,
+  type Row,
 } from '@fakefour/data-models';
 import mongoose, { type Connection, type Model } from 'mongoose';
-
-import { toRow, type Row } from '@/lib/repositories/_internal/stored-rows';
 
 import { requireNamed, type RowFilter } from './filters';
 

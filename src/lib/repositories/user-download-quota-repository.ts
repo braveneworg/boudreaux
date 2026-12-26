@@ -4,11 +4,12 @@
 
 import 'server-only';
 
+import { toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { DownloadSubject } from '@/types/download-subject';
 
 import { repository } from './_internal/repository';
-import { toPartialRow, toRow, type Row } from './_internal/stored-rows';
 
 /** A subject's quota row: its release ids, and who it belongs to. */
 export type UserDownloadQuota = Row<'userDownloadQuota'>;

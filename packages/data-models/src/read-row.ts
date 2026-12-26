@@ -1,14 +1,12 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import {
-  MODEL_DEFINITIONS,
-  modelNameOf,
-  type ModelKey,
-  type StoredRow,
-} from '@fakefour/data-models';
 import { Double, Long } from 'mongodb';
 import { Schema, SchemaType, Types } from 'mongoose';
+
+import { MODEL_DEFINITIONS, modelNameOf, type ModelKey } from './registry';
+
+import type { StoredRow } from './stored-row';
 
 /**
  * The row a model's documents are read as (ADR-0036), and what the
@@ -147,13 +145,23 @@ const storedDocument = (model: ModelKey, document: unknown): object => {
 
 const schemaOf = (model: ModelKey): Schema => Reflect.get(MODEL_DEFINITIONS, model).schema;
 
-/** A document `lean()` read, as its model's row. */
+/**
+ * A document `lean()` read, as its model's row. It needs no connection:
+ * the schema it reads by is the model's own.
+ *
+ * @throws TypeError when `document` is not an object.
+ */
 export const toRow = <K extends ModelKey>(model: K, document: unknown): Row<K> =>
   // Safe: every field is read through its own schema path, and `Row<K>` is
   // worked out from that same schema.
   readFields(storedDocument(model, document), readersOf(schemaOf(model))) as Row<K>;
 
-/** A document `lean()` read with a projection, as the fields of its row asked for. */
+/**
+ * A document `lean()` read with a projection, as the fields of its row
+ * asked for. A field the schema does not name is left out.
+ *
+ * @throws TypeError when `document` is not an object.
+ */
 export const toPartialRow = <K extends ModelKey, F extends keyof Row<K> & string>(
   model: K,
   document: unknown,

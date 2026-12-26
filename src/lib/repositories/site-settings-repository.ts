@@ -3,11 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 
 import { toDataError } from './_internal/map-mongo-error';
 import { repository } from './_internal/repository';
-import { toRow, type Row } from './_internal/stored-rows';
 
 /** One setting: its key, its value as text, and when it was last written. */
 export type SiteSetting = Row<'siteSettings'>;

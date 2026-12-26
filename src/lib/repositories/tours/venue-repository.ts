@@ -4,6 +4,8 @@
 
 import 'server-only';
 
+import { toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { VenueScalars } from '@/lib/types/tours';
 
@@ -11,7 +13,6 @@ import { deleteRecord } from '../_internal/delete-records';
 import { containsText, equalsText } from '../_internal/filter-kit';
 import { givenFields } from '../_internal/given-fields';
 import { repository } from '../_internal/repository';
-import { toRow, type Row } from '../_internal/stored-rows';
 
 import type { AssertExact } from '../_internal/drift';
 

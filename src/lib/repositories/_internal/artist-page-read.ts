@@ -8,6 +8,8 @@
  * of every band it belongs to.
  */
 
+import { projectionOf, toPartialRow, toRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   ArtistCreditScalars,
@@ -23,7 +25,6 @@ import {
 import { bioImageFilter } from './bio-media-filter';
 import { groupBy } from './group-by';
 import { publicReleaseGraphs } from './release-graph';
-import { projectionOf, toPartialRow, toRow } from './stored-rows';
 import { publicArtist } from './visibility';
 
 /** The bands with these ids, each with the public credit fields. */

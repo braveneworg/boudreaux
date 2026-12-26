@@ -3,22 +3,23 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
-import { MODEL_DEFINITIONS, type ModelKey } from '@fakefour/data-models';
-
-import { closeDataConnection, dataModel } from '@/lib/mongoose';
 import { shapeOf } from '@/test-utils/contract-db/documents';
 import { sampleRow, sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 import { STORED_SHAPES } from '@/test-utils/contract-db/stored-shapes';
 
-import { toRow } from './stored-rows';
+import { boundModel } from './bind';
+import { openContractConnection } from './contract-support';
+import { toRow } from './read-row';
+import { MODEL_DEFINITIONS, type ModelKey } from './registry';
 
-import type { Schema } from 'mongoose';
+import type { Connection, Schema } from 'mongoose';
 
 // Contract: a document read with `lean()` and `toRow` is the row the domain
 // types promise, for every model: each field that was given as it was given
 // (an id as text, a byte count as a `bigint`), a field that has a default
 // with that default, an absent list as `[]` and any other absent field as
-// `null`. Runs only under `pnpm run test:db`.
+// `null`. It reads on a connection of its own, as each of the package's
+// callers does. Runs only under `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;
 const { seed, removeSeeded } = sampleSeeder(prefix);
@@ -28,9 +29,15 @@ const MODELS = Object.keys(STORED_SHAPES).filter(
   (key): key is ModelKey & keyof typeof STORED_SHAPES => key in MODEL_DEFINITIONS
 );
 
+let connection: Connection;
+
+beforeAll(async () => {
+  connection = await openContractConnection();
+});
+
 afterAll(async () => {
   await removeSeeded();
-  await closeDataConnection();
+  await connection.close();
 });
 
 const ARTIST_LINKS = { websites: [{ url: 'https://example.com' }], social: [], contact: [] };
@@ -46,9 +53,9 @@ const absentRow = (model: ModelKey): Record<string, unknown> =>
       .map(([path, { instance }]) => [path, instance === 'Array' ? [] : null])
   );
 
-/** Read a stored document as the repositories do. */
+/** Read a stored document as the package's callers do. */
 const readThroughSchema = async (model: ModelKey, id: string): Promise<unknown> =>
-  toRow(model, await dataModel(model).findById(id).lean());
+  toRow(model, await boundModel(connection, model).findById(id).lean());
 
 describe('a stored row (Docker Mongo contract)', () => {
   it.each(MODELS)('reads as it was given, and the rest filled in: %s', async (model) => {

@@ -4,6 +4,8 @@
 
 import 'server-only';
 
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   CreateImageData,
@@ -15,7 +17,6 @@ import type {
 } from '@/lib/types/domain/image';
 
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 import { runTransaction } from './_internal/transaction';
 
 import type { AssertExact } from './_internal/drift';

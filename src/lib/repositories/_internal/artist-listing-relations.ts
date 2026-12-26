@@ -8,6 +8,8 @@
  * release joins and live videos, each grouped by artist.
  */
 
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type { ArtistListingName } from '@/lib/types/domain/artist';
 import type { ReleaseDigitalFormatRecord } from '@/lib/types/domain/release';
@@ -15,7 +17,6 @@ import type { ReleaseDigitalFormatRecord } from '@/lib/types/domain/release';
 import { LISTING_NAME_FIELDS } from './artist-public-fields';
 import { bioImageFilter } from './bio-media-filter';
 import { groupBy } from './group-by';
-import { projectionOf, toPartialRow, toRow, type Row } from './stored-rows';
 import { publicVideoFilter } from './video-filter';
 import { publicArtist } from './visibility';
 

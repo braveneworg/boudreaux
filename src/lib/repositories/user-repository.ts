@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 import type {
   CreateUserData,
@@ -19,7 +21,6 @@ import type {
 
 import { givenFields } from './_internal/given-fields';
 import { repository } from './_internal/repository';
-import { projectionOf, toPartialRow, toRow, type Row } from './_internal/stored-rows';
 import { userFilter } from './_internal/user-filter';
 
 import type { AssertExact } from './_internal/drift';
