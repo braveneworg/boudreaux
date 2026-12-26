@@ -7,6 +7,7 @@ import { toRow } from '@fakefour/data-models';
 
 import { dataModel } from '@/lib/mongoose';
 import type { BoardMessageCursor } from '@/lib/types/domain/board';
+import type { BoardPictureRef } from '@/lib/types/domain/board-picture';
 import type {
   BoardMessageMatch,
   BoardMessagesFound,
@@ -28,6 +29,7 @@ import {
   boardThreadStartersFor,
 } from './_internal/board-message-filter';
 import { boardMessageSearchFilters } from './_internal/board-message-search-filter';
+import { boardPictureFilter } from './_internal/board-picture-filter';
 import {
   boardNewestFirst,
   boardOldestFirst,
@@ -44,6 +46,7 @@ import { runTransaction } from './_internal/transaction';
 import type { ClientSession } from 'mongoose';
 
 const DRAFT_GONE_MESSAGE = 'That attachment is no longer waiting.';
+const PICTURE_GONE_MESSAGE = 'A picture in this message is no longer waiting. Add it again.';
 
 /**
  * Make an author's draft the attachment of a message just stored, inside the
@@ -61,6 +64,30 @@ const postDraftWith = async (
     .session(session);
   if (matchedCount !== 1) {
     throw new DataError('NOT_FOUND', DRAFT_GONE_MESSAGE);
+  }
+};
+
+/**
+ * Make an author's pictures those of a message just stored, with what each
+ * shows and plays, inside the transaction that stored it. Each write matches
+ * only a picture of theirs that no message holds, so one posted twice at
+ * once is posted once, and throwing here stores neither.
+ */
+const postPicturesWith = async (
+  pictures: readonly BoardPictureRef[],
+  { id: messageId, authorId }: { id: string; authorId: string },
+  session: ClientSession
+): Promise<void> => {
+  for (const { pictureId, alt, songFileId } of pictures) {
+    const { matchedCount } = await dataModel('boardPicture')
+      .updateOne(
+        { ...boardPictureFilter.waitingWithId(pictureId), authorId },
+        { $set: { messageId, alt, songFileId } }
+      )
+      .session(session);
+    if (matchedCount !== 1) {
+      throw new DataError('NOT_FOUND', PICTURE_GONE_MESSAGE);
+    }
   }
 };
 
@@ -92,15 +119,18 @@ export const BoardMessageRepository = repository({
    * @param attachmentId - The author's draft to post with it. The same
    *   transaction makes the draft the message's, so neither is stored
    *   without the other, and a draft posted twice at once is posted once.
-   * @throws DataError `NOT_FOUND` when the draft is no longer one: already
-   *   posted, removed, or not the author's; and when a public message's topic
+   * @param pictures - The author's pictures its body holds, posted by the
+   *   same rule.
+   * @throws DataError `NOT_FOUND` when the draft or a picture is no longer
+   *   waiting: already posted, removed, or not the author's; and when a public message's topic
    *   or parent is not stored. `UNKNOWN` when the author is not stored.
    *   `INVALID_INPUT`, in words written for them, when the author was
    *   removed from the board.
    */
   create: async (
     data: CreateBoardMessageData,
-    attachmentId: string | null = null
+    attachmentId: string | null = null,
+    pictures: readonly BoardPictureRef[] = []
   ): Promise<BoardMessageWithAuthorRecord> =>
     runTransaction(async (session) => {
       await claimWritingMember(data.authorId, session);
@@ -110,6 +140,8 @@ export const BoardMessageRepository = repository({
       if (attachmentId !== null) {
         await postDraftWith(attachmentId, message, session);
       }
+
+      await postPicturesWith(pictures, message, session);
 
       if (message.status === 'APPROVED') {
         await recountAround(message, session);

@@ -3,8 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { randomUUID } from 'node:crypto';
-
 import { attachmentUploadPrefix, bareContentType } from '@fakefour/job-contract';
 
 import { UPLOAD_AGREEMENT_VERSION } from '@/lib/constants/board-attachments';
@@ -38,11 +36,11 @@ import {
   deleteRefusedUpload,
   draftAlreadyMadeFrom,
   draftRefusal,
-  spendDailyUpload,
 } from './board-attachment-uploads';
 import { boardDraftViewOf } from './board-attachment-views';
 import { boardReencodeJob } from './board-reencode-job';
 import { BoardRuleError } from './board-rules';
+import { issueUploadAddress } from './board-upload-address';
 
 const WRONG_KEY_MESSAGE = 'That upload is not yours.';
 const NOT_UPLOADED_MESSAGE = 'That upload did not arrive. Try the file again.';
@@ -73,19 +71,8 @@ export class BoardAttachmentService {
     now: Date = new Date()
   ): Promise<AttachmentUploadTarget> {
     const { acceptsAgreement } = await allowedUploadRequest(viewer, input);
-    await spendDailyUpload(viewer.id);
-    if (acceptsAgreement) {
-      await UserRepository.acceptUploadAgreement(viewer.id, UPLOAD_AGREEMENT_VERSION, now);
-    }
 
-    const uploadKey = `${attachmentUploadPrefix(viewer.id)}${randomUUID()}`;
-    const uploadUrl = await attachmentStore.presignUpload({
-      key: uploadKey,
-      contentType: bareContentType(input.contentType),
-      contentLength: input.fileSize,
-    });
-
-    return { uploadUrl, uploadKey };
+    return issueUploadAddress(viewer.id, input, acceptsAgreement, now);
   }
 
   /**

@@ -2,34 +2,45 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { NextRequest } from 'next/server';
-import type { NextResponse } from 'next/server';
-
 import { GET as attachmentFile } from '@/app/api/board/attachments/[id]/file/route';
 import { GET as events } from '@/app/api/board/events/route';
 import { GET as replies } from '@/app/api/board/messages/[id]/replies/route';
 import { GET as messages } from '@/app/api/board/messages/route';
 import { GET as search } from '@/app/api/board/messages/search/route';
+import { GET as pictureFile } from '@/app/api/board/pictures/[id]/file/route';
+import { GET as picture } from '@/app/api/board/pictures/[id]/route';
 import { GET as viewer } from '@/app/api/board/viewer/route';
 import { auth } from '@/auth';
 import { boardAttachmentFileUrl } from '@/lib/services/board-attachment-file';
 import { BoardMessageService } from '@/lib/services/board-message-service';
+import { boardPictureFileUrl } from '@/lib/services/board-picture-file';
+import { BoardPictureService } from '@/lib/services/board-picture-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
 import { appSources } from '@/test-utils/app-sources';
+import {
+  allButSuspended,
+  ask,
+  everyone,
+  hangUpAll,
+  ID,
+  INVALID_QUERY,
+  NOT_FOUND,
+  SESSIONS,
+} from '@/test-utils/board-caller-answers';
+import type { CallerRow } from '@/test-utils/board-caller-answers';
 import { BOARD_MEMBER_VIEWER } from '@/test-utils/board-record-fixtures';
 
 /**
  * What each of the board's read routes whose answer depends on who asks
  * answers a suspended account, a guest and a member, for a request it can
- * read and for one it cannot. One table for the six, so that a change to
+ * read and for one it cannot. One table for them all, so that a change to
  * where the caller is decided shows as a changed row and not as six diffs.
  * Each route's own spec says what it reads, and that a member is read as
  * themselves; this one says only who is refused, with what, and before or
  * after the session is read.
  *
- * The table is checked against the sources: a board route that names
- * `boardCallerRoute`, in an import or a comment too, and has no row here
- * fails the last case.
+ * A board route that names `boardCallerRoute`, in an import or a comment
+ * too, and has no row here fails the last case.
  */
 
 vi.mock('server-only', () => ({}));
@@ -55,63 +66,15 @@ vi.mock('@/lib/services/board-viewer-service', () => ({
 vi.mock('@/lib/services/board-message-service', () => ({
   BoardMessageService: { page: vi.fn(), search: vi.fn(), replies: vi.fn() },
 }));
+vi.mock('@/lib/services/board-picture-service', () => ({
+  BoardPictureService: { uploadState: vi.fn() },
+}));
+vi.mock('@/lib/services/board-picture-file', () => ({ boardPictureFileUrl: vi.fn() }));
 vi.mock('@/lib/services/board-attachment-file', () => ({ boardAttachmentFileUrl: vi.fn() }));
 
-const ID = 'c'.repeat(24);
-const USER_ID = 'a'.repeat(24);
 const FILE = 'https://private.example/copies/u2/a1/copy.mp4?signed';
 
-const NOT_FOUND = '404 Not found';
-const INVALID_QUERY = '400 Invalid query';
-
-/** The session of each caller the table is read for. */
-const SESSIONS = {
-  'a suspended account': { user: { id: USER_ID, banned: true } },
-  'a guest': null,
-  'a member': { user: { id: USER_ID, username: 'ann', role: 'user', email: 'ann@example.com' } },
-} as const;
-
-type Caller = keyof typeof SESSIONS;
-
-type Route = (request: NextRequest, context: { params: Promise<unknown> }) => Promise<NextResponse>;
-
-const hangUps: AbortController[] = [];
-
-/** Ask a route as a browser would, and hang up when the test ends: one of them answers a stream. */
-const ask = (route: Route, path: string, id?: string) => async (): Promise<string> => {
-  const hangUp = new AbortController();
-  hangUps.push(hangUp);
-  const response = await route(
-    new NextRequest(`http://localhost:3000/api/board/${path}`, { signal: hangUp.signal }),
-    { params: Promise.resolve(id === undefined ? {} : { id }) }
-  );
-  if (response.status < 400) {
-    return `${response.status}`;
-  }
-  const { error } = (await response.json()) as { error: string };
-
-  return `${response.status} ${error}`;
-};
-
-/** Every caller is answered the same. */
-const everyone = (answer: string): Record<Caller, string> => ({
-  'a suspended account': answer,
-  'a guest': answer,
-  'a member': answer,
-});
-
-/** The board's rule: a suspended account is answered not found, everyone else the read. */
-const allButSuspended = (answer: string): Record<Caller, string> => ({
-  ...everyone(answer),
-  'a suspended account': NOT_FOUND,
-});
-
-const TABLE: Array<{
-  route: string;
-  asked: string;
-  get: () => Promise<string>;
-  answers: Record<Caller, string>;
-}> = [
+const TABLE: CallerRow[] = [
   {
     route: 'messages',
     asked: 'a topic’s page',
@@ -184,6 +147,36 @@ const TABLE: Array<{
     get: ask(attachmentFile, 'attachments/nope/file?part=upload', 'nope'),
     answers: everyone(INVALID_QUERY),
   },
+  {
+    route: 'pictures/[id]/file',
+    asked: 'a part of a picture',
+    get: ask(pictureFile, `pictures/${ID}/file?part=card`, ID),
+    answers: allButSuspended('302'),
+  },
+  {
+    route: 'pictures/[id]/file',
+    asked: 'a part a picture does not have',
+    get: ask(pictureFile, `pictures/${ID}/file?part=poster`, ID),
+    answers: everyone(INVALID_QUERY),
+  },
+  {
+    route: 'pictures/[id]/file',
+    asked: 'an id that is not one',
+    get: ask(pictureFile, 'pictures/nope/file?part=copy', 'nope'),
+    answers: everyone(NOT_FOUND),
+  },
+  {
+    route: 'pictures/[id]',
+    asked: 'where a picture stands',
+    get: ask(picture, `pictures/${ID}`, ID),
+    answers: { ...everyone(NOT_FOUND), 'a member': '200' },
+  },
+  {
+    route: 'pictures/[id]',
+    asked: 'an id that is not one',
+    get: ask(picture, 'pictures/nope', 'nope'),
+    answers: everyone(NOT_FOUND),
+  },
 ];
 
 /** One case for each row and caller. */
@@ -210,10 +203,14 @@ beforeEach(() => {
   vi.mocked(BoardMessageService.search).mockReset().mockResolvedValue({ total: 0, rows: [] });
   vi.mocked(BoardMessageService.replies).mockReset().mockResolvedValue([]);
   vi.mocked(boardAttachmentFileUrl).mockReset().mockResolvedValue(FILE);
+  vi.mocked(boardPictureFileUrl).mockReset().mockResolvedValue(FILE);
+  vi.mocked(BoardPictureService.uploadState)
+    .mockReset()
+    .mockResolvedValue({ id: ID, state: 'ready', error: null });
 });
 
 afterEach(() => {
-  hangUps.splice(0).forEach((hangUp) => hangUp.abort());
+  hangUpAll();
 });
 
 describe.each(Object.entries(SESSIONS))('%s', (caller, signedIn) => {

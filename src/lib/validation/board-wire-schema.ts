@@ -19,6 +19,7 @@ import type {
   BoardViewerState,
 } from '@/lib/types/domain/board';
 import type { BoardAttachmentView, BoardDraftState } from '@/lib/types/domain/board-attachment';
+import type { BoardPictureUploadState, BoardPictureView } from '@/lib/types/domain/board-picture';
 import { attachmentProgressSchema } from '@/lib/validation/board-attachment-schema';
 
 /**
@@ -69,6 +70,30 @@ const attachmentSchema = z.object({
   durationSeconds: z.number().nullable(),
 }) satisfies z.ZodType<BoardAttachmentView>;
 
+const pictureSchema = z.object({
+  id: z.string(),
+  alt: z.string(),
+  url: z.string(),
+  cardUrl: z.string(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  song: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      artistName: z.string().nullable(),
+      url: z.string(),
+    })
+    .nullable(),
+}) satisfies z.ZodType<BoardPictureView>;
+
+/** `GET /api/board/pictures/[id]`: where a member's own unposted picture stands. */
+export const boardPictureUploadStateSchema = z.object({
+  id: z.string(),
+  state: z.enum(['processing', 'ready', 'failed']),
+  error: z.string().nullable(),
+}) satisfies z.ZodType<BoardPictureUploadState>;
+
 const messageShape = {
   id: z.string(),
   topicId: z.string(),
@@ -84,6 +109,7 @@ const messageShape = {
   replyCount: z.number(),
   createdAt: z.string(),
   attachment: attachmentSchema.nullable(),
+  pictures: z.array(pictureSchema),
 };
 
 export const boardMessageViewSchema = z.object(messageShape) satisfies z.ZodType<BoardMessageView>;

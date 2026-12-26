@@ -4,6 +4,7 @@
 import 'server-only';
 
 import {
+  boardAttachesOf,
   boardStandingOf,
   boardStandingRefusal,
   holdsLeaveToAttach,
@@ -129,6 +130,37 @@ export class BoardStandingService {
       user.id,
       exempt ? { by: viewer.id, at: now } : null
     );
+  }
+
+  /**
+   * Make a member a super user: what they attach and the pictures they post
+   * are public at once from now on (ADR-0039). Moderators only: one who has
+   * just approved a member's media may spare the next moderator the same
+   * decision. A member no moderator had let attach is let attach by it. One
+   * who posts media freely already is left as they are. Refuses a removed
+   * member.
+   */
+  static async makeSuperUser(
+    viewer: BoardViewer,
+    userId: string,
+    now: Date = new Date()
+  ): Promise<void> {
+    assertModerator(viewer);
+
+    const standing = await storedBoardStandingOf(userId);
+    if (standing === null) {
+      return refuse(MEMBER_GONE_MESSAGE, 'NOT_FOUND');
+    }
+
+    refuseByStanding('make-super-user', standing);
+
+    if (standing === 'plain') {
+      await BoardMemberRepository.allowAttaching(userId, viewer.id, now);
+    }
+
+    if (boardAttachesOf(standing) !== 'freely') {
+      await BoardMemberRepository.setAttachExempt(userId, { by: viewer.id, at: now });
+    }
   }
 
   /**

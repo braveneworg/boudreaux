@@ -46,6 +46,7 @@ export const boardMessageFixture = (
   replyCount: 0,
   createdAt: '2026-12-17T15:33:00.000Z',
   attachment: null,
+  pictures: [],
   ...overrides,
 });
 

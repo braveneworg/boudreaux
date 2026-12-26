@@ -22,6 +22,7 @@ const message = {
   replyCount: 0,
   createdAt: '2026-12-17T15:33:00.000Z',
   attachment: null,
+  pictures: [],
 };
 
 const attachment = {
@@ -73,6 +74,22 @@ describe('boardMessageViewSchema', () => {
     const sent = { ...message, attachment: { ...attachment, ...over } };
 
     expect(boardMessageViewSchema.safeParse(sent).success).toBe(false);
+  });
+
+  it('takes a message with a picture that plays a song', () => {
+    const picture = {
+      id: 'p1',
+      alt: 'The van',
+      url: 'https://cdn.example/copy.jpg',
+      cardUrl: 'https://cdn.example/card.webp',
+      width: 1200,
+      height: 800,
+      song: { id: 's1', title: 'Say Goodbye', artistName: null, url: 'https://cdn.example/s.mp3' },
+    };
+
+    expect(boardMessageViewSchema.parse({ ...message, pictures: [picture] }).pictures).toEqual([
+      picture,
+    ]);
   });
 
   it('refuses a message that does not say whether it has an attachment', () => {

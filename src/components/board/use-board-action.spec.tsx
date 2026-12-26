@@ -8,6 +8,7 @@ import * as boardActions from '@/lib/actions/board-actions';
 import * as attachingActions from '@/lib/actions/board-attaching-actions';
 import * as attachmentActions from '@/lib/actions/board-attachment-actions';
 import * as moderationActions from '@/lib/actions/board-moderation-actions';
+import * as pictureActions from '@/lib/actions/board-picture-actions';
 import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
 import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
 import { boardActionRows } from '@/test-utils/board-action-rows';
@@ -41,7 +42,12 @@ vi.mock('@/lib/actions/board-attachment-actions', () => ({
   confirmBoardUploadAction: vi.fn(),
   removeBoardDraftAction: vi.fn(),
 }));
+vi.mock('@/lib/actions/board-picture-actions', () => ({
+  requestBoardPictureAction: vi.fn(),
+  confirmBoardPictureAction: vi.fn(),
+}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
+  makeBoardSuperUserAction: vi.fn(),
   decideBoardMessageAction: vi.fn(),
   kickBoardMemberAction: vi.fn(),
   restoreBoardMemberAction: vi.fn(),
@@ -55,6 +61,7 @@ const ROWS = boardActionRows({
   ...attachingActions,
   ...attachmentActions,
   ...moderationActions,
+  ...pictureActions,
   submitAbuseReportAction,
 });
 /** The rows of the entries with these names. */

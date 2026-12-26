@@ -21,13 +21,19 @@ import {
   decideBoardMessageAction,
   grantBoardModeratorAction,
   kickBoardMemberAction,
+  makeBoardSuperUserAction,
   removeBoardModeratorAction,
   restoreBoardMemberAction,
 } from '@/lib/actions/board-moderation-actions';
+import {
+  confirmBoardPictureAction,
+  requestBoardPictureAction,
+} from '@/lib/actions/board-picture-actions';
 import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
 import type { SubmitAbuseReportActionResult } from '@/lib/actions/submit-abuse-report-action';
 import type { SubmitAbuseReportInput } from '@/lib/validation/abuse-report-schema';
 import type {
+  ConfirmBoardPictureInput,
   ConfirmBoardUploadInput,
   RequestBoardUploadInput,
   removeBoardDraftSchema,
@@ -139,6 +145,12 @@ export const BOARD_ACTIONS = {
     readsAgain: 'every board read',
     refusalSaid: 'in a toast',
   },
+  makeSuperUser: {
+    action: (input: MemberInput) => makeBoardSuperUserAction(input),
+    notReached: NOT_REACHED,
+    readsAgain: 'every board read',
+    refusalSaid: 'in a toast',
+  },
   kick: {
     action: (input: MemberInput) => kickBoardMemberAction(input),
     notReached: NOT_REACHED,
@@ -209,6 +221,19 @@ export const BOARD_ACTIONS = {
     readsAgain: 'the draft attachment',
     readsWhen: 'whatever it answers',
     refusalSaid: 'in a toast',
+  },
+  // A picture is in no read until it is posted: the dialog asks after its own.
+  requestPicture: {
+    action: (input: RequestBoardUploadInput) => requestBoardPictureAction(input),
+    notReached: NOT_REACHED,
+    readsAgain: 'nothing',
+    refusalSaid: 'by its control',
+  },
+  confirmPicture: {
+    action: (input: ConfirmBoardPictureInput) => confirmBoardPictureAction(input),
+    notReached: NOT_REACHED,
+    readsAgain: 'nothing',
+    refusalSaid: 'by its control',
   },
   reportAbuse: {
     action: (input: SubmitAbuseReportInput) => submitAbuseReportAction(input),

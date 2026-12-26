@@ -28,9 +28,11 @@ import {
   decideBoardMessageAction,
   grantBoardModeratorAction,
   kickBoardMemberAction,
+  makeBoardSuperUserAction,
   removeBoardModeratorAction,
   restoreBoardMemberAction,
 } from './board-moderation-actions';
+import { confirmBoardPictureAction, requestBoardPictureAction } from './board-picture-actions';
 
 /**
  * Which of the board's actions tell every open board to read again. The
@@ -66,6 +68,7 @@ vi.mock('@/lib/services/board-standing-service', () => ({
     allowAttaching: vi.fn(),
     disallowAttaching: vi.fn(),
     setAttachExempt: vi.fn(),
+    makeSuperUser: vi.fn(),
     grantModerator: vi.fn(),
     removeModerator: vi.fn(),
     removeMember: vi.fn(),
@@ -78,6 +81,13 @@ vi.mock('@/lib/services/board-attachment-service', () => ({
     confirmUpload: vi.fn(async () => ({ attachmentId: 'c'.repeat(24), reencodeStarted: true })),
     runReencode: vi.fn(),
     removeDraft: vi.fn(),
+  },
+}));
+vi.mock('@/lib/services/board-picture-service', () => ({
+  BoardPictureService: {
+    requestUpload: vi.fn(),
+    confirmUpload: vi.fn(async () => ({ pictureId: 'c'.repeat(24), reencodeStarted: true })),
+    runReencode: vi.fn(),
   },
 }));
 vi.mock('next/server', () => ({ after: vi.fn() }));
@@ -145,6 +155,17 @@ describe.each([
     { uploadKey: `uploads/${ID}/11111111-2222-3333`, fileName: 'take.mp3' },
   ],
   ['removeBoardDraftAction', removeBoardDraftAction, { attachmentId: ID }],
+  ['makeBoardSuperUserAction', makeBoardSuperUserAction, { userId: ID }],
+  [
+    'requestBoardPictureAction',
+    requestBoardPictureAction,
+    { contentType: 'image/jpeg', fileSize: 2048, acceptAgreement: false },
+  ],
+  [
+    'confirmBoardPictureAction',
+    confirmBoardPictureAction,
+    { uploadKey: `uploads/${ID}/11111111-2222-3333` },
+  ],
 ] as const)('%s, which the next read is soon enough for', (_name, action, input) => {
   it('succeeds', async () => {
     const result = await action(input);

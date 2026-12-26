@@ -77,6 +77,14 @@ const samplesNamed = (label: string): { [M in ContractModel]: SeedRow<M> } => ({
     bodyHtml: label,
     bodyText: label,
   },
+  boardPicture: {
+    authorId: id(),
+    messageId: id(),
+    songFileId: id(),
+    uploadKey: label,
+    uploadBytes: 2048,
+    uploadType: 'image/jpeg',
+  },
   boardTopic: {
     creatorId: id(),
     title: label,

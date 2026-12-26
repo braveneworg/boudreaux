@@ -48,6 +48,7 @@ const page: BoardMessagePage = {
       replyCount: 2,
       createdAt: '2026-12-17T10:00:00.000Z',
       attachment: null,
+      pictures: [],
     },
   ],
   before: cursor,

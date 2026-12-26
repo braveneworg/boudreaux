@@ -33,17 +33,21 @@ export interface StoredBoardBody {
  * mentions of usernames that exist set in bold, its text, and whether it
  * holds a link.
  *
+ * @param hasPictures - Whether it holds a picture, which needs no words beside it.
  * @throws BoardRuleError `INVALID_INPUT` on the body's field when nothing is
  *   left to read, or when the text is longer than a message may be.
  */
-export const storedBoardBodyOf = async (rawHtml: string): Promise<StoredBoardBody> => {
+export const storedBoardBodyOf = async (
+  rawHtml: string,
+  hasPictures = false
+): Promise<StoredBoardBody> => {
   const candidates = boardMentionCandidates(rawHtml).slice(0, MENTION_LOOKUPS);
   const authors = await BoardMemberRepository.findAuthorsByUsernames(candidates);
   const known = new Set(authors.flatMap(({ username }) => username?.toLowerCase() ?? []));
   const bodyHtml = sanitizeBoardBody(rawHtml, known);
   const bodyText = boardBodyText(bodyHtml);
 
-  if (bodyText === '') {
+  if (bodyText === '' && !hasPictures) {
     throw new BoardRuleError('INVALID_INPUT', EMPTY_MESSAGE, BODY_FIELD);
   }
 

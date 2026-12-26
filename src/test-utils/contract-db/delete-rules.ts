@@ -36,6 +36,7 @@ export const DELETE_RULES: readonly DeleteRule[] = [
   { parent: 'artist', child: 'videoArtist', field: 'artistId', rule: 'restrict' },
   { parent: 'artist', child: 'url', field: 'artistId', rule: 'set null' },
   { parent: 'boardMessage', child: 'boardAttachment', field: 'messageId', rule: 'cascade' },
+  { parent: 'boardMessage', child: 'boardPicture', field: 'messageId', rule: 'cascade' },
   { parent: 'boardMessage', child: 'boardVote', field: 'messageId', rule: 'cascade' },
   { parent: 'boardTopic', child: 'boardMessage', field: 'topicId', rule: 'cascade' },
   {
@@ -80,6 +81,7 @@ export const DELETE_RULES: readonly DeleteRule[] = [
   { parent: 'user', child: 'boardAttachment', field: 'authorId', rule: 'cascade' },
   { parent: 'user', child: 'boardMember', field: 'userId', rule: 'cascade' },
   { parent: 'user', child: 'boardMessage', field: 'authorId', rule: 'cascade' },
+  { parent: 'user', child: 'boardPicture', field: 'authorId', rule: 'cascade' },
   { parent: 'user', child: 'boardTopic', field: 'creatorId', rule: 'cascade' },
   { parent: 'user', child: 'boardVote', field: 'userId', rule: 'cascade' },
   { parent: 'user', child: 'playlist', field: 'ownerId', rule: 'cascade' },

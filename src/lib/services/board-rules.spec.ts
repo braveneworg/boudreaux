@@ -16,7 +16,8 @@ describe('isBoardMessageHeld', () => {
     ['a member’s message with a link', member, [true, false], true],
     ['a moderator’s message with a link', moderator, [true, false], false],
     ['an attachment from a member whose attachments are held', member, [false, true], true],
-    ['an attachment from a member an admin exempted', exempt, [false, true], false],
+    ['a picture from a member no moderator let attach', BOARD_MEMBER_VIEWER, [false, true], true],
+    ['media from a super user', exempt, [false, true], false],
     ['an exempt member’s attachment with a link beside it', exempt, [true, true], true],
     ['a moderator’s attachment with a link beside it', moderator, [true, true], false],
   ] as const)('answers for %s', (_what, viewer, [hasLink, hasAttachment], isHeld) => {

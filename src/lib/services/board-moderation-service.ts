@@ -14,6 +14,7 @@ import type {
 import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
 
 import { BoardAttachmentFiles } from './board-attachment-files';
+import { boardMediaViewsFor } from './board-reader-views';
 import { assertModerator, BoardRuleError } from './board-rules';
 
 const DECIDED_MESSAGE = 'That message is not awaiting approval any more.';
@@ -32,11 +33,9 @@ export class BoardModerationService {
 
     const messages = await BoardModerationRepository.findHeld(BOARD_HELD_LIMIT);
 
-    const attachments = await BoardAttachmentFiles.viewsFor(messages);
+    const mediaOf = await boardMediaViewsFor(messages);
 
-    return messages.map((message) =>
-      toBoardMessageInTopicView(message, 0, attachments.get(message.id) ?? null)
-    );
+    return messages.map((message) => toBoardMessageInTopicView(message, 0, mediaOf(message.id)));
   }
 
   /**
@@ -44,9 +43,9 @@ export class BoardModerationService {
    * leaves it to its author alone. Refuses a message another moderator
    * already decided.
    *
-   * What the decision does to the message's attachment is
-   * `BoardAttachmentFiles`'s: an approved message's is on the CDN before
-   * the approval is written, and a removed message's is deleted.
+   * What the decision does to the message's attachment and pictures is
+   * `BoardAttachmentFiles`'s: an approved message's are on the CDN before
+   * the approval is written, and a removed message's are deleted.
    */
   static async decide(
     viewer: BoardViewer,
@@ -62,7 +61,7 @@ export class BoardModerationService {
         decidedBy: viewer.id,
         decidedAt: now,
       });
-    const { message, attachment } =
+    const { message, ...media } =
       status === 'APPROVED'
         ? await BoardAttachmentFiles.messageApproved(messageId, write)
         : await BoardAttachmentFiles.messageRemoved(messageId, write);
@@ -70,6 +69,6 @@ export class BoardModerationService {
       throw new BoardRuleError('NOT_FOUND', DECIDED_MESSAGE);
     }
 
-    return toBoardMessageView(message, 0, attachment);
+    return toBoardMessageView(message, 0, media);
   }
 }

@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardViewer } from '@/lib/types/domain/board';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
+import type { BoardPictureRecord } from '@/lib/types/domain/board-picture';
 import type {
   BoardAuthorRecord,
   BoardMemberRecord,
@@ -77,6 +78,33 @@ export const boardAttachmentRecord = (
   reencodeJobToken: null,
   reencodeProgress: null,
   discardedAt: null,
+  createdAt: BOARD_FIXTURE_NOW,
+  ...over,
+});
+
+/** A stored picture, re-encoded and waiting to be posted. */
+export const boardPictureRecord = (
+  id: string,
+  over: Partial<BoardPictureRecord> = {}
+): BoardPictureRecord => ({
+  id,
+  authorId: 'u1',
+  messageId: null,
+  alt: '',
+  songFileId: null,
+  uploadKey: `uploads/u1/${id}`,
+  uploadBytes: 2048,
+  uploadType: 'image/jpeg',
+  copyKey: `copies/u1/${id}/copy.jpg`,
+  cardKey: `copies/u1/${id}/card.webp`,
+  copyBytes: 1024,
+  width: 1200,
+  height: 800,
+  reencodeStatus: 'succeeded',
+  reencodeError: null,
+  reencodeStartedAt: null,
+  reencodeJobToken: null,
+  reencodeProgress: null,
   createdAt: BOARD_FIXTURE_NOW,
   ...over,
 });

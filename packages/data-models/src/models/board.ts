@@ -149,6 +149,46 @@ export const boardAttachment = defineModel(
 );
 
 /**
+ * A picture uploaded for a message's body, and the re-encode job that copies
+ * it (ADR-0039). It has a collection of its own, apart from
+ * `boardAttachments`: a version that predates pictures reads every row there
+ * as video or audio. `songFileId` names a track file and, as a playlist
+ * item's does, may outlive it.
+ */
+export const boardPicture = defineModel(
+  'BoardPicture',
+  'boardPictures',
+  {
+    authorId: required(ObjectId),
+    messageId: optional(ObjectId),
+    alt: withDefault(String, ''),
+    songFileId: optional(ObjectId),
+    uploadKey: required(String),
+    uploadBytes: required(Int64),
+    uploadType: required(String),
+    copyKey: optional(String),
+    cardKey: optional(String),
+    copyBytes: optional(Int64),
+    width: optional(Int64),
+    height: optional(Int64),
+    reencodeStatus: optional(String),
+    reencodeError: optional(String),
+    reencodeStartedAt: optional(Date),
+    reencodeJobToken: optional(String),
+    reencodeProgress: optional(Mixed),
+    createdAt: stampedNow,
+  },
+  {
+    timestamps: CREATED,
+    indexes: [
+      unique({ uploadKey: 1 }),
+      index({ authorId: 1, messageId: 1 }),
+      index({ messageId: 1 }),
+    ],
+  }
+);
+
+/**
  * One user's thumbs up (1) or down (-1) on one message; `topicId` kept for
  * Trending. Trending counts the votes since a moment in every topic, and
  * every open board asks for it again as it polls: the index that leads with

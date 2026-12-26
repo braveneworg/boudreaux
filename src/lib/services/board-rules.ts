@@ -59,10 +59,11 @@ export const assertModerator = ({ isModerator }: BoardViewer): void => {
 
 /**
  * Whether a message waits for a moderator: one with a link that no moderator
- * wrote, and one with an attachment whose author's attachments are held.
+ * wrote, and one with an attachment or a picture whose author does not post
+ * media freely.
  */
 export const isBoardMessageHeld = (
   { isModerator, attaches }: BoardViewer,
   hasLink: boolean,
-  hasAttachment: boolean
-): boolean => (hasLink && !isModerator) || (hasAttachment && attaches === 'held');
+  hasMedia: boolean
+): boolean => (hasLink && !isModerator) || (hasMedia && attaches !== 'freely');

@@ -10,6 +10,8 @@ import { lineOf, repositorySources } from '@/test-utils/repository-sources';
 // contract spec's to prove.
 
 const FRAGMENT = '/_internal/board-draft-filter.ts';
+// A picture has no message either until it is posted, by a definition of its own.
+const PICTURE_FRAGMENT = '/_internal/board-picture-filter.ts';
 
 // A clause that asks whether `messageId` is unset, or whether `discardedAt`
 // is set or not: through the filter kit, or by hand as null, undefined,
@@ -42,11 +44,11 @@ describe('boardDraftFilter, as the one definition of a draft', () => {
     ).toEqual([1, 2, 3, 7, 8, 9, 10]);
   });
 
-  it('is the only repository source that asks it', () => {
+  it('is the only repository source that asks it, with the pictures’ own beside it', () => {
     const spelling = repositorySources()
       .filter(({ source }) => draftsSpelledOut(source).length > 0)
       .map(({ path }) => path);
 
-    expect(spelling).toEqual([FRAGMENT]);
+    expect(spelling.sort()).toEqual([FRAGMENT, PICTURE_FRAGMENT]);
   });
 });

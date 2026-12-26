@@ -4,7 +4,7 @@
 import { dataModel } from '@/lib/mongoose';
 
 /** The models that carry the fields of an async job. */
-type JobModel = 'artist' | 'boardAttachment' | 'video';
+type JobModel = 'artist' | 'boardAttachment' | 'boardPicture' | 'video';
 
 /** The two writes an async job is made of. */
 interface JobWrites<F extends object> {
@@ -21,7 +21,7 @@ interface JobWrites<F extends object> {
  * The writes of an async job whose fields sit on a record of `model`: the
  * plain one that stores its status, progress or token, and the conditional
  * one that only one of several racing callers wins. Neither translates its
- * failure: the three repositories that reach them are declared through
+ * failure: the four repositories that reach them are declared through
  * `repository()` (ADR-0037), which does.
  */
 export const jobWrites = <F extends object>(model: JobModel): JobWrites<F> => ({

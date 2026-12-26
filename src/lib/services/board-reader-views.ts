@@ -9,6 +9,7 @@ import {
   toBoardMessageInTopicView,
   toBoardMessageView,
 } from '@/lib/board/board-views';
+import type { BoardMediaViews } from '@/lib/board/board-views';
 import { toBoardOwnVote } from '@/lib/constants/board';
 import type { BoardOwnVote } from '@/lib/constants/board';
 import { BoardVoteRepository } from '@/lib/repositories/board-vote-repository';
@@ -24,10 +25,11 @@ import type {
 } from '@/lib/types/domain/board-records';
 
 import { BoardAttachmentFiles } from './board-attachment-files';
+import { boardPictureViewsFor } from './board-picture-views';
 
 /**
  * Messages as one reader is sent them (ADR-0032): each with the reader's own
- * vote and the attachment it was posted with.
+ * vote, the attachment it was posted with and the pictures in it.
  */
 
 /** What a read needs to know of who is reading; `null` for a guest. */
@@ -50,6 +52,21 @@ const votesOf = async (
   return new Map(votes.map(({ messageId, value }) => [messageId, toBoardOwnVote(value)]));
 };
 
+/** What each of these messages was posted with, as a reader sees it. */
+export const boardMediaViewsFor = async (
+  messages: BoardMessageWithAuthorRecord[]
+): Promise<(messageId: string) => BoardMediaViews> => {
+  const [attachments, pictures] = await Promise.all([
+    BoardAttachmentFiles.viewsFor(messages),
+    boardPictureViewsFor(messages),
+  ]);
+
+  return (messageId) => ({
+    attachment: attachments.get(messageId) ?? null,
+    pictures: pictures.get(messageId) ?? [],
+  });
+};
+
 /**
  * Messages as their reader is sent them. A message the reader may not see is
  * sent as a placeholder: the page read returns one only when other members'
@@ -60,14 +77,14 @@ export const boardMessageViewsFor = async (
   viewer: BoardViewer | null
 ): Promise<BoardMessageView[]> => {
   const reader = boardReaderOf(viewer);
-  const [mine, attachments] = await Promise.all([
+  const [mine, mediaOf] = await Promise.all([
     votesOf(messages, viewer),
-    BoardAttachmentFiles.viewsFor(messages),
+    boardMediaViewsFor(messages),
   ]);
 
   return messages.map((message) =>
     canSeeBoardMessage(message, reader)
-      ? toBoardMessageView(message, mine.get(message.id) ?? 0, attachments.get(message.id) ?? null)
+      ? toBoardMessageView(message, mine.get(message.id) ?? 0, mediaOf(message.id))
       : hiddenBoardMessageView(message)
   );
 };
@@ -82,16 +99,12 @@ export const boardMessagesInTopicViewsFor = async (
   messages: BoardMessageInTopicRecord[],
   viewer: BoardViewer | null
 ): Promise<BoardMessageInTopicView[]> => {
-  const [mine, attachments] = await Promise.all([
+  const [mine, mediaOf] = await Promise.all([
     votesOf(messages, viewer),
-    BoardAttachmentFiles.viewsFor(messages),
+    boardMediaViewsFor(messages),
   ]);
 
   return messages.map((message) =>
-    toBoardMessageInTopicView(
-      message,
-      mine.get(message.id) ?? 0,
-      attachments.get(message.id) ?? null
-    )
+    toBoardMessageInTopicView(message, mine.get(message.id) ?? 0, mediaOf(message.id))
   );
 };

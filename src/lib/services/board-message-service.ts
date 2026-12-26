@@ -24,11 +24,13 @@ import type {
   BoardVoteOutcome,
 } from '@/lib/types/domain/board';
 import type { BoardMessageMatch } from '@/lib/types/domain/board-records';
+import { boardBodyPictures } from '@/lib/utils/board-body-pictures';
 import type { PostBoardMessageInput } from '@/lib/validation/board-schema';
 
 import { BoardAttachmentFiles } from './board-attachment-files';
 import { BoardAttachmentService } from './board-attachment-service';
 import { storedBoardBodyOf } from './board-message-body';
+import { BoardPictureService } from './board-picture-service';
 import {
   boardMessagesInTopicViewsFor,
   boardMessageViewsFor,
@@ -136,8 +138,8 @@ export class BoardMessageService {
    * Post a message, or a reply when `parentId` is given, with the author's
    * draft when `attachmentId` names one. A message is held for a moderator
    * when it carries a link and no moderator wrote it, and when it carries
-   * an attachment whose author's attachments are held. Where the files of
-   * its attachment are is `BoardAttachmentFiles`'s to decide.
+   * an attachment or a picture whose author does not post media freely.
+   * Where the files of either are is `BoardAttachmentFiles`'s to decide.
    *
    * @param now - The moment the posting limit is counted back from.
    */
@@ -166,14 +168,17 @@ export class BoardMessageService {
       attachmentId === null
         ? null
         : await BoardAttachmentService.postable(viewer, attachmentId, parentId);
-    const body = await storedBoardBodyOf(bodyHtml);
-    const isHeld = isBoardMessageHeld(viewer, body.hasLink, draft !== null);
-    const { message, attachment } = await BoardAttachmentFiles.messagePosted(
+    const pictures = await BoardPictureService.postable(viewer, boardBodyPictures(bodyHtml));
+    const body = await storedBoardBodyOf(bodyHtml, pictures.length > 0);
+    const hasMedia = draft !== null || pictures.length > 0;
+    const isHeld = isBoardMessageHeld(viewer, body.hasLink, hasMedia);
+    const posted = await BoardAttachmentFiles.messagePosted(
       { topicId, authorId: viewer.id, parentId, ...body, status: isHeld ? 'HELD' : 'APPROVED' },
-      draft
+      draft,
+      pictures
     );
 
-    return toBoardMessageView(message, 0, attachment);
+    return toBoardMessageView(posted.message, 0, posted);
   }
 
   /** Cast, take back or switch the member's vote on a public message. */

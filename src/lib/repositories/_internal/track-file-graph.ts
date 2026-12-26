@@ -112,6 +112,31 @@ export const tracksWithRelease = async (
 };
 
 /**
+ * The track files among `ids` that anyone may play: on the active MP3 format
+ * of a listed release. Any other is left out, so an id someone typed never
+ * reaches a file the download gate guards.
+ */
+export const playableTracks = async (ids: readonly string[]): Promise<TrackFileWithRelease[]> => {
+  if (ids.length === 0) return [];
+  const stored = await dataModel('releaseDigitalFormatFile')
+    .find({ _id: { $in: ids } }, projectionOf([...TRACK_FIELDS, 'formatId']))
+    .lean();
+  const formats = (
+    await dataModel('releaseDigitalFormat')
+      .find(
+        { _id: { $in: stored.map(({ formatId }) => formatId) }, ...playableFormatFilter },
+        { _id: 1, releaseId: 1 }
+      )
+      .lean()
+  ).map((format) => toPartialRow('releaseDigitalFormat', format, ['id', 'releaseId']));
+  const listed = new Set(await listedAmong(formats.map(({ releaseId }) => releaseId)));
+  const open = new Set(
+    formats.filter(({ releaseId }) => listed.has(releaseId)).map(({ id }) => id)
+  );
+  return withRelease(stored.filter(({ formatId }) => open.has(String(formatId))));
+};
+
+/**
  * Track files whose title holds `q` (case-insensitive), on the active MP3
  * format of a listed release, in title order, at most `take` of them.
  */

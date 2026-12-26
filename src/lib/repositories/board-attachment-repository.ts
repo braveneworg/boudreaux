@@ -12,9 +12,9 @@ import type {
   CreateBoardAttachmentData,
 } from '@/lib/types/domain/board-attachment';
 
-import { boardAttachmentJob } from './_internal/board-attachment-job';
 import { boardDraftFilter } from './_internal/board-draft-filter';
 import { claimMemberRow } from './_internal/board-member-claim';
+import { boardAttachmentJob } from './_internal/board-reencode-writes';
 import { deleteRecord } from './_internal/delete-records';
 import { repository } from './_internal/repository';
 import { runTransaction } from './_internal/transaction';
@@ -38,7 +38,7 @@ const toAttachment = (stored: unknown): BoardAttachmentRecord => toRow('boardAtt
  * method's failure leaves as a `DataError`.
  */
 export const BoardAttachmentRepository = repository({
-  // The re-encode job; see `_internal/board-attachment-job.ts`.
+  // The re-encode job; see `_internal/board-reencode-writes.ts`.
   markReencodePending: boardAttachmentJob.markReencodePending,
   beginReencodeRun: boardAttachmentJob.beginReencodeRun,
   setReencodeJobToken: boardAttachmentJob.setReencodeJobToken,

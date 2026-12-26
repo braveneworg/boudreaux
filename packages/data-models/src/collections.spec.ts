@@ -23,6 +23,7 @@ const COLLECTIONS = {
   BoardAttachment: 'boardAttachments',
   BoardMember: 'boardMembers',
   BoardMessage: 'boardMessages',
+  BoardPicture: 'boardPictures',
   BoardTopic: 'boardTopics',
   BoardVote: 'boardVotes',
   DownloadEvent: 'downloadEvents',

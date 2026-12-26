@@ -29,6 +29,13 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
+vi.mock('@/lib/repositories/board-picture-repository', () => ({
+  // No message here holds a picture; those that do are in `board-picture-files.spec.ts`.
+  BoardPictureRepository: {
+    findByMessageIds: vi.fn(async () => []),
+    findApprovedByAuthor: vi.fn(async () => []),
+  },
+}));
 vi.mock('@/lib/repositories/board-moderation-repository', () => ({
   BoardModerationRepository: { findHeld: vi.fn(), decide: vi.fn() },
 }));

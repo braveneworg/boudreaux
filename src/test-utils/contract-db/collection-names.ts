@@ -24,6 +24,7 @@ export const COLLECTION_NAMES: Record<ContractModel, string> = {
   boardAttachment: 'boardAttachments',
   boardMember: 'boardMembers',
   boardMessage: 'boardMessages',
+  boardPicture: 'boardPictures',
   boardTopic: 'boardTopics',
   boardVote: 'boardVotes',
   downloadEvent: 'downloadEvents',

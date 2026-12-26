@@ -36,6 +36,22 @@ export type BoardAttachmentPart = (typeof BOARD_ATTACHMENT_PARTS)[number];
 export const boardAttachmentFilePath = (attachmentId: string, part: BoardAttachmentPart): string =>
   `/api/board/attachments/${attachmentId}/file?part=${part}`;
 
+/** The files of a picture a reader can ask for: its re-encoded copy, and a narrower one. */
+export const BOARD_PICTURE_PARTS = ['copy', 'card'] as const;
+
+export type BoardPicturePart = (typeof BOARD_PICTURE_PARTS)[number];
+
+/** Where a picture's routes sit: where it stands, its files, and its re-encode's callbacks. */
+export const boardPicturePath = (pictureId: string): string => `/api/board/pictures/${pictureId}`;
+
+/**
+ * Where a picture that is not public is read from, as
+ * {@link boardAttachmentFilePath} is for an attachment. It answers its
+ * author before the picture is posted too, for the editor to show it.
+ */
+export const boardPictureFilePath = (pictureId: string, part: BoardPicturePart): string =>
+  `${boardPicturePath(pictureId)}/file?part=${part}`;
+
 /** What the board shows in place of a topic. */
 export const BOARD_VIEWS = ['announcements', 'held', 'attaching', 'search'] as const;
 

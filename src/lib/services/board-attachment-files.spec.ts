@@ -21,6 +21,13 @@ vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
 // The repository is stubbed; the rule for who may see a message is the real one.
+vi.mock('@/lib/repositories/board-picture-repository', () => ({
+  // No message here holds a picture; those that do are in `board-picture-files.spec.ts`.
+  BoardPictureRepository: {
+    findByMessageIds: vi.fn(async () => []),
+    findApprovedByAuthor: vi.fn(async () => []),
+  },
+}));
 vi.mock('@/lib/repositories/board-message-repository', () => ({
   BoardMessageRepository: { create: vi.fn(), findById: vi.fn() },
 }));
@@ -80,7 +87,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
     expect(posted.message).toBe(stored);
     expect([posted.attachment, create.mock.calls, store.publish.mock.calls]).toEqual([
       null,
-      [[data]],
+      [[data, null, []]],
       [],
     ]);
   });
@@ -90,7 +97,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
 
     await BoardAttachmentFiles.messagePosted(data, draft);
 
-    expect([store.publish.mock.calls, create.mock.calls]).toEqual([[[KEYS]], [[data, 'a1']]]);
+    expect([store.publish.mock.calls, create.mock.calls]).toEqual([[[KEYS]], [[data, 'a1', []]]]);
     expect(store.publish.mock.invocationCallOrder[0]).toBeLessThan(
       create.mock.invocationCallOrder[0] ?? 0
     );
@@ -141,7 +148,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
 
     expect([store.publish.mock.calls, create.mock.calls, posted.attachment?.url]).toEqual([
       [],
-      [[held, 'a1']],
+      [[held, 'a1', []]],
       '/api/board/attachments/a1/file?part=copy',
     ]);
   });

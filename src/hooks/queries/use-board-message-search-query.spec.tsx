@@ -41,6 +41,7 @@ const found: BoardMessageMatchView = {
     replyCount: 2,
     createdAt: '2026-12-17T10:00:00.000Z',
     attachment: null,
+    pictures: [],
   },
   topicTitle: 'Flexi discs',
   bodyText: 'hi',
