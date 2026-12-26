@@ -126,7 +126,9 @@ export class BoardComposerFloat {
   /** Put it back over the last message, wherever that is by now. */
   recentre(): void {
     const before = this.measure();
-    this.moveTo(STILL);
+    // Not moved there: it would be kept in the frame as tall as it was dragged.
+    this.offset = STILL;
+    this.box.style.transform = '';
     this.settle();
     this.flip.play(this.box, before);
   }

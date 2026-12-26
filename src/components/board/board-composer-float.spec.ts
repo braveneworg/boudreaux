@@ -188,6 +188,25 @@ describe('BoardComposerFloat', () => {
     expect(Number.parseFloat(box.style.bottom)).toBe(bottom + 40);
   });
 
+  it('goes back all the way when it had grown too tall for there', () => {
+    const { box, float } = lifted();
+    float.moveBy({ x: -20, y: -30 });
+    // As tall as the frame lets a dragged one be, until the field is sized for its place again.
+    const sized = box.getBoundingClientRect;
+    box.getBoundingClientRect = () => {
+      const [x, y] = movedBy(box);
+      const isSizedAgain =
+        Number.parseFloat(box.style.getPropertyValue('--board-field-most')) < 600;
+
+      return isSizedAgain ? sized() : rect(500 + x, -100 + y, 900 + x, 600 + y);
+    };
+    box.style.setProperty('--board-field-most', '600px');
+
+    float.recentre();
+
+    expect(movedBy(box)).toEqual([0, 0]);
+  });
+
   it('is left on the bar by a drag that was still under way when it was put back', () => {
     const { box, slot, float } = scene();
     float.holdPlace();

@@ -104,14 +104,14 @@ const restingPlaces = (
   const { bottom, votes } = last;
   const atEnd = Math.min(bottom, list.bottom) - (list.bottom - list.top) * LAST_MESSAGE_SHARE;
   const shown = Math.max(last.top, atEnd);
+  const areVotesInView = votes.top >= list.top + covered && votes.top < list.bottom;
 
   return [
     // A long message shows its end; one with a long thread open, its votes too.
     over(Math.min(shown, votes.top)),
     under(bottom),
     // Where there is no room to leave its words in view, its votes still are.
-    over(votes.top),
-    ...(votes.top >= list.top + covered ? [under(votes.bottom)] : []),
+    ...(areVotesInView ? [over(votes.top), under(votes.bottom)] : []),
     over(shown),
   ];
 };

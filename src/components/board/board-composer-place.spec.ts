@@ -106,6 +106,17 @@ describe('boardComposerPlace', () => {
     expect(lower - room).toBeGreaterThan(FRAME.top);
   });
 
+  it('stays in the panel when the votes of a tall message are still under it', () => {
+    const bottom = 625 - 174;
+    const { lower } = placed({
+      list: { ...LIST, bottom },
+      frame: { ...FRAME, bottom: 625 },
+      last: { top: 250, bottom: 800, votes: votesAt(770) },
+    });
+
+    expect(lower).toBeLessThanOrEqual(bottom - GAP);
+  });
+
   it('goes under a message, where there is room, before it covers its words', () => {
     const { lower } = placed({ last: { top: 300, bottom: 420, votes: votesAt(390) } });
 
