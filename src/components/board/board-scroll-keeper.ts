@@ -9,7 +9,8 @@ import {
 } from '@/lib/board/board-scroll';
 import type { BoardScrollChange, BoardScrollShown } from '@/lib/board/board-scroll';
 
-import { coveredAtTop, endGlideIn, glideTo } from './board-glide';
+import { coveredAtTop, endGlideIn, glideTo, isGlidingIn } from './board-glide';
+import { isListInHand } from './board-list-in-hand';
 import { boardRowTop, boardRowTops } from './board-rows';
 
 /** Where a reply is written, inside a message. */
@@ -73,8 +74,6 @@ export class BoardScrollKeeper {
   private drawn: BoardScrollDrawn | null = null;
   /** This keeper's smooth scroll is on its way to the newest message. */
   private isGliding = false;
-  /** The reader has hold of the list: a finger on it, its scrollbar, text being selected. */
-  private isPressed = false;
 
   /**
    * @param onMissed - Told of a message that arrived without the list moving
@@ -118,11 +117,11 @@ export class BoardScrollKeeper {
     }
 
     // A smooth scroll asks where the bottom is on every frame: it takes the growth in.
-    if (this.isGliding) {
+    if (isGlidingIn(viewport)) {
       return;
     }
 
-    if (this.pinned && !this.busy) {
+    if (this.pinned && !this.busy && !isListInHand(viewport)) {
       this.move(viewport, bottomOf(viewport));
     } else {
       // Left where they are: whether that is still the bottom is asked again.
@@ -155,11 +154,6 @@ export class BoardScrollKeeper {
     this.busy = true;
   }
 
-  /** The reader took hold of the list, or let go of it. */
-  pressed(isPressed: boolean): void {
-    this.isPressed = isPressed;
-  }
-
   /** The reader asked for the newest message. */
   goToNewest(viewport: HTMLElement): void {
     this.busy = false;
@@ -175,7 +169,8 @@ export class BoardScrollKeeper {
   private step(viewport: HTMLElement, next: BoardScrollShown): BoardScrollStep {
     const before = this.drawn?.shown ?? null;
     const change = boardScrollChange(before, next);
-    const isOccupied = this.isPressed || viewport.querySelector(`${WRITING}:focus`) !== null;
+    const isOccupied =
+      isListInHand(viewport) || viewport.querySelector(`${WRITING}:focus`) !== null;
     const { scrollHeight, clientHeight } = viewport;
 
     return {
@@ -206,11 +201,15 @@ export class BoardScrollKeeper {
       return;
     }
 
-    // One on its way would go on from where the list was.
+    // One on its way would go on from where the list was: it starts again from here.
+    const wasGliding = this.isGliding;
     this.stop(viewport);
     const shift = (tops.get(kept) ?? 0) - (before?.get(kept) ?? 0);
     this.move(viewport, viewport.scrollTop + shift);
     this.pinned = isBoardScrollPinned(viewport);
+    if (wasGliding) {
+      this.glide(viewport);
+    }
   }
 
   private move(viewport: HTMLElement, scrollTop: number): void {

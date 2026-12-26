@@ -83,6 +83,6 @@ author is a moderator, an admin or a super user.**
   of the window: in a narrow message each picture has a line of its own.
 - After a rollback the older version knows nothing of pictures. A message
   with one that a moderator approves there is public without its files, and
-  its picture stays broken once this version is back, until someone takes the
-  message down. A member removed there keeps their approved pictures on the
+  its picture stays broken once this version is back. Removing its author from
+  the board and letting them back publishes the files again. A member removed there keeps their approved pictures on the
   CDN until they are removed again here.

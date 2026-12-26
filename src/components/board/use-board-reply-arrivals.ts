@@ -10,6 +10,7 @@ import { boardArrivals } from '@/lib/board/board-scroll';
 import type { BoardMessageView } from '@/lib/types/domain/board';
 
 import { revealIn } from './board-glide';
+import { isListInHand } from './board-list-in-hand';
 import { enterFromTheRight } from './board-motion';
 import { useBoardArrivals } from './use-board-arrivals';
 
@@ -46,7 +47,7 @@ export const useBoardReplyArrivals = (
       const list = row.closest(SCROLLER);
       // In a thread, that is: the composer is outside the list, which can move behind it.
       const isWriting = list?.querySelector('[contenteditable="true"]:focus') != null;
-      if (list instanceof HTMLElement && !isWriting) {
+      if (list instanceof HTMLElement && !isWriting && !isListInHand(list)) {
         // Measured before the row is set off to the side.
         revealIn(list, row);
       }

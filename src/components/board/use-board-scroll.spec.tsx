@@ -13,6 +13,7 @@ import {
   boardScrollViewport as viewport,
   finishBoardGlide,
   installBoardScrollLayout,
+  reportBoardResize,
   scrollBoardTo as scrollUpTo,
 } from '@/test-utils/board-scroll-harness';
 
@@ -181,6 +182,42 @@ describe('useBoardScroll', () => {
     rerender(<Harness {...arrived} shown={{ ...shown, ids: ['m5', 'm6', 'm7', 'm8'] }} />);
     finishBoardGlide();
     expect(viewport().scrollTop).toBe(1000);
+  });
+
+  it('goes on to a new message when older ones load on the way', () => {
+    const { rerender } = render(<Harness {...opened} />);
+    scrollUpTo(10);
+    layout.scrollHeight = 1200;
+    rerender(<Harness {...arrived} />);
+
+    layout.scrollHeight = 1500;
+    rerender(<Harness {...arrived} shown={{ ...shown, ids: ['m1', 'm5', 'm6', 'm7'] }} />);
+    finishBoardGlide();
+
+    expect(viewport().scrollTop).toBe(1100);
+  });
+
+  it('does not move a held list from its bottom either, as it grows', () => {
+    const { rerender } = render(<Harness {...opened} />);
+
+    fireEvent.pointerDown(viewport(), { button: 0 });
+    layout.scrollHeight = 1200;
+    rerender(<Harness {...arrived} />);
+    reportBoardResize();
+
+    expect(viewport().scrollTop).toBe(600);
+    fireEvent.pointerUp(document);
+  });
+
+  it('does not take a press of another button for a hold, whose release may never be told', () => {
+    const { rerender } = render(<Harness {...opened} />);
+
+    fireEvent.pointerDown(viewport(), { button: 2 });
+    layout.scrollHeight = 1200;
+    rerender(<Harness {...arrived} />);
+    finishBoardGlide();
+
+    expect(viewport().scrollTop).toBe(800);
   });
 
   it('brings a reader who scrolled up down to their own post', () => {

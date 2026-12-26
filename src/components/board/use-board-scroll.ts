@@ -8,6 +8,7 @@ import type { RefObject } from 'react';
 
 import type { BoardScrollShown } from '@/lib/board/board-scroll';
 
+import { watchListInHand } from './board-list-in-hand';
 import { BoardScrollKeeper } from './board-scroll-keeper';
 
 /** Marks what the list holds: what heads the messages, and the messages. Its size is watched. */
@@ -37,33 +38,6 @@ export interface BoardScrollControls {
   /** Take the reader to the newest message. */
   goToNewest: () => void;
 }
-
-/**
- * Tell when the reader has hold of a list, its scrollbar included. A finger
- * is followed by its touches: the browser ends its pointer as soon as it
- * begins to scroll.
- *
- * @returns Stops that.
- */
-const watchPresses = (viewport: HTMLElement, onPress: (is: boolean) => void): (() => void) => {
-  const watching = new AbortController();
-  const { signal } = watching;
-  // The scrollbar is beside the list, in the box around both.
-  const list = viewport.parentElement ?? viewport;
-  const onPointer = ({ type, pointerType }: PointerEvent): void => {
-    if (pointerType !== 'touch') {
-      onPress(type === 'pointerdown');
-    }
-  };
-  list.addEventListener('pointerdown', onPointer, { signal });
-  document.addEventListener('pointerup', onPointer, { signal });
-  document.addEventListener('pointercancel', onPointer, { signal });
-  list.addEventListener('touchstart', () => onPress(true), { passive: true, signal });
-  document.addEventListener('touchend', () => onPress(false), { signal });
-  document.addEventListener('touchcancel', () => onPress(false), { signal });
-
-  return () => watching.abort();
-};
 
 /**
  * Keeps a message list scrolled where its reader expects after each change:
@@ -133,11 +107,10 @@ export const useBoardScroll = (shown: BoardScrollShown | null): BoardScrollContr
     // Run again once there are messages: their list is watched too.
   }, [keeper, topicId, hasMessages]);
 
-  useEffect(() => {
-    const viewport = viewportRef.current;
-
-    return viewport === null ? undefined : watchPresses(viewport, (is) => keeper.pressed(is));
-  }, [keeper]);
+  useEffect(
+    () => (viewportRef.current === null ? undefined : watchListInHand(viewportRef.current)),
+    []
+  );
 
   return {
     viewportRef,

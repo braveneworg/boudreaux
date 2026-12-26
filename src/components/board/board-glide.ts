@@ -40,6 +40,9 @@ export const endGlideIn = (element: HTMLElement): void => {
   underWay.get(element)?.();
 };
 
+/** Whether an element is being scrolled smoothly now, whoever started it. */
+export const isGlidingIn = (element: HTMLElement): boolean => underWay.has(element);
+
 /**
  * Scroll an element to a place smoothly, on the browser's own frames. One
  * already under way in it ends: an element goes to one place at a time. The

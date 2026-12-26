@@ -18,7 +18,7 @@ import type { BoardComposerFloat } from './board-composer-float';
 import type { BoardOffset } from './board-composer-place';
 
 const STEP_PX = 16;
-/** With Shift grip. */
+/** With Shift held. */
 const LONG_STEP_PX = 64;
 
 /** Which way an arrow key moves the composer; `null` for any other key. */
