@@ -4,11 +4,11 @@
 import type { ReactNode } from 'react';
 
 import { getZineAccentClass } from '@/components/ui/zine-panel';
-import { boardCategoryLabel } from '@/lib/constants/board';
 import type { BoardTopicView } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
 import { BoardAvatar } from './board-avatar';
+import { BoardPickLink } from './board-pick-link';
 import { BoardTime } from './board-time';
 
 interface BoardTopicHeaderProps {
@@ -43,7 +43,7 @@ const Participants = ({ participants, participantCount }: ParticipantsProps) => 
 
 /**
  * What heads an open topic: its title, who started it and when, its
- * category and tags, and the people who have posted in it. What it is for
+ * category and tags, each a way to the topics that share it, and the people who have posted in it. What it is for
  * goes over the tags when it is brief (`isBriefBoardDescription`).
  */
 export const BoardTopicHeader = ({ topic, about, className }: BoardTopicHeaderProps) => {
@@ -78,16 +78,16 @@ export const BoardTopicHeader = ({ topic, about, className }: BoardTopicHeaderPr
       </p>
       <div className="col-span-2 row-start-3 mt-2 empty:hidden">{about}</div>
       <div className="col-start-1 row-start-4 mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
-        <span className="bg-black px-2 py-0.5 font-semibold text-zinc-50">
-          {boardCategoryLabel(category)}
-        </span>
+        <BoardPickLink
+          pick={{ kind: 'category', value: category }}
+          className="bg-black px-2 font-semibold text-zinc-50 hover:bg-zinc-800 hover:text-zinc-50"
+        />
         {tags.map((tag) => (
-          <span
+          <BoardPickLink
             key={tag}
-            className="border border-black bg-(--card-accent-soft) px-2 py-px text-zinc-950"
-          >
-            #{tag}
-          </span>
+            pick={{ kind: 'tag', value: tag }}
+            className="border border-black bg-(--card-accent-soft) px-2 hover:bg-zinc-50"
+          />
         ))}
       </div>
       {topic.participantCount > 0 && (

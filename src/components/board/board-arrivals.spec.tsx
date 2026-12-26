@@ -54,6 +54,7 @@ const topic = (id: string, title: string, createdAt: string): BoardTopicRow => (
   category: 'RECORDS',
   accent: 'cyan',
   creator: null,
+  tags: [],
   replyCount: 0,
   createdAt,
 });
@@ -82,7 +83,7 @@ describe('a topic that is started while the list is open', () => {
   const old = topic('t1', 'Flexi discs', '2026-12-17T10:00:00.000Z');
   const older = topic('t0', 'Zine swap', '2026-12-16T10:00:00.000Z');
   const list = (): React.ReactElement => (
-    <BoardTopicList sort="trending" search="" openTopicId={null} />
+    <BoardTopicList sort="trending" search="" pick={null} openTopicId={null} />
   );
 
   it('is brought in from above, wherever its order puts it', () => {

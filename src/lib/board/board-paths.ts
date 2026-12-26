@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { boardPickParams, readBoardPick } from '@/lib/board/board-pick';
+import type { BoardTopicPick } from '@/lib/board/board-pick';
 import { isValidObjectId } from '@/lib/utils/validation/object-id';
 
 /**
@@ -64,21 +66,51 @@ export interface BoardLocation {
   view: BoardView | null;
   /** The message search's term: set in the search view only. */
   q: string;
+  /** The tag or category the topic list is narrowed to, or `null` for every topic. */
+  pick: BoardTopicPick | null;
+  /**
+   * Whether a screen with room for one column shows the topic list although
+   * a topic or a view is open: a tag pressed in a topic leads to the list,
+   * and where both fit the topic stays open beside it.
+   */
+  listFirst: boolean;
 }
+
+/** What the address says for {@link BoardLocation.listFirst}. */
+const LIST_FIRST = 'first';
+
+/** What is open, as query parameters. The search term goes with the search view only. */
+const openParams = ({
+  topicId,
+  view,
+  q,
+}: Partial<Pick<BoardLocation, 'topicId' | 'view' | 'q'>>): Record<string, string> => ({
+  ...(topicId && { topic: topicId }),
+  ...(view && { view }),
+  ...(view === 'search' && q && { q }),
+});
 
 /**
  * The address of a place on the board.
  *
- * @param location - Any of the open topic, a view and a search term. The
- * term is written for the search view only.
+ * @param location - Any part of a place. The search term is written for the
+ * search view only, and that the list comes first only where something else
+ * is open.
  */
-export const boardHref = ({ topicId, view, q }: Partial<BoardLocation> = {}): string => {
-  const params = new URLSearchParams();
-  if (topicId) params.set('topic', topicId);
-  if (view) params.set('view', view);
-  if (view === 'search' && q) params.set('q', q);
-
-  const query = params.toString();
+export const boardHref = ({
+  topicId,
+  view,
+  q,
+  pick = null,
+  listFirst = false,
+}: Partial<BoardLocation> = {}): string => {
+  const open = openParams({ topicId, view, q });
+  const overWhatIsOpen = listFirst && Object.keys(open).length > 0;
+  const query = new URLSearchParams({
+    ...open,
+    ...boardPickParams(pick),
+    ...(overWhatIsOpen && { list: LIST_FIRST }),
+  }).toString();
 
   return query === '' ? BOARD_PATH : `${BOARD_PATH}?${query}`;
 };
@@ -86,7 +118,7 @@ export const boardHref = ({ topicId, view, q }: Partial<BoardLocation> = {}): st
 /**
  * Read a query string as a place on the board. Nothing here is trusted: a
  * topic no id can be is no topic, a view the board does not have is no view,
- * and a search with no term is no search.
+ * a search with no term is no search, and the pick is read by `readBoardPick`.
  */
 export const readBoardLocation = (params: {
   get: (name: string) => string | null;
@@ -100,8 +132,18 @@ export const readBoardLocation = (params: {
     topicId: isValidObjectId(topic) ? topic : null,
     view,
     q: view === 'search' ? q : '',
+    pick: readBoardPick(params),
+    listFirst: params.get('list') === LIST_FIRST,
   };
 };
+
+/** Whether a screen with room for one column shows the topic list here. */
+export const isBoardAtList = ({
+  topicId,
+  view,
+  listFirst,
+}: Pick<BoardLocation, 'topicId' | 'view' | 'listFirst'>): boolean =>
+  listFirst || (topicId === null && view === null);
 
 /**
  * The topic on screen: the one the address names, or the board's first

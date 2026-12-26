@@ -4,11 +4,14 @@
 'use client';
 
 import { useState } from 'react';
+import type { ComponentProps } from 'react';
 
 import { Plus } from 'lucide-react';
 
 import { useDebounce } from '@/hooks/use-debounce';
+import { boardHref } from '@/lib/board/board-paths';
 import type { BoardView } from '@/lib/board/board-paths';
+import type { BoardTopicPick } from '@/lib/board/board-pick';
 import { BOARD_SEARCH_MAX } from '@/lib/constants/board';
 import type { BoardTopicSort } from '@/lib/constants/board';
 import type { BoardViewerState } from '@/lib/types/domain/board';
@@ -16,6 +19,7 @@ import type { BoardViewerState } from '@/lib/types/domain/board';
 import { BoardCreateTopicDialog } from './board-create-topic-dialog';
 import { BoardPanel } from './board-frame';
 import { BoardPanelLinks } from './board-panel-links';
+import { BoardPickBar } from './board-pick-link';
 import { BoardTopicList } from './board-topic-list';
 import { BoardTopicSortNav } from './board-topic-sort-nav';
 import { useBoardLocation } from './use-board-location';
@@ -33,9 +37,18 @@ interface BoardTopicsPanelProps {
   shownInOneColumn: boolean;
 }
 
+interface BoardListOrderProps extends ComponentProps<typeof BoardTopicSortNav> {
+  pick: BoardTopicPick | null;
+}
+
+/** The choice of the list's order, or the tag or category that brings its own. */
+const BoardListOrder = ({ pick, ...order }: BoardListOrderProps) =>
+  pick === null ? <BoardTopicSortNav {...order} /> : <BoardPickBar pick={pick} />;
+
 /**
  * The board's left column: the announcements, a moderator's approval queue,
- * then the topics with their Create button, search, order and list.
+ * then the topics with their Create button, search, order and list. A tag or
+ * a category the reader picked takes the place of the order.
  */
 export const BoardTopicsPanel = ({
   viewerState,
@@ -44,7 +57,7 @@ export const BoardTopicsPanel = ({
   view,
   shownInOneColumn,
 }: BoardTopicsPanelProps) => {
-  const { go } = useBoardLocation();
+  const { go, pick } = useBoardLocation();
   const [sort, setSort] = useState<BoardTopicSort>('trending');
   const [typed, setTyped] = useState('');
   const [creating, setCreating] = useState(false);
@@ -84,13 +97,21 @@ export const BoardTopicsPanel = ({
           className="h-10.5 w-full border-2 border-black bg-zinc-50 px-3 text-[15px] text-zinc-950 placeholder:text-zinc-600"
         />
       </div>
-      <BoardTopicSortNav sort={sort} onSortChange={setSort} />
-      <BoardTopicList sort={sort} search={search} openTopicId={openTopicId} />
+      <BoardListOrder pick={pick} sort={sort} onSortChange={setSort} />
+      {/* Keyed by what it is narrowed to, so another list starts at its top. */}
+      <BoardTopicList
+        key={boardHref({ pick })}
+        sort={sort}
+        search={search}
+        pick={pick}
+        openTopicId={openTopicId}
+      />
       <BoardCreateTopicDialog
         open={creating}
         onOpenChange={setCreating}
         viewer={viewer}
-        onCreated={({ id }) => go({ topicId: id })}
+        // Every topic again: the new one may not have what the list is narrowed to.
+        onCreated={({ id }) => go({ topicId: id, pick: null })}
       />
     </BoardPanel>
   );

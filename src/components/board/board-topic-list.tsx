@@ -7,6 +7,8 @@ import { useRef } from 'react';
 
 import { useInfiniteBoardTopicsQuery } from '@/hooks/queries/use-infinite-board-topics-query';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
+import { boardPickName } from '@/lib/board/board-pick';
+import type { BoardTopicPick } from '@/lib/board/board-pick';
 import { boardTopicArrivals } from '@/lib/board/board-scroll';
 import type { BoardTopicSort } from '@/lib/constants/board';
 
@@ -21,9 +23,31 @@ interface BoardTopicListProps {
   sort: BoardTopicSort;
   /** The term the list is narrowed to; empty lists every topic. */
   search: string;
+  /** The tag or category the list is narrowed to; `null` lists every topic. */
+  pick: BoardTopicPick | null;
   /** The topic the reader has open, marked in the list. */
   openTopicId: string | null;
 }
+
+/** What a list with no topics in it says, by what it was narrowed to. */
+const EmptyTopicList = ({ search, pick }: Pick<BoardTopicListProps, 'search' | 'pick'>) => {
+  if (search === '' && pick === null) {
+    return (
+      <BoardEmptyState title="No topics yet">Start the first one with Create.</BoardEmptyState>
+    );
+  }
+
+  const named = pick && `${pick.kind === 'tag' ? 'tagged' : 'in'} ${boardPickName(pick)}`;
+  const matching = search && `match “${search}”`;
+
+  return (
+    <BoardEmptyState title={['No topics', named, matching].filter(Boolean).join(' ')}>
+      {pick === null
+        ? 'Try a category, a tag, a title or @username.'
+        : 'Show every topic again to look further.'}
+    </BoardEmptyState>
+  );
+};
 
 /**
  * The board's topic list: every listed topic in the chosen order, a page at
@@ -33,9 +57,9 @@ interface BoardTopicListProps {
  * while it loads, when it failed, and when a later read fails is
  * `boardReadOnScreen`'s to decide; its line goes under the list.
  */
-export const BoardTopicList = ({ sort, search, openTopicId }: BoardTopicListProps) => {
+export const BoardTopicList = ({ sort, search, pick, openTopicId }: BoardTopicListProps) => {
   const sentinel = useRef<HTMLLIElement>(null);
-  const read = useInfiniteBoardTopicsQuery({ sort, search });
+  const read = useInfiniteBoardTopicsQuery({ sort, search, pick });
   const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = read;
   const viewportRef = useRef<HTMLDivElement>(null);
 
@@ -81,13 +105,7 @@ export const BoardTopicList = ({ sort, search, openTopicId }: BoardTopicListProp
         );
       }
 
-      return search === '' ? (
-        <BoardEmptyState title="No topics yet">Start the first one with Create.</BoardEmptyState>
-      ) : (
-        <BoardEmptyState title={`No topics match “${search}”`}>
-          Try a category, a tag, a title or @username.
-        </BoardEmptyState>
-      );
+      return <EmptyTopicList search={search} pick={pick} />;
     },
   });
 

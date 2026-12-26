@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
+import type { BoardTopicPick } from '@/lib/board/board-pick';
 import {
   BOARD_CATEGORIES,
   BOARD_DESCRIPTION_TOO_LONG,
@@ -13,7 +14,9 @@ import {
   BOARD_TITLE_MIN,
   BOARD_TOPIC_PAGE_SIZE,
   BOARD_TOPIC_SORTS,
+  normalizeBoardTag,
 } from '@/lib/constants/board';
+import type { BoardCategory } from '@/lib/constants/board';
 
 import { objectId, username } from './primitives';
 
@@ -37,21 +40,45 @@ export const BOARD_BODY_HTML_MAX = 40_000;
 /** A typed tag before it is tidied: room for the `#` and spaces a member may type. */
 const RAW_TAG_MAX = BOARD_TAG_MAX * 2;
 
+/** The pick two checked parameters name: at most one of them is set. */
+const pickOf = (tag?: string, category?: BoardCategory): BoardTopicPick | undefined => {
+  if (tag !== undefined) {
+    return { kind: 'tag', value: tag };
+  }
+
+  return category && { kind: 'category', value: category };
+};
+
 /**
  * The query string of `GET /api/board/topics`. Every value arrives as text;
  * an absent one takes its default, and an empty `search` means no narrowing.
+ * `tag` and `category` are read as one pick, so a request names one or the
+ * other. A name that is neither is refused: read as no pick it would answer
+ * every topic to a reader who asked for a few.
  */
-export const boardTopicListQuerySchema = z.object({
-  sort: z.enum(BOARD_TOPIC_SORTS).default('trending'),
-  skip: z.coerce.number().int().min(0).max(MAX_SKIP).default(0),
-  take: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(BOARD_TOPIC_PAGE_SIZE * 2)
-    .default(BOARD_TOPIC_PAGE_SIZE),
-  search: z.string().trim().max(BOARD_SEARCH_MAX).default(''),
-});
+export const boardTopicListQuerySchema = z
+  .object({
+    sort: z.enum(BOARD_TOPIC_SORTS).default('trending'),
+    skip: z.coerce.number().int().min(0).max(MAX_SKIP).default(0),
+    take: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(BOARD_TOPIC_PAGE_SIZE * 2)
+      .default(BOARD_TOPIC_PAGE_SIZE),
+    search: z.string().trim().max(BOARD_SEARCH_MAX).default(''),
+    tag: z
+      .string()
+      .max(RAW_TAG_MAX)
+      .transform(normalizeBoardTag)
+      .pipe(z.string().min(1))
+      .optional(),
+    category: z.string().toUpperCase().pipe(z.enum(BOARD_CATEGORIES)).optional(),
+  })
+  .refine(({ tag, category }) => tag === undefined || category === undefined, {
+    message: 'Name a tag or a category, not both',
+  })
+  .transform(({ tag, category, ...list }) => ({ ...list, pick: pickOf(tag, category) }));
 
 /**
  * The query string of `GET /api/board/messages`: a topic, and optionally the

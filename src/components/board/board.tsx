@@ -8,7 +8,7 @@ import type { ComponentProps } from 'react';
 import { useBoardTopicQuery } from '@/hooks/queries/use-board-topic-query';
 import { useBoardViewerQuery } from '@/hooks/queries/use-board-viewer-query';
 import { useHydrated } from '@/hooks/use-hydrated';
-import { boardShownTopicId } from '@/lib/board/board-paths';
+import { boardShownTopicId, isBoardAtList } from '@/lib/board/board-paths';
 import type { BoardLocation } from '@/lib/board/board-paths';
 import type { BoardViewerState } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
@@ -71,7 +71,9 @@ const BoardMain = ({
   }
 
   return shownTopicId === null ? (
-    <BoardEmptyState title="No topic is open">Start the first one with Create.</BoardEmptyState>
+    <BoardEmptyState title="No topic is open">
+      Open one from the list, or start one with Create.
+    </BoardEmptyState>
   ) : (
     <BoardTopicPane topicQuery={topicQuery} viewer={viewer} mentionNames={mentionNames} />
   );
@@ -80,11 +82,12 @@ const BoardMain = ({
 /**
  * The community message board: the topics on the left, the open topic's
  * messages on the right, and the bar where a message is written under
- * both. The address says what is open (`?topic=`, `?view=`), so every
+ * both. The address says what is open (`?topic=`, `?view=`, `?tag=`), so every
  * place on the board can be linked to and Back works.
  *
  * A screen with room for one column shows the topic list until the address
- * names a topic or a view, then that alone, with a link back to the list.
+ * names a topic or a view, then that alone, with a link back to the list. A
+ * tag or a category pressed in the topic leads there too (`listFirst`).
  *
  * It mounts the composer once, over the topic and the bar alike: what a
  * member has written, and a file of theirs on its way, outlive whichever of
@@ -103,7 +106,7 @@ export const Board = ({ defaultTopicId }: BoardProps) => {
   const topicQuery = useBoardTopicQuery(shownTopicId);
   const topic = topicQuery.data ?? null;
   const mentionNames = useBoardMentionNames(topic);
-  const atList = topicId === null && view === null;
+  const atList = isBoardAtList(location);
   const hydrated = useHydrated();
 
   return (

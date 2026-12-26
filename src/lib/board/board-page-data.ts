@@ -5,8 +5,8 @@
 /**
  * What the message board's page reads on the server (ADR-0032), so the
  * board arrives with its first screen instead of four loading states: who
- * is looking, the first page of the trending topics, and the topic on
- * screen with its newest messages.
+ * is looking, the first page of the trending topics or of those with the tag
+ * or category the address names, and the topic on screen with its newest messages.
  *
  * Each is stored under the key its hook reads, in the shape its route
  * answers. The services are read directly: a request to this app's own
@@ -58,20 +58,25 @@ const seedTopic = async (
  * suspended account: the page refuses those before it reads anything.
  * @param location - Where the address says the reader is. Under a view no
  * topic is on screen, so none is read.
- * @returns The topic to show when the address names none: the first of the
- * trending list, or `null` on a board with no topics yet.
+ * @returns The topic to show when the address names none: the first of that
+ * list, or `null` when it is empty.
  */
 export const seedBoardPage = async (
   queryClient: QueryClient,
   user: BoardSessionUser | null,
-  { topicId, view }: BoardLocation
+  { topicId, view, pick }: BoardLocation
 ): Promise<string | null> => {
   const [viewerState, topics] = await Promise.all([
     BoardViewerService.state(user),
-    BoardTopicService.list({ sort: FIRST_SORT, skip: 0, take: BOARD_TOPIC_PAGE_SIZE }),
+    BoardTopicService.list({
+      sort: FIRST_SORT,
+      skip: 0,
+      take: BOARD_TOPIC_PAGE_SIZE,
+      ...(pick && { pick }),
+    }),
   ]);
   queryClient.setQueryData(queryKeys.board.viewer(), viewerState);
-  queryClient.setQueryData(queryKeys.board.topics(FIRST_SORT, ''), {
+  queryClient.setQueryData(queryKeys.board.topics(FIRST_SORT, '', pick), {
     pages: [topics],
     pageParams: [0],
   });

@@ -7,6 +7,7 @@ import { database } from './e2e-database';
 import { newStampedUserContext } from './stamped-user';
 
 import type { StampedUser } from './stamped-user';
+import type { BoardCategory } from '../../src/lib/constants/board';
 import type { Browser, Locator, Page } from '@playwright/test';
 
 /**
@@ -55,7 +56,10 @@ export const boardMessages = (page: Page): Locator => page.getByRole('list', { n
 export const boardMessageRow = (page: Page, text: string): Locator =>
   boardMessages(page).getByRole('article').filter({ hasText: text }).first();
 
-/** The topic's strip in the topic list. */
+/** The strips of the topic list, in its order. */
+export const boardTopicStrips = (page: Page): Locator => page.locator('[data-board-topic]');
+
+/** The link of a topic's strip in the topic list: its title. */
 export const boardTopicLink = (page: Page, title: string): Locator =>
   page.getByRole('link').filter({ hasText: title });
 
@@ -75,6 +79,8 @@ interface SeededTopicInput {
   title: string;
   /** The topic's messages, oldest first, each by the user with this id. */
   messages: Array<{ authorId: string; text: string }>;
+  tags?: string[];
+  category?: BoardCategory;
 }
 
 /**
@@ -88,13 +94,15 @@ export const seedBoardTopic = async ({
   creatorId,
   title,
   messages,
+  tags = ['e2e'],
+  category = 'RECORDS',
 }: SeededTopicInput): Promise<string> => {
   const { id } = await database.create('boardTopic', {
     creatorId,
     title,
     description: 'Seeded by an end-to-end spec.',
-    category: 'RECORDS',
-    tags: ['e2e'],
+    category,
+    tags,
     accent: 'yellow',
     replyCount: messages.length,
     createdAt: BOARD_LONG_AGO,

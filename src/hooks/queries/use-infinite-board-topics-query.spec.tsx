@@ -29,6 +29,7 @@ const page: BoardTopicPage = {
       id: 'c'.repeat(24),
       title: 'Flexi discs',
       category: 'RECORDS',
+      tags: ['flexi'],
       accent: 'orchid',
       creator: { id: 'a'.repeat(24), username: 'ann', avatarHash: 'f'.repeat(64) },
       replyCount: 3,
@@ -72,6 +73,32 @@ describe('useInfiniteBoardTopicsQuery', () => {
       'oldest',
       'zines',
     ]);
+  });
+
+  it('keys and asks for the topics with a tag apart from every topic', async () => {
+    const fetchMock = stubFetch(page);
+    const options = getOptions({
+      sort: 'trending',
+      search: '',
+      pick: { kind: 'tag', value: 'flexi' },
+    });
+
+    await options.queryFn({ pageParam: 0 });
+
+    expect(options.queryKey).toEqual(['board', 'topics', 'trending', '', 'tag', 'flexi']);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      '/api/board/topics?sort=trending&skip=0&take=20&tag=flexi'
+    );
+  });
+
+  it('reads a topic sent without tags as one with none', async () => {
+    const { tags: _, ...row } = page.rows[0];
+    stubFetch({ rows: [row], nextSkip: null });
+
+    await expect(getOptions().queryFn({ pageParam: 0 })).resolves.toEqual({
+      rows: [{ ...row, tags: [] }],
+      nextSkip: null,
+    });
   });
 
   it('starts at the first page and follows each page’s offset', () => {

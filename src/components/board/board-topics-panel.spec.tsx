@@ -12,9 +12,11 @@ import { BoardComposerProvider } from './board-composer';
 import { BoardTopicsPanel } from './board-topics-panel';
 
 // The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
+const searchParams = vi.hoisted(() => ({ current: new URLSearchParams() }));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => searchParams.current,
 }));
 vi.mock('@/hooks/queries/use-infinite-board-topics-query', () => ({
   useInfiniteBoardTopicsQuery: vi.fn(),
@@ -69,6 +71,7 @@ const renderPanel = (
   );
 
 beforeEach(() => {
+  searchParams.current = new URLSearchParams();
   query.mockReset();
   query.mockReturnValue({
     data: { pages: [{ rows: [], nextSkip: null }] },
@@ -185,7 +188,7 @@ describe('BoardTopicsPanel', () => {
   it('lists the trending topics first, and the order the reader picks after', async () => {
     renderPanel();
 
-    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'trending', search: '' });
+    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'trending', search: '', pick: null });
     expect(screen.getByRole('button', { name: 'Trending' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -193,11 +196,27 @@ describe('BoardTopicsPanel', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Most recent' }));
 
-    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'recent', search: '' });
+    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'recent', search: '', pick: null });
     expect(screen.getByRole('button', { name: 'Most recent' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
+  });
+
+  it('lists the topics with the tag the address names, in the order the tag gives', () => {
+    searchParams.current = new URLSearchParams('tag=flexi');
+
+    renderPanel();
+
+    expect(query.mock.calls.at(-1)?.[0]).toEqual({
+      sort: 'trending',
+      search: '',
+      pick: { kind: 'tag', value: 'flexi' },
+    });
+    expect(
+      screen.getByRole('link', { name: '#flexi, show every topic again' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Sort topics' })).not.toBeInTheDocument();
   });
 
   it('narrows the list to what the reader types, once they pause', async () => {
@@ -206,7 +225,11 @@ describe('BoardTopicsPanel', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search topics' }), ' zines ');
 
     await waitFor(() =>
-      expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'trending', search: 'zines' })
+      expect(query.mock.calls.at(-1)?.[0]).toEqual({
+        sort: 'trending',
+        search: 'zines',
+        pick: null,
+      })
     );
   });
 

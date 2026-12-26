@@ -10,9 +10,9 @@ import { useSearchParams } from 'next/navigation';
 import { boardHref, readBoardLocation } from '@/lib/board/board-paths';
 import type { BoardLocation } from '@/lib/board/board-paths';
 
-/** Go to a place on the board without a navigation: the page is already here. */
-const goTo = (next: Partial<BoardLocation>): void => {
-  globalThis.history.pushState(null, '', boardHref(next));
+/** Go to an address on the board without a navigation: the page is already here. */
+const goTo = (href: string): void => {
+  globalThis.history.pushState(null, '', href);
 };
 
 /** Where the reader is on the board, and the way to somewhere else on it. */
@@ -20,6 +20,8 @@ export interface BoardLocationControls extends BoardLocation {
   /**
    * Open a place on the board. It is added to the browser's history, so Back
    * returns to what was open before; the page itself is not fetched again.
+   * The tag or category the list is narrowed to is kept unless `next` names
+   * another, or `null` for none.
    */
   go: (next: Partial<BoardLocation>) => void;
 }
@@ -29,13 +31,18 @@ export interface BoardLocationControls extends BoardLocation {
  * router follows `history.pushState`, so every reader of this hook renders
  * again when {@link BoardLocationControls.go} is called.
  */
-export const useBoardLocation = (): BoardLocationControls => ({
-  ...readBoardLocation(useSearchParams()),
-  go: goTo,
-});
+export const useBoardLocation = (): BoardLocationControls => {
+  const location = readBoardLocation(useSearchParams());
+  const { pick } = location;
+
+  return { ...location, go: (next) => goTo(boardHref({ pick, ...next })) };
+};
 
 interface BoardLinkProps {
-  /** The place the link opens. */
+  /**
+   * The place the link opens. The tag or category the list is narrowed to is
+   * kept unless this names another, or `null` for none.
+   */
   to: Partial<BoardLocation>;
   /** Whether the reader is at that place now. */
   current?: boolean;
@@ -63,20 +70,25 @@ export const BoardLink = ({
   className,
   onGo,
   children,
-}: BoardLinkProps) => (
-  <a
-    href={boardHref(to)}
-    aria-current={current ? 'true' : undefined}
-    aria-label={label}
-    className={className}
-    onClick={(event) => {
-      if (isModifiedClick(event)) return;
+}: BoardLinkProps) => {
+  const { pick } = readBoardLocation(useSearchParams());
+  const href = boardHref({ pick, ...to });
 
-      event.preventDefault();
-      goTo(to);
-      onGo?.();
-    }}
-  >
-    {children}
-  </a>
-);
+  return (
+    <a
+      href={href}
+      aria-current={current ? 'true' : undefined}
+      aria-label={label}
+      className={className}
+      onClick={(event) => {
+        if (isModifiedClick(event)) return;
+
+        event.preventDefault();
+        goTo(href);
+        onGo?.();
+      }}
+    >
+      {children}
+    </a>
+  );
+};
