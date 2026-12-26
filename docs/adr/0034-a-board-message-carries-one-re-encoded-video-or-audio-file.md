@@ -9,6 +9,11 @@
   what a message can carry, the upload agreement and where the files live
   are this record's choices; merging the change that carries it accepts
   them.
+  Amended by
+  [ADR-0039](0039-a-board-message-holds-pictures-and-a-super-user-is-not-held.md)
+  on 2026-12-26: a message can also hold pictures, a member "exempt from
+  approval" is now called a super user, and a moderator can make one while
+  approving what they posted.
 - **Date**: 2026-12-19
 
 ## Context
