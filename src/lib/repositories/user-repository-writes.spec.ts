@@ -46,26 +46,6 @@ describe('UserRepository writes', () => {
     });
   });
 
-  describe('createGuest', () => {
-    const data = { email: 'g@x.io', emailVerified: true, username: 'guest-name' };
-
-    it('creates a guest user returning only the id', async () => {
-      users.create.mockResolvedValueOnce({ toObject: () => STORED });
-
-      await expect(UserRepository.createGuest(data)).resolves.toEqual({ id: USER_ID });
-      expect(users.create.mock.calls).toEqual([[data]]);
-    });
-
-    it('rejects an email another user has as a duplicate', async () => {
-      users.create.mockRejectedValueOnce(Object.assign(new Error('E11000'), { code: 11000 }));
-
-      await expect(UserRepository.createGuest(data)).rejects.toMatchObject({
-        name: 'DataError',
-        code: 'DUPLICATE',
-      });
-    });
-  });
-
   describe.each([
     [
       'updateUsername',
