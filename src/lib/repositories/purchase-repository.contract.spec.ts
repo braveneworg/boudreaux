@@ -13,9 +13,10 @@ import { PurchaseRepository } from './purchase-repository';
 // Contract: purchases and the purchase throttle on a real MongoDB, as the
 // purchase status poll and the download gate use them. A purchase is found
 // by its session, or by its buyer and release while active; the throttle
-// counts, restarts at one, and starts a row on the first download. The repository stores no purchase (ADR-0038), so each
-// case seeds one, for a buyer of its own. What the Stripe webhook stores is
-// asserted in `src/lib/stripe-webhook*.contract.spec.ts`. Runs only under
+// counts, restarts at one, and starts a row on the first download. The
+// repository stores no purchase (ADR-0038), so each case seeds one, for a
+// buyer of its own. What the Stripe webhook stores is asserted in
+// `src/lib/stripe-webhook*.contract.spec.ts`. Runs only under
 // `pnpm run test:db`.
 
 const prefix = `__contract:${randomUUID()}:`;

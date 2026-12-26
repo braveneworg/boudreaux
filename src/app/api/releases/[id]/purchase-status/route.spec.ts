@@ -20,17 +20,16 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
 }));
 
 const mockFindBySessionId = vi.fn();
-const mockCreate = vi.fn();
 
 vi.mock('@/lib/repositories/purchase-repository', () => ({
   PurchaseRepository: {
     findBySessionId: (...args: unknown[]) => mockFindBySessionId(...args),
-    create: (...args: unknown[]) => mockCreate(...args),
   },
 }));
 
-// The route reads neither Stripe nor the repository's `create`. Both are stood in
-// for so that the case below fails if it ever does again (ADR-0038).
+// The route does not ask Stripe. Stripe is stood in for so that the case below
+// fails if it ever does again (ADR-0038). It cannot store a purchase: the
+// repository has no method that does.
 const mockStripeSessionsRetrieve = vi.fn();
 
 vi.mock('@/lib/stripe', () => ({
@@ -59,7 +58,6 @@ describe('GET /api/releases/[id]/purchase-status', () => {
     // into a test that only stubs findBySessionId — flipping confirmed:false →
     // true depending on run order. Reset the data mocks to a clean slate.
     mockFindBySessionId.mockReset();
-    mockCreate.mockReset();
     mockStripeSessionsRetrieve.mockReset();
   });
 
@@ -120,7 +118,7 @@ describe('GET /api/releases/[id]/purchase-status', () => {
     expect(json).toEqual({ error: 'invalid_session_id' });
   });
 
-  it('confirms nothing, asks Stripe nothing and stores nothing for a paid checkout no purchase is stored for', async () => {
+  it('confirms nothing and asks Stripe nothing for a paid checkout no purchase is stored for', async () => {
     mockFindBySessionId.mockResolvedValue(null);
     mockStripeSessionsRetrieve.mockResolvedValue({
       id: 'cs_test_paid',
@@ -136,7 +134,6 @@ describe('GET /api/releases/[id]/purchase-status', () => {
     expect({
       answer: await response.json(),
       stripeReads: mockStripeSessionsRetrieve.mock.calls,
-      stored: mockCreate.mock.calls,
-    }).toEqual({ answer: { confirmed: false }, stripeReads: [], stored: [] });
+    }).toEqual({ answer: { confirmed: false }, stripeReads: [] });
   });
 });
