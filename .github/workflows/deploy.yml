@@ -6,8 +6,9 @@ name: CI/CD - Build, Publish, Deploy
 # request, where the `main-branch` ruleset requires every one of them. None
 # of them runs again after the merge: ci.yml's run on main builds the app and
 # updates the README badges. This workflow starts when that run completes,
-# deploys only when it concluded `success`, and ships the `nextjs-build`
-# artifact that run uploaded.
+# deploys only when a push to this repository's main started it and it
+# concluded `success`, and ships the `nextjs-build` artifact that run
+# uploaded.
 
 on:
   workflow_run:
@@ -32,10 +33,17 @@ permissions:
   packages: write
 
 jobs:
+  # The three jobs that need no other job require what the header says of
+  # the CI run: a push to this repository started it, and it concluded
+  # `success`. The trigger's branch filter names main. Every later job needs
+  # at least one of the three and is skipped with it
+  # (scripts/ci/deploy-triggering-run.spec.ts).
   build-images:
     name: Build & push website image
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success'
     outputs:
       digest: ${{ steps.capture-digest.outputs.digest }}
     steps:
@@ -200,7 +208,9 @@ jobs:
   build-nginx:
     name: Build & push nginx image
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success'
     outputs:
       digest: ${{ steps.capture-digest.outputs.digest }}
     steps:
@@ -290,7 +300,9 @@ jobs:
   sync-to-s3:
     name: Sync assets to S3 & invalidate CloudFront
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success'
     permissions:
       contents: read
       actions: read
