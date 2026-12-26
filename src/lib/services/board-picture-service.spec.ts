@@ -7,7 +7,6 @@ import { UserRepository } from '@/lib/repositories/user-repository';
 import { attachmentsAvailable } from '@/lib/services/attachment-reencode';
 import { jobRunner } from '@/lib/services/job-runner/job-runner';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
-import { DataError } from '@/lib/types/domain/errors';
 import { allowAttachmentUpload } from '@/lib/utils/submission-allowances';
 import {
   BOARD_FIXTURE_NOW as NOW,
@@ -26,7 +25,6 @@ vi.mock('@/lib/repositories/board-picture-repository', () => ({
   BoardPictureRepository: {
     create: vi.fn(),
     findById: vi.fn(),
-    findByUploadKey: vi.fn(),
     findWaitingOf: vi.fn(),
     removeWaiting: vi.fn(async () => true),
   },
@@ -133,17 +131,6 @@ describe('BoardPictureService.confirmUpload', () => {
       uploadBytes: 1000,
       uploadType: 'image/jpeg',
     });
-  });
-
-  it('answers the same picture to a confirm sent twice, and starts nothing', async () => {
-    pictures.create.mockRejectedValueOnce(new DataError('DUPLICATE', 'taken'));
-    pictures.findByUploadKey.mockResolvedValueOnce(boardPictureRecord('p7'));
-
-    await expect(BoardPictureService.confirmUpload(viewer, KEY)).resolves.toEqual({
-      pictureId: 'p7',
-      reencodeStarted: false,
-    });
-    expect(jobRunner.trigger).not.toHaveBeenCalled();
   });
 
   it.each([

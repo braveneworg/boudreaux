@@ -74,6 +74,38 @@ describe('BoardFlip', () => {
     expect(sheet.style.transform).toBe('');
   });
 
+  it('leaves nothing on the parts once they have arrived', async () => {
+    animated.mockImplementation(() => Object.assign(Promise.resolve(), { cancel }) as never);
+    const { root, sheet } = scene();
+    const flip = new BoardFlip();
+
+    flip.play(root, flip.measure(root));
+    await vi.waitFor(() => expect(cancel).toHaveBeenCalledTimes(2));
+
+    expect(sheet.style.transformOrigin).toBe('');
+  });
+
+  it('leaves a part that is not shown, or was not there before, where it is', () => {
+    const { root, at, sheet } = scene();
+    const flip = new BoardFlip();
+    const before = new Map([[sheet, box(0, 0, 10, 10)]]);
+    at.set(sheet, box(0, 0, 0, 0));
+
+    flip.play(root, before);
+
+    expect(animated).not.toHaveBeenCalled();
+  });
+
+  it('puts the parts in place at once where the browser cannot animate', () => {
+    const { root, sheet, words } = scene();
+    [sheet, words].forEach((part) => Reflect.set(part, 'animate', undefined));
+    const flip = new BoardFlip();
+
+    flip.play(root, flip.measure(root));
+
+    expect(animated).not.toHaveBeenCalled();
+  });
+
   it('moves nothing for a reader who asked for less motion', () => {
     vi.mocked(globalThis.matchMedia).mockReturnValue({ matches: true } as MediaQueryList);
     const { root } = scene();

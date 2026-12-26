@@ -59,6 +59,26 @@ describe('the composer, lifted over the messages', () => {
     expect(liftPlace()).toBe('docked');
   });
 
+  it('stays when the window changes size and still has room', async () => {
+    render(<BoardLiftScene />);
+    await userEvent.click(liftField());
+
+    act(() => boardLiftWindow.listeners.forEach((listener) => listener()));
+
+    expect(liftPlace()).toBe('lifted');
+  });
+
+  it('is not taken hold of by another mouse button', async () => {
+    render(<BoardLiftScene />);
+    await userEvent.click(liftField());
+    const handle = screen.getByRole('button', { name: 'Move the message box' });
+    handle.setPointerCapture = vi.fn();
+
+    fireEvent.pointerDown(handle, { button: 2 });
+
+    expect(handle.setPointerCapture).not.toHaveBeenCalled();
+  });
+
   it('goes back on Escape, and stays while the reader writes on', async () => {
     render(<BoardLiftScene />);
     await userEvent.click(liftField());

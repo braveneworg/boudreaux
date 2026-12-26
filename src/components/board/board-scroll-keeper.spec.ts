@@ -1,0 +1,71 @@
+// @vitest-environment happy-dom
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { BoardScrollKeeper } from './board-scroll-keeper';
+
+// How a reader sees it is in `use-board-scroll.spec.tsx`. Here is what it does
+// while a smooth scroll is on its way, and before there is anything to scroll.
+
+const viewportOf = (size: { scrollHeight: number }): HTMLElement => {
+  const viewport = document.createElement('div');
+  Object.defineProperties(viewport, {
+    scrollHeight: { get: () => size.scrollHeight },
+    clientHeight: { get: () => 400 },
+  });
+
+  return viewport;
+};
+
+const shown = (...ids: string[]) => ({ topicId: 't1', ids, jumpToken: 0 });
+
+beforeEach(() => {
+  vi.mocked(globalThis.matchMedia).mockReturnValue({ matches: false } as MediaQueryList);
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('BoardScrollKeeper', () => {
+  it('keeps a list at its bottom that grows before any message is shown', () => {
+    const size = { scrollHeight: 1000 };
+    const viewport = viewportOf(size);
+    const keeper = new BoardScrollKeeper(vi.fn());
+
+    keeper.resized(viewport);
+
+    expect(viewport.scrollTop).toBe(600);
+  });
+
+  it('goes to the bottom of a list with no messages in it', () => {
+    const viewport = viewportOf({ scrollHeight: 1000 });
+    const keeper = new BoardScrollKeeper(vi.fn());
+    keeper.place(viewport, shown());
+    viewport.scrollTop = 0;
+
+    keeper.goToNewest(viewport);
+    vi.advanceTimersByTime(2000);
+
+    expect(viewport.scrollTop).toBe(600);
+  });
+
+  it('does not cut a smooth scroll short when the list grows under it', () => {
+    const size = { scrollHeight: 1000 };
+    const viewport = viewportOf(size);
+    const keeper = new BoardScrollKeeper(vi.fn());
+    keeper.place(viewport, shown('m1'));
+    size.scrollHeight = 1300;
+    keeper.place(viewport, shown('m1', 'm2'));
+    vi.advanceTimersByTime(32);
+    const onItsWay = viewport.scrollTop;
+    size.scrollHeight = 1400;
+
+    keeper.resized(viewport);
+    expect(viewport.scrollTop).toBe(onItsWay);
+
+    vi.advanceTimersByTime(2000);
+    expect(viewport.scrollTop).toBe(1000);
+  });
+});

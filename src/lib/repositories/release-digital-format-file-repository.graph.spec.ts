@@ -185,4 +185,9 @@ describe('ReleaseDigitalFormatFileRepository graph reads', () => {
       });
     });
   });
+
+  it('asks nothing for the songs of no pictures', async () => {
+    await expect(ReleaseDigitalFormatFileRepository.findPlayableByIds([])).resolves.toEqual([]);
+    expect(files.find).not.toHaveBeenCalled();
+  });
 });

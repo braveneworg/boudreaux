@@ -3,13 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { ReactNode } from 'react';
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
 import type { BoardMessageView } from '@/lib/types/domain/board';
 import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
 
-import { TOPIC_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
+import { ANN, BO, TOPIC_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
 import { BoardMessageList } from './board-message-list';
 
 vi.mock('@/hooks/queries/use-infinite-board-messages-query', () => ({
@@ -117,6 +117,33 @@ describe('BoardMessageList', () => {
     renderList();
 
     expect(screen.getByText('This is the start of the topic.')).toBeInTheDocument();
+  });
+
+  describe('when a message arrives while the reader has hold of the list', () => {
+    const arriveFrom = (author: BoardMessageView['author']): void => {
+      answer(pages([message(1)]));
+      const { rerender } = renderList();
+      fireEvent.touchStart(screen.getByRole('list', { name: 'Messages' }));
+      answer(pages([message(1), message(2, { author })]));
+      rerender(
+        <BoardMessageList topicId={TOPIC_ID} viewer={boardViewerFixture()} mentionNames={[]} />
+      );
+    };
+
+    it.each([
+      ['by who wrote it', ANN, 'New message from ann'],
+      ['from a member whose account is gone', null, 'New message from a member'],
+    ])('offers it, %s', (_how, author, name) => {
+      arriveFrom(author);
+
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    });
+
+    it('does not offer the reader their own', () => {
+      arriveFrom(BO);
+
+      expect(screen.queryByRole('button', { name: /^New message/ })).not.toBeInTheDocument();
+    });
   });
 
   it('says earlier messages are loading while the page before is fetched', () => {
