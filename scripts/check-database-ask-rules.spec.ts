@@ -134,6 +134,9 @@ describe('requiredAskCommands', () => {
 describe('the local runner of the Stripe webhook', () => {
   // Its writes are in the Lambda's handlers, which the search of `scripts/` never reads.
   const RUNNER_ENTRY = 'stripe-webhook/src/local-runner/main.ts';
+  // Its package script passes a flag before the entry, and that flag is what
+  // loads `.env`: the run with a flag needs an ask rule of its own.
+  const ENV_FILE_FLAG = '--env-file-if-exists=.env';
   const runnerCommands = (): string[] =>
     requiredAskCommands(root).filter((command) => command.includes('stripe'));
 
@@ -149,13 +152,15 @@ describe('the local runner of the Stripe webhook', () => {
     );
   });
 
-  it('requires its entry and the package script that runs it, where the entry exists', () => {
+  it('requires its entry, bare and behind a flag, and the package script that runs it', () => {
     writeFile(RUNNER_ENTRY, 'await startRunner();\n');
 
     expect(runnerCommands()).toEqual([
+      `pnpm exec tsx ${ENV_FILE_FLAG} ${RUNNER_ENTRY}`,
       `pnpm exec tsx ${RUNNER_ENTRY}`,
       'pnpm run stripe:webhook',
       'pnpm stripe:webhook',
+      `tsx ${ENV_FILE_FLAG} ${RUNNER_ENTRY}`,
       `tsx ${RUNNER_ENTRY}`,
     ]);
   });
@@ -168,9 +173,11 @@ describe('the local runner of the Stripe webhook', () => {
     writeFile(RUNNER_ENTRY, 'await startRunner();\n');
 
     expect(findMissingAskRules(root).filter((command) => command.includes('stripe'))).toEqual([
+      `pnpm exec tsx ${ENV_FILE_FLAG} ${RUNNER_ENTRY}`,
       `pnpm exec tsx ${RUNNER_ENTRY}`,
       'pnpm run stripe:webhook',
       'pnpm stripe:webhook',
+      `tsx ${ENV_FILE_FLAG} ${RUNNER_ENTRY}`,
       `tsx ${RUNNER_ENTRY}`,
     ]);
   });

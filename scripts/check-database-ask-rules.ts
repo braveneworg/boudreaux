@@ -38,6 +38,12 @@ const SCRIPT_REFERENCE = /scripts\/[\w./-]+\.(?:m?js|ts)/g;
  * the Lambda's handlers.
  */
 const LISTED_WRITING_FILES = ['stripe-webhook/src/local-runner/main.ts'];
+/**
+ * A flag before the path of a listed entry. Its package script passes one,
+ * and that flag is what loads `.env`, so the run with a flag needs an ask
+ * rule of its own: a rule for the bare path does not match it.
+ */
+const FLAG_BEFORE_PATH = '--env-file-if-exists=.env';
 const TSX_RUNNERS = ['tsx', 'pnpm exec tsx'];
 const BASH_RULE = /^Bash\((.*)\)$/;
 const BARE_COMMAND_SUFFIX = ' *';
@@ -112,8 +118,9 @@ const changesData = (body: string, writingFiles: ReadonlySet<string>): boolean =
 
 /**
  * Every command that must trigger an ask rule, sorted: direct `tsx` runs of
- * database-writing files, and the `pnpm` forms of package scripts that change
- * data (Next.js servers, or a database-writing file).
+ * database-writing files, the same runs of a listed entry behind a flag, and
+ * the `pnpm` forms of package scripts that change data (Next.js servers, or
+ * a database-writing file).
  */
 export const requiredAskCommands = (root: string): string[] => {
   const writingFiles = findDatabaseWritingFiles(root);
@@ -121,11 +128,14 @@ export const requiredAskCommands = (root: string): string[] => {
   const fileCommands = writingFiles.flatMap((path) =>
     TSX_RUNNERS.map((runner) => `${runner} ${path}`)
   );
+  const flaggedCommands = LISTED_WRITING_FILES.filter((path) => writingSet.has(path)).flatMap(
+    (path) => TSX_RUNNERS.map((runner) => `${runner} ${FLAG_BEFORE_PATH} ${path}`)
+  );
   const scriptCommands = packageScripts(root)
     .filter(([, body]) => changesData(body, writingSet))
     .flatMap(([name]) => [`pnpm run ${name}`, `pnpm ${name}`]);
 
-  return [...fileCommands, ...scriptCommands].sort();
+  return [...fileCommands, ...flaggedCommands, ...scriptCommands].sort();
 };
 
 /** `*`-only glob match: every literal part must appear in order, anchored at both ends. */
