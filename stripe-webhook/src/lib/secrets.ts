@@ -10,7 +10,7 @@ const ssmClient = new SSMClient({});
 let cachedSecrets: ResolvedSecrets | null = null;
 let cachedStaticSecrets: Omit<ResolvedSecrets, 'webhookIpRanges'> | null = null;
 
-interface ResolvedSecrets {
+export interface ResolvedSecrets {
   stripeSecretKey: string;
   stripeWebhookSecret: string;
   databaseUrl: string;
@@ -79,6 +79,16 @@ export const initSecrets = async (): Promise<ResolvedSecrets> => {
 
   cachedSecrets = { ...cachedStaticSecrets, webhookIpRanges };
   return cachedSecrets;
+};
+
+/**
+ * Keeps secrets that were read somewhere other than SSM where `getSecrets`
+ * finds them, and answers them. The local runner (`src/local-runner/`) reads
+ * its own from the environment.
+ */
+export const setSecrets = (secrets: ResolvedSecrets): ResolvedSecrets => {
+  cachedSecrets = secrets;
+  return secrets;
 };
 
 /**

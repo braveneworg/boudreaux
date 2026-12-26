@@ -6,7 +6,7 @@ import * as ipaddr from 'ipaddr.js';
 
 import { handleChargeRefunded } from './handlers/charge-refunded.js';
 import { handleCheckoutSessionCompleted } from './handlers/checkout-session-completed.js';
-import { initSecrets, getSecrets } from './lib/secrets.js';
+import { initSecrets, getSecrets, type ResolvedSecrets } from './lib/secrets.js';
 import { getStripe } from './lib/stripe.js';
 import { isWebhookPaused } from './lib/webhook-pause.js';
 
@@ -96,6 +96,20 @@ const enforceStripeIpAllowlist = (
   return null;
 };
 
+/**
+ * Where a handler's pause and secrets come from: SSM for the Lambda, the
+ * environment for the local runner (`src/local-runner/`).
+ */
+export interface WebhookConfig {
+  /** Whether deliveries are paused. Rejects when that cannot be read. */
+  isPaused: () => Promise<boolean>;
+  /**
+   * Reads the secrets and keeps them where `getSecrets` finds them, for the
+   * Stripe client and the database. Rejects when one is missing.
+   */
+  loadSecrets: () => Promise<ResolvedSecrets>;
+}
+
 /** Decode the raw webhook body for signature verification (never JSON.parse it). */
 const getRawWebhookBody = (event: APIGatewayProxyEventV2): Buffer | string =>
   event.isBase64Encoded ? Buffer.from(event.body ?? '', 'base64') : (event.body ?? '');
@@ -105,9 +119,11 @@ const getRawWebhookBody = (event: APIGatewayProxyEventV2): Buffer | string =>
  * later (it retries for up to three days), and 500 when the pause cannot be
  * read. Returns `null` when the delivery may proceed.
  */
-const rejectWhilePaused = async (): Promise<APIGatewayProxyResultV2 | null> => {
+const rejectWhilePaused = async (
+  isPaused: WebhookConfig['isPaused']
+): Promise<APIGatewayProxyResultV2 | null> => {
   try {
-    if (!(await isWebhookPaused())) {
+    if (!(await isPaused())) {
       return null;
     }
   } catch (err) {
@@ -118,8 +134,9 @@ const rejectWhilePaused = async (): Promise<APIGatewayProxyResultV2 | null> => {
   return { statusCode: 503, body: 'Paused for maintenance' };
 };
 
-export const lambdaHandler = async (
-  event: APIGatewayProxyEventV2
+const handleDelivery = async (
+  event: APIGatewayProxyEventV2,
+  { isPaused, loadSecrets }: WebhookConfig
 ): Promise<APIGatewayProxyResultV2> => {
   // Cheap early rejection — no secrets fetch needed.
   const signature = event.headers['stripe-signature'];
@@ -128,7 +145,7 @@ export const lambdaHandler = async (
   }
 
   // Before anything is read or written: the database may be mid-change.
-  const paused = await rejectWhilePaused();
+  const paused = await rejectWhilePaused(isPaused);
   if (paused) {
     return paused;
   }
@@ -136,8 +153,7 @@ export const lambdaHandler = async (
   let stripeWebhookSecret: string;
   let webhookIpRanges: string;
   try {
-    await initSecrets();
-    ({ stripeWebhookSecret, webhookIpRanges } = getSecrets());
+    ({ stripeWebhookSecret, webhookIpRanges } = await loadSecrets());
   } catch (err) {
     console.error('Failed to initialize Stripe webhook secrets:', err);
     return { statusCode: 500, body: 'Internal server error' };
@@ -168,6 +184,25 @@ export const lambdaHandler = async (
 
   return { statusCode: 200, body: JSON.stringify({ received: true }) };
 };
+
+/**
+ * The handler of a delivery, built with the config it reads its pause and
+ * its secrets from. Every check and both event handlers are the same whatever
+ * the config: the Lambda's and the local runner's differ in nothing else.
+ */
+export const webhookHandler =
+  (config: WebhookConfig) =>
+  (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> =>
+    handleDelivery(event, config);
+
+/** The Lambda's handler: its pause and its secrets are read from SSM. */
+export const lambdaHandler = webhookHandler({
+  isPaused: () => isWebhookPaused(),
+  loadSecrets: async () => {
+    await initSecrets();
+    return getSecrets();
+  },
+});
 
 const handleStripeEvent = async (event: Stripe.Event): Promise<void> => {
   console.info(`Processing Stripe event: ${event.type} [${event.id}]`);
