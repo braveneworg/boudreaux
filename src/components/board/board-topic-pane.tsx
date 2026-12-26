@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { BoardMessageList } from './board-message-list';
 import { boardReadOnScreen } from './board-read';
 import { BoardEmptyState } from './board-states';
+import { BoardTopicDescription } from './board-topic-description';
 import { BoardTopicHeader } from './board-topic-header';
 import { BOARD_BACK_LINK_CLASS } from './board-view-frame';
 import { BoardLink } from './use-board-location';
@@ -59,7 +60,8 @@ const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
 );
 
 /**
- * An open topic: its header and its messages, in one list that scrolls. A
+ * An open topic: its header, what it is for and its messages, in one list
+ * that scrolls. A
  * topic that no longer exists says it is gone. What the topic's read shows
  * while it loads, when it failed, and when a later read fails is
  * `boardReadOnScreen`'s to decide; its line goes under the messages' own.
@@ -92,6 +94,7 @@ export const BoardTopicPane = ({ topicQuery, viewer, mentionNames }: BoardTopicP
             <>
               <TopicBar title={topic.title} />
               <BoardTopicHeader topic={topic} className={STAYS_WHEN_ROOMY} />
+              <BoardTopicDescription topic={topic} viewer={viewer} />
             </>
           }
         />

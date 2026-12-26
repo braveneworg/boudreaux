@@ -152,6 +152,7 @@ describe('BoardMessageService.vote', () => {
     ['one that does not exist', null],
     ['one awaiting approval', message('m1', { status: 'HELD' })],
     ['a hidden one', message('m1', { hiddenAt: NOW })],
+    ['a topic’s description', message('m1', { isDescription: true })],
   ])('refuses a vote on %s', async (_name, target) => {
     vi.mocked(BoardMessageRepository.findById).mockResolvedValueOnce(target);
 

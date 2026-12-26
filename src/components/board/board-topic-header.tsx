@@ -21,7 +21,7 @@ const Participants = ({ participants, participantCount }: ParticipantsProps) => 
   const more = participantCount - participants.length;
 
   return (
-    <div className="col-start-2 row-start-4 mt-2.5 flex shrink-0 items-center self-end pl-5 md:row-start-1 md:mt-0 md:self-start">
+    <div className="col-start-2 row-start-3 mt-2.5 flex shrink-0 items-center self-end pl-5 md:row-start-1 md:mt-0 md:self-start">
       <p className="sr-only">
         {participantCount} {participantCount === 1 ? 'person has' : 'people have'} posted here
       </p>
@@ -38,11 +38,12 @@ const Participants = ({ participants, participantCount }: ParticipantsProps) => 
 };
 
 /**
- * What heads an open topic: its title, who started it and when, what it is
- * for, its category and tags, and the people who have posted in it.
+ * What heads an open topic: its title, who started it and when, its
+ * category and tags, and the people who have posted in it. What it is for
+ * is `BoardTopicDescription`'s, under it.
  */
 export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) => {
-  const { title, creator, createdAt, description, category, tags, accent } = topic;
+  const { title, creator, createdAt, category, tags, accent } = topic;
 
   return (
     // Two columns: everything in the first, the participants in the second,
@@ -71,15 +72,7 @@ export const BoardTopicHeader = ({ topic, className }: BoardTopicHeaderProps) =>
           started this <BoardTime iso={createdAt} />
         </span>
       </p>
-      {description !== '' && (
-        <p
-          data-board-description
-          className="col-span-2 row-start-3 mt-2 mb-0 max-w-[62ch] text-base text-zinc-950"
-        >
-          {description}
-        </p>
-      )}
-      <div className="col-start-1 row-start-4 mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
+      <div className="col-start-1 row-start-3 mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
         <span className="bg-black px-2 py-0.5 font-semibold text-zinc-50">
           {boardCategoryLabel(category)}
         </span>

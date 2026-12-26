@@ -81,7 +81,10 @@ describe('BoardAttachmentFiles.messagePosted, pictures', () => {
   it('has every picture on the CDN before a public message is stored with them', async () => {
     create.mockResolvedValueOnce(stored);
 
-    const posted = await BoardAttachmentFiles.messagePosted(data, null, [one, two]);
+    const posted = await BoardAttachmentFiles.messagePosted(data, {
+      attachment: null,
+      pictures: [one, two],
+    });
 
     expect(store.publish.mock.calls).toEqual([[keysOf('p1')], [keysOf('p2')]]);
     expect(create.mock.calls).toEqual([
@@ -111,9 +114,13 @@ describe('BoardAttachmentFiles.messagePosted, pictures', () => {
   it('publishes no picture of a held message, and shows each from its board address', async () => {
     create.mockResolvedValueOnce(storedHeld);
 
-    const posted = await BoardAttachmentFiles.messagePosted({ ...data, status: 'HELD' }, null, [
-      one,
-    ]);
+    const posted = await BoardAttachmentFiles.messagePosted(
+      { ...data, status: 'HELD' },
+      {
+        attachment: null,
+        pictures: [one],
+      }
+    );
 
     expect(store.publish).not.toHaveBeenCalled();
     expect(posted.pictures.map(({ url, cardUrl }) => [url, cardUrl])).toEqual([
@@ -128,9 +135,9 @@ describe('BoardAttachmentFiles.messagePosted, pictures', () => {
     );
     vi.mocked(BoardMessageRepository.findById).mockResolvedValue(boardMessageRecord('m1'));
 
-    await expect(BoardAttachmentFiles.messagePosted(data, null, [one, two])).rejects.toThrow(
-      'taken'
-    );
+    await expect(
+      BoardAttachmentFiles.messagePosted(data, { attachment: null, pictures: [one, two] })
+    ).rejects.toThrow('taken');
 
     expect(store.unpublish.mock.calls).toEqual([[keysOf('p2')]]);
   });

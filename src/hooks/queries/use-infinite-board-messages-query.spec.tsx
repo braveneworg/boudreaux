@@ -36,6 +36,7 @@ const page: BoardMessagePage = {
     {
       id: MESSAGE_ID,
       topicId: TOPIC_ID,
+      isDescription: false,
       parentId: null,
       author: { id: 'a'.repeat(24), username: 'ann', avatarHash: 'f'.repeat(64) },
       hidden: false,

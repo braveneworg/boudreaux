@@ -105,16 +105,17 @@ describe('seedBoardPage', () => {
   it('seeds the topic the address names in its place', async () => {
     const { queryClient, defaultTopicId } = await seed({ topicId: NAMED });
 
-    expect(vi.mocked(BoardTopicService.open).mock.calls).toEqual([[NAMED]]);
+    expect(vi.mocked(BoardTopicService.open).mock.calls).toEqual([[NAMED, null]]);
     expect(queryClient.getQueryData(queryKeys.board.messages(NAMED))).toBeDefined();
     expect(queryClient.getQueryData(queryKeys.board.messages(FIRST))).toBeUndefined();
     expect(defaultTopicId).toBe(FIRST);
   });
 
-  it('reads the messages as the signed-in reader may see them', async () => {
+  it('reads the topic and its messages as the signed-in reader may see them', async () => {
     await seed({}, USER);
 
     expect(vi.mocked(BoardViewerService.resolve).mock.calls).toEqual([[USER]]);
+    expect(vi.mocked(BoardTopicService.open).mock.calls).toEqual([[FIRST, VIEWER]]);
     expect(vi.mocked(BoardMessageService.page).mock.calls).toEqual([[FIRST, VIEWER, 30]]);
   });
 

@@ -14,6 +14,8 @@ import { BoardConfirm } from './board-confirm';
 import { useBoardAction } from './use-board-action';
 
 interface BoardApproveButtonProps {
+  /** What the moderator is asked: "Approve this message?". */
+  question: string;
   disabled: boolean;
   messageId: string;
   /**
@@ -32,6 +34,7 @@ interface BoardApproveButtonProps {
  * message is approved, and is said on its own, since either may fail.
  */
 export const BoardApproveButton = ({
+  question,
   disabled,
   messageId,
   superUserToBe,
@@ -64,7 +67,7 @@ export const BoardApproveButton = ({
           Approve
         </Button>
       }
-      title="Approve this message?"
+      title={question}
       description="Everyone on the board will be able to see it."
       confirmLabel="Approve"
       onConfirm={approve}

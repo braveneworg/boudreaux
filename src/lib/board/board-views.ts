@@ -74,6 +74,7 @@ export const toBoardMessageView = (
 ): BoardMessageView => ({
   id: message.id,
   topicId: message.topicId,
+  isDescription: message.isDescription,
   parentId: message.parentId,
   author: toBoardAuthor(message.author),
   hidden: false,
@@ -113,6 +114,8 @@ export const hiddenBoardMessageView = ({
 }: BoardMessageWithAuthorRecord): BoardMessageView => ({
   id,
   topicId,
+  // One is never sent hidden: a reader who may not see it is sent none.
+  isDescription: false,
   parentId,
   author: null,
   hidden: true,

@@ -23,20 +23,18 @@ import type {
   BoardViewer,
   BoardVoteOutcome,
 } from '@/lib/types/domain/board';
-import type { BoardMessageMatch } from '@/lib/types/domain/board-records';
-import { boardBodyPictures } from '@/lib/utils/board-body-pictures';
+import type { BoardMessageMatch, BoardMessageRecord } from '@/lib/types/domain/board-records';
 import type { PostBoardMessageInput } from '@/lib/validation/board-schema';
 
 import { BoardAttachmentFiles } from './board-attachment-files';
-import { BoardAttachmentService } from './board-attachment-service';
-import { storedBoardBodyOf } from './board-message-body';
-import { BoardPictureService } from './board-picture-service';
+import { MESSAGE_BODY } from './board-message-body';
+import { boardMessageContentOf } from './board-message-content';
 import {
   boardMessagesInTopicViewsFor,
   boardMessageViewsFor,
   boardReaderOf,
 } from './board-reader-views';
-import { assertCanTakePart, BoardRuleError, isBoardMessageHeld } from './board-rules';
+import { assertCanTakePart, BoardRuleError } from './board-rules';
 
 const MINUTE_MS = 60_000;
 
@@ -46,6 +44,13 @@ const NO_REPLY_MESSAGE = 'That message can’t be replied to.';
 const THREAD_FULL_MESSAGE = 'This thread is full. Start a new message in the topic.';
 const MESSAGE_GONE_MESSAGE = 'That message is no longer here.';
 
+/**
+ * Whether a message can be voted on and replied to: a public one in its
+ * topic's list. A topic's description is not one: it is read in the header.
+ */
+const isOpenToMembers = (message: BoardMessageRecord): boolean =>
+  isBoardMessagePublic(message) && !message.isDescription;
+
 /** Refuse a reply under anything but a public thread starter of the same topic with room left. */
 const assertCanReplyTo = async (parentId: string, topicId: string): Promise<void> => {
   const parent = await BoardMessageRepository.findById(parentId);
@@ -53,7 +58,7 @@ const assertCanReplyTo = async (parentId: string, topicId: string): Promise<void
     parent !== null &&
     parent.topicId === topicId &&
     parent.parentId === null &&
-    isBoardMessagePublic(parent);
+    isOpenToMembers(parent);
   if (!open) {
     throw new BoardRuleError('NOT_FOUND', NO_REPLY_MESSAGE);
   }
@@ -136,10 +141,9 @@ export class BoardMessageService {
 
   /**
    * Post a message, or a reply when `parentId` is given, with the author's
-   * draft when `attachmentId` names one. A message is held for a moderator
-   * when it carries a link and no moderator wrote it, and when it carries
-   * an attachment or a picture whose author does not post media freely.
-   * Where the files of either are is `BoardAttachmentFiles`'s to decide.
+   * draft when `attachmentId` names one. Which one waits for a moderator is
+   * `boardMessageContentOf`'s to say, and where the files of what it carries
+   * are is `BoardAttachmentFiles`'s.
    *
    * @param now - The moment the posting limit is counted back from.
    */
@@ -164,18 +168,14 @@ export class BoardMessageService {
       await assertCanReplyTo(parentId, topicId);
     }
 
-    const draft =
-      attachmentId === null
-        ? null
-        : await BoardAttachmentService.postable(viewer, attachmentId, parentId);
-    const pictures = await BoardPictureService.postable(viewer, boardBodyPictures(bodyHtml));
-    const body = await storedBoardBodyOf(bodyHtml, pictures.length > 0);
-    const hasMedia = draft !== null || pictures.length > 0;
-    const isHeld = isBoardMessageHeld(viewer, body.hasLink, hasMedia);
+    const { words, media } = await boardMessageContentOf(
+      viewer,
+      { bodyHtml, attachmentId, parentId },
+      MESSAGE_BODY
+    );
     const posted = await BoardAttachmentFiles.messagePosted(
-      { topicId, authorId: viewer.id, parentId, ...body, status: isHeld ? 'HELD' : 'APPROVED' },
-      draft,
-      pictures
+      { topicId, authorId: viewer.id, parentId, ...words },
+      media
     );
 
     return toBoardMessageView(posted.message, 0, posted);
@@ -190,7 +190,7 @@ export class BoardMessageService {
     assertCanTakePart(viewer);
 
     const message = await BoardMessageRepository.findById(messageId);
-    if (message === null || !isBoardMessagePublic(message)) {
+    if (message === null || !isOpenToMembers(message)) {
       throw new BoardRuleError('NOT_FOUND', MESSAGE_GONE_MESSAGE);
     }
 

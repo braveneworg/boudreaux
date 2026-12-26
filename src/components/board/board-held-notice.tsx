@@ -49,6 +49,10 @@ const superUserFrom = (
 ): BoardMessageView['author'] =>
   (attachment !== null || pictures.length > 0) && author?.id !== viewer?.id ? author : null;
 
+/** What a message is called where it is decided on: a topic's description is one too. */
+const nameOf = ({ isDescription }: BoardMessageView): string =>
+  isDescription ? 'description' : 'message';
+
 /** Who can see a message that is not public, as its reader is told. */
 const audience = ({ author }: BoardMessageView, viewer: BoardViewer | null): string =>
   author !== null && author.id === viewer?.id ? 'you' : (author?.username ?? 'its author');
@@ -56,8 +60,9 @@ const audience = ({ author }: BoardMessageView, viewer: BoardViewer | null): str
 /**
  * A message that is not public, in a dashed box that says who can see it.
  * One awaiting approval is seen by its author and the moderators, says what
- * held it, and shows the pictures and attachment it was posted with; a moderator gets Approve and Remove under it, and each asks
- * before it decides. One a moderator did not approve is seen by its author
+ * held it, and shows the pictures and attachment it was posted with; a
+ * moderator gets Approve and Remove under it, and each asks before it
+ * decides. One a moderator did not approve is seen by its author
  * alone, and says that.
  */
 export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
@@ -87,11 +92,12 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
       <p className="mt-1.5 text-sm text-zinc-800">
         {isHeld
           ? `${heldReason(message)} Only ${who} and moderators can see this until a moderator approves it.`
-          : `A moderator did not approve this message. Only ${who} can see it.`}
+          : `A moderator did not approve this ${nameOf(message)}. Only ${who} can see it.`}
       </p>
       {isHeld && viewer?.isModerator === true && (
         <div className="mt-2 flex flex-wrap gap-2">
           <BoardApproveButton
+            question={`Approve this ${nameOf(message)}?`}
             disabled={decide.busy}
             messageId={id}
             superUserToBe={superUserFrom(message, viewer)}
@@ -108,7 +114,7 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
                 Remove
               </Button>
             }
-            title="Remove this message?"
+            title={`Remove this ${nameOf(message)}?`}
             description={`Only ${who} will see it, marked as not approved.${deletedWith(message)}`}
             confirmLabel="Remove"
             onConfirm={async () => {

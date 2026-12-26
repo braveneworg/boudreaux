@@ -27,6 +27,7 @@ const MESSAGE_ID = 'd'.repeat(24);
 const PARENT_ID = 'e'.repeat(24);
 
 const reply: BoardMessageView = {
+  isDescription: false,
   ...{
     id: MESSAGE_ID,
     topicId: TOPIC_ID,

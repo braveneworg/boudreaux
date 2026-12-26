@@ -5,11 +5,13 @@ import {
   boardAttachingRowsSchema,
   boardDraftStateSchema,
   boardMessageViewSchema,
+  boardTopicViewSchema,
 } from './board-wire-schema';
 
 const message = {
   id: 'm1',
   topicId: 't1',
+  isDescription: false,
   parentId: null,
   author: { id: 'u1', username: 'ann', avatarHash: 'f'.repeat(64) },
   hidden: false,
@@ -102,6 +104,32 @@ describe('boardMessageViewSchema', () => {
     const { attachment: _omitted, ...sent } = message;
 
     expect(boardMessageViewSchema.safeParse(sent).success).toBe(false);
+  });
+});
+
+describe('boardTopicViewSchema', () => {
+  const topic = {
+    id: 't1',
+    title: 'Flexi discs',
+    category: 'RECORDS',
+    accent: 'cyan',
+    creator: null,
+    replyCount: 0,
+    createdAt: '2026-12-17T15:33:00.000Z',
+    description: '',
+    tags: [],
+    participants: [],
+    participantCount: 0,
+  };
+
+  it('takes a topic with its description as a message', () => {
+    const sent = { ...topic, descriptionMessage: message };
+
+    expect(boardTopicViewSchema.parse(sent)).toEqual(sent);
+  });
+
+  it('reads a topic the version before descriptions were messages answered', () => {
+    expect(boardTopicViewSchema.parse(topic).descriptionMessage).toBeNull();
   });
 });
 

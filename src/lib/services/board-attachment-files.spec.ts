@@ -63,8 +63,12 @@ const data: CreateBoardMessageData = {
 const held: CreateBoardMessageData = { ...data, status: 'HELD' };
 const stored = boardMessageRecord('m9');
 const storedHeld = boardMessageRecord('m9', { status: 'HELD' });
+const NO_MEDIA = { attachment: null, pictures: [] };
+const withDraft = { attachment: draft, pictures: [] };
 /** The draft once a message claimed it. */
 const claimed = { ...draft, messageId: 'm9' };
+
+const postWithDraft = () => BoardAttachmentFiles.messagePosted(data, withDraft);
 
 const create = vi.mocked(BoardMessageRepository.create);
 const findMessage = vi.mocked(BoardMessageRepository.findById);
@@ -82,7 +86,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
   it('stores a message with no draft as it always was', async () => {
     create.mockResolvedValueOnce(stored);
 
-    const posted = await BoardAttachmentFiles.messagePosted(data, null);
+    const posted = await BoardAttachmentFiles.messagePosted(data, NO_MEDIA);
 
     expect(posted.message).toBe(stored);
     expect([posted.attachment, create.mock.calls, store.publish.mock.calls]).toEqual([
@@ -95,7 +99,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
   it('publishes a public message’s files before it is stored with its draft', async () => {
     create.mockResolvedValueOnce(stored);
 
-    await BoardAttachmentFiles.messagePosted(data, draft);
+    await postWithDraft();
 
     expect([store.publish.mock.calls, create.mock.calls]).toEqual([[[KEYS]], [[data, 'a1', []]]]);
     expect(store.publish.mock.invocationCallOrder[0]).toBeLessThan(
@@ -106,7 +110,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
   it('answers what was stored, with the attachment played from the CDN, and takes nothing back', async () => {
     create.mockResolvedValueOnce(stored);
 
-    const posted = await BoardAttachmentFiles.messagePosted(data, draft);
+    const posted = await postWithDraft();
 
     expect(posted.message).toBe(stored);
     expect([posted.attachment, store.unpublish.mock.calls]).toEqual([
@@ -126,7 +130,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
   it('takes the files back when what was stored is not public after all', async () => {
     create.mockResolvedValueOnce(storedHeld);
 
-    const posted = await BoardAttachmentFiles.messagePosted(data, draft);
+    const posted = await postWithDraft();
 
     expect([store.unpublish.mock.calls, posted.attachment?.url]).toEqual([
       [[KEYS]],
@@ -137,14 +141,14 @@ describe('BoardAttachmentFiles.messagePosted', () => {
   it('stores nothing when the files could not be published', async () => {
     store.publish.mockRejectedValueOnce(new Error('S3 is down'));
 
-    await expect(BoardAttachmentFiles.messagePosted(data, draft)).rejects.toThrow('S3 is down');
+    await expect(postWithDraft()).rejects.toThrow('S3 is down');
     expect(create).not.toHaveBeenCalled();
   });
 
   it('publishes nothing of a held message, and plays its attachment from the board address', async () => {
     create.mockResolvedValueOnce(storedHeld);
 
-    const posted = await BoardAttachmentFiles.messagePosted(held, draft);
+    const posted = await BoardAttachmentFiles.messagePosted(held, withDraft);
 
     expect([store.publish.mock.calls, create.mock.calls, posted.attachment?.url]).toEqual([
       [],
@@ -164,9 +168,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
       create.mockRejectedValueOnce(new Error('database down'));
       findAttachment.mockResolvedValueOnce(row);
 
-      await expect(BoardAttachmentFiles.messagePosted(data, draft)).rejects.toThrow(
-        'database down'
-      );
+      await expect(postWithDraft()).rejects.toThrow('database down');
       expect([store.unpublish.mock.calls, findMessage.mock.calls]).toEqual([[[KEYS]], []]);
     }
   );
@@ -182,9 +184,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
       findAttachment.mockResolvedValueOnce(claimed);
       findMessage.mockResolvedValueOnce(message);
 
-      await expect(BoardAttachmentFiles.messagePosted(data, draft)).rejects.toThrow(
-        'database down'
-      );
+      await expect(postWithDraft()).rejects.toThrow('database down');
       expect(store.unpublish.mock.calls).toEqual([[KEYS]]);
     }
   );
@@ -198,7 +198,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
     );
     create.mockRejectedValueOnce(refusal);
 
-    await expect(BoardAttachmentFiles.messagePosted(data, draft)).rejects.toBe(refusal);
+    await expect(postWithDraft()).rejects.toBe(refusal);
     expect([store.publish.mock.calls, store.unpublish.mock.calls]).toEqual([[[KEYS]], [[KEYS]]]);
   });
 
@@ -207,9 +207,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
     findAttachment.mockResolvedValueOnce(claimed);
     findMessage.mockResolvedValueOnce(stored);
 
-    await expect(BoardAttachmentFiles.messagePosted(data, draft)).rejects.toThrow(
-      'no longer waiting'
-    );
+    await expect(postWithDraft()).rejects.toThrow('no longer waiting');
     expect([store.unpublish.mock.calls, logged.mock.calls]).toEqual([[], []]);
     expect([findAttachment.mock.calls, findMessage.mock.calls]).toEqual([[['a1']], [['m9']]]);
   });
@@ -218,7 +216,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
     create.mockRejectedValueOnce(new Error('database down'));
     store.unpublish.mockRejectedValueOnce(new Error('S3 is down'));
 
-    await expect(BoardAttachmentFiles.messagePosted(data, draft)).rejects.toThrow('database down');
+    await expect(postWithDraft()).rejects.toThrow('database down');
     expect(logged.mock.calls).toEqual([
       ['[board attachments] taking back an attachment’s files failed', { error: 'S3 is down' }],
     ]);
@@ -228,7 +226,7 @@ describe('BoardAttachmentFiles.messagePosted', () => {
     create.mockRejectedValueOnce(new Error('database down'));
     findAttachment.mockRejectedValueOnce(new Error('still down'));
 
-    await expect(BoardAttachmentFiles.messagePosted(data, draft)).rejects.toThrow('database down');
+    await expect(postWithDraft()).rejects.toThrow('database down');
     expect([store.unpublish.mock.calls, logged.mock.calls]).toEqual([
       [[KEYS]],
       [
@@ -243,7 +241,9 @@ describe('BoardAttachmentFiles.messagePosted', () => {
   it('has nothing to take back for a held message that could not be stored', async () => {
     create.mockRejectedValueOnce(new Error('database down'));
 
-    await expect(BoardAttachmentFiles.messagePosted(held, draft)).rejects.toThrow('database down');
+    await expect(BoardAttachmentFiles.messagePosted(held, withDraft)).rejects.toThrow(
+      'database down'
+    );
     expect([store.unpublish.mock.calls, findAttachment.mock.calls]).toEqual([[], []]);
   });
 });

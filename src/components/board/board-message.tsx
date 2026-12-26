@@ -6,11 +6,9 @@ import type { ReactNode } from 'react';
 import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
-import { BoardAttachmentPlayer } from './board-attachment-player';
 import { BoardAvatar } from './board-avatar';
-import { BoardBody } from './board-body';
-import { BoardHeldNotice } from './board-held-notice';
 import { BoardKickButton } from './board-kick-button';
+import { BoardMessageContent } from './board-message-content';
 import { BoardTime } from './board-time';
 import { BoardVoteButtons } from './board-vote-buttons';
 
@@ -28,30 +26,9 @@ interface BoardMessageProps {
 
 type WrittenProps = Pick<BoardMessageProps, 'message' | 'viewer' | 'variant'>;
 
-/** A public message's words and pictures, and the video or audio it was posted with. */
-const Posted = ({
-  message: { bodyHtml, pictures, attachment, author },
-  variant,
-}: Pick<BoardMessageProps, 'message' | 'variant'>) => (
-  <>
-    <BoardBody
-      html={bodyHtml}
-      pictures={pictures}
-      className={cn('mt-0.5', variant === 'reply' && 'text-[15px]')}
-    />
-    {attachment !== null && (
-      <BoardAttachmentPlayer
-        attachment={attachment}
-        author={author?.username ?? null}
-        className="mt-2"
-      />
-    )}
-  </>
-);
-
 /** The message's own content: who wrote it, when, and the body or the box that holds it back. */
 const Written = ({ message, viewer, variant }: WrittenProps) => {
-  const { author, status, createdAt } = message;
+  const { author, createdAt } = message;
   const canKick = viewer?.isModerator === true && author !== null && author.id !== viewer.id;
 
   return (
@@ -65,11 +42,11 @@ const Written = ({ message, viewer, variant }: WrittenProps) => {
         <BoardTime iso={createdAt} className="text-[13px] text-zinc-700" />
         {canKick && <BoardKickButton author={author} className="ml-auto" />}
       </header>
-      {status === 'APPROVED' ? (
-        <Posted message={message} variant={variant} />
-      ) : (
-        <BoardHeldNotice message={message} viewer={viewer} />
-      )}
+      <BoardMessageContent
+        message={message}
+        viewer={viewer}
+        className={cn('mt-0.5', variant === 'reply' && 'text-[15px]')}
+      />
     </>
   );
 };

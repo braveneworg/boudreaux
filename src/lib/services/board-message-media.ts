@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
+import { isBoardMessagePublic } from '@/lib/board/board-see-message';
 import { attachmentFileKeys } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardPictureRepository } from '@/lib/repositories/board-picture-repository';
@@ -12,7 +13,11 @@ import type {
   BoardAttachmentView,
 } from '@/lib/types/domain/board-attachment';
 import type { BoardPictureRecord, BoardPictureView } from '@/lib/types/domain/board-picture';
-import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-records';
+import type {
+  BoardMessageWithAuthorRecord,
+  CreateBoardMessageData,
+  NewBoardDescription,
+} from '@/lib/types/domain/board-records';
 
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
 import {
@@ -68,6 +73,30 @@ export const withMediaPublished = <Message extends BoardMessageWithAuthorRecord 
     ],
     write
   );
+
+/**
+ * Run the write that stores a new message, with the files of its media on
+ * the CDN first when it is public at once. A message is stored not hidden:
+ * only its author's removal hides one, and the write refuses a removed
+ * author.
+ */
+export const storedWithFiles = <Message extends BoardMessageWithAuthorRecord>(
+  { authorId, status }: Pick<CreateBoardMessageData, 'authorId' | 'status'>,
+  media: PostedMedia,
+  store: () => Promise<Message>
+): Promise<Message> =>
+  isBoardMessagePublic({ authorId, status, hiddenAt: null })
+    ? withMediaPublished(media, store)
+    : store();
+
+/** What a write claims of a message's media: the draft, and each picture with what it shows. */
+export const claimsOf = ({
+  attachment,
+  pictures,
+}: PostedMedia): Pick<NewBoardDescription, 'attachmentId' | 'pictures'> => ({
+  attachmentId: attachment?.id ?? null,
+  pictures: pictures.map(({ id, alt, songFileId }) => ({ pictureId: id, alt, songFileId })),
+});
 
 /** A written message with its media as its reader sees it; no media beside `null`. */
 export const withMediaViews = async <Message extends BoardMessageWithAuthorRecord | null>(

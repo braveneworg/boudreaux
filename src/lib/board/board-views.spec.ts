@@ -99,6 +99,7 @@ describe('toBoardMessageView', () => {
     expect(toBoardMessageView(message, -1, { attachment: null, pictures: [] })).toEqual({
       id: 'm1',
       topicId: 't1',
+      isDescription: false,
       parentId: null,
       author: annView,
       hidden: false,
@@ -136,6 +137,7 @@ describe('hiddenBoardMessageView', () => {
     expect(hiddenBoardMessageView({ ...message, hasLink: true })).toEqual({
       id: 'm1',
       topicId: 't1',
+      isDescription: false,
       parentId: null,
       author: null,
       hidden: true,

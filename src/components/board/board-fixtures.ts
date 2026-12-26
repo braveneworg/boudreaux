@@ -35,6 +35,7 @@ export const boardMessageFixture = (
 ): BoardMessageView => ({
   id: MESSAGE_ID,
   topicId: TOPIC_ID,
+  isDescription: false,
   parentId: null,
   author: ANN,
   hidden: false,
@@ -73,6 +74,7 @@ export const boardTopicFixture = (overrides: Partial<BoardTopicView> = {}): Boar
   replyCount: 3,
   createdAt: '2026-12-12T21:14:00.000Z',
   description: 'Thin, bendy, loud.',
+  descriptionMessage: null,
   tags: ['flexi', '7-inch'],
   participants: [ANN, BO],
   participantCount: 2,

@@ -42,7 +42,7 @@ import type {
   BoardDecisionInput,
   BoardSuperUserInput,
   BoardVoteInput,
-  CreateBoardTopicInput,
+  CreateBoardTopicRequest,
   PostBoardMessageRequest,
   boardAttachExemptInputSchema,
   boardMemberInputSchema,
@@ -116,7 +116,7 @@ export const REPORT_NOT_SENT = 'The report was not sent. Try again.';
  */
 export const BOARD_ACTIONS = {
   createTopic: {
-    action: (input: CreateBoardTopicInput) => createBoardTopicAction(input),
+    action: (input: CreateBoardTopicRequest) => createBoardTopicAction(input),
     notReached: NOT_REACHED,
     readsAgain: 'every board read',
     refusalSaid: 'by its control',

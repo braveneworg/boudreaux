@@ -53,15 +53,6 @@ export const boardTopicPageSchema = z.object({
   nextSkip: z.number().nullable(),
 }) satisfies z.ZodType<BoardTopicPage>;
 
-/** `GET /api/board/topics/[id]`: an open topic's header. */
-export const boardTopicViewSchema = z.object({
-  ...topicRowShape,
-  description: z.string(),
-  tags: z.array(z.string()),
-  participants: z.array(authorSchema),
-  participantCount: z.number(),
-}) satisfies z.ZodType<BoardTopicView>;
-
 const attachmentSchema = z.object({
   id: z.string(),
   kind: z.enum(BOARD_ATTACHMENT_KINDS),
@@ -97,6 +88,8 @@ export const boardPictureUploadStateSchema = z.object({
 const messageShape = {
   id: z.string(),
   topicId: z.string(),
+  // Sent by no version before descriptions were messages.
+  isDescription: z.boolean().default(false),
   parentId: z.string().nullable(),
   author: authorSchema.nullable(),
   hidden: z.boolean(),
@@ -114,6 +107,17 @@ const messageShape = {
 };
 
 export const boardMessageViewSchema = z.object(messageShape) satisfies z.ZodType<BoardMessageView>;
+
+/** `GET /api/board/topics/[id]`: an open topic's header. */
+export const boardTopicViewSchema = z.object({
+  ...topicRowShape,
+  description: z.string(),
+  // The version before it sends none, and may answer an open page after a rollback.
+  descriptionMessage: boardMessageViewSchema.nullable().default(null),
+  tags: z.array(z.string()),
+  participants: z.array(authorSchema),
+  participantCount: z.number(),
+}) satisfies z.ZodType<BoardTopicView>;
 
 /** `GET /api/board/messages/[id]/replies`: the replies under one message. */
 export const boardRepliesSchema = z.array(boardMessageViewSchema);

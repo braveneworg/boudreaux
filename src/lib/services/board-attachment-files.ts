@@ -3,18 +3,16 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { isBoardMessagePublic } from '@/lib/board/board-see-message';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardMessageRepository } from '@/lib/repositories/board-message-repository';
+import { BoardTopicRepository } from '@/lib/repositories/board-topic-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
-import type {
-  BoardAttachmentRecord,
-  BoardAttachmentView,
-} from '@/lib/types/domain/board-attachment';
-import type { BoardPictureRecord } from '@/lib/types/domain/board-picture';
+import type { BoardAttachmentView } from '@/lib/types/domain/board-attachment';
 import type {
   BoardMessageWithAuthorRecord,
+  BoardTopicWithCreatorRecord,
   CreateBoardMessageData,
+  CreateBoardTopicData,
 } from '@/lib/types/domain/board-records';
 
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
@@ -22,18 +20,22 @@ import { withMemberFilesPublished } from './board-attachment-publishing';
 import { boardAttachmentViewOf } from './board-attachment-views';
 import {
   approvedKeysOf,
+  claimsOf,
   discardMedia,
   mediaOf,
+  storedWithFiles,
   withMediaPublished,
   withMediaViews,
 } from './board-message-media';
 
+import type { BoardMessageContent } from './board-message-content';
 import type { BoardMessageWithMedia, PostedMedia } from './board-message-media';
 
 /**
  * Where the files of a posted attachment and of a message's pictures are
- * (ADR-0034, ADR-0039): on the CDN only while the message is public. This class is the module's interface for
- * the four writes that change who may see a message. A caller states what
+ * (ADR-0034, ADR-0039): on the CDN only while the message is public. This
+ * class is the module's interface for the writes that change who may see a
+ * message. A caller states what
  * happened to a message or to the member who wrote it, and hands over the
  * write that makes it so; the module runs the write and decides where the
  * files sit, and what a reader plays them from.
@@ -62,31 +64,42 @@ export class BoardAttachmentFiles {
    * post one draft, the one that lost must not take away what the other
    * published. A held message's files stay private.
    *
-   * @param draft - The draft the member may post
-   *   (`BoardAttachmentService.postable`), or `null`.
-   * @param pictures - The pictures its body names
-   *   (`BoardPictureService.postable`), claimed and published by the same rule.
+   * @param media - The draft the member may post
+   *   (`BoardAttachmentService.postable`), if any, and the pictures its body
+   *   names (`BoardPictureService.postable`), all claimed and published by
+   *   the same rule.
    * @throws What the store or the write failed with; nothing is stored when
    *   the files could not be published.
    */
   static async messagePosted(
     data: CreateBoardMessageData,
-    draft: BoardAttachmentRecord | null,
-    pictures: BoardPictureRecord[] = []
+    media: PostedMedia
   ): Promise<BoardMessageWithMedia> {
-    const media: PostedMedia = { attachment: draft, pictures };
-    const store = (): Promise<BoardMessageWithAuthorRecord> =>
-      BoardMessageRepository.create(
-        data,
-        draft?.id ?? null,
-        pictures.map(({ id, alt, songFileId }) => ({ pictureId: id, alt, songFileId }))
-      );
-    // A message is stored not hidden: only its author's removal hides one,
-    // and the write refuses a removed author.
-    const isPublicAtOnce = isBoardMessagePublic({ ...data, hiddenAt: null });
-    const message = isPublicAtOnce ? await withMediaPublished(media, store) : await store();
+    const { attachmentId, pictures } = claimsOf(media);
+    const message = await storedWithFiles(data, media, () =>
+      BoardMessageRepository.create(data, attachmentId, pictures)
+    );
 
     return withMediaViews(message, media);
+  }
+
+  /**
+   * A member starts a topic with a description. The description is a
+   * message, and its files follow {@link BoardAttachmentFiles.messagePosted}'s
+   * rule around the one write that stores both.
+   *
+   * @returns The topic as stored.
+   * @throws What the store or the write failed with; neither is stored then.
+   */
+  static async topicStarted(
+    topic: CreateBoardTopicData,
+    { words, media }: BoardMessageContent
+  ): Promise<BoardTopicWithCreatorRecord> {
+    const description = await storedWithFiles({ ...words, authorId: topic.creatorId }, media, () =>
+      BoardTopicRepository.createWithDescription(topic, { ...words, ...claimsOf(media) })
+    );
+
+    return description.topic;
   }
 
   /**

@@ -110,7 +110,9 @@ describe('createBoardTopicAction', () => {
 
     await expect(createBoardTopicAction(topic)).resolves.toEqual({ success: true, data: row });
     expect(vi.mocked(BoardViewerService.resolve).mock.calls).toEqual([[user]]);
-    expect(vi.mocked(BoardTopicService.create).mock.calls).toEqual([[viewer, topic]]);
+    expect(vi.mocked(BoardTopicService.create).mock.calls).toEqual([
+      [viewer, { ...topic, attachmentId: null }],
+    ]);
   });
 
   it('puts what the form got wrong on its fields, and asks the service nothing', async () => {

@@ -9,12 +9,14 @@ import { GET as messages } from '@/app/api/board/messages/route';
 import { GET as search } from '@/app/api/board/messages/search/route';
 import { GET as pictureFile } from '@/app/api/board/pictures/[id]/file/route';
 import { GET as picture } from '@/app/api/board/pictures/[id]/route';
+import { GET as topic } from '@/app/api/board/topics/[id]/route';
 import { GET as viewer } from '@/app/api/board/viewer/route';
 import { auth } from '@/auth';
 import { boardAttachmentFileUrl } from '@/lib/services/board-attachment-file';
 import { BoardMessageService } from '@/lib/services/board-message-service';
 import { boardPictureFileUrl } from '@/lib/services/board-picture-file';
 import { BoardPictureService } from '@/lib/services/board-picture-service';
+import { BoardTopicService } from '@/lib/services/board-topic-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
 import { appSources } from '@/test-utils/app-sources';
 import {
@@ -66,6 +68,7 @@ vi.mock('@/lib/services/board-viewer-service', () => ({
 vi.mock('@/lib/services/board-message-service', () => ({
   BoardMessageService: { page: vi.fn(), search: vi.fn(), replies: vi.fn() },
 }));
+vi.mock('@/lib/services/board-topic-service', () => ({ BoardTopicService: { open: vi.fn() } }));
 vi.mock('@/lib/services/board-picture-service', () => ({
   BoardPictureService: { uploadState: vi.fn() },
 }));
@@ -74,109 +77,92 @@ vi.mock('@/lib/services/board-attachment-file', () => ({ boardAttachmentFileUrl:
 
 const FILE = 'https://private.example/copies/u2/a1/copy.mp4?signed';
 
+/** One request to a route, what it asked for, and how each caller is answered. */
+const row = (
+  route: string,
+  asked: string,
+  get: CallerRow['get'],
+  answers: CallerRow['answers']
+): CallerRow => ({ route, asked, get, answers });
+
 const TABLE: CallerRow[] = [
-  {
-    route: 'messages',
-    asked: 'a topic’s page',
-    get: ask(messages, `messages?topic=${ID}`),
-    answers: allButSuspended('200'),
-  },
-  {
-    route: 'messages',
-    asked: 'no topic',
-    get: ask(messages, 'messages'),
-    answers: everyone(INVALID_QUERY),
-  },
-  {
-    route: 'messages/search',
-    asked: 'a term',
-    get: ask(search, 'messages/search?q=flexi'),
-    answers: allButSuspended('200'),
-  },
-  {
-    route: 'messages/search',
-    asked: 'no term',
-    get: ask(search, 'messages/search'),
-    answers: everyone(INVALID_QUERY),
-  },
-  {
-    route: 'messages/[id]/replies',
-    asked: 'a message’s replies',
-    get: ask(replies, `messages/${ID}/replies`, ID),
-    answers: allButSuspended('200'),
-  },
-  {
-    route: 'messages/[id]/replies',
-    asked: 'an id that is not one',
-    get: ask(replies, 'messages/first/replies', 'first'),
-    answers: everyone(NOT_FOUND),
-  },
-  {
-    route: 'viewer',
-    asked: 'who is looking',
-    get: ask(viewer, 'viewer'),
-    answers: allButSuspended('200'),
-  },
-  {
-    route: 'events',
-    asked: 'the stream',
-    get: ask(events, 'events'),
-    answers: allButSuspended('200'),
-  },
-  {
-    route: 'attachments/[id]/file',
-    asked: 'a part of a file',
-    get: ask(attachmentFile, `attachments/${ID}/file?part=copy`, ID),
-    answers: allButSuspended('302'),
-  },
-  {
-    route: 'attachments/[id]/file',
-    asked: 'a part that is not one',
-    get: ask(attachmentFile, `attachments/${ID}/file?part=upload`, ID),
-    answers: everyone(INVALID_QUERY),
-  },
-  {
-    route: 'attachments/[id]/file',
-    asked: 'an id that is not one',
-    get: ask(attachmentFile, 'attachments/nope/file?part=copy', 'nope'),
-    answers: everyone(NOT_FOUND),
-  },
-  {
-    route: 'attachments/[id]/file',
-    asked: 'an id and a part that are not ones',
-    get: ask(attachmentFile, 'attachments/nope/file?part=upload', 'nope'),
-    answers: everyone(INVALID_QUERY),
-  },
-  {
-    route: 'pictures/[id]/file',
-    asked: 'a part of a picture',
-    get: ask(pictureFile, `pictures/${ID}/file?part=card`, ID),
-    answers: allButSuspended('302'),
-  },
-  {
-    route: 'pictures/[id]/file',
-    asked: 'a part a picture does not have',
-    get: ask(pictureFile, `pictures/${ID}/file?part=poster`, ID),
-    answers: everyone(INVALID_QUERY),
-  },
-  {
-    route: 'pictures/[id]/file',
-    asked: 'an id that is not one',
-    get: ask(pictureFile, 'pictures/nope/file?part=copy', 'nope'),
-    answers: everyone(NOT_FOUND),
-  },
-  {
-    route: 'pictures/[id]',
-    asked: 'where a picture stands',
-    get: ask(picture, `pictures/${ID}`, ID),
-    answers: { ...everyone(NOT_FOUND), 'a member': '200' },
-  },
-  {
-    route: 'pictures/[id]',
-    asked: 'an id that is not one',
-    get: ask(picture, 'pictures/nope', 'nope'),
-    answers: everyone(NOT_FOUND),
-  },
+  row('messages', 'a topic’s page', ask(messages, `messages?topic=${ID}`), allButSuspended('200')),
+  row('messages', 'no topic', ask(messages, 'messages'), everyone(INVALID_QUERY)),
+  row('messages/search', 'a term', ask(search, 'messages/search?q=flexi'), allButSuspended('200')),
+  row('messages/search', 'no term', ask(search, 'messages/search'), everyone(INVALID_QUERY)),
+  row(
+    'messages/[id]/replies',
+    'a message’s replies',
+    ask(replies, `messages/${ID}/replies`, ID),
+    allButSuspended('200')
+  ),
+  row(
+    'messages/[id]/replies',
+    'an id that is not one',
+    ask(replies, 'messages/first/replies', 'first'),
+    everyone(NOT_FOUND)
+  ),
+  row('topics/[id]', 'a topic’s header', ask(topic, `topics/${ID}`, ID), allButSuspended('200')),
+  row(
+    'topics/[id]',
+    'an id that is not one',
+    ask(topic, 'topics/flexi', 'flexi'),
+    everyone(NOT_FOUND)
+  ),
+  row('viewer', 'who is looking', ask(viewer, 'viewer'), allButSuspended('200')),
+  row('events', 'the stream', ask(events, 'events'), allButSuspended('200')),
+  row(
+    'attachments/[id]/file',
+    'a part of a file',
+    ask(attachmentFile, `attachments/${ID}/file?part=copy`, ID),
+    allButSuspended('302')
+  ),
+  row(
+    'attachments/[id]/file',
+    'a part that is not one',
+    ask(attachmentFile, `attachments/${ID}/file?part=upload`, ID),
+    everyone(INVALID_QUERY)
+  ),
+  row(
+    'attachments/[id]/file',
+    'an id that is not one',
+    ask(attachmentFile, 'attachments/nope/file?part=copy', 'nope'),
+    everyone(NOT_FOUND)
+  ),
+  row(
+    'attachments/[id]/file',
+    'an id and a part that are not ones',
+    ask(attachmentFile, 'attachments/nope/file?part=upload', 'nope'),
+    everyone(INVALID_QUERY)
+  ),
+  row(
+    'pictures/[id]/file',
+    'a part of a picture',
+    ask(pictureFile, `pictures/${ID}/file?part=card`, ID),
+    allButSuspended('302')
+  ),
+  row(
+    'pictures/[id]/file',
+    'a part a picture does not have',
+    ask(pictureFile, `pictures/${ID}/file?part=poster`, ID),
+    everyone(INVALID_QUERY)
+  ),
+  row(
+    'pictures/[id]/file',
+    'an id that is not one',
+    ask(pictureFile, 'pictures/nope/file?part=copy', 'nope'),
+    everyone(NOT_FOUND)
+  ),
+  row('pictures/[id]', 'where a picture stands', ask(picture, `pictures/${ID}`, ID), {
+    ...everyone(NOT_FOUND),
+    'a member': '200',
+  }),
+  row(
+    'pictures/[id]',
+    'an id that is not one',
+    ask(picture, 'pictures/nope', 'nope'),
+    everyone(NOT_FOUND)
+  ),
 ];
 
 /** One case for each row and caller. */
@@ -202,6 +188,9 @@ beforeEach(() => {
   vi.mocked(BoardMessageService.page).mockReset().mockResolvedValue({ rows: [], before: null });
   vi.mocked(BoardMessageService.search).mockReset().mockResolvedValue({ total: 0, rows: [] });
   vi.mocked(BoardMessageService.replies).mockReset().mockResolvedValue([]);
+  vi.mocked(BoardTopicService.open)
+    .mockReset()
+    .mockResolvedValue({ id: ID } as never);
   vi.mocked(boardAttachmentFileUrl).mockReset().mockResolvedValue(FILE);
   vi.mocked(boardPictureFileUrl).mockReset().mockResolvedValue(FILE);
   vi.mocked(BoardPictureService.uploadState)
@@ -218,7 +207,7 @@ describe.each(Object.entries(SESSIONS))('%s', (caller, signedIn) => {
     session.mockResolvedValue(signedIn as never);
   });
 
-  it.each(CASES.filter((row) => row.caller === caller))(
+  it.each(CASES.filter((one) => one.caller === caller))(
     'asking $route for $asked is answered $answer',
     async ({ get, answer }) => {
       await expect(get()).resolves.toBe(answer);

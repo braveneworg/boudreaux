@@ -98,7 +98,13 @@ export interface BoardTopicRow {
 
 /** An open topic: its row, plus what the header shows. */
 export interface BoardTopicView extends BoardTopicRow {
+  /** The plain text of a topic started before descriptions were messages; `''` for any other. */
   description: string;
+  /**
+   * What its creator wrote about it, as this reader may see it. `null` when
+   * they wrote nothing, and for a reader who may not see it.
+   */
+  descriptionMessage: BoardMessageView | null;
   tags: string[];
   /** The first few people who posted in it, for the avatar stack. */
   participants: BoardAuthor[];
@@ -109,6 +115,8 @@ export interface BoardTopicView extends BoardTopicRow {
 export interface BoardMessageView {
   id: string;
   topicId: string;
+  /** Whether it is what its topic's creator wrote about it, which the topic's list leaves out. */
+  isDescription: boolean;
   parentId: string | null;
   /** `null` on a hidden message. */
   author: BoardAuthor | null;
