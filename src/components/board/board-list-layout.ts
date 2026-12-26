@@ -8,6 +8,17 @@ import { boardRowTop, boardRowTops } from './board-rows';
 export const bottomOfList = ({ scrollHeight, clientHeight }: HTMLElement): number =>
   Math.max(0, scrollHeight - clientHeight);
 
+/**
+ * Where a list was scrolled to before what is in it changed. One that got
+ * shorter than that has been pulled up to its new end by the browser, and
+ * its reader was still further down.
+ *
+ * @param lastTop - Where it was last seen scrolled to.
+ */
+export const scrolledBefore = (list: HTMLElement, lastTop: number): number =>
+  // Browsers scroll by fractions of a pixel and tell heights in whole ones.
+  list.scrollTop >= bottomOfList(list) - 1 ? Math.max(list.scrollTop, lastTop) : list.scrollTop;
+
 /** The room left over a message that is shown from its top. */
 const ABOVE_PX = 12;
 

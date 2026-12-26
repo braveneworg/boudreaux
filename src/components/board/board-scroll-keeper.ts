@@ -11,7 +11,13 @@ import type { BoardScrollChange, BoardScrollShown } from '@/lib/board/board-scro
 
 import { endGlideIn, glideTo, isGlidingIn } from './board-glide';
 import { isListInHand } from './board-list-in-hand';
-import { boardListLayout, boardReadingShift, bottomOfList, placeInList } from './board-list-layout';
+import {
+  boardListLayout,
+  boardReadingShift,
+  bottomOfList,
+  placeInList,
+  scrolledBefore,
+} from './board-list-layout';
 
 import type { BoardListLayout } from './board-list-layout';
 
@@ -114,7 +120,7 @@ export class BoardScrollKeeper {
     }
 
     if (!isListInHand(viewport)) {
-      const { scrollTop } = viewport;
+      const scrollTop = scrolledBefore(viewport, this.lastTop);
       const staysAtBottom = this.pinned && !this.busy && shown.ids.length > 0;
       const shift = boardReadingShift(before, layout, scrollTop) ?? 0;
       if (staysAtBottom || shift !== 0) {
@@ -193,7 +199,7 @@ export class BoardScrollKeeper {
     }
 
     const { shown, layout: before } = this.drawn;
-    const { scrollTop } = viewport;
+    const scrollTop = scrolledBefore(viewport, this.lastTop);
     // Older ones load over a reader who may still be above every message: the
     // first of those left is then the one to hold.
     const firstKept = shown.ids.find((id) => layout.tops.has(id)) ?? '';

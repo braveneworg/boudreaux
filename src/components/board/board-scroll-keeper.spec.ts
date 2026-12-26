@@ -17,6 +17,18 @@ const viewportOf = (size: { scrollHeight: number }): HTMLElement => {
   return viewport;
 };
 
+/** Put messages in the list, each with its top this far down it. */
+const drawAt = (viewport: HTMLElement, ...rows: Array<[id: string, top: number]>): void => {
+  viewport.replaceChildren(
+    ...rows.map(([id, top]) => {
+      const row = document.createElement('div');
+      row.dataset.boardMessage = id;
+      row.getBoundingClientRect = () => ({ top: top - viewport.scrollTop }) as DOMRect;
+      return row;
+    })
+  );
+};
+
 const shown = (...ids: string[]) => ({ topicId: 't1', ids, jumpToken: 0 });
 
 beforeEach(() => {
@@ -51,26 +63,34 @@ describe('BoardScrollKeeper', () => {
 
   it('keeps a reader on their message when one above it is removed', () => {
     const viewport = viewportOf({ scrollHeight: 1000 });
-    const drawAt = (...rows: Array<[id: string, top: number]>): void => {
-      viewport.replaceChildren(
-        ...rows.map(([id, top]) => {
-          const row = document.createElement('div');
-          row.dataset.boardMessage = id;
-          row.getBoundingClientRect = () => ({ top: top - viewport.scrollTop }) as DOMRect;
-          return row;
-        })
-      );
-    };
     const keeper = new BoardScrollKeeper(vi.fn());
-    drawAt(['m1', 0], ['m2', 100], ['m3', 300], ['m4', 800]);
+    drawAt(viewport, ['m1', 0], ['m2', 100], ['m3', 300], ['m4', 800]);
     keeper.place(viewport, shown('m1', 'm2', 'm3', 'm4'));
     viewport.scrollTop = 350;
     keeper.scrolled(viewport);
 
-    drawAt(['m1', 0], ['m3', 100], ['m4', 600]);
+    drawAt(viewport, ['m1', 0], ['m3', 100], ['m4', 600]);
     keeper.place(viewport, shown('m1', 'm3', 'm4'));
 
     expect(viewport.scrollTop).toBe(150);
+  });
+
+  it('moves a reader near the end once when the browser has already pulled the list up', () => {
+    const size = { scrollHeight: 1000 };
+    const viewport = viewportOf(size);
+    const keeper = new BoardScrollKeeper(vi.fn());
+    drawAt(viewport, ['m1', 0], ['m2', 100], ['m3', 228], ['m4', 700]);
+    keeper.place(viewport, shown('m1', 'm2', 'm3', 'm4'));
+    viewport.scrollTop = 490;
+    keeper.scrolled(viewport);
+
+    // Without m2 the list ends 128 sooner, at 472: the browser takes it there by itself.
+    size.scrollHeight = 872;
+    viewport.scrollTop = 472;
+    drawAt(viewport, ['m1', 0], ['m3', 100], ['m4', 572]);
+    keeper.place(viewport, shown('m1', 'm3', 'm4'));
+
+    expect(viewport.scrollTop).toBe(490 - 128);
   });
 
   it('goes to the bottom of a list with no messages in it', () => {
