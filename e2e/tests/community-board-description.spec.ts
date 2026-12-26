@@ -116,8 +116,9 @@ test('a description with a picture and audio waits for a moderator; its topic do
   });
 
   await test.step('everyone reads, sees and hears it, and it is no message of the list', async () => {
-    // The guest has had the topic open since before it was approved.
-    await expect(about(page).getByText(WORDS)).toBeVisible();
+    // The guest has had the topic open since before it was approved. On a
+    // board that keeps changing it is read again every thirty seconds.
+    await expect(about(page).getByText(WORDS)).toBeVisible({ timeout: 40_000 });
     await expect(about(page).getByRole('img', { name: ALT })).toHaveAttribute(
       'src',
       /media\/submissions\//

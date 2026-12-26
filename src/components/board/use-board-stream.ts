@@ -113,8 +113,8 @@ const holdStream = (readAgain: () => void, retryMs: number): HeldStream => {
 
 /**
  * Keeps the board current as others write. While the tab is in front it
- * holds the board's event stream open, and reads the board's messages and
- * topic lists again when the server says something changed, and when it
+ * holds the board's event stream open, and reads the board's messages, topic
+ * lists and open topic again when the server says something changed, and when it
  * gets the stream back after a time without it: within a second on a quiet
  * board, and paced on a busy one. The event says only that something
  * changed; what this reader may see is decided by the reads.

@@ -67,10 +67,10 @@ author is a moderator, an admin or a super user.**
   editor, with pictures and with video and audio, so a description follows
   every rule a message does: who may attach, what is held, whose yes makes a
   super user, where the files live. It is in no list, count or search, and
-  takes no votes and no replies. Words alone are shown in the topic's header,
-  which stays over the messages in a roomy window. One with a picture, video
-  or audio is shown under it and scrolls away with the messages, or it would
-  cover them. It may be
+  takes no votes and no replies. A few paragraphs of words are shown in the
+  topic's header, which stays over the messages in a roomy window. A longer
+  one, one with a picture, video or audio, and one that waits are shown under
+  it and scroll away with the messages, or they would cover them. It may be
   empty, and holds up to 600 characters.
 - **The topic is listed at once; only its description waits.** The title and
   tags carry no files. Holding the whole topic would hide a conversation

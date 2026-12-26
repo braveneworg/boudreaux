@@ -61,9 +61,10 @@ const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
 );
 
 /**
- * What heads an open topic's messages. Words alone are part of the header,
- * and stay over the messages with it; a description with pictures, video or
- * audio, or one that waits, goes under it and scrolls away with them.
+ * What heads an open topic's messages. A few paragraphs of words are part
+ * of the header, and stay over the messages with it; a longer description,
+ * one with pictures, video or audio, or one that waits, goes under it and
+ * scrolls away with them.
  */
 const TopicHeads = ({ topic, viewer }: { topic: BoardTopicView; viewer: BoardViewer | null }) => {
   const about = <BoardTopicDescription topic={topic} viewer={viewer} />;

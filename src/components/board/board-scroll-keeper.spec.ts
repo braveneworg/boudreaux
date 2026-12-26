@@ -49,6 +49,30 @@ describe('BoardScrollKeeper', () => {
     expect(viewport.scrollTop).toBe(0);
   });
 
+  it('keeps a reader on their message when one above it is removed', () => {
+    const viewport = viewportOf({ scrollHeight: 1000 });
+    const drawAt = (...rows: Array<[id: string, top: number]>): void => {
+      viewport.replaceChildren(
+        ...rows.map(([id, top]) => {
+          const row = document.createElement('div');
+          row.dataset.boardMessage = id;
+          row.getBoundingClientRect = () => ({ top: top - viewport.scrollTop }) as DOMRect;
+          return row;
+        })
+      );
+    };
+    const keeper = new BoardScrollKeeper(vi.fn());
+    drawAt(['m1', 0], ['m2', 100], ['m3', 300], ['m4', 800]);
+    keeper.place(viewport, shown('m1', 'm2', 'm3', 'm4'));
+    viewport.scrollTop = 350;
+    keeper.scrolled(viewport);
+
+    drawAt(['m1', 0], ['m3', 100], ['m4', 600]);
+    keeper.place(viewport, shown('m1', 'm3', 'm4'));
+
+    expect(viewport.scrollTop).toBe(150);
+  });
+
   it('goes to the bottom of a list with no messages in it', () => {
     const viewport = viewportOf({ scrollHeight: 1000 });
     const keeper = new BoardScrollKeeper(vi.fn());

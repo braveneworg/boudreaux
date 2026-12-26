@@ -10,11 +10,10 @@ import { BoardMessageContent } from './board-message-content';
 interface BoardTopicDescriptionProps {
   topic: Pick<BoardTopicView, 'description' | 'descriptionMessage'>;
   viewer: BoardViewer | null;
-  className?: string;
 }
 
 /**
- * What a topic is for, under its header (ADR-0039): what its creator wrote,
+ * What a topic is for (ADR-0039): what its creator wrote,
  * with the pictures and the video or audio that go with it, or the plain
  * text of a topic started before a description could hold them. It takes no
  * room when nothing was said.
@@ -22,7 +21,6 @@ interface BoardTopicDescriptionProps {
 export const BoardTopicDescription = ({
   topic: { description, descriptionMessage },
   viewer,
-  className,
 }: BoardTopicDescriptionProps) => {
   const said = (): ReactNode => {
     if (descriptionMessage !== null) {
@@ -35,9 +33,5 @@ export const BoardTopicDescription = ({
   };
   const content = said();
 
-  return content === null ? null : (
-    <section aria-label="About this topic" className={className}>
-      {content}
-    </section>
-  );
+  return content === null ? null : <section aria-label="About this topic">{content}</section>;
 };

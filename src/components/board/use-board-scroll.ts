@@ -51,11 +51,11 @@ export interface BoardScrollControls {
  *
  * A reader at the bottom also stays there when the list or anything in it
  * changes size on its own: the window is resized, text wraps again once a
- * font loads. One reading further up stays on their message. What grows because of something the reader did inside a
- * message does not move them: a thread they opened stays where they opened
- * it. If it took them off the bottom, or they are writing a reply, a new
- * message does not move them either, until they scroll; it is reported as
- * missed instead.
+ * font loads. One reading further up stays on their message, whatever grows
+ * above it. What grows because of something the reader did inside a message
+ * does not move them: a thread they opened stays where they opened it. If it
+ * took them off the bottom, or they are writing a reply, a new message does
+ * not move them either, until they scroll; it is reported as missed instead.
  *
  * @param shown - The topic, its messages on screen and the count of the
  *   reader's own posts; `null` until its messages are read.
@@ -101,12 +101,21 @@ export const useBoardScroll = (shown: BoardScrollShown | null): BoardScrollContr
       observer.observe(watched);
     });
 
-    return () => {
-      observer.disconnect();
-      keeper.stop(viewport);
-    };
+    return () => observer.disconnect();
     // Run again once there are messages: their list is watched too.
   }, [keeper, topicId, hasMessages]);
+
+  // On its own: a topic's first message is scrolled to as it comes, and the
+  // change of what is watched must not end that.
+  useEffect(() => {
+    const viewport = viewportRef.current;
+
+    return () => {
+      if (viewport !== null) {
+        keeper.stop(viewport);
+      }
+    };
+  }, [keeper, topicId]);
 
   useEffect(
     () => (viewportRef.current === null ? undefined : watchListInHand(viewportRef.current)),

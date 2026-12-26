@@ -52,7 +52,8 @@ stays underneath.**
   instant, so each waits a random part of one second before it reads. After
   a read it reads the messages (the open topic, the open threads, a
   moderator's queue) at most once more per five seconds, and the topic lists
-  at most once per thirty, which is how often they poll. A read restarts the
+  and the open topic's header at most once per thirty, which is how often
+  they poll. A read restarts the
   polling timer of what it read, so a pushed read takes the place of a poll.
 - **A stream that opens after a time without one reads once**, for the
   changes that went unheard: the tab was behind, the connection was lost,
@@ -98,7 +99,7 @@ stays underneath.**
 
 - On a quiet board a new message, and a new topic, reach a reader in about
   a second. On a board that keeps changing a message can wait up to five
-  seconds, and the topic lists up to thirty. A topic's header and a
+  seconds, and the topic lists and the open topic's header up to thirty. A
   reader's own counts still wait up to thirty, and a vote up to ten.
 - The event names no topic, so a write anywhere on the board has every
   open board read its own topic again, and puts it on the five-second pace
