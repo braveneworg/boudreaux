@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { randomUUID } from 'node:crypto';
 
+import { DeleteRefusedError } from '@fakefour/data-models';
 import { ObjectId } from 'mongodb';
 
 import { closeDataConnection } from '@/lib/mongoose';
@@ -39,14 +40,15 @@ const linkOf = async (child: ContractModel, field: string, id: string): Promise<
 
 /**
  * How a delete ended: how many records went, or the code it was refused
- * with, read as the repository's edge reads it (ADR-0037).
+ * with. The schema package's refusal is read as the repository's edge
+ * reads it (ADR-0037).
  */
 const outcomeOf = async (remove: () => Promise<number>): Promise<number | string> => {
   try {
     return await remove();
   } catch (error) {
-    const { code } = toDataError(error);
-    return code === 'UNKNOWN' ? String(error) : code;
+    const refused = error instanceof DataError || error instanceof DeleteRefusedError;
+    return refused ? toDataError(error).code : String(error);
   }
 };
 

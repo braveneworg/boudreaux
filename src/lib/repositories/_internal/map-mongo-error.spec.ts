@@ -158,6 +158,15 @@ describe('toDataError', () => {
     );
   });
 
+  it('keeps the words of a refused delete that carries no rule', () => {
+    const refusal = Object.assign(new Error('Cannot remove venue'), { name: 'DeleteRefusedError' });
+
+    expect(toDataError(refusal)).toMatchObject({
+      code: 'VALIDATION',
+      message: 'Cannot remove venue',
+    });
+  });
+
   it('passes a DataError on as it is', () => {
     const raised = new DataError('LIMIT_EXCEEDED', 'Playlist is full');
 

@@ -81,12 +81,15 @@ const failedPaths = (error: Error): string[] =>
  */
 const refusedDelete = (error: Error): DataError => {
   const rule = Object(Reflect.get(error, 'rule'));
-  const part = (key: string): string => String(Reflect.get(rule, key));
-  return new DataError(
-    'VALIDATION',
-    `Cannot delete ${part('parent')}: ${part('child')}.${part('field')} still points at it`,
-    error
+  const [parent, child, field] = ['parent', 'child', 'field'].map((key): unknown =>
+    Reflect.get(rule, key)
   );
+  const named = [parent, child, field].every((part) => typeof part === 'string');
+  // Without the rule there is nothing to reword: the error's own words stand.
+  const message = named
+    ? `Cannot delete ${String(parent)}: ${String(child)}.${String(field)} still points at it`
+    : error.message;
+  return new DataError('VALIDATION', message, error);
 };
 
 /**
