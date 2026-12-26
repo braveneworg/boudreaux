@@ -146,10 +146,10 @@ export const isBoardAtList = ({
   listFirst || (topicId === null && view === null);
 
 /**
- * The topic on screen: the one the address names, or the board's first
- * when it names none. No topic under a view, which takes the topic's place,
- * and none on a board with no topics. The server reads the topic this
- * names and the page shows it, so both ask here.
+ * The topic on screen: the one the address names, or the first of
+ * the list the board opens on when it names none. No topic under a view,
+ * which takes the topic's place, and none when that list is empty. The
+ * server reads the topic this names and the page shows it, so both ask here.
  *
  * @param location - Where the address says the reader is.
  * @param defaultTopicId - The first topic of the list the board opens on.

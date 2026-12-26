@@ -12,11 +12,9 @@ import { BoardComposerProvider } from './board-composer';
 import { BoardTopicsPanel } from './board-topics-panel';
 
 // The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
-const searchParams = vi.hoisted(() => ({ current: new URLSearchParams() }));
-
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
-  useSearchParams: () => searchParams.current,
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('@/hooks/queries/use-infinite-board-topics-query', () => ({
   useInfiniteBoardTopicsQuery: vi.fn(),
@@ -71,7 +69,6 @@ const renderPanel = (
   );
 
 beforeEach(() => {
-  searchParams.current = new URLSearchParams();
   query.mockReset();
   query.mockReturnValue({
     data: { pages: [{ rows: [], nextSkip: null }] },
@@ -201,22 +198,6 @@ describe('BoardTopicsPanel', () => {
       'aria-pressed',
       'true'
     );
-  });
-
-  it('lists the topics with the tag the address names, in the order the tag gives', () => {
-    searchParams.current = new URLSearchParams('tag=flexi');
-
-    renderPanel();
-
-    expect(query.mock.calls.at(-1)?.[0]).toEqual({
-      sort: 'trending',
-      search: '',
-      pick: { kind: 'tag', value: 'flexi' },
-    });
-    expect(
-      screen.getByRole('link', { name: '#flexi, show every topic again' })
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Sort topics' })).not.toBeInTheDocument();
   });
 
   it('narrows the list to what the reader types, once they pause', async () => {

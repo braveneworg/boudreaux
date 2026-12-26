@@ -7,7 +7,9 @@ import type { BoardCategory } from '@/lib/constants/board';
 /**
  * The one topic tag or topic category a reader narrows the topic list to.
  * It is named the same way in the board's address and in the request for
- * the list, so both are written and read here. Imported by client
+ * the list, so both are written here. An address is read here too, and
+ * forgives what it cannot read; a request is read by
+ * `boardTopicListQuerySchema`, which refuses it. Imported by client
  * components, so it must stay free of `server-only`.
  */
 export type BoardTopicPick =

@@ -3,25 +3,19 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useState } from 'react';
-import type { ComponentProps } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Plus } from 'lucide-react';
 
-import { useDebounce } from '@/hooks/use-debounce';
 import { boardHref } from '@/lib/board/board-paths';
 import type { BoardView } from '@/lib/board/board-paths';
-import type { BoardTopicPick } from '@/lib/board/board-pick';
-import { BOARD_SEARCH_MAX } from '@/lib/constants/board';
 import type { BoardTopicSort } from '@/lib/constants/board';
 import type { BoardViewerState } from '@/lib/types/domain/board';
 
 import { BoardCreateTopicDialog } from './board-create-topic-dialog';
 import { BoardPanel } from './board-frame';
 import { BoardPanelLinks } from './board-panel-links';
-import { BoardPickBar } from './board-pick-link';
-import { BoardTopicList } from './board-topic-list';
-import { BoardTopicSortNav } from './board-topic-sort-nav';
+import { BoardTopicBrowser } from './board-topic-browser';
 import { useBoardLocation } from './use-board-location';
 
 interface BoardTopicsPanelProps {
@@ -37,18 +31,9 @@ interface BoardTopicsPanelProps {
   shownInOneColumn: boolean;
 }
 
-interface BoardListOrderProps extends ComponentProps<typeof BoardTopicSortNav> {
-  pick: BoardTopicPick | null;
-}
-
-/** The choice of the list's order, or the tag or category that brings its own. */
-const BoardListOrder = ({ pick, ...order }: BoardListOrderProps) =>
-  pick === null ? <BoardTopicSortNav {...order} /> : <BoardPickBar pick={pick} />;
-
 /**
  * The board's left column: the announcements, a moderator's approval queue,
- * then the topics with their Create button, search, order and list. A tag or
- * a category the reader picked takes the place of the order.
+ * then the topics with their Create button and what finds one.
  */
 export const BoardTopicsPanel = ({
   viewerState,
@@ -59,10 +44,22 @@ export const BoardTopicsPanel = ({
 }: BoardTopicsPanelProps) => {
   const { go, pick } = useBoardLocation();
   const [sort, setSort] = useState<BoardTopicSort>('trending');
-  const [typed, setTyped] = useState('');
   const [creating, setCreating] = useState(false);
-  const search = useDebounce(typed.trim(), 300);
   const viewer = viewerState?.viewer ?? null;
+  // Which list this is: every topic's, or that of one tag or category.
+  const listAddress = boardHref({ pick });
+  const lastListAddress = useRef(listAddress);
+  const orderRef = useRef<HTMLDivElement>(null);
+
+  // The chip that was pressed goes with the list it was in, or with the topic
+  // on a narrow screen, and would take the focus with it. A screen reader is
+  // told what the list shows now by the same move.
+  useEffect(() => {
+    if (lastListAddress.current !== listAddress) {
+      lastListAddress.current = listAddress;
+      orderRef.current?.focus({ preventScroll: true });
+    }
+  }, [listAddress]);
 
   return (
     <BoardPanel side="topics" shownInOneColumn={shownInOneColumn}>
@@ -86,25 +83,13 @@ export const BoardTopicsPanel = ({
           Create
         </button>
       </div>
-      <div className="px-4">
-        <input
-          type="search"
-          aria-label="Search topics"
-          placeholder="Category, tag, name, or @username"
-          value={typed}
-          maxLength={BOARD_SEARCH_MAX}
-          onChange={(event) => setTyped(event.target.value)}
-          className="h-10.5 w-full border-2 border-black bg-zinc-50 px-3 text-[15px] text-zinc-950 placeholder:text-zinc-600"
-        />
-      </div>
-      <BoardListOrder pick={pick} sort={sort} onSortChange={setSort} />
-      {/* Keyed by what it is narrowed to, so another list starts at its top. */}
-      <BoardTopicList
-        key={boardHref({ pick })}
-        sort={sort}
-        search={search}
+      <BoardTopicBrowser
+        key={listAddress}
         pick={pick}
+        sort={sort}
+        onSortChange={setSort}
         openTopicId={openTopicId}
+        orderRef={orderRef}
       />
       <BoardCreateTopicDialog
         open={creating}

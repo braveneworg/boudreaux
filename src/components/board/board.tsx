@@ -31,14 +31,14 @@ import { useBoardStream } from './use-board-stream';
 interface BoardProps {
   /**
    * The topic shown when the address names none: the first of the list the
-   * server read. `null` on a board with no topics yet.
+   * server read. `null` when that list is empty.
    */
   defaultTopicId: string | null;
 }
 
 interface BoardMainProps {
   location: BoardLocation;
-  /** The topic on screen; `null` under a view, and on a board with no topics. */
+  /** The topic on screen; `null` under a view, and when the address names none and the list it opens on is empty. */
   shownTopicId: string | null;
   viewerState: BoardViewerState | undefined;
   topicQuery: ComponentProps<typeof BoardTopicPane>['topicQuery'];
@@ -82,7 +82,8 @@ const BoardMain = ({
 /**
  * The community message board: the topics on the left, the open topic's
  * messages on the right, and the bar where a message is written under
- * both. The address says what is open (`?topic=`, `?view=`, `?tag=`), so every
+ * both. The address says what is open (`?topic=`, `?view=`, `?tag=`,
+ * `?category=`), so every
  * place on the board can be linked to and Back works.
  *
  * A screen with room for one column shows the topic list until the address

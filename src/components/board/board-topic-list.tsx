@@ -50,7 +50,7 @@ const EmptyTopicList = ({ search, pick }: Pick<BoardTopicListProps, 'search' | '
 };
 
 /**
- * The board's topic list: every listed topic in the chosen order, a page at
+ * The board's topic list: the topics it is asked for, in their order, a page at
  * a time as the reader scrolls, in a list that scrolls on its own. A topic
  * that has just been started slides down into it. It says
  * so when it is empty and when a search found nothing. What its read shows
@@ -70,7 +70,8 @@ export const BoardTopicList = ({ sort, search, pick, openTopicId }: BoardTopicLi
   });
 
   useBoardArrivals({
-    listKey: `${sort} ${search}`,
+    // A page more is not an arrival: under a tag, it may hold newer topics than the last.
+    listKey: `${sort} ${search} ${data?.pages.length}`,
     rows: data?.pages.flatMap(({ rows }) => rows) ?? null,
     arrived: boardTopicArrivals,
     onArrive: (id) => {

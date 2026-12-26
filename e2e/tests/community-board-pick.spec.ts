@@ -83,6 +83,7 @@ test('a tag lists its topics in order to the last, beside the open topic', async
   await test.step('those that name it first come first, the newest ahead', async () => {
     await expect(boardTopicStrips(page).first()).toContainText(FIRST_NAMED[0]);
     await expect(boardTopicStrips(page).nth(1)).toContainText(FIRST_NAMED[1]);
+    await expect(page.getByRole('group', { name: `Showing only #${TAG}` })).toBeFocused();
     await expect(heading(page)).toBeVisible();
   });
 

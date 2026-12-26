@@ -97,6 +97,20 @@ describe('a topic that is started while the list is open', () => {
     expect(brought(enterFromAbove)).toEqual([expect.stringContaining('Tape trading')]);
   });
 
+  it('does not slide in one that came with the next page, though it is newer than those before it', () => {
+    vi.mocked(useInfiniteBoardTopicsQuery).mockReturnValue(read([older]));
+    const { rerender } = render(list());
+    vi.mocked(useInfiniteBoardTopicsQuery).mockReturnValue({
+      ...(read([older]) as object),
+      data: { pages: [{ rows: [older] }, { rows: [old] }] },
+    } as never);
+
+    rerender(list());
+
+    expect(screen.getByText('Flexi discs')).toBeInTheDocument();
+    expect(enterFromAbove).not.toHaveBeenCalled();
+  });
+
   it('is not mistaken for one that rose into the list', () => {
     vi.mocked(useInfiniteBoardTopicsQuery).mockReturnValue(read([old]));
     const { rerender } = render(list());

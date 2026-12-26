@@ -95,6 +95,17 @@ describe('the site’s searches read a term as text (Docker Mongo contract)', ()
       ).resolves.toEqual({ total: expect.any(Number), rows: expect.any(Array) });
     });
 
+    it('the board’s topic lists answer, those of a tag too', async () => {
+      const page = { skip: 0, take: 5, search: term };
+
+      await expect(BoardTopicRepository.findRun({ ...page, newestFirst: true })).resolves.toEqual(
+        expect.any(Array)
+      );
+      await expect(
+        BoardTopicRepository.findPicked({ ...page, pick: { kind: 'category', value: 'GENERAL' } })
+      ).resolves.toEqual(expect.any(Array));
+    });
+
     it('the name lookups answer', async () => {
       await expect(ReleaseRepository.findByTitleInsensitive(term)).resolves.toBeNull();
       await expect(VenueRepository.findByName(term)).resolves.toEqual([]);
