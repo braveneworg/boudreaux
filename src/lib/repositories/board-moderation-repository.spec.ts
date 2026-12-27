@@ -113,7 +113,7 @@ describe('BoardModerationRepository', () => {
 
       await expect(BoardModerationRepository.decide(MESSAGE_ID, approve)).resolves.toEqual(MESSAGE);
       expect(messages.updateMany.mock.calls).toEqual([
-        [{ _id: MESSAGE_ID, status: 'HELD' }, { $set: approve }],
+        [{ _id: MESSAGE_ID, ...boardMessageFilter.held }, { $set: approve }],
       ]);
       expect(messages.findOne.mock.calls).toEqual([[{ _id: MESSAGE_ID }]]);
       expect([writing.chain, reading.chain]).toEqual([

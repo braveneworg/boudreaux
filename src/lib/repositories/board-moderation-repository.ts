@@ -63,7 +63,8 @@ export const BoardModerationRepository = repository({
   /**
    * Write a moderator's decision onto a message that is still held, and
    * count it where it is now public. Returns `null` when the message is not
-   * held any more: another moderator decided first, or it does not exist.
+   * held any more: another moderator decided first or archived it, its author
+   * was removed, or it does not exist.
    */
   decide: async (
     id: string,
@@ -71,7 +72,7 @@ export const BoardModerationRepository = repository({
   ): Promise<BoardMessageWithAuthorRecord | null> =>
     runTransaction(async (session) => {
       const { matchedCount } = await dataModel('boardMessage')
-        .updateMany({ _id: id, status: 'HELD' }, { $set: decision })
+        .updateMany({ _id: id, ...boardMessageFilter.held }, { $set: decision })
         .session(session);
       if (matchedCount === 0) {
         return null;

@@ -34,6 +34,7 @@ const attachments = fakeModel();
 const pictures = fakeModel();
 const users = fakeModel();
 const members = fakeModel();
+const topics = fakeModel();
 
 describe('BoardMessageRepository.create, with an attachment or pictures', () => {
   beforeEach(() => {
@@ -43,10 +44,14 @@ describe('BoardMessageRepository.create, with an attachment or pictures', () => 
       boardPicture: pictures,
       user: users,
       boardMember: members,
+      boardTopic: topics,
     });
     // The author's member row is claimed first, and says nothing of a removal.
     members.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
     members.countDocuments.mockImplementation(() => fakeQuery(0));
+    // Its topic is claimed next, and says nothing of the archive.
+    topics.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
+    topics.countDocuments.mockImplementation(() => fakeQuery(0));
     users.find.mockImplementation(() => fakeQuery([{ ...BOARD_ANN, _id: AUTHOR_ID }]));
     messages.create.mockImplementation(async () => [
       { toObject: () => ({ _id: MESSAGE_ID, ...createData }) },

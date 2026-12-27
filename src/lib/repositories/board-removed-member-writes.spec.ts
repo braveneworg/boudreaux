@@ -90,6 +90,8 @@ beforeEach(() => {
     { toObject: () => ({ _id: MESSAGE_ID, ...message }) },
   ]);
   messages.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
+  topics.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
+  topics.countDocuments.mockImplementation(() => fakeQuery(0));
   topics.create.mockImplementation(async () => [{ toObject: () => ({ _id: TOPIC_ID, ...topic }) }]);
   votes.findOne.mockImplementation(() => fakeQuery(null));
   votes.countDocuments.mockImplementation(() => fakeQuery(0));
