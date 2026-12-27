@@ -22,7 +22,7 @@ const AT = new Date('2026-12-26T09:00:00.000Z');
 const GONE = `gone-${run}`;
 const KEPT = `kept-${run}`;
 const TAG: BoardTopicPick = { kind: 'tag', value: GONE };
-const CATEGORY: BoardTopicPick = { kind: 'category', value: 'TRADES' };
+const CATEGORY: BoardTopicPick = { kind: 'category', value: 'MERCH' };
 
 const ids = { moderator: '', both: '', keptFirst: '', trade: '' };
 
@@ -41,11 +41,11 @@ const archive = (pick: BoardTopicPick): Promise<boolean> =>
 
 beforeAll(async () => {
   ids.moderator = await seed('user');
-  const topic = { creatorId: ids.moderator, title: `${run} topic`, category: 'ART' } as const;
+  const topic = { creatorId: ids.moderator, title: `${run} topic`, category: 'ALBUM_ART' } as const;
   const older = new Date('2026-01-01T00:00:00.000Z');
   ids.both = await seed('boardTopic', { ...topic, tags: [GONE, KEPT] });
   ids.keptFirst = await seed('boardTopic', { ...topic, tags: [KEPT], createdAt: older });
-  ids.trade = await seed('boardTopic', { ...topic, tags: [], category: 'TRADES' });
+  ids.trade = await seed('boardTopic', { ...topic, tags: [], category: 'MERCH' });
 });
 
 afterEach(async () => {

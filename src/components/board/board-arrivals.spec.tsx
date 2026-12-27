@@ -52,7 +52,7 @@ const message = (id: string, words: string): BoardMessageView =>
 const topic = (id: string, title: string, createdAt: string): BoardTopicRow => ({
   id,
   title,
-  category: 'RECORDS',
+  category: 'VINYL',
   accent: 'cyan',
   creator: null,
   tags: [],

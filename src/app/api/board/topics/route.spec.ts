@@ -64,7 +64,9 @@ describe('GET /api/board/topics', () => {
 
   it.each([
     ['tag=%23Flexi', { kind: 'tag', value: 'flexi' }],
-    ['category=records', { kind: 'category', value: 'RECORDS' }],
+    ['category=tapes_and_cds', { kind: 'category', value: 'TAPES_AND_CDS' }],
+    // A page opened before the category was retired still asks for it.
+    ['category=records', { kind: 'category', value: 'GENERAL' }],
   ])('asks for the topics with what %s names', async (query, pick) => {
     list.mockResolvedValueOnce({ rows: [], nextSkip: null });
 
@@ -73,7 +75,7 @@ describe('GET /api/board/topics', () => {
     expect(list.mock.calls).toEqual([[{ sort: 'trending', skip: 0, take: 20, pick }]]);
   });
 
-  it.each(['tag=%23', 'category=polka', 'tag=flexi&category=records', `tag=${'x'.repeat(49)}`])(
+  it.each(['tag=%23', 'category=polka', 'tag=flexi&category=vinyl', `tag=${'x'.repeat(49)}`])(
     'refuses %s, which names no one tag or category',
     async (query) => {
       const response = await get(`?${query}`);

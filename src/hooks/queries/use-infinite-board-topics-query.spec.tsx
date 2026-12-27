@@ -28,7 +28,7 @@ const page: BoardTopicPage = {
     {
       id: 'c'.repeat(24),
       title: 'Flexi discs',
-      category: 'RECORDS',
+      category: 'VINYL',
       tags: ['flexi'],
       accent: 'orchid',
       creator: { id: 'a'.repeat(24), username: 'ann', avatarHash: 'f'.repeat(64) },

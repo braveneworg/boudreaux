@@ -4,13 +4,13 @@
 import type { BoardTopicPick } from '@/lib/board/board-pick';
 import type {
   BoardAccent,
-  BoardCategory,
   BoardMemberRole,
   BoardShownStatus,
   BoardOwnVote,
   BoardTopicSort,
 } from '@/lib/constants/board';
 import type { BoardAttaches } from '@/lib/constants/board-attachments';
+import type { BoardCategory } from '@/lib/constants/board-categories';
 import type { BoardAttachmentView } from '@/lib/types/domain/board-attachment';
 import type { BoardPictureView } from '@/lib/types/domain/board-picture';
 import type { DataErrorCode } from '@/lib/types/domain/errors';

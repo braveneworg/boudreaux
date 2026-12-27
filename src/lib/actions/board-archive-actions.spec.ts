@@ -82,7 +82,7 @@ describe.each([
       { kind: 'tag', value: '#Lathe Cut' },
       { kind: 'tag', value: 'lathe-cut' },
     ],
-    ['a category', { kind: 'category', value: 'TRADES' }, { kind: 'category', value: 'TRADES' }],
+    ['a category', { kind: 'category', value: 'MERCH' }, { kind: 'category', value: 'MERCH' }],
   ])('hands the service %s', async (_what, input, subject) => {
     await expect(action(input)).resolves.toEqual({ success: true, data: subject });
     expect(serve.mock.calls).toEqual([[viewer, subject]]);

@@ -104,7 +104,7 @@ const viewer: BoardViewer = {
   attaches: 'freely',
 };
 
-const topic = { title: 'Flexi discs', description: '', category: 'RECORDS', tags: [] };
+const topic = { title: 'Flexi discs', description: '', category: 'VINYL', tags: [] };
 const message = { topicId: ID, parentId: null, bodyHtml: '<p>hi</p>' };
 
 const heard = vi.fn();

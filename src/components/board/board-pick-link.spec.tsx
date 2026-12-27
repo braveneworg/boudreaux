@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({ useSearchParams: () => searchParams.current 
 
 const TOPIC_ID = 'c'.repeat(24);
 const TAG = { kind: 'tag', value: 'flexi' } as const;
-const CATEGORY = { kind: 'category', value: 'RECORDS' } as const;
+const CATEGORY = { kind: 'category', value: 'VINYL' } as const;
 const pushState = vi.spyOn(globalThis.history, 'pushState');
 
 const at = (query: string): void => {
@@ -38,9 +38,9 @@ describe('BoardPickLink', () => {
 
     render(<BoardPickLink pick={CATEGORY} />);
 
-    expect(screen.getByRole('link', { name: 'Records, show its topics' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Vinyl, show its topics' })).toHaveAttribute(
       'href',
-      '/community?category=records'
+      '/community?category=vinyl'
     );
   });
 

@@ -73,7 +73,7 @@ const FIGURE = `<figure data-picture="${PICTURE}" data-wrap="right" data-alt="Th
 const input = {
   title: 'Flexi discs',
   description: '<p>Who still <strong>presses</strong> them?</p>',
-  category: 'RECORDS' as const,
+  category: 'VINYL' as const,
   tags: [],
   attachmentId: null,
 };

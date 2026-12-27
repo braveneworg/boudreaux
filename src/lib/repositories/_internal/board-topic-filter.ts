@@ -2,11 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { boardSearchText } from '@/lib/board/board-search-text';
-import { boardCategoriesMatching, normalizeBoardTag } from '@/lib/constants/board';
+import { normalizeBoardTag } from '@/lib/constants/board';
+import { boardCategoriesMatching } from '@/lib/constants/board-categories';
 import { dataModel } from '@/lib/mongoose';
 import type { ArchivedBoardPicks } from '@/lib/types/domain/board-archive';
 
-import { storedCategoriesUnder } from './board-archived-picks';
+import { boardTopicShownUnder } from './board-archived-picks';
 import { containsText, isPresent, isUnset } from './filter-kit';
 
 /**
@@ -32,12 +33,12 @@ export const boardTopicFilter = {
 /** The ways a topic is about a text: by its title, a tag, or its category, as it is shown. */
 const aboutClauses = (text: string, archived: ArchivedBoardPicks): object[] => {
   const tag = normalizeBoardTag(text);
-  const categories = storedCategoriesUnder(boardCategoriesMatching(text), archived);
+  const categories = boardCategoriesMatching(text);
 
   return [
     { title: containsText(text) },
     ...(tag === '' || archived.tags.includes(tag) ? [] : [{ tags: tag }]),
-    ...(categories.length === 0 ? [] : [{ category: { $in: categories } }]),
+    ...(categories.length === 0 ? [] : [boardTopicShownUnder(categories, archived)]),
   ];
 };
 

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
-import { BOARD_CATEGORIES } from '@/lib/constants/board';
+import { toBoardPick } from '@/lib/board/board-pick';
 import type {
   ArchivedMessageRow,
   ArchivedPickRow,
@@ -45,13 +45,21 @@ export const boardArchivePageSchema = z.object({
   nextSkip: z.number().nullable(),
 }) satisfies z.ZodType<BoardArchivePage>;
 
-/** `GET /api/board/archive/picks`: the archived tags and categories. */
-export const boardArchivedPicksSchema = z.array(
-  z.object({
-    pick: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('tag'), value: z.string() }),
-      z.object({ kind: z.literal('category'), value: z.enum(BOARD_CATEGORIES) }),
-    ]),
-    ...stampShape,
-  })
-) satisfies z.ZodType<ArchivedPickRow[]>;
+/**
+ * `GET /api/board/archive/picks`: the archived tags and categories. A newer
+ * version may name a category this one does not have, which is left out.
+ */
+export const boardArchivedPicksSchema = z
+  .array(
+    z.object({
+      pick: z.object({ kind: z.enum(['tag', 'category']), value: z.string() }),
+      ...stampShape,
+    })
+  )
+  .transform((rows) =>
+    rows.flatMap(({ pick: sent, ...stamp }) => {
+      const pick = toBoardPick(sent);
+
+      return pick === null ? [] : [{ pick, ...stamp }];
+    })
+  ) satisfies z.ZodType<ArchivedPickRow[]>;

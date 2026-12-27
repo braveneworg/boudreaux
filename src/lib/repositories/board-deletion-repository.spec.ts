@@ -90,8 +90,8 @@ describe('BoardDeletionRepository.deletePick', () => {
     ],
     [
       'moves a category’s topics to General',
-      { kind: 'category', value: 'TRADES' },
-      [{ category: 'TRADES' }, { $set: { category: 'GENERAL' } }],
+      { kind: 'category', value: 'MERCH' },
+      [{ category: 'MERCH' }, { $set: { category: 'GENERAL' } }],
     ],
   ] as const)('%s, and lists it as deleted', async (_name, pick, write) => {
     const listing = fakeQuery({ matchedCount: 0 });

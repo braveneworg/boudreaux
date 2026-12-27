@@ -87,7 +87,7 @@ const start = (written: { title?: string; description?: string; tags?: string[] 
     {
       title: 'Flexi discs',
       description: '',
-      category: 'RECORDS',
+      category: 'VINYL',
       tags: [],
       attachmentId: null,
       ...written,

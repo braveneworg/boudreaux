@@ -180,12 +180,12 @@ describe('BoardViewerService.state', () => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(null);
     vi.mocked(BoardArchiveRepository.findArchivedPicks).mockResolvedValueOnce({
       tags: ['old'],
-      categories: ['TRADES'],
+      categories: ['MERCH'],
     });
 
     const { archivedCategories } = await BoardViewerService.state(user);
 
-    expect(archivedCategories).toEqual(['TRADES']);
+    expect(archivedCategories).toEqual(['MERCH']);
   });
 
   it('counts no more unread announcements than the announcements view lists', async () => {

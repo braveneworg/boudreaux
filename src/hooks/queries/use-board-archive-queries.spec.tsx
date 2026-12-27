@@ -42,7 +42,7 @@ const page: BoardArchivePage = {
 };
 const picks = [
   { pick: { kind: 'tag', value: 'flexi' }, ...stamp },
-  { pick: { kind: 'category', value: 'TRADES' }, ...stamp },
+  { pick: { kind: 'category', value: 'MERCH' }, ...stamp },
 ];
 
 const optionsOf = (useRead: () => unknown): ReadOptions => {

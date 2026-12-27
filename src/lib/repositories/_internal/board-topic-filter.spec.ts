@@ -41,19 +41,19 @@ describe('boardTopicMatching', () => {
   });
 
   it('also matches the tag the term names and the categories it is part of', async () => {
-    await expect(boardTopicMatching('Rec', NOTHING_ARCHIVED)).resolves.toEqual({
+    await expect(boardTopicMatching('Viny', NOTHING_ARCHIVED)).resolves.toEqual({
       $or: [
-        { title: containsText('Rec') },
+        { title: containsText('Viny') },
         byCreator,
-        { tags: 'rec' },
-        { category: { $in: ['RECORDS'] } },
+        { tags: 'viny' },
+        { category: { $in: ['VINYL'] } },
       ],
     });
   });
 
   it('drops the @ or # a term starts with', async () => {
-    await expect(boardTopicMatching('  #vinyl ', NOTHING_ARCHIVED)).resolves.toEqual({
-      $or: [{ title: containsText('vinyl') }, byCreator, { tags: 'vinyl' }],
+    await expect(boardTopicMatching('  #flexi ', NOTHING_ARCHIVED)).resolves.toEqual({
+      $or: [{ title: containsText('flexi') }, byCreator, { tags: 'flexi' }],
     });
   });
 

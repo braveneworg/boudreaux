@@ -3,7 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
-import { BOARD_CATEGORIES, normalizeBoardTag } from '@/lib/constants/board';
+import { normalizeBoardTag } from '@/lib/constants/board';
+import { BOARD_CATEGORIES } from '@/lib/constants/board-categories';
 import type { BoardArchiveSearch, BoardArchiveSubject } from '@/lib/types/domain/board-archive';
 
 import { boardPageShape, RAW_TAG_MAX } from './board-schema';

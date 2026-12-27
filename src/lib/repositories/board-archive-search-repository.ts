@@ -5,15 +5,13 @@ import 'server-only';
 
 import { projectionOf, toPartialRow, toRow } from '@fakefour/data-models';
 
-import type { BoardTopicPick } from '@/lib/board/board-pick';
-import { BOARD_CATEGORIES } from '@/lib/constants/board';
+import { toBoardPick } from '@/lib/board/board-pick';
 import { dataModel } from '@/lib/mongoose';
 import type {
   ArchivedContentRecord,
   ArchivedMessageRecord,
   ArchivedPickRecord,
   ArchivedTopicRecord,
-  BoardArchivedPickRecord,
   BoardArchiveSearch,
 } from '@/lib/types/domain/board-archive';
 import type { BoardAuthorRecord } from '@/lib/types/domain/board-records';
@@ -143,17 +141,6 @@ const withContent = async (hits: ArchiveHit[]): Promise<ArchivedContentRecord[]>
   );
 };
 
-/** A stored tag or category as a pick. None for a category the board no longer has. */
-const pickOf = ({ kind, value }: BoardArchivedPickRecord): BoardTopicPick | null => {
-  if (kind === 'tag') {
-    return { kind, value };
-  }
-
-  const category = BOARD_CATEGORIES.find((known) => known === value);
-
-  return category === undefined ? null : { kind, value: category };
-};
-
 /**
  * Data-access layer for the archive page: what moderators archived and may
  * restore. It takes no reader, because only moderators may ask; the service
@@ -202,7 +189,7 @@ export const BoardArchiveSearchRepository = repository({
     const users = await authorsById(rows.map(({ archivedBy }) => archivedBy));
 
     return rows.flatMap((row) => {
-      const pick = pickOf(row);
+      const pick = toBoardPick(row);
 
       return pick === null
         ? []

@@ -5,6 +5,7 @@ import {
   boardAttachingRowsSchema,
   boardDraftStateSchema,
   boardMessageViewSchema,
+  boardTopicPageSchema,
   boardTopicViewSchema,
   boardViewerStateSchema,
 } from './board-wire-schema';
@@ -46,6 +47,13 @@ it('reads a viewer the version before the archive answered', () => {
   const guest = { viewer: null, unreadAnnouncements: 0, heldMessages: 0 };
 
   expect(boardViewerStateSchema.parse(guest)).toEqual({ ...guest, archivedCategories: [] });
+});
+
+it('reads a viewer without the archived categories only a newer version has', () => {
+  const guest = { viewer: null, unreadAnnouncements: 0, heldMessages: 0 };
+  const sent = { ...guest, archivedCategories: ['POTTERY', 'ALBUM_ART'] };
+
+  expect(boardViewerStateSchema.parse(sent).archivedCategories).toEqual(['ALBUM_ART']);
 });
 
 describe('boardMessageViewSchema', () => {
@@ -118,7 +126,7 @@ describe('boardTopicViewSchema', () => {
   const topic = {
     id: 't1',
     title: 'Flexi discs',
-    category: 'RECORDS',
+    category: 'VINYL',
     accent: 'cyan',
     creator: null,
     replyCount: 0,
@@ -133,6 +141,24 @@ describe('boardTopicViewSchema', () => {
     const sent = { ...topic, descriptionMessage: message };
 
     expect(boardTopicViewSchema.parse(sent)).toEqual(sent);
+  });
+
+  it('reads a topic of a category only a newer version has as General’s', () => {
+    expect(boardTopicViewSchema.parse({ ...topic, category: 'POTTERY' }).category).toBe('GENERAL');
+  });
+
+  // One it refused would take the whole list with it.
+  it('reads a list that holds a topic of a category only a newer version has', () => {
+    const page = { rows: [topic, { ...topic, category: 'POTTERY' }], nextSkip: null };
+
+    expect(boardTopicPageSchema.parse(page).rows.map(({ category }) => category)).toEqual([
+      'VINYL',
+      'GENERAL',
+    ]);
+  });
+
+  it('refuses a topic with no word on its category', () => {
+    expect(boardTopicViewSchema.safeParse({ ...topic, category: undefined }).success).toBe(false);
   });
 
   it('reads a topic the version before descriptions were messages answered', () => {

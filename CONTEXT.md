@@ -639,10 +639,14 @@ those that name it first, then second and so on, the newest first among
 equals. Unrelated to an artist's **tag**.
 _Avoid_: tag on its own (`Artist.tags`), hashtag, label.
 
-**topic category** — the one of the board's ten subjects a **topic** is in,
+**topic category** — the one of the board's subjects a **topic** is in,
 General unless its creator chose another. Pressed, it lists the topics that
-share it, the newest first. The code's name for the one tag or category
-pressed is `pick`.
+share it, the newest first. A topic stored with a category the board does not
+have, because another version of it did, is one of General's. A category
+taken out of the code's list is **retired**, and its name is not used again
+([ADR-0041](docs/adr/0041-a-retired-category-is-read-as-general.md)); one a
+moderator archived is still the board's, and can be restored. The code's name
+for the one tag or category pressed is `pick`.
 _Avoid_: section, board, channel.
 
 **description** (of a topic) — what a **topic** is for, in its creator's

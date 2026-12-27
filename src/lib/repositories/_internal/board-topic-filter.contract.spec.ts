@@ -65,7 +65,7 @@ const seedTopics = async (): Promise<void> => {
       creatorRemovedAt: new Date(),
       replyCount: 1,
     },
-    { ...base, title: topicTitle('zines'), category: 'ZINES' },
+    { ...base, title: topicTitle('zines'), category: 'ZINES_AND_PRINT' },
     { ...base, title: topicTitle(META_TITLE) },
   ];
   for (const data of rows) {

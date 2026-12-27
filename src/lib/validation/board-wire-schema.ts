@@ -3,8 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
-import { BOARD_ACCENTS, BOARD_CATEGORIES, BOARD_SHOWN_STATUSES } from '@/lib/constants/board';
+import { BOARD_ACCENTS, BOARD_SHOWN_STATUSES } from '@/lib/constants/board';
 import { BOARD_ATTACHES, BOARD_ATTACHMENT_KINDS } from '@/lib/constants/board-attachments';
+import { BOARD_CATEGORIES, toBoardCategory } from '@/lib/constants/board-categories';
 import type {
   BoardAnnouncement,
   BoardAttachingRow,
@@ -38,7 +39,8 @@ export const boardAuthorSchema = z.object({
 const topicRowShape = {
   id: z.string(),
   title: z.string(),
-  category: z.enum(BOARD_CATEGORIES),
+  // A newer version may have others, and answers an open page once it is deployed.
+  category: z.string().transform(toBoardCategory),
   // The version before it sends none with a list, and may answer an open page after a rollback.
   tags: z.array(z.string()).default([]),
   accent: z.enum(BOARD_ACCENTS),
@@ -174,7 +176,11 @@ export const boardViewerStateSchema = z.object({
   unreadAnnouncements: z.number(),
   heldMessages: z.number(),
   // The version before the archive sends none, and may answer an open page after a rollback.
-  archivedCategories: z.array(z.enum(BOARD_CATEGORIES)).default([]),
+  // A newer one may name categories this one does not have, which are left out.
+  archivedCategories: z
+    .array(z.string())
+    .transform((named) => BOARD_CATEGORIES.filter((category) => named.includes(category)))
+    .default([]),
 }) satisfies z.ZodType<BoardViewerState>;
 
 /** `GET /api/board/attachments/draft`: the member's draft, and whether they agreed. */

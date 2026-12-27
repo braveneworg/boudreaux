@@ -5,7 +5,6 @@ import { z } from 'zod';
 
 import type { BoardTopicPick } from '@/lib/board/board-pick';
 import {
-  BOARD_CATEGORIES,
   BOARD_DESCRIPTION_TOO_LONG,
   BOARD_SEARCH_MAX,
   BOARD_TAG_MAX,
@@ -16,7 +15,12 @@ import {
   BOARD_TOPIC_SORTS,
   normalizeBoardTag,
 } from '@/lib/constants/board';
-import type { BoardCategory } from '@/lib/constants/board';
+import {
+  BOARD_CATEGORIES,
+  STORED_BOARD_CATEGORIES,
+  toBoardCategory,
+} from '@/lib/constants/board-categories';
+import type { BoardCategory } from '@/lib/constants/board-categories';
 
 import { objectId, username } from './primitives';
 
@@ -78,7 +82,12 @@ export const boardTopicListQuerySchema = z
       .transform(normalizeBoardTag)
       .pipe(z.string().min(1))
       .optional(),
-    category: z.string().toUpperCase().pipe(z.enum(BOARD_CATEGORIES)).optional(),
+    // A page left open while a category is retired still asks for it: its topics are General's.
+    category: z
+      .string()
+      .toUpperCase()
+      .pipe(z.enum(STORED_BOARD_CATEGORIES).transform(toBoardCategory))
+      .optional(),
   })
   .refine(({ tag, category }) => tag === undefined || category === undefined, {
     message: 'Name a tag or a category, not both',
