@@ -68,6 +68,8 @@ export const boardTopic = defineModel(
     accent: required(String),
     replyCount: withDefault(Int64, 0),
     creatorRemovedAt: optional(Date),
+    archivedAt: optional(Date),
+    archivedBy: optional(ObjectId),
     createdAt: stampedNow,
     updatedAt: stampedNow,
   },
@@ -79,6 +81,10 @@ export const boardTopic = defineModel(
  * wrote about it (ADR-0039): it is shown under the topic's title, and no list or
  * count of messages does. A row without the field is a message like any
  * other.
+ *
+ * `archivedAt` marks one a moderator archived by itself, `threadArchivedAt` a
+ * reply that went with its thread, and `topicArchivedAt` one that went with
+ * its topic. Each is cleared only by restoring what set it.
  */
 export const boardMessage = defineModel(
   'BoardMessage',
@@ -94,6 +100,10 @@ export const boardMessage = defineModel(
     decidedAt: optional(Date),
     decidedBy: optional(ObjectId),
     hiddenAt: optional(Date),
+    archivedAt: optional(Date),
+    archivedBy: optional(ObjectId),
+    threadArchivedAt: optional(Date),
+    topicArchivedAt: optional(Date),
     upCount: withDefault(Int64, 0),
     downCount: withDefault(Int64, 0),
     replyCount: withDefault(Int64, 0),

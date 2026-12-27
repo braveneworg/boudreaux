@@ -16,8 +16,9 @@ const users = fakeModel();
 const byCreator = { creatorId: { $in: [CREATOR_ID] }, creatorRemovedAt: null };
 
 describe('boardTopicFilter', () => {
-  it('listed is a topic whose creator is on the board, or one others have posted in', () => {
+  it('listed is a topic not archived, whose creator is on the board or that others posted in', () => {
     expect(boardTopicFilter.listed).toEqual({
+      archivedAt: null,
       $or: [{ creatorRemovedAt: null }, { replyCount: { $gt: 0 } }],
     });
   });

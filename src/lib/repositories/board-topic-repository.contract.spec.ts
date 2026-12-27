@@ -89,6 +89,8 @@ describe('BoardTopicRepository (Docker Mongo contract)', () => {
       ...data,
       replyCount: 0,
       creatorRemovedAt: null,
+      archivedAt: null,
+      archivedBy: null,
       createdAt: expect.any(Date),
       updatedAt: expect.any(Date),
       creator: {

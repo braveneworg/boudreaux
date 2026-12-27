@@ -43,6 +43,8 @@ const TOPIC = {
   ...createData,
   replyCount: 0,
   creatorRemovedAt: null,
+  archivedAt: null,
+  archivedBy: null,
   createdAt: SINCE,
   updatedAt: SINCE,
   creator: { id: CREATOR_ID, username: 'ann', email: 'ann@example.com' },

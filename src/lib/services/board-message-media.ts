@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { isBoardMessagePublic } from '@/lib/board/board-see-message';
+import { isBoardMessagePublic, NOTHING_HIDES_IT } from '@/lib/board/board-see-message';
 import { attachmentFileKeys } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardPictureRepository } from '@/lib/repositories/board-picture-repository';
@@ -85,7 +85,7 @@ export const storedWithFiles = <Message extends BoardMessageWithAuthorRecord>(
   media: PostedMedia,
   store: () => Promise<Message>
 ): Promise<Message> =>
-  isBoardMessagePublic({ authorId, status, hiddenAt: null })
+  isBoardMessagePublic({ authorId, status, ...NOTHING_HIDES_IT })
     ? withMediaPublished(media, store)
     : store();
 

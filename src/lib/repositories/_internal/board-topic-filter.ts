@@ -4,11 +4,12 @@
 import { boardCategoriesMatching, normalizeBoardTag } from '@/lib/constants/board';
 import { dataModel } from '@/lib/mongoose';
 
-import { containsText, isUnset } from './filter-kit';
+import { containsText, isPresent, isUnset } from './filter-kit';
 
 /**
- * Message board filters on topics (ADR-0032). `creatorRemovedAt` is optional
- * and absent on most topics, so "not removed" is null or absent. Proved by
+ * Message board filters on topics (ADR-0032). `creatorRemovedAt` and
+ * `archivedAt` are optional and absent on most topics, so "not removed" and
+ * "not archived" are null or absent. Proved by
  * `board-topic-filter.contract.spec.ts`.
  */
 
@@ -16,11 +17,13 @@ const creatorOnBoard = isUnset('creatorRemovedAt');
 
 export const boardTopicFilter = {
   /**
-   * A topic the list shows: its creator is on the board, or other members
+   * A topic the list shows: no moderator archived it, and its creator is on the board, or other members
    * have posted in it. A removed member's own messages are hidden and so
    * uncounted, which leaves a topic only they posted in at zero.
    */
-  listed: { $or: [creatorOnBoard, { replyCount: { $gt: 0 } }] },
+  listed: { ...isUnset('archivedAt'), $or: [creatorOnBoard, { replyCount: { $gt: 0 } }] },
+  /** A topic a moderator archived. */
+  archived: isPresent('archivedAt'),
 };
 
 /** The `@` or `#` someone may start a username or a tag with. */
