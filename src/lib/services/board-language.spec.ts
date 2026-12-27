@@ -29,6 +29,9 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/repositories/label-name-repository', () => ({
   LabelNameRepository: { findContaining: vi.fn() },
 }));
+vi.mock('@/lib/repositories/board-archive-repository', () => ({
+  BoardArchiveRepository: { findArchivedPicks: vi.fn(async () => ({ tags: [], categories: [] })) },
+}));
 vi.mock('@/lib/repositories/board-topic-repository', () => ({
   BoardTopicRepository: {
     create: vi.fn(),

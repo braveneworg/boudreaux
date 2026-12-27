@@ -20,6 +20,7 @@ import {
   boardTopic,
   boardVote,
 } from './models/board';
+import { boardArchivedPick } from './models/board-archive';
 import {
   downloadEvent,
   releaseDigitalFormat,
@@ -98,6 +99,7 @@ export const MODEL_DEFINITIONS = {
   boardAttachment,
   boardPicture,
   boardVote,
+  boardArchivedPick,
 } as const;
 
 /** The name the application calls a model by. */

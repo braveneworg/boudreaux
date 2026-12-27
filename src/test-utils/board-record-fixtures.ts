@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardViewer } from '@/lib/types/domain/board';
+import type { ArchivedBoardPicks } from '@/lib/types/domain/board-archive';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
 import type { BoardPictureRecord } from '@/lib/types/domain/board-picture';
 import type {
@@ -195,3 +196,6 @@ export const boardRuleRefusal = (message: string, code = 'INVALID_INPUT'): Board
   code,
   message,
 });
+
+/** What a read of the topics leaves out while no moderator has archived a tag or category. */
+export const NOTHING_ARCHIVED: ArchivedBoardPicks = { tags: [], categories: [] };

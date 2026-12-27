@@ -75,3 +75,4 @@ export const BOARD_CATEGORIES = [
 export const BOARD_MESSAGE_STATUSES = ['HELD', 'APPROVED', 'REMOVED'] as const;
 export const BOARD_MEMBER_ROLES = ['MEMBER', 'MODERATOR'] as const;
 export const BOARD_ATTACHMENT_KINDS = ['AUDIO', 'VIDEO'] as const;
+export const BOARD_PICK_KINDS = ['tag', 'category'] as const;

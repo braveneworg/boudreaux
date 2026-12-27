@@ -10,6 +10,7 @@ import type {
   ArtistScalars,
 } from '@/lib/types/domain/artist';
 import type { BannerNotificationRecord } from '@/lib/types/domain/banner-notification';
+import type { BoardArchivedPickRecord } from '@/lib/types/domain/board-archive';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
 import type { BoardPictureRecord } from '@/lib/types/domain/board-picture';
 import type {
@@ -143,6 +144,7 @@ export interface StoredRows {
   bannedIdentity: BannedIdentityRow;
   bannerNotification: BannerNotificationRecord;
   boardAttachment: BoardAttachmentRecord;
+  boardArchivedPick: BoardArchivedPickRecord;
   boardMember: BoardMemberRecord;
   boardMessage: BoardMessageRecord;
   boardPicture: BoardPictureRecord;

@@ -1,0 +1,56 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { toRow, type Row } from '@fakefour/data-models';
+
+import { BOARD_CATEGORIES } from '@/lib/constants/board';
+import type { BoardCategory } from '@/lib/constants/board';
+import { dataModel } from '@/lib/mongoose';
+import type { ArchivedBoardPicks, BoardArchivedPickRecord } from '@/lib/types/domain/board-archive';
+
+import type { AssertExact } from './drift';
+
+// Fail `pnpm run typecheck` if the hand-written record drifts from the stored row.
+type _PickDrift = AssertExact<BoardArchivedPickRecord, Row<'boardArchivedPick'>>;
+const _pickDrift: _PickDrift = true;
+
+/**
+ * The tags and categories a moderator archived. No topic is written when one
+ * is archived, so each read of the topics takes these and leaves them out:
+ * a tag is on no topic, and a category's topics are under General. A stored
+ * category the board does not have is left out.
+ */
+export const readArchivedPicks = async (): Promise<ArchivedBoardPicks> => {
+  const stored = await dataModel('boardArchivedPick').find({}).lean();
+  const rows = stored.map((row) => toRow('boardArchivedPick', row));
+  const valuesOf = (kind: BoardArchivedPickRecord['kind']): string[] =>
+    rows.filter((row) => row.kind === kind).map(({ value }) => value);
+  const named = valuesOf('category');
+
+  return {
+    tags: valuesOf('tag'),
+    categories: BOARD_CATEGORIES.filter((category) => named.includes(category)),
+  };
+};
+
+/** A topic as a reader is shown it, without what a moderator archived. */
+export const withoutArchivedPicks = <T extends { tags: string[]; category: BoardCategory }>(
+  topic: T,
+  { tags, categories }: ArchivedBoardPicks
+): T => ({
+  ...topic,
+  tags: topic.tags.filter((tag) => !tags.includes(tag)),
+  category: categories.includes(topic.category) ? 'GENERAL' : topic.category,
+});
+
+/**
+ * The stored categories whose topics are shown under these: none for an
+ * archived one, and those of the archived ones for General.
+ */
+export const storedCategoriesUnder = (
+  shown: readonly BoardCategory[],
+  { categories }: ArchivedBoardPicks
+): BoardCategory[] => [
+  ...shown.filter((category) => !categories.includes(category)),
+  ...(shown.includes('GENERAL') ? categories : []),
+];

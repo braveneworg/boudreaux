@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { dataModel } from '@/lib/mongoose';
+import { NOTHING_ARCHIVED } from '@/test-utils/board-record-fixtures';
 import { deleteRows, findRowIds, insertRow } from '@/test-utils/contract-db/contract-database';
 import type { SeedRow } from '@/test-utils/contract-db/documents';
 
@@ -96,34 +97,40 @@ describe('boardTopicFilter (Docker Mongo contract)', () => {
 
 describe('boardTopicMatching (Docker Mongo contract)', () => {
   it('finds a term in the title, as a whole tag, and in the creator’s username', async () => {
-    expect(await findTopicNames(await boardTopicMatching(needle))).toEqual(
+    expect(await findTopicNames(await boardTopicMatching(needle, NOTHING_ARCHIVED))).toEqual(
       ['by-named', 'by-named-null', 'tagged', `title ${needle.toUpperCase()}`].sort()
     );
   });
 
   it('does not find a topic by the username of a creator removed from the board', async () => {
-    expect(await findTopicNames(await boardTopicMatching(needle))).not.toContain(
+    expect(await findTopicNames(await boardTopicMatching(needle, NOTHING_ARCHIVED))).not.toContain(
       'by-named-removed'
     );
   });
 
   it('still finds a removed creator’s topic by its title', async () => {
-    expect(await findTopicNames(await boardTopicMatching('by-named-rem'))).toEqual([
-      'by-named-removed',
-    ]);
+    expect(
+      await findTopicNames(await boardTopicMatching('by-named-rem', NOTHING_ARCHIVED))
+    ).toEqual(['by-named-removed']);
   });
 
   it('finds a topic by part of its category’s label', async () => {
-    expect(await findTopicNames(await boardTopicMatching('zin'))).toContain('zines');
+    expect(await findTopicNames(await boardTopicMatching('zin', NOTHING_ARCHIVED))).toContain(
+      'zines'
+    );
   });
 
   it('reads a term that is regular-expression syntax as text', async () => {
-    expect(await findTopicNames(await boardTopicMatching('.*(x'))).toEqual([META_TITLE]);
+    expect(await findTopicNames(await boardTopicMatching('.*(x', NOTHING_ARCHIVED))).toEqual([
+      META_TITLE,
+    ]);
   });
 
   it('combines with listed inside one filter', async () => {
     expect(
-      await findTopicNames(allOf(boardTopicFilter.listed, await boardTopicMatching('removed-set')))
+      await findTopicNames(
+        allOf(boardTopicFilter.listed, await boardTopicMatching('removed-set', NOTHING_ARCHIVED))
+      )
     ).toEqual(['removed-set-2']);
   });
 });

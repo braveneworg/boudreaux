@@ -5,12 +5,17 @@ import 'server-only';
 
 import { projectionOf, toPartialRow } from '@fakefour/data-models';
 
+import type { BoardTopicPick } from '@/lib/board/board-pick';
 import { dataModel } from '@/lib/mongoose';
+import type { ArchivedBoardPicks } from '@/lib/types/domain/board-archive';
 
+import { readArchivedPicks } from './_internal/board-archived-picks';
 import { recountAround, recountReplies, recountTopic } from './_internal/board-counts';
 import { boardMessageFilter } from './_internal/board-message-filter';
 import { boardTopicFilter } from './_internal/board-topic-filter';
+import { deleteRecords } from './_internal/delete-records';
 import { isPresent, isUnset } from './_internal/filter-kit';
+import { toDataError } from './_internal/map-mongo-error';
 import { repository } from './_internal/repository';
 import { runTransaction } from './_internal/transaction';
 
@@ -48,7 +53,7 @@ const repliedToIn = async (topicId: string, session: ClientSession): Promise<str
 
 /**
  * Data-access layer for what a moderator archives on the message board: a
- * topic, a message with its replies, or one reply. Archiving deletes
+ * topic, a message with its replies, one reply, or a tag or category. Archiving deletes
  * nothing. It stamps what was archived, and stamps apart what went with it,
  * so that restoring shows exactly what that archiving hid. A member's
  * removal keeps a stamp of its own, and neither undoes the other. Declared
@@ -137,4 +142,33 @@ export const BoardArchiveRepository = repository({
       await recountAround(await placeOf(id, session), session);
       return true;
     }),
+
+  /**
+   * Archive a tag or a category. It is listed and no topic is written: every
+   * read of the topics leaves out what is listed. Which one may be archived
+   * is the caller's to say.
+   */
+  archivePick: async (
+    { kind, value }: BoardTopicPick,
+    archivedBy: string,
+    archivedAt: Date
+  ): Promise<boolean> => {
+    try {
+      await dataModel('boardArchivedPick').create([{ kind, value, archivedAt, archivedBy }]);
+      return true;
+    } catch (error) {
+      if (toDataError(error).code === 'DUPLICATE') {
+        return false;
+      }
+
+      throw error;
+    }
+  },
+
+  /** Take a tag or a category off the list, which shows it again on every topic that has it. */
+  restorePick: async ({ kind, value }: BoardTopicPick): Promise<boolean> =>
+    (await deleteRecords('boardArchivedPick', { kind, value })) > 0,
+
+  /** The tags and categories that are archived. */
+  findArchivedPicks: async (): Promise<ArchivedBoardPicks> => readArchivedPicks(),
 });

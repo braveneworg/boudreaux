@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { CreateBoardTopicData } from '@/lib/types/domain/board-records';
+import { NOTHING_ARCHIVED } from '@/test-utils/board-record-fixtures';
 import {
   FAKE_SESSION,
   fakeModel,
@@ -53,6 +54,7 @@ const TOPIC = {
 const topics = fakeModel();
 const users = fakeModel();
 const members = fakeModel();
+const picks = fakeModel();
 
 /** Have the next read of topics answer these. */
 const topicsAre = (...stored: object[]): FakeQuery => {
@@ -65,7 +67,9 @@ const RUN = { newestFirst: true, skip: 0, take: 21 };
 
 describe('BoardTopicRepository', () => {
   beforeEach(() => {
-    useFakeModels({ boardTopic: topics, user: users, boardMember: members });
+    const board = { boardTopic: topics, boardMember: members, boardArchivedPick: picks };
+    useFakeModels({ ...board, user: users });
+    picks.find.mockImplementation(() => fakeQuery([]));
     // The creator's member row is claimed first, and says nothing of a removal.
     members.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
     members.countDocuments.mockImplementation(() => fakeQuery(0));
@@ -172,7 +176,7 @@ describe('BoardTopicRepository', () => {
           {
             $and: [
               boardTopicFilter.listed,
-              await boardTopicMatching('flexi'),
+              await boardTopicMatching('flexi', NOTHING_ARCHIVED),
               { _id: { $nin: [OTHER_ID] } },
             ],
           },
@@ -208,7 +212,9 @@ describe('BoardTopicRepository', () => {
         TOPIC_ID,
         OTHER_ID,
       ]);
-      expect(topics.find.mock.calls).toEqual([[boardTopicAbout('#Flexi'), { _id: 1 }]]);
+      expect(topics.find.mock.calls).toEqual([
+        [boardTopicAbout('#Flexi', NOTHING_ARCHIVED), { _id: 1 }],
+      ]);
       expect(finding.chain).toEqual([['lean']]);
     });
 
@@ -229,7 +235,7 @@ describe('BoardTopicRepository', () => {
         [
           {
             _id: { $in: [TOPIC_ID] },
-            $and: [boardTopicFilter.listed, await boardTopicMatching('flexi')],
+            $and: [boardTopicFilter.listed, await boardTopicMatching('flexi', NOTHING_ARCHIVED)],
           },
         ],
       ]);

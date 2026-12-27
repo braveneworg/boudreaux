@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { NOTHING_ARCHIVED } from '@/test-utils/board-record-fixtures';
 import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { boardTopicFilter, boardTopicMatching } from './_internal/board-topic-filter';
@@ -11,13 +12,21 @@ vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }
 
 const topics = fakeModel();
 const users = fakeModel();
+const archivedPicks = fakeModel();
 
 const TOPIC_ID = 'a'.repeat(24);
 const CREATOR_ID = 'c'.repeat(24);
 const STORED = { _id: TOPIC_ID, creatorId: CREATOR_ID, title: 'Flexi discs', tags: ['flexi'] };
 
+/** A topic's tags without the archived ones, of which there are none. */
+const SHOWN_TAGS = {
+  $filter: { input: '$tags', as: 'tag', cond: { $not: [{ $in: ['$$tag', { $literal: [] }] }] } },
+};
+
 beforeEach(() => {
-  useFakeModels({ boardTopic: topics, user: users });
+  useFakeModels({ boardTopic: topics, user: users, boardArchivedPick: archivedPicks });
+  // Nothing is archived.
+  archivedPicks.find.mockImplementation(() => fakeQuery([]));
   users.find.mockImplementation(() =>
     fakeQuery([{ _id: CREATOR_ID, username: 'ann', email: 'a@b.c' }])
   );
@@ -35,8 +44,8 @@ describe('BoardTopicRepository.findPicked', () => {
     expect(topics.aggregate.mock.calls).toEqual([
       [
         [
-          { $match: { $and: [{ tags: 'flexi' }, boardTopicFilter.listed] } },
-          { $set: { tagPlace: { $indexOfArray: ['$tags', { $literal: 'flexi' }] } } },
+          { $match: { $and: [{ tags: { $in: ['flexi'] } }, boardTopicFilter.listed] } },
+          { $set: { tagPlace: { $indexOfArray: [SHOWN_TAGS, { $literal: 'flexi' }] } } },
           { $sort: { tagPlace: 1, createdAt: -1, _id: -1 } },
           { $skip: 20 },
           { $limit: 21 },
@@ -60,9 +69,9 @@ describe('BoardTopicRepository.findPicked', () => {
           {
             $match: {
               $and: [
-                { category: 'RECORDS' },
+                { category: { $in: ['RECORDS'] } },
                 boardTopicFilter.listed,
-                await boardTopicMatching('flexi'),
+                await boardTopicMatching('flexi', NOTHING_ARCHIVED),
               ],
             },
           },

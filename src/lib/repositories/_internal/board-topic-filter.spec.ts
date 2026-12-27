@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { NOTHING_ARCHIVED } from '@/test-utils/board-record-fixtures';
 import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
 import { boardTopicFilter, boardTopicMatching } from './board-topic-filter';
@@ -33,14 +34,14 @@ describe('boardTopicMatching', () => {
   // A creator removed from the board is not named on their topic, so their
   // username does not find it either.
   it('reads the term against the title and the creator’s username as text', async () => {
-    await expect(boardTopicMatching('.*(')).resolves.toEqual({
+    await expect(boardTopicMatching('.*(', NOTHING_ARCHIVED)).resolves.toEqual({
       $or: [{ title: containsText('.*(') }, byCreator],
     });
     expect(users.find.mock.calls).toEqual([[{ username: containsText('.*(') }, { _id: 1 }]]);
   });
 
   it('also matches the tag the term names and the categories it is part of', async () => {
-    await expect(boardTopicMatching('Rec')).resolves.toEqual({
+    await expect(boardTopicMatching('Rec', NOTHING_ARCHIVED)).resolves.toEqual({
       $or: [
         { title: containsText('Rec') },
         byCreator,
@@ -51,13 +52,13 @@ describe('boardTopicMatching', () => {
   });
 
   it('drops the @ or # a term starts with', async () => {
-    await expect(boardTopicMatching('  #vinyl ')).resolves.toEqual({
+    await expect(boardTopicMatching('  #vinyl ', NOTHING_ARCHIVED)).resolves.toEqual({
       $or: [{ title: containsText('vinyl') }, byCreator, { tags: 'vinyl' }],
     });
   });
 
   it('filters nothing for a term with no text, and looks for no creator', async () => {
-    await expect(boardTopicMatching(' @ ')).resolves.toEqual({});
+    await expect(boardTopicMatching(' @ ', NOTHING_ARCHIVED)).resolves.toEqual({});
     expect(users.find).not.toHaveBeenCalled();
   });
 });
