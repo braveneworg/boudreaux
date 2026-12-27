@@ -5,6 +5,9 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+/** Where a Docker run keeps what it uploads: a folder git does not see. */
+export const SHELF_FOLDER = '.next/board-bot-files';
+
 /** One stored file. */
 export interface ShelfFile {
   type: string;
