@@ -15,6 +15,23 @@ import type { BoardCategory } from '@/lib/constants/board';
 export type BoardTopicPick =
   { kind: 'tag'; value: string } | { kind: 'category'; value: BoardCategory };
 
+/** A stored or sent tag or category as a pick, or `null` for a category the board does not have. */
+export const toBoardPick = ({
+  kind,
+  value,
+}: {
+  kind: BoardTopicPick['kind'];
+  value: string;
+}): BoardTopicPick | null => {
+  if (kind === 'tag') {
+    return { kind, value };
+  }
+
+  const category = BOARD_CATEGORIES.find((known) => known === value);
+
+  return category === undefined ? null : { kind, value: category };
+};
+
 /** A pick as query parameters: `tag=flexi`, or `category=records`. None for no pick. */
 export const boardPickParams = (pick: BoardTopicPick | null): Record<string, string> =>
   pick === null ? {} : { [pick.kind]: pick.value.toLowerCase() };

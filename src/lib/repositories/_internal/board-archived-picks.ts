@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { toRow, type Row } from '@fakefour/data-models';
 
-import { BOARD_CATEGORIES } from '@/lib/constants/board';
+import { BOARD_CATEGORIES, toBoardCategory } from '@/lib/constants/board';
 import type { BoardCategory } from '@/lib/constants/board';
 import { dataModel } from '@/lib/mongoose';
 import type { ArchivedBoardPicks, BoardArchivedPickRecord } from '@/lib/types/domain/board-archive';
@@ -49,24 +49,31 @@ export const unlessListed = async (list: () => Promise<void>): Promise<boolean> 
   }
 };
 
-/** A topic as a reader is shown it, without what a moderator archived. */
+/**
+ * A topic as a reader is shown it: without what a moderator archived, and
+ * under General when it is stored with a category the board does not have.
+ */
 export const withoutArchivedPicks = <T extends { tags: string[]; category: BoardCategory }>(
   topic: T,
   { tags, categories }: ArchivedBoardPicks
 ): T => ({
   ...topic,
   tags: topic.tags.filter((tag) => !tags.includes(tag)),
-  category: categories.includes(topic.category) ? 'GENERAL' : topic.category,
+  category: categories.includes(topic.category) ? 'GENERAL' : toBoardCategory(topic.category),
 });
 
 /**
- * The stored categories whose topics are shown under these: none for an
- * archived one, and those of the archived ones for General.
+ * The topics {@link withoutArchivedPicks} shows under any of these
+ * categories. An archived category shows none. General is told by what it is
+ * not: it has every topic that no other category shows, whatever is stored.
  */
-export const storedCategoriesUnder = (
+export const boardTopicShownUnder = (
   shown: readonly BoardCategory[],
   { categories }: ArchivedBoardPicks
-): BoardCategory[] => [
-  ...shown.filter((category) => !categories.includes(category)),
-  ...(shown.includes('GENERAL') ? categories : []),
-];
+): object => {
+  const inUse = BOARD_CATEGORIES.filter((category) => !categories.includes(category));
+
+  return shown.includes('GENERAL')
+    ? { category: { $nin: inUse.filter((category) => !shown.includes(category)) } }
+    : { category: { $in: inUse.filter((category) => shown.includes(category)) } };
+};

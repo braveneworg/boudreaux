@@ -54,6 +54,14 @@ describe('BoardTopicRepository.findPicked', () => {
     ]);
   });
 
+  it('answers a topic stored with a category the board does not have as General’s', async () => {
+    topics.aggregate.mockResolvedValueOnce([{ ...STORED, category: 'POTTERY' }]);
+
+    await expect(
+      BoardTopicRepository.findPicked({ ...PAGE, pick: { kind: 'category', value: 'GENERAL' } })
+    ).resolves.toMatchObject([{ id: TOPIC_ID, category: 'GENERAL' }]);
+  });
+
   it('reads the topics in a category newest first, narrowed to a search', async () => {
     topics.aggregate.mockResolvedValueOnce([]);
 

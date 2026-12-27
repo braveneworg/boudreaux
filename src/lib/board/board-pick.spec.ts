@@ -1,7 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { boardPickName, boardPickParams, isSameBoardPick, readBoardPick } from './board-pick';
+import {
+  boardPickName,
+  boardPickParams,
+  isSameBoardPick,
+  readBoardPick,
+  toBoardPick,
+} from './board-pick';
 
 const read = (query: string): ReturnType<typeof readBoardPick> =>
   readBoardPick(new URLSearchParams(query));
@@ -32,6 +38,16 @@ describe('readBoardPick', () => {
 
   it('reads one pick, the tag, when the address names both', () => {
     expect(read('category=records&tag=flexi')).toEqual(TAG);
+  });
+});
+
+describe('toBoardPick', () => {
+  it.each([TAG, CATEGORY])('answers a $kind the board has as it is', (pick) => {
+    expect(toBoardPick(pick)).toEqual(pick);
+  });
+
+  it('answers none for a category the board does not have', () => {
+    expect(toBoardPick({ kind: 'category', value: 'POTTERY' })).toBeNull();
   });
 });
 

@@ -5,7 +5,7 @@ import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-mode
 
 import {
   readArchivedPicks,
-  storedCategoriesUnder,
+  boardTopicShownUnder,
   withoutArchivedPicks,
 } from './board-archived-picks';
 
@@ -50,12 +50,17 @@ describe('withoutArchivedPicks', () => {
   });
 });
 
-describe('storedCategoriesUnder', () => {
+describe('boardTopicShownUnder', () => {
+  // Every category in use but General and Gear, in the board's order: Art is archived.
+  const FIRST = ['RECORDS', 'RELEASES', 'SHOWS'];
+  const LAST = ['WRITING', 'ZINES', 'TRADES', 'LABEL'];
+
   it.each([
-    ['a category in use', ['GEAR'], ['GEAR']],
-    ['an archived category', ['ART'], []],
-    ['General', ['GENERAL'], ['GENERAL', 'ART']],
-  ] as const)('answers what is stored under %s', (_name, shown, expected) => {
-    expect(storedCategoriesUnder(shown, archived)).toEqual(expected);
+    ['a category in use has its own', ['GEAR'], { $in: ['GEAR'] }],
+    ['an archived category has none', ['ART'], { $in: [] }],
+    ['General has what no other shows', ['GENERAL'], { $nin: [...FIRST, 'GEAR', ...LAST] }],
+    ['General and another have both', ['GEAR', 'GENERAL'], { $nin: [...FIRST, ...LAST] }],
+  ] as const)('%s', (_name, shown, category) => {
+    expect(boardTopicShownUnder(shown, archived)).toEqual({ category });
   });
 });

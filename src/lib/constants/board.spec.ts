@@ -11,6 +11,7 @@ import {
   boardCategoryLabel,
   normalizeBoardTag,
   toBoardAccent,
+  toBoardCategory,
   toBoardOwnVote,
 } from './board';
 
@@ -26,6 +27,16 @@ describe('board constants', () => {
   describe('boardCategoryLabel', () => {
     it('answers the label a category shows', () => {
       expect(boardCategoryLabel('RECORDS')).toBe('Records');
+    });
+  });
+
+  describe('toBoardCategory', () => {
+    it('keeps a category the board has', () => {
+      expect(toBoardCategory('RECORDS')).toBe('RECORDS');
+    });
+
+    it('reads one the board does not have as General', () => {
+      expect(toBoardCategory('POTTERY')).toBe('GENERAL');
     });
   });
 
