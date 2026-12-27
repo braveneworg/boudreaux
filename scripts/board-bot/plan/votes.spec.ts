@@ -56,6 +56,6 @@ describe('planVotes', () => {
   it('keeps the voters of one topic few, so that each visit is worth it', () => {
     const voters = new Set(planned.filter(({ topicId }) => topicId === 't1').map((v) => v.voter));
 
-    expect(voters.size).toBeLessThanOrEqual(10);
+    expect(voters.size).toBeLessThanOrEqual(12);
   });
 });

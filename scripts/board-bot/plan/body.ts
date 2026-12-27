@@ -24,3 +24,6 @@ const readSegment = (segment: Segment): string => {
 
 /** What a reader sees of a message, its paragraphs on lines of their own. */
 export const bodyText = (body: Body): string => body.map(readSegment).join('');
+
+/** The words of a message, however its lines are kept: two that match say the same thing. */
+export const plainWords = (text: string): string => text.replaceAll(/\s+/g, ' ').trim();

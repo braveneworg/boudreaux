@@ -120,10 +120,13 @@ export const composeWithLink = ({
   { kind: 'link', url: link },
 ];
 
-/** A message the moderators will remove. Its address is one kept for examples. */
+/** What an unwanted post links to: a site kept for examples, which belongs to nobody. */
+export const UNWANTED_ADDRESS = 'https://example.com/offer/';
+
+/** A message the moderators will remove. */
 export const composeUnwanted = (random: SeededRandom): Body => [
   said(`${expandPhrase(random.pick(UNWANTED), {}, random)} `),
-  { kind: 'link', url: `https://example.com/offer/${random.below(9000) + 1000}` },
+  { kind: 'link', url: `${UNWANTED_ADDRESS}${random.below(9000) + 1000}` },
 ];
 
 /** The words over a picture a bot drew. */

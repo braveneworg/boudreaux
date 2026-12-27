@@ -6,7 +6,7 @@ import { BOARD_CATEGORIES } from '@/lib/constants/board-categories';
 import { yearBefore } from './calendar';
 import { BOTS } from './cast';
 import { seededRandom } from './random';
-import { accountsBy, planTopics } from './topics';
+import { accountsBy, planTopics, redateTopics } from './topics';
 
 const YEAR = yearBefore(new Date('2026-12-27T18:00:00Z'));
 const planned = planTopics({ have: [], span: YEAR, random: seededRandom('topics') });
@@ -43,5 +43,18 @@ describe('planTopics', () => {
 
     expect(missing).toHaveLength(42);
     expect(missing.map(({ category }) => category)).not.toContain('VINYL');
+  });
+});
+
+describe('redateTopics', () => {
+  it('dates only those a stopped run left at the day it ran', () => {
+    const dated = { id: 'a', at: new Date('2026-01-20T00:00:00Z') };
+    const undated = { id: 'b', at: new Date('2026-12-20T00:00:00Z') };
+
+    const redated = redateTopics([dated, undated], { span: YEAR, random: seededRandom('late') });
+
+    expect(redated.map(({ id }) => id)).toEqual(['b']);
+    expect(redated.at(0)?.at.getTime()).toBeGreaterThan(accountsBy(YEAR).getTime());
+    expect(redated.at(0)?.at.getTime()).toBeLessThan(new Date('2026-03-01T00:00:00Z').getTime());
   });
 });

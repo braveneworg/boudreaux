@@ -36,16 +36,28 @@ const OTHER_SUBJECTS: readonly DatedSubject[] = [
   })),
 ];
 
+interface SubjectsInput {
+  /** How many link posts are missing. */
+  count: number;
+  /** What the bots wrote before. */
+  already: ReadonlyArray<{ text: string }>;
+  random: SeededRandom;
+}
+
 /**
- * What the link posts from the `have`th to the `wanted`th are about. The
- * label's own videos come first, each once, and then anything on the site.
+ * What the missing link posts are about: first each of the label's videos
+ * nobody has shared yet, and then anything on the site.
  */
-export const linkSubjects = (have: number, wanted: number, random: SeededRandom): DatedSubject[] =>
-  Array.from(
-    { length: Math.max(0, wanted - have) },
-    (_, index) =>
-      VIDEO_SUBJECTS[have + index] ?? random.pick([...OTHER_SUBJECTS, ...VIDEO_SUBJECTS])
+export const linkSubjects = ({ count, already, random }: SubjectsInput): DatedSubject[] => {
+  // An artist's videos share one address, so it takes the name as well to tell one.
+  const unshared = VIDEO_SUBJECTS.filter(
+    ({ name, link }) => !already.some(({ text }) => text.includes(name) && text.includes(link))
   );
+  return Array.from(
+    { length: Math.max(0, count) },
+    (_, index) => unshared.at(index) ?? random.pick([...OTHER_SUBJECTS, ...VIDEO_SUBJECTS])
+  );
+};
 
 export const composeLinkPost = (subject: DatedSubject, random: SeededRandom): Body =>
   composeWithLink({ subject, random });

@@ -29,6 +29,25 @@ export interface PlannedTopic extends Pick<
 export const accountsBy = ({ from }: Span): Date =>
   new Date(from.getTime() + ACCOUNT_DAYS * DAY_MS);
 
+/** The moment every topic is started by. */
+const topicsBy = (span: Span): Date => new Date(accountsBy(span).getTime() + TOPIC_DAYS * DAY_MS);
+
+/**
+ * New dates for the topics that carry the date they were really started
+ * on: a run that stopped between the two left them so, and every message
+ * would have to be dated after them.
+ */
+export const redateTopics = <T extends { at: Date }>(
+  topics: readonly T[],
+  { span, random }: { span: Span; random: SeededRandom }
+): T[] => {
+  const from = accountsBy(span).getTime();
+  const length = topicsBy(span).getTime() - from;
+  return topics
+    .filter(({ at }) => at > topicsBy(span))
+    .map((topic) => ({ ...topic, at: new Date(from + Math.floor(length * random.fraction())) }));
+};
+
 interface TopicsInput {
   /** The categories in which a bot's topic is on the board already. */
   have: readonly BoardCategory[];

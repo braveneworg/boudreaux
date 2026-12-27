@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { minuteBook, soonAfter, type Span, type Written } from './calendar';
-import { BOTS } from './cast';
+import { circleOf } from './circle';
 import { composeReply } from './compose';
 
 import type { Body } from './body';
@@ -54,10 +54,13 @@ export const planReplies = ({
 
   /** One thread's replies; fewer than asked for when the year ends first. */
   const answersTo = (thread: ThreadState, count: number): PlannedReply[] => {
+    const circle = circleOf(thread.topicId);
     const answers: PlannedReply[] = [];
     let last: Written = thread;
     while (answers.length < count) {
-      const author = random.pick(BOTS.filter(({ username }) => username !== last.author)).username;
+      const author = random.pick(
+        circle.filter(({ username }) => username !== last.author)
+      ).username;
       const at = book.claim(author, soonAfter(last.at, random));
       if (at > span.to) return answers;
       answers.push({

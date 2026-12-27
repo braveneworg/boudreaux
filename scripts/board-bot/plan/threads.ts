@@ -4,9 +4,10 @@
 import type { BoardCategory } from '@/lib/constants/board-categories';
 
 import { TOPIC_WORDS } from '../phrases/words';
-import { bodyText, type Body } from './body';
+import { bodyText, plainWords, type Body } from './body';
 import { busyMoment, minuteBook, type Span, type Written } from './calendar';
-import { BOTS, botsWith, type Bot } from './cast';
+import { botsWith, type Bot } from './cast';
+import { circleOf } from './circle';
 import { composeThread, composeUnwanted, composeWithClip, composeWithPicture } from './compose';
 import { composeLinkPost, linkSubjects, type DatedSubject } from './link-posts';
 import { shares, type Targets } from './targets';
@@ -14,9 +15,7 @@ import { shares, type Targets } from './targets';
 import type { SeededRandom } from './random';
 
 const HOUR_MS = 60 * 60 * 1000;
-/** How many of the bots write in one topic. */
-const REGULARS = 14;
-/** Over 1, the first of a topic's regulars write more than the last. */
+/** Over 1, the first of a topic's circle write more than the last. */
 const EAGERNESS = 1.5;
 /** How often a message that was said before is written again. */
 const REWRITES = 40;
@@ -67,12 +66,14 @@ interface ThreadsInput {
 }
 
 /** What to carry, thread by thread, for the ones still missing. The rest are words alone. */
-const contentsFor = ({ targets, have, clips, random }: ThreadsInput): ThreadContent[] => [
+const contentsFor = ({ targets, have, clips, already, random }: ThreadsInput): ThreadContent[] => [
   ...clips.map((clip): ThreadContent => ({ kind: 'clip', clip })),
-  ...linkSubjects(have.links, targets.links, random).map((subject): ThreadContent => ({
-    kind: 'link',
-    subject,
-  })),
+  ...linkSubjects({ count: targets.links - have.links, already, random }).map(
+    (subject): ThreadContent => ({
+      kind: 'link',
+      subject,
+    })
+  ),
   ...Array.from({ length: Math.max(0, targets.pictures - have.pictures) }, (): ThreadContent => ({
     kind: 'picture',
   })),
@@ -108,12 +109,11 @@ const isPoster = ({ role }: Bot): boolean => role === 'member' || role === 'supe
 export const planThreads = (input: ThreadsInput): PlannedThread[] => {
   const { topics, targets, have, already, span, random } = input;
   const book = minuteBook(already);
-  const said = new Set(already.map(({ text }) => text));
-  const regulars = new Map(topics.map(({ id }) => [id, random.shuffled(BOTS).slice(0, REGULARS)]));
+  const said = new Set(already.map(({ text }) => plainWords(text)));
 
   const authorOf = (topicId: string, { kind }: ThreadContent): string => {
     if (kind === 'clip') return random.pick(botsWith('super')).username;
-    const here = (regulars.get(topicId) ?? BOTS).filter((bot) => kind === 'words' || isPoster(bot));
+    const here = circleOf(topicId).filter((bot) => kind === 'words' || isPoster(bot));
     return here[Math.floor(here.length * random.fraction() ** EAGERNESS)]?.username ?? '';
   };
 
@@ -129,12 +129,12 @@ export const planThreads = (input: ThreadsInput): PlannedThread[] => {
   const wordsOf = (topic: TopicState, at: Date, author: string): Body => {
     const words = TOPIC_WORDS.find(({ category }) => category === topic.category);
     if (!words) throw new Error(`No words for ${topic.category}`);
-    const others = (regulars.get(topic.id) ?? [])
+    const others = circleOf(topic.id)
       .map(({ username }) => username)
       .filter((username) => username !== author);
     for (let tries = 0; tries < REWRITES; tries += 1) {
       const body = composeThread({ words, at, others, random });
-      if (!said.has(bodyText(body))) return body;
+      if (!said.has(plainWords(bodyText(body)))) return body;
     }
     throw new Error(`Nothing new to say in ${topic.category}`);
   };
@@ -158,7 +158,7 @@ export const planThreads = (input: ThreadsInput): PlannedThread[] => {
     const author = authorOf(topic.id, content);
     const at = dateOf(topic, content, author);
     const body = bodyOf(topic, content, at, author);
-    said.add(bodyText(body));
+    said.add(plainWords(bodyText(body)));
     return { topicId: topic.id, author, at, body, content };
   };
 

@@ -2,12 +2,11 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { soonAfter, type Span } from './calendar';
-import { BOTS } from './cast';
+import { CIRCLE_SIZE, circleOf } from './circle';
 
 import type { SeededRandom } from './random';
 
 const HOUR_MS = 60 * 60 * 1000;
-const VOTERS = 10;
 const UP = 0.88;
 /** Over 1, a few messages gather many of the votes. */
 const POPULARITY = 1.6;
@@ -52,20 +51,14 @@ export const planVotes = ({ messages, target, cast, span, random }: VotesInput):
   const open = random.shuffled(
     messages.filter(({ at }) => at.getTime() < span.to.getTime() - HOUR_MS)
   );
-  const voters = new Map(
-    [...new Set(open.map(({ topicId }) => topicId))].map((topicId) => [
-      topicId,
-      random.shuffled(BOTS).slice(0, VOTERS),
-    ])
-  );
-  const missing = Math.min(target - cast.length, open.length * (VOTERS - 1) - cast.length);
+  const missing = Math.min(target - cast.length, open.length * (CIRCLE_SIZE - 1) - cast.length);
   const planned: PlannedVote[] = [];
 
   while (planned.length < missing) {
     const message = open[Math.floor(open.length * random.fraction() ** POPULARITY)];
     if (!message) break;
     const { id: messageId, topicId, author } = message;
-    const voter = random.pick(voters.get(topicId) ?? BOTS).username;
+    const voter = random.pick(circleOf(topicId)).username;
     if (voter === author || taken.has(nameOf({ messageId, voter }))) continue;
     taken.add(nameOf({ messageId, voter }));
     const at = soonAfter(message.at, random);
