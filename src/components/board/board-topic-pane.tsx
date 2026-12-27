@@ -119,7 +119,7 @@ export const BoardTopicPane = ({ topicQuery, viewer, mentionNames }: BoardTopicP
         // Fills the pane, so the line sits at its foot here too.
         <div className="min-h-0 flex-1 overflow-y-auto">
           <BoardEmptyState title="This topic is gone">
-            It may have been removed along with the member who started it.
+            A moderator deleted it, or removed the member who started it.
           </BoardEmptyState>
           <div className="px-5 pb-6">
             <BackToTopics />

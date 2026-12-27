@@ -6,6 +6,7 @@ import { onBoardChange } from '@/lib/board/board-change-signal';
 import { BoardArchiveService } from '@/lib/services/board-archive-service';
 import { BoardForbiddenError } from '@/lib/services/board-rules';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
+import { logSecurityEvent } from '@/lib/utils/audit-log';
 import { BOARD_MEMBER_VIEWER } from '@/test-utils/board-record-fixtures';
 
 import {
@@ -21,6 +22,7 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
   BOARD_ACTION_LIMIT: 60,
 }));
 vi.mock('@/lib/utils/logger', () => ({ loggers: { board: { error: vi.fn() } } }));
+vi.mock('@/lib/utils/audit-log', () => ({ logSecurityEvent: vi.fn() }));
 vi.mock('@/lib/services/board-viewer-service', () => ({
   BoardViewerService: { resolve: vi.fn() },
 }));
@@ -43,10 +45,28 @@ beforeEach(() => {
 });
 
 describe.each([
-  ['archiveBoardContentAction', archiveBoardContentAction, service.archive, 'signed-in'],
-  ['restoreBoardContentAction', restoreBoardContentAction, service.restore, 'signed-in'],
-  ['deleteBoardContentAction', deleteBoardContentAction, service.deleteForGood, 'admin'],
-] as const)('%s', (_name, action, serve, gate) => {
+  {
+    name: 'archiveBoardContentAction',
+    action: archiveBoardContentAction,
+    serve: service.archive,
+    gate: 'signed-in',
+    event: 'board.content.archived',
+  },
+  {
+    name: 'restoreBoardContentAction',
+    action: restoreBoardContentAction,
+    serve: service.restore,
+    gate: 'signed-in',
+    event: 'board.content.restored',
+  },
+  {
+    name: 'deleteBoardContentAction',
+    action: deleteBoardContentAction,
+    serve: service.deleteForGood,
+    gate: 'admin',
+    event: 'board.content.deleted',
+  },
+] as const)('$name', ({ action, serve, gate, event }) => {
   it('crosses the gate, and does nothing when that refuses', async () => {
     vi.mocked(gateAction).mockResolvedValueOnce(REFUSAL);
 
@@ -88,9 +108,18 @@ describe.each([
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
-  it('answers FORBIDDEN when the service refuses who asked', async () => {
+  it('records who did it and to what', async () => {
+    await action(TOPIC);
+
+    expect(vi.mocked(logSecurityEvent).mock.calls).toEqual([
+      [{ event, userId: viewer.id, metadata: TOPIC }],
+    ]);
+  });
+
+  it('answers FORBIDDEN when the service refuses who asked, and records nothing', async () => {
     serve.mockRejectedValueOnce(new BoardForbiddenError());
 
     await expect(action(TOPIC)).resolves.toEqual(REFUSAL);
+    expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 });

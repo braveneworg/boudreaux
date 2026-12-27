@@ -66,6 +66,8 @@ describe('this repository', () => {
         'createPlaylistAction',
         // A moderator is a board role the site's gate does not know: these
         // cross as signed-in and the board's services refuse everyone else.
+        'archiveBoardContentAction',
+        'restoreBoardContentAction',
         'decideBoardMessageAction',
         'kickBoardMemberAction',
         'makeBoardSuperUserAction',

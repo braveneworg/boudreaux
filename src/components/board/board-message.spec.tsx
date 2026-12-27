@@ -153,15 +153,6 @@ describe('BoardMessage', () => {
     ).toBeInTheDocument();
   });
 
-  it('leaves a placeholder for a hidden message, with no author and nothing to press', () => {
-    renderMessage({ hidden: true, author: null, bodyHtml: '' }, moderator);
-
-    expect(
-      screen.getByText('This message is hidden: its author was removed from the board.')
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-  });
-
   it('offers a moderator the removal of the author, never of themselves', () => {
     const { unmount } = renderMessage({}, moderator);
     expect(screen.getByRole('button', { name: 'Kick ann from the board' })).toBeInTheDocument();

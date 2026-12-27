@@ -202,4 +202,20 @@ describe('BoardArchive, restoring', () => {
     await waitFor(() => expect(screen.queryByText('Flexi discs')).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole('region', { name: 'Archive' })).toHaveFocus());
   });
+
+  it('takes a row off that another moderator restored first, and keeps the focus on the page', async () => {
+    restore.mockResolvedValueOnce({ success: false, error: 'Nothing changed.', code: 'NOT_FOUND' });
+    show();
+    await slips();
+    const row = screen.getByRole('button', { name: 'Restore the topic Flexi discs' });
+    fetchMock.mockImplementation(async (url: string) =>
+      answer(url.includes('picks') ? picks : { rows: [message], nextSkip: null })
+    );
+
+    await userEvent.click(row);
+
+    await waitFor(() => expect(screen.queryByText('Flexi discs')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Archive' })).toHaveFocus());
+    expect(vi.mocked(toast.error).mock.calls).toEqual([['Nothing changed.']]);
+  });
 });

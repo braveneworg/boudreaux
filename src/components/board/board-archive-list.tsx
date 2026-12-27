@@ -15,7 +15,7 @@ import { BoardEmptyState, BoardLoadingRows } from './board-states';
 interface BoardArchiveListProps {
   /** The term the list is narrowed to; empty lists everything. */
   search: string;
-  onRestored: () => void;
+  onSettled: () => void;
 }
 
 /** What a list with nothing in it says, by whether it was searched. */
@@ -31,7 +31,7 @@ const EmptyArchive = ({ search }: Pick<BoardArchiveListProps, 'search'>) =>
   );
 
 /** The archived topics and messages, the last deleted first, a page at a time as the reader scrolls. */
-export const BoardArchiveList = ({ search, onRestored }: BoardArchiveListProps) => {
+export const BoardArchiveList = ({ search, onSettled }: BoardArchiveListProps) => {
   const sentinel = useRef<HTMLLIElement>(null);
   const read = useInfiniteBoardArchiveQuery(search);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = read;
@@ -59,7 +59,7 @@ export const BoardArchiveList = ({ search, onRestored }: BoardArchiveListProps) 
         <ol aria-label="Archived topics and messages" className="m-0 list-none space-y-4 p-0">
           {rows.map((row) => (
             <li key={row.id}>
-              <BoardArchiveSlip row={row} onRestored={onRestored} />
+              <BoardArchiveSlip row={row} onSettled={onSettled} />
             </li>
           ))}
           {/* Watched by the infinite scroll: the next page loads as it comes into view. */}

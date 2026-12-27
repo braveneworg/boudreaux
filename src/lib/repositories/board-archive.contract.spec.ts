@@ -139,6 +139,16 @@ describe('archiving a topic (Docker Mongo contract)', () => {
     await expect(BoardTopicRepository.findListedById(topicId)).resolves.toBeNull();
   });
 
+  it('leaves no placeholder of a thread that has replies, for anyone', async () => {
+    const topicId = await newTopic('no-placeholder');
+    const starter = await post(topicId, 'ann');
+    await post(topicId, 'bob', { parentId: starter });
+
+    await BoardArchiveRepository.archiveTopic(topicId, idOf('mod'), AT);
+
+    expect([await pageIds(topicId, null), await pageIds(topicId, 'ann')]).toEqual([[], []]);
+  });
+
   it('takes its held messages out of the moderators’ queue', async () => {
     const topicId = await newTopic('held');
     await post(topicId, 'bob', { status: 'HELD' });

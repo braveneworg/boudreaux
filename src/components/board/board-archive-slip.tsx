@@ -43,7 +43,7 @@ const Words = ({ text }: { text: string }) => {
   const isCut = !isWhole && text.length > WORDS_SHOWN;
 
   return (
-    <>
+    <div>
       <p className="m-0 max-w-[70ch] break-words whitespace-pre-line text-zinc-950">
         {isCut ? `${text.slice(0, WORDS_SHOWN).trimEnd()}…` : text}
       </p>
@@ -56,7 +56,7 @@ const Words = ({ text }: { text: string }) => {
           Show all
         </button>
       )}
-    </>
+    </div>
   );
 };
 
@@ -101,23 +101,23 @@ const partsOf = (
 
 interface BoardArchiveSlipProps {
   row: ArchivedContentRow;
-  onRestored: () => void;
+  onSettled: () => void;
 }
 
 /**
  * One archived topic or message: what it is, what it said, who wrote it,
  * who deleted it and when, and the button that puts it back.
  */
-export const BoardArchiveSlip = ({ row, onRestored }: BoardArchiveSlipProps) => {
+export const BoardArchiveSlip = ({ row, onSettled }: BoardArchiveSlipProps) => {
   const { heading, body, label } = partsOf(row);
   const { author, kind, id } = row;
 
   return (
-    <div className={cn(SLIP_CLASS, 'space-y-2.5 p-4')}>
+    <div className={cn(SLIP_CLASS, 'flex flex-col items-start gap-3 p-4')}>
       <p className="m-0 text-sm break-words text-zinc-700">{heading}</p>
       {body}
       {kind === 'message' && <AlsoDeleted archivedWithin={row.archivedWithin} />}
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 pt-1">
+      <div className="flex w-full flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <BoardAvatar author={author} size={32} />
           <div className="min-w-0">
@@ -128,7 +128,7 @@ export const BoardArchiveSlip = ({ row, onRestored }: BoardArchiveSlipProps) => 
             <DeletedBy {...row} />
           </div>
         </div>
-        <BoardRestoreButton subject={{ kind, id }} label={label} onRestored={onRestored} />
+        <BoardRestoreButton subject={{ kind, id }} label={label} onSettled={onSettled} />
       </div>
     </div>
   );

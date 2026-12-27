@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { boardSearchText } from '@/lib/board/board-search-text';
 import { dataModel } from '@/lib/mongoose';
 
 import { boardMessageFilter } from './board-message-filter';
@@ -13,9 +14,6 @@ interface ArchiveFilters {
   messages: object;
 }
 
-/** The `@` someone may start a username with. */
-const LEADING_AT = /^@+/;
-
 /**
  * What of the archive a term finds. A topic is found by its title, by who
  * started it, and by what was said in it and who said it; a message by its
@@ -26,7 +24,7 @@ const LEADING_AT = /^@+/;
  * a pipeline, which the schema does not cast.
  */
 export const boardArchiveMatching = async (term: string): Promise<ArchiveFilters> => {
-  const text = term.trim().replace(LEADING_AT, '');
+  const text = boardSearchText(term);
   if (text === '') {
     return { topics: boardTopicFilter.archived, messages: boardMessageFilter.archived };
   }

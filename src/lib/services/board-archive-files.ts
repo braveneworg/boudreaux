@@ -104,6 +104,7 @@ export class BoardArchiveFiles {
       }, 'taking off files that were not restored');
     }
   }
+
   /**
    * An admin deletes a topic or a message for good: every file its media
    * have, and the uploads they were made from, are deleted once it is

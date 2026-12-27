@@ -5,6 +5,7 @@
 
 import { useBoardArchivedPicksQuery } from '@/hooks/queries/use-board-archived-picks-query';
 import { boardPickName } from '@/lib/board/board-pick';
+import { boardSearchText } from '@/lib/board/board-search-text';
 import type { ArchivedPickRow } from '@/lib/types/domain/board-archive';
 import { cn } from '@/lib/utils';
 
@@ -16,20 +17,18 @@ interface BoardArchivePicksProps {
   /** What the page is searched for: only the tags and categories named like it stay. */
   search: string;
   className?: string;
-  onRestored: () => void;
+  onSettled: () => void;
 }
 
 /** Whether a tag or category is named like a search, which may start with `@` or `#`. */
 const isNamedLike = ({ pick }: ArchivedPickRow, search: string): boolean =>
-  boardPickName(pick)
-    .toLowerCase()
-    .includes(search.replace(/^[@#]+/, '').toLowerCase());
+  boardPickName(pick).toLowerCase().includes(boardSearchText(search).toLowerCase());
 
 /**
  * The archived tags and categories, the last deleted first, each with the
  * button that puts it back. Nothing is drawn when there are none.
  */
-export const BoardArchivePicks = ({ search, className, onRestored }: BoardArchivePicksProps) => {
+export const BoardArchivePicks = ({ search, className, onSettled }: BoardArchivePicksProps) => {
   const read = useBoardArchivedPicksQuery();
   const shown = (read.data ?? []).filter((row) => isNamedLike(row, search));
 
@@ -54,7 +53,7 @@ export const BoardArchivePicks = ({ search, className, onRestored }: BoardArchiv
             <BoardRestoreButton
               subject={pick}
               label={`Restore the ${pick.kind} ${boardPickName(pick)}`}
-              onRestored={onRestored}
+              onSettled={onSettled}
             />
           </li>
         ))}

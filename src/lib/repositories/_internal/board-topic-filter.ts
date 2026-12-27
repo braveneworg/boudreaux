@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { boardSearchText } from '@/lib/board/board-search-text';
 import { boardCategoriesMatching, normalizeBoardTag } from '@/lib/constants/board';
 import { dataModel } from '@/lib/mongoose';
 import type { ArchivedBoardPicks } from '@/lib/types/domain/board-archive';
@@ -27,12 +28,6 @@ export const boardTopicFilter = {
   /** A topic a moderator archived. */
   archived: isPresent('archivedAt'),
 };
-
-/** The `@` or `#` someone may start a username or a tag with. */
-const LEADING_SIGIL = /^[@#]+/;
-
-/** A term as it is read: without the sigil it may start with. */
-const textOf = (term: string): string => term.trim().replace(LEADING_SIGIL, '').trim();
 
 /** The ways a topic is about a text: by its title, a tag, or its category, as it is shown. */
 const aboutClauses = (text: string, archived: ArchivedBoardPicks): object[] => {
@@ -62,7 +57,7 @@ export const boardTopicMatching = async (
   term: string,
   archived: ArchivedBoardPicks
 ): Promise<object> => {
-  const text = textOf(term);
+  const text = boardSearchText(term);
   if (text === '') {
     return {};
   }
@@ -88,7 +83,7 @@ export const boardTopicMatching = async (
  * is no part of it. `null` for a term with no text, which is about nothing.
  */
 export const boardTopicAbout = (term: string, archived: ArchivedBoardPicks): object | null => {
-  const text = textOf(term);
+  const text = boardSearchText(term);
 
   return text === '' ? null : { $or: aboutClauses(text, archived) };
 };

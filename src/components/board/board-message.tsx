@@ -28,7 +28,8 @@ interface BoardMessageProps {
 type WrittenProps = Pick<BoardMessageProps, 'message' | 'viewer' | 'variant'>;
 
 /**
- * What a moderator can do from a message: delete one that is public, and
+ * What a moderator can do from a message: delete one that is public, or
+ * hidden with the replies to it still there, and
  * remove its author, who is not themselves, from the board. One that waits
  * is approved or removed instead, and a description goes with its topic.
  */
@@ -86,7 +87,8 @@ const Written = ({ message, viewer, variant }: WrittenProps) => {
  * plays the video or audio it was posted with; one held back shows why in a
  * dashed box; a hidden one is a placeholder with
  * no author and no words, kept so the replies under it still have a place.
- * A moderator can delete a public one, and remove its author from the board.
+ * A moderator can delete a public or a hidden one, and remove the author of
+ * a public one from the board.
  */
 export const BoardMessage = ({
   message,
@@ -108,9 +110,12 @@ export const BoardMessage = ({
       />
       <div className="min-w-0 flex-1">
         {hidden ? (
-          <p className="m-0 text-[15px] text-zinc-700 italic">
-            This message is hidden: its author was removed from the board.
-          </p>
+          <div className="flex items-start gap-2.5">
+            <p className="m-0 min-w-0 text-[15px] text-zinc-700 italic">
+              This message is hidden: its author was removed from the board.
+            </p>
+            <ModeratorButtons message={message} viewer={viewer} />
+          </div>
         ) : (
           <Written message={message} viewer={viewer} variant={variant} />
         )}

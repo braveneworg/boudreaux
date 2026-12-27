@@ -13,6 +13,8 @@ import { notFound } from 'next/navigation';
 import { Archive } from 'lucide-react';
 
 import { BoardArchive } from '@/components/board/board-archive';
+import { ContentContainer } from '@/components/ui/content-container';
+import { PageContainer } from '@/components/ui/page-container';
 import { SectionHeader } from '@/components/ui/section-header';
 import { ZinePanel } from '@/components/ui/zine-panel';
 import { BOARD_ARCHIVE_PATH, BOARD_PATH } from '@/lib/board/board-paths';
@@ -39,13 +41,17 @@ export default async function BoardArchivePage() {
   }
 
   return (
-    <ZinePanel accent="orchid" contentClassName="space-y-6" breadcrumbs={BREADCRUMBS}>
-      <SectionHeader
-        icon={Archive}
-        title="Archive"
-        helpText="What moderators deleted from the message board. Nobody else sees it, except that a message's author still sees their own. Restore puts it back where it was. What an admin deleted for good is not here."
-      />
-      <BoardArchive />
-    </ZinePanel>
+    <PageContainer>
+      <ContentContainer>
+        <ZinePanel accent="orchid" contentClassName="space-y-6" breadcrumbs={BREADCRUMBS}>
+          <SectionHeader
+            icon={Archive}
+            title="Archive"
+            helpText="What moderators deleted from the message board. Nobody else sees it, except that whoever wrote a deleted message still sees that one. Restore puts it back where it was. What an admin deleted for good is not here."
+          />
+          <BoardArchive />
+        </ZinePanel>
+      </ContentContainer>
+    </PageContainer>
   );
 }

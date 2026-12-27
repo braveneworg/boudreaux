@@ -63,13 +63,21 @@ describe('boardMessagesBefore', () => {
 });
 
 describe('boardThreadStartersFor', () => {
-  it('is a message under no other, and no description, that the reader may see or that has public replies', () => {
+  it('is a message under no other, and no description, that the reader may see, or that has public replies and is not archived', () => {
     const reader = { id: 'user-1', isModerator: false };
 
     expect(boardThreadStartersFor(reader)).toEqual({
       parentId: null,
       isDescription: { $ne: true },
-      $or: [boardMessagesVisibleTo(reader), { replyCount: { $gt: 0 } }],
+      $or: [
+        boardMessagesVisibleTo(reader),
+        {
+          archivedAt: null,
+          threadArchivedAt: null,
+          topicArchivedAt: null,
+          replyCount: { $gt: 0 },
+        },
+      ],
     });
   });
 });

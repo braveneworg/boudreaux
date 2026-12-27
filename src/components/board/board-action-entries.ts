@@ -126,6 +126,8 @@ export const BOARD_ACTIONS = {
     action: (input: BoardArchiveSubject) => restoreBoardContentAction(input),
     notReached: NOT_REACHED,
     readsAgain: 'every board read',
+    // Refused when another moderator restored it first: its row has to go.
+    readsWhen: 'whatever it answers',
     refusalSaid: 'in a toast',
   },
   deleteForGood: {

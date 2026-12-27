@@ -173,7 +173,8 @@ export const boardViewerStateSchema = z.object({
     .nullable(),
   unreadAnnouncements: z.number(),
   heldMessages: z.number(),
-  archivedCategories: z.array(z.enum(BOARD_CATEGORIES)),
+  // The version before the archive sends none, and may answer an open page after a rollback.
+  archivedCategories: z.array(z.enum(BOARD_CATEGORIES)).default([]),
 }) satisfies z.ZodType<BoardViewerState>;
 
 /** `GET /api/board/attachments/draft`: the member's draft, and whether they agreed. */

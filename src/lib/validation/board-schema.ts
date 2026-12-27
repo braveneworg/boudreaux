@@ -38,7 +38,7 @@ const MAX_SKIP = 100_000;
 export const BOARD_BODY_HTML_MAX = 40_000;
 
 /** A typed tag before it is tidied: room for the `#` and spaces a member may type. */
-const RAW_TAG_MAX = BOARD_TAG_MAX * 2;
+export const RAW_TAG_MAX = BOARD_TAG_MAX * 2;
 
 /** The pick two checked parameters name: at most one of them is set. */
 const pickOf = (tag?: string, category?: BoardCategory): BoardTopicPick | undefined => {

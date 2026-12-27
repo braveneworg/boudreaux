@@ -37,10 +37,10 @@ export const BoardArchive = () => {
         className="h-11 w-full border-2 border-black bg-zinc-50 px-3 text-base text-zinc-950 placeholder:text-zinc-600"
       />
       <div className="mt-6 flex flex-col gap-8 lg:flex-row-reverse lg:items-start">
-        <BoardArchivePicks search={search} onRestored={keepFocus} className="lg:w-80 lg:shrink-0" />
+        <BoardArchivePicks search={search} onSettled={keepFocus} className="lg:w-80 lg:shrink-0" />
         <div className="min-w-0 flex-1">
           <h2 className="mt-0 mb-3 text-lg font-bold text-zinc-950">Topics and messages</h2>
-          <BoardArchiveList search={search} onRestored={keepFocus} />
+          <BoardArchiveList search={search} onSettled={keepFocus} />
         </div>
       </div>
     </section>

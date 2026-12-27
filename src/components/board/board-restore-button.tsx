@@ -16,19 +16,21 @@ interface BoardRestoreButtonProps {
   subject: BoardArchiveSubject;
   /** The button's accessible name: "Restore the tag #flexi". */
   label: string;
-  /** Told once it is restored and the archive has been read again without it. */
-  onRestored: () => void;
+  /**
+   * Told once it was answered and the archive has been read again. The button
+   * is off meanwhile, and gone with its row if anyone restored it, so it has
+   * lost the focus either way.
+   */
+  onSettled: () => void;
 }
 
 /** Puts back what a moderator deleted. It undoes nothing for good, so it does not ask first. */
-export const BoardRestoreButton = ({ subject, label, onRestored }: BoardRestoreButtonProps) => {
+export const BoardRestoreButton = ({ subject, label, onSettled }: BoardRestoreButtonProps) => {
   const restore = useBoardAction(BOARD_ACTIONS.restoreArchived);
 
   const putBack = async (): Promise<void> => {
-    const { success } = await restore.run(subject, { done: 'Restored to the board.' });
-    if (success) {
-      onRestored();
-    }
+    await restore.run(subject, { done: 'Restored to the board.' });
+    onSettled();
   };
 
   return (

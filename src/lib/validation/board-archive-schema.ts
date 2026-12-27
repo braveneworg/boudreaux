@@ -3,10 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
-import { BOARD_CATEGORIES, BOARD_TAG_MAX, normalizeBoardTag } from '@/lib/constants/board';
+import { BOARD_CATEGORIES, normalizeBoardTag } from '@/lib/constants/board';
 import type { BoardArchiveSearch, BoardArchiveSubject } from '@/lib/types/domain/board-archive';
 
-import { boardPageShape } from './board-schema';
+import { boardPageShape, RAW_TAG_MAX } from './board-schema';
 import { objectId } from './primitives';
 
 /** The query string of `GET /api/board/archive`. An empty `search` means everything. */
@@ -24,11 +24,7 @@ export const boardArchiveSubjectSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('message'), id: objectId }),
   z.object({
     kind: z.literal('tag'),
-    value: z
-      .string()
-      .max(BOARD_TAG_MAX * 2)
-      .transform(normalizeBoardTag)
-      .pipe(z.string().min(1)),
+    value: z.string().max(RAW_TAG_MAX).transform(normalizeBoardTag).pipe(z.string().min(1)),
   }),
   z.object({ kind: z.literal('category'), value: z.enum(BOARD_CATEGORIES) }),
 ]) satisfies z.ZodType<BoardArchiveSubject>;

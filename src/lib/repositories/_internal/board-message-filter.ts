@@ -105,13 +105,14 @@ export const boardMessagesBefore = ({ at, id }: BoardMessageCursor): object => {
 
 /**
  * The messages that start a thread in a reader's page: under no other
- * message, not the topic's description, and either visible to the reader or holding replies anyone can
- * see. The second kind is a message hidden with its author's removal that
- * other members had replied to. The page shows it as a placeholder so their
+ * message, not the topic's description, and either visible to the reader or
+ * holding replies anyone can see. The second kind is a message hidden with
+ * its author's removal that other members had replied to, and never one a
+ * moderator archived: that leaves nothing in its place (ADR-0040). The page shows it as a placeholder so their
  * replies keep their place; `canSeeBoardMessage` tells the two apart.
  */
 export const boardThreadStartersFor = (viewer: BoardMessageReader | null): object => ({
   ...isUnset('parentId'),
   ...notDescription,
-  $or: [boardMessagesVisibleTo(viewer), { replyCount: { $gt: 0 } }],
+  $or: [boardMessagesVisibleTo(viewer), { ...notArchived, replyCount: { $gt: 0 } }],
 });

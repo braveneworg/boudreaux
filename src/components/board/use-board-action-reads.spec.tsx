@@ -89,6 +89,14 @@ const WAITING_RUNS = ROWS.filter(
   ({ readsAgain }) => readsAgain !== 'the page' && readsAgain !== 'nothing'
 );
 
+/**
+ * What a run reads again though it was refused or never arrived. What it was
+ * about may be gone already: a draft attachment that could not be removed,
+ * or a row of the archive that another moderator restored.
+ */
+const readAnyway = ({ label, readsAgain }: BoardActionRow) =>
+  ['removeDraft', 'restoreArchived'].includes(label) ? READ_AGAIN.get(readsAgain) : NOTHING;
+
 const ANSWERED_WELL = { success: true, data: {} };
 const REFUSED = { success: false, error: 'That is not allowed.', code: 'FORBIDDEN' };
 
@@ -119,8 +127,7 @@ describe('useBoardAction: what a run reads again', () => {
 
     await act(() => control.current.run());
 
-    // A draft attachment that could not be removed may be gone already.
-    expect(readAgain()).toEqual(row.label === 'removeDraft' ? THE_DRAFT_ATTACHMENT : NOTHING);
+    expect(readAgain()).toEqual(readAnyway(row));
   });
 
   it.each(ROWS)('$label reads no more than this again once it never arrived', async (row) => {
@@ -129,7 +136,7 @@ describe('useBoardAction: what a run reads again', () => {
 
     await act(() => control.current.run());
 
-    expect(readAgain()).toEqual(row.label === 'removeDraft' ? THE_DRAFT_ATTACHMENT : NOTHING);
+    expect(readAgain()).toEqual(readAnyway(row));
   });
 
   it.each(WAITING_RUNS)('$label resolves only once $readsAgain has answered again', async (row) => {

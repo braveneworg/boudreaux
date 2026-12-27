@@ -9,6 +9,7 @@ import { gateAction } from '@/lib/auth/action-gate';
 import { BoardArchiveService } from '@/lib/services/board-archive-service';
 import type { BoardActionResult } from '@/lib/types/domain/board';
 import type { BoardArchiveSubject } from '@/lib/types/domain/board-archive';
+import { logSecurityEvent } from '@/lib/utils/audit-log';
 import { boardArchiveSubjectSchema } from '@/lib/validation/board-archive-schema';
 
 import { runBoardAction } from './board-action-helpers';
@@ -17,7 +18,8 @@ import { runBoardAction } from './board-action-helpers';
  * Server Actions for what a moderator takes off the message board and puts
  * back. Each one crosses the action gate in its own body: a moderator's as
  * `'signed-in'`, as in `board-moderation-actions.ts`, and deleting for good
- * as `'admin'`. The result is what the action was given, as it was read.
+ * as `'admin'`. Who did it, and to what, goes in the audit log: restoring and
+ * deleting for good leave no stamp on a row. The result is what the action was given, as it was read.
  */
 
 const ARCHIVE_FAILED = 'We could not remove that. Please try again.';
@@ -41,6 +43,11 @@ export const archiveBoardContentAction = async (
     { schema, input, fallback: ARCHIVE_FAILED, signalsChange: true },
     async (viewer, subject) => {
       await BoardArchiveService.archive(viewer, subject);
+      logSecurityEvent({
+        event: 'board.content.archived',
+        userId: viewer.id,
+        metadata: subject,
+      });
 
       return subject;
     }
@@ -59,6 +66,11 @@ export const restoreBoardContentAction = async (
     { schema, input, fallback: RESTORE_FAILED, signalsChange: true },
     async (viewer, subject) => {
       await BoardArchiveService.restore(viewer, subject);
+      logSecurityEvent({
+        event: 'board.content.restored',
+        userId: viewer.id,
+        metadata: subject,
+      });
 
       return subject;
     }
@@ -77,6 +89,11 @@ export const deleteBoardContentAction = async (
     { schema, input, fallback: DELETE_FAILED, signalsChange: true },
     async (viewer, subject) => {
       await BoardArchiveService.deleteForGood(viewer, subject);
+      logSecurityEvent({
+        event: 'board.content.deleted',
+        userId: viewer.id,
+        metadata: subject,
+      });
 
       return subject;
     }

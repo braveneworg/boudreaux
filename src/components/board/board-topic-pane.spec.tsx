@@ -129,6 +129,9 @@ describe('BoardTopicPane', () => {
     renderPane({ data: null });
 
     expect(screen.getByText('This topic is gone')).toBeInTheDocument();
+    expect(
+      screen.getByText('A moderator deleted it, or removed the member who started it.')
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to topics' })).toHaveAttribute(
       'href',
       '/community'
