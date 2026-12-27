@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { toRow, type Row } from '@fakefour/data-models';
 
-import { BOARD_CATEGORIES, toBoardCategory } from '@/lib/constants/board';
-import type { BoardCategory } from '@/lib/constants/board';
+import { BOARD_CATEGORIES, toBoardCategory } from '@/lib/constants/board-categories';
+import type { BoardCategory, StoredBoardCategory } from '@/lib/constants/board-categories';
 import { dataModel } from '@/lib/mongoose';
 import type { ArchivedBoardPicks, BoardArchivedPickRecord } from '@/lib/types/domain/board-archive';
 
@@ -53,14 +53,18 @@ export const unlessListed = async (list: () => Promise<void>): Promise<boolean> 
  * A topic as a reader is shown it: without what a moderator archived, and
  * under General when it is stored with a category the board does not have.
  */
-export const withoutArchivedPicks = <T extends { tags: string[]; category: BoardCategory }>(
+export const withoutArchivedPicks = <T extends { tags: string[]; category: StoredBoardCategory }>(
   topic: T,
   { tags, categories }: ArchivedBoardPicks
-): T => ({
-  ...topic,
-  tags: topic.tags.filter((tag) => !tags.includes(tag)),
-  category: categories.includes(topic.category) ? 'GENERAL' : toBoardCategory(topic.category),
-});
+): Omit<T, 'category'> & { category: BoardCategory } => {
+  const category = toBoardCategory(topic.category);
+
+  return {
+    ...topic,
+    tags: topic.tags.filter((tag) => !tags.includes(tag)),
+    category: categories.includes(category) ? 'GENERAL' : category,
+  };
+};
 
 /**
  * The topics {@link withoutArchivedPicks} shows under any of these

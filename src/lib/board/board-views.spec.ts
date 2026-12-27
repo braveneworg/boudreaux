@@ -26,7 +26,7 @@ const topic: BoardTopicWithCreatorRecord = {
   creatorId: 'u1',
   title: 'Flexi discs',
   description: 'Who still presses them?',
-  category: 'RECORDS',
+  category: 'VINYL',
   tags: ['flexi'],
   accent: 'pink',
   replyCount: 4,
@@ -83,7 +83,7 @@ describe('toBoardTopicRow', () => {
     expect(toBoardTopicRow(topic)).toEqual({
       id: 't1',
       title: 'Flexi discs',
-      category: 'RECORDS',
+      category: 'VINYL',
       tags: ['flexi'],
       accent: 'pink',
       creator: annView,

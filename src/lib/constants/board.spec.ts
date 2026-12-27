@@ -3,61 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import {
   BOARD_ACCENTS,
-  BOARD_CATEGORIES,
-  BOARD_CATEGORY_OPTIONS,
   BOARD_TAG_MAX,
   boardAccentAt,
-  boardCategoriesMatching,
-  boardCategoryLabel,
   normalizeBoardTag,
   toBoardAccent,
-  toBoardCategory,
   toBoardOwnVote,
 } from './board';
 
 describe('board constants', () => {
-  describe('BOARD_CATEGORY_OPTIONS', () => {
-    it('gives every category exactly one option', () => {
-      expect(BOARD_CATEGORY_OPTIONS.map(({ value }) => value).sort()).toEqual(
-        [...BOARD_CATEGORIES].sort()
-      );
-    });
-  });
-
-  describe('boardCategoryLabel', () => {
-    it('answers the label a category shows', () => {
-      expect(boardCategoryLabel('RECORDS')).toBe('Records');
-    });
-  });
-
-  describe('toBoardCategory', () => {
-    it('keeps a category the board has', () => {
-      expect(toBoardCategory('RECORDS')).toBe('RECORDS');
-    });
-
-    it('reads one the board does not have as General', () => {
-      expect(toBoardCategory('POTTERY')).toBe('GENERAL');
-    });
-  });
-
-  describe('boardCategoriesMatching', () => {
-    it('finds the categories whose label contains the term, whatever the case', () => {
-      expect(boardCategoriesMatching('REC')).toEqual(['RECORDS']);
-    });
-
-    it('finds every category a short term is part of', () => {
-      expect(boardCategoriesMatching('ea')).toEqual(['RELEASES', 'GEAR']);
-    });
-
-    it('finds nothing for a term no label contains', () => {
-      expect(boardCategoriesMatching('polka')).toEqual([]);
-    });
-
-    it('finds nothing for a blank term', () => {
-      expect(boardCategoriesMatching('   ')).toEqual([]);
-    });
-  });
-
   describe('boardAccentAt', () => {
     it('gives the first topic the first accent', () => {
       expect(boardAccentAt(0)).toBe('yellow');

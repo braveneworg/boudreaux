@@ -3,13 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
-import {
-  BOARD_ACCENTS,
-  BOARD_CATEGORIES,
-  BOARD_SHOWN_STATUSES,
-  toBoardCategory,
-} from '@/lib/constants/board';
+import { BOARD_ACCENTS, BOARD_SHOWN_STATUSES } from '@/lib/constants/board';
 import { BOARD_ATTACHES, BOARD_ATTACHMENT_KINDS } from '@/lib/constants/board-attachments';
+import { BOARD_CATEGORIES, toBoardCategory } from '@/lib/constants/board-categories';
 import type {
   BoardAnnouncement,
   BoardAttachingRow,

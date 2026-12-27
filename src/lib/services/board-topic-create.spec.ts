@@ -35,7 +35,7 @@ describe('BoardTopicService.create', () => {
   const input = {
     title: '  Flexi   discs ',
     description: '',
-    category: 'RECORDS' as const,
+    category: 'VINYL' as const,
     tags: ['#Flexi', 'flexi', ' Lathe Cut ', ''],
     attachmentId: null,
   };
@@ -54,7 +54,7 @@ describe('BoardTopicService.create', () => {
           creatorId: 'u1',
           title: 'Flexi discs',
           description: '',
-          category: 'RECORDS',
+          category: 'VINYL',
           tags: ['flexi', 'lathe-cut'],
           accent: 'pink',
         },
@@ -101,12 +101,12 @@ describe('BoardTopicService.create', () => {
     vi.mocked(BoardTopicRepository.countByCreatorSince).mockResolvedValueOnce(0);
     vi.mocked(BoardArchiveRepository.findArchivedPicks).mockResolvedValueOnce({
       tags: [],
-      categories: ['RECORDS'],
+      categories: ['VINYL'],
     });
 
     await expect(failureOf(BoardTopicService.create(viewer, input, NOW))).resolves.toEqual({
       code: 'INVALID_INPUT',
-      message: 'The category Records can’t be used any more. Choose another.',
+      message: 'The category Vinyl can’t be used any more. Choose another.',
       field: 'category',
     });
     expect(BoardTopicRepository.create).not.toHaveBeenCalled();

@@ -35,7 +35,7 @@ describe('BoardTopicHeader', () => {
     expect(
       screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])
     ).toEqual([
-      ['Records', '/community?category=records'],
+      ['Vinyl', '/community?category=vinyl'],
       ['#flexi', '/community?tag=flexi'],
       ['#7-inch', '/community?tag=7-inch'],
     ]);

@@ -64,9 +64,9 @@ describe('boardHref with a pick', () => {
 
   it('names the tag or the category the list is narrowed to', () => {
     expect(boardHref({ pick })).toBe('/community?tag=flexi');
-    expect(boardHref({ topicId: TOPIC_ID, pick: { kind: 'category', value: 'ZINES' } })).toBe(
-      `/community?topic=${TOPIC_ID}&category=zines`
-    );
+    expect(
+      boardHref({ topicId: TOPIC_ID, pick: { kind: 'category', value: 'ZINES_AND_PRINT' } })
+    ).toBe(`/community?topic=${TOPIC_ID}&category=zines_and_print`);
   });
 
   it('says the list comes first over an open topic or a view', () => {

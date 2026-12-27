@@ -5,6 +5,7 @@ import 'server-only';
 
 import { toRow, type Row } from '@fakefour/data-models';
 
+import { toBoardCategory } from '@/lib/constants/board-categories';
 import { dataModel } from '@/lib/mongoose';
 import type { ArchivedBoardPicks } from '@/lib/types/domain/board-archive';
 import type {
@@ -65,7 +66,9 @@ const storeTopic = async (
   const creator = await requireAuthor(data.creatorId, session);
   const [created] = await dataModel('boardTopic').create([data], { session });
 
-  return { ...toRow('boardTopic', created.toObject()), creator };
+  const topic = toRow('boardTopic', created.toObject());
+
+  return { ...topic, category: toBoardCategory(topic.category), creator };
 };
 
 /**

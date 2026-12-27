@@ -51,7 +51,7 @@ const topic: CreateBoardTopicData = {
   creatorId: MEMBER_ID,
   title: 'Flexi discs',
   description: '',
-  category: 'RECORDS',
+  category: 'VINYL',
   tags: [],
   accent: 'pink',
 };

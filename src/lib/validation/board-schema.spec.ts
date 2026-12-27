@@ -81,7 +81,7 @@ describe('boardMessageSearchQuerySchema', () => {
 });
 
 describe('createBoardTopicInputSchema', () => {
-  const topic = { title: 'Flexi discs', description: '', category: 'RECORDS', tags: ['flexi'] };
+  const topic = { title: 'Flexi discs', description: '', category: 'VINYL', tags: ['flexi'] };
 
   it('accepts a topic with no description and no tags', () => {
     expect(createBoardTopicInputSchema.parse({ ...topic, tags: [] })).toEqual({
@@ -100,6 +100,7 @@ describe('createBoardTopicInputSchema', () => {
     ['title', { title: 'x'.repeat(121) }, 'Keep the title to 120 characters.'],
     ['description', { description: 'x'.repeat(40_001) }, 'Keep the description to 600 characters.'],
     ['category', { category: 'LOUD' }, 'Choose a category.'],
+    ['category', { category: 'RECORDS' }, 'Choose a category.'],
     ['tags', { tags: ['a', 'b', 'c', 'd', 'e', 'f'] }, 'Add up to 5 tags.'],
   ])('puts a refusal on the %s field in words a member can read', (field, over, message) => {
     const result = createBoardTopicInputSchema.safeParse({ ...topic, ...over });
@@ -183,7 +184,7 @@ describe('boardTopicFormSchema', () => {
   const form = {
     title: 'Flexi discs',
     description: '',
-    category: 'RECORDS',
+    category: 'VINYL',
     tags: 'flexi, 7-inch',
   };
 

@@ -32,7 +32,7 @@ const topicBy = (creator: string, name: string): CreateBoardTopicData => ({
   creatorId: creator,
   title: `${prefix}${name}`,
   description: 'About it',
-  category: 'ZINES',
+  category: 'ZINES_AND_PRINT',
   tags: ['one', 'two'],
   accent: 'yellow',
 });

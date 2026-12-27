@@ -32,7 +32,7 @@ const createData: CreateBoardTopicData = {
   creatorId: CREATOR_ID,
   title: 'Flexi discs',
   description: 'Who still presses them?',
-  category: 'RECORDS',
+  category: 'VINYL',
   tags: ['flexi'],
   accent: 'pink',
 };

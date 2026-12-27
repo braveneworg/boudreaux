@@ -23,7 +23,7 @@ const SECOND = 'd'.repeat(24);
 const topic = (overrides: Partial<BoardTopicRow> = {}): BoardTopicRow => ({
   id: FIRST,
   title: 'Flexi discs',
-  category: 'RECORDS',
+  category: 'VINYL',
   accent: 'cyan',
   creator: { id: 'a'.repeat(24), username: 'ann', avatarHash: 'f'.repeat(64) },
   replyCount: 3,
@@ -77,7 +77,7 @@ describe('BoardTopicList', () => {
       screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])
     ).toEqual([
       ['Flexi discs', `/community?topic=${FIRST}`],
-      ['Records', '/community?category=records'],
+      ['Vinyl', '/community?category=vinyl'],
       ['#flexi', '/community?tag=flexi'],
       ['#7-inch', '/community?tag=7-inch'],
     ]);
@@ -85,7 +85,10 @@ describe('BoardTopicList', () => {
 
   it('lists each topic as a link to it, with who started it, its replies and its age', () => {
     answer(
-      pages(topic(), topic({ id: SECOND, title: 'Zine swap', category: 'ZINES', replyCount: 1 }))
+      pages(
+        topic(),
+        topic({ id: SECOND, title: 'Zine swap', category: 'ZINES_AND_PRINT', replyCount: 1 })
+      )
     );
 
     renderList();
@@ -96,7 +99,7 @@ describe('BoardTopicList', () => {
       `/community?topic=${FIRST}`
     );
     expect(first).toHaveTextContent('Flexi discs');
-    expect(first).toHaveTextContent('Records');
+    expect(first).toHaveTextContent('Vinyl');
     expect(first).toHaveTextContent('@ann');
     expect(first).toHaveTextContent('3 replies');
     expect(first).toHaveTextContent('12 min ago');
@@ -159,9 +162,9 @@ describe('BoardTopicList', () => {
   it('says no topic is in the category picked', () => {
     answer(pages());
 
-    renderList('', null, { kind: 'category', value: 'RECORDS' });
+    renderList('', null, { kind: 'category', value: 'VINYL' });
 
-    expect(screen.getByText('No topics in Records')).toBeInTheDocument();
+    expect(screen.getByText('No topics in Vinyl')).toBeInTheDocument();
   });
 
   it('says the list did not load', () => {

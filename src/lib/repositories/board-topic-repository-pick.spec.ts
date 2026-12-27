@@ -67,7 +67,7 @@ describe('BoardTopicRepository.findPicked', () => {
 
     await BoardTopicRepository.findPicked({
       ...PAGE,
-      pick: { kind: 'category', value: 'RECORDS' },
+      pick: { kind: 'category', value: 'VINYL' },
       search: 'flexi',
     });
 
@@ -77,7 +77,7 @@ describe('BoardTopicRepository.findPicked', () => {
           {
             $match: {
               $and: [
-                { category: { $in: ['RECORDS'] } },
+                { category: { $in: ['VINYL'] } },
                 boardTopicFilter.listed,
                 await boardTopicMatching('flexi', NOTHING_ARCHIVED),
               ],

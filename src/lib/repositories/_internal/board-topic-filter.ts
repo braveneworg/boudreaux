@@ -2,7 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { boardSearchText } from '@/lib/board/board-search-text';
-import { boardCategoriesMatching, normalizeBoardTag } from '@/lib/constants/board';
+import { normalizeBoardTag } from '@/lib/constants/board';
+import { boardCategoriesMatching } from '@/lib/constants/board-categories';
 import { dataModel } from '@/lib/mongoose';
 import type { ArchivedBoardPicks } from '@/lib/types/domain/board-archive';
 

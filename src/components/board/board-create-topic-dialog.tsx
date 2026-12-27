@@ -20,7 +20,7 @@ import {
 import { Form } from '@/components/ui/form';
 import { readyBoardDraftId } from '@/lib/board/board-draft';
 import { boardTakePartRefusal } from '@/lib/board/board-take-part';
-import type { BoardCategory } from '@/lib/constants/board';
+import type { BoardCategory } from '@/lib/constants/board-categories';
 import type { BoardTopicRow, BoardViewer } from '@/lib/types/domain/board';
 import { boardTopicFormSchema, splitBoardTags } from '@/lib/validation/board-schema';
 import type { BoardTopicFormValues } from '@/lib/validation/board-schema';

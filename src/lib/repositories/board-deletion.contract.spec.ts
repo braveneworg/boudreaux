@@ -25,7 +25,7 @@ const TAG: BoardTopicPick = { kind: 'tag', value: `old-${run}` };
 
 const ids = { admin: '', author: '' };
 
-const newTopic = (over: { tags?: string[]; category?: 'WRITING' } = {}): Promise<string> =>
+const newTopic = (over: { tags?: string[]; category?: 'LYRICS' } = {}): Promise<string> =>
   seed('boardTopic', { creatorId: ids.admin, ...over });
 
 const post = async (
@@ -205,9 +205,9 @@ describe('BoardDeletionRepository.deletePick (Docker Mongo contract)', () => {
   });
 
   it('moves the topics of a category to General', async () => {
-    const topicId = await newTopic({ category: 'WRITING' });
+    const topicId = await newTopic({ category: 'LYRICS' });
 
-    await BoardDeletionRepository.deletePick({ kind: 'category', value: 'WRITING' }, ids.admin, AT);
+    await BoardDeletionRepository.deletePick({ kind: 'category', value: 'LYRICS' }, ids.admin, AT);
 
     const topic = await BoardTopicRepository.findListedById(topicId);
     const stored = await readRow('boardTopic', topicId, ['category']);

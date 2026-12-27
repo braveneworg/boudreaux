@@ -4,11 +4,11 @@
 import type { BoardTopicPick } from '@/lib/board/board-pick';
 import type {
   BoardAccent,
-  BoardCategory,
   BoardMemberRole,
   BoardMessageStatus,
   BoardVoteValue,
 } from '@/lib/constants/board';
+import type { BoardCategory, StoredBoardCategory } from '@/lib/constants/board-categories';
 import type { BoardPictureRef } from '@/lib/types/domain/board-picture';
 
 /**
@@ -67,7 +67,8 @@ export interface BoardTopicRecord {
   title: string;
   /** The plain text of a topic started before descriptions were messages; `''` for any other. */
   description: string;
-  category: BoardCategory;
+  /** As it was stored: one the board no longer has, too. */
+  category: StoredBoardCategory;
   tags: string[];
   accent: string;
   replyCount: number;
@@ -79,8 +80,9 @@ export interface BoardTopicRecord {
   updatedAt: Date;
 }
 
-/** A topic with its creator. */
-export interface BoardTopicWithCreatorRecord extends BoardTopicRecord {
+/** A topic as a reader is shown it, with its creator. */
+export interface BoardTopicWithCreatorRecord extends Omit<BoardTopicRecord, 'category'> {
+  category: BoardCategory;
   creator: BoardAuthorRecord;
 }
 

@@ -125,9 +125,9 @@ describe('BoardDeleteButton, what it asks', () => {
       'It comes off every topic that has it, and nobody can use it.',
     ],
     [
-      'Delete the category Records',
-      { kind: 'category', value: 'RECORDS' },
-      'Delete the category Records?',
+      'Delete the category Vinyl',
+      { kind: 'category', value: 'VINYL' },
+      'Delete the category Vinyl?',
       'Its topics move to General, and nobody can choose it.',
     ],
   ])('%s: says what goes', async (control, subject, title, description) => {
