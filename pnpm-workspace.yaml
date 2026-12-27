@@ -9,9 +9,6 @@ peerDependencyRules:
     # bridged import-x `order` rule uses) pulls in the legacy
     # eslint-plugin-import, whose peer range predates ESLint 10. Cosmetic.
     'eslint-plugin-import>eslint': '10'
-    # better-auth lists vitest (^2 || ^3 || ^4) as an OPTIONAL peer for its own
-    # test utilities, which this repo never imports. Vitest 5 is safe here.
-    'better-auth>vitest': '5'
 onlyBuiltDependencies:
   - core-js
   - esbuild

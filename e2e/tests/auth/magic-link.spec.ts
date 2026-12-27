@@ -7,7 +7,7 @@ import { test, expect } from '../../fixtures/base.fixture';
 import { database } from '../../helpers/e2e-database';
 import { mockTurnstile, waitForTurnstileVerification } from '../../helpers/turnstile-mock';
 
-/** What better-auth stores before a link's token, so no other kind of row passes for one. */
+/** What better-auth puts before a link's token when it stores it; the link holds the token alone. */
 const STORED_TOKEN_PREFIX = /^magic-link:/;
 
 // better-auth issues magic links with a 5-minute lifetime (MAGIC_LINK_EXPIRES_IN
