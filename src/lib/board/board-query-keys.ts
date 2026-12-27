@@ -44,6 +44,10 @@ export const boardQueryKeys = {
   announcements: () => [...all, 'announcements'] as const,
   /** A moderator's queue of messages awaiting approval. */
   held: () => [...all, 'held'] as const,
+  /** What moderators archived, by normalised search. */
+  archive: (search: string) => [...all, 'archive', search.trim().toLowerCase()] as const,
+  /** The tags and categories moderators archived. */
+  archivedPicks: () => [...all, 'archivedPicks'] as const,
   /** The members a moderator let attach video and audio. */
   attaching: () => [...all, 'attaching'] as const,
   /** The viewer's draft: the file they uploaded and have not posted. */

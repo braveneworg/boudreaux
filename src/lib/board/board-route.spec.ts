@@ -145,14 +145,16 @@ describe('boardReadRoute', () => {
 describe('boardMemberRoute', () => {
   const account = { id: USER_ID, username: 'ann', role: 'user', email: 'ann@example.com' };
 
-  it('hands the handler what the board reads of the signed-in member', async () => {
+  it('hands the handler what the board reads of the signed-in member, and the request', async () => {
     session.mockResolvedValueOnce({ user: account } as never);
     const handler = vi.fn(async () => boardJson({ ok: true }));
 
-    const response = await boardMemberRoute('Held messages', handler)(request(), context);
+    const asked = request();
+
+    const response = await boardMemberRoute('Held messages', handler)(asked, context);
 
     await expect(response.json()).resolves.toEqual({ ok: true });
-    expect(handler.mock.calls).toEqual([[{ id: USER_ID, username: 'ann', role: 'user' }]]);
+    expect(handler.mock.calls).toEqual([[{ id: USER_ID, username: 'ann', role: 'user' }, asked]]);
     expect(check.mock.calls).toEqual([[120, expect.any(String)]]);
   });
 

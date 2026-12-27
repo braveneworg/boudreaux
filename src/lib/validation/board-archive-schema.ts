@@ -4,9 +4,15 @@
 import { z } from 'zod';
 
 import { BOARD_CATEGORIES, BOARD_TAG_MAX, normalizeBoardTag } from '@/lib/constants/board';
-import type { BoardArchiveSubject } from '@/lib/types/domain/board-archive';
+import type { BoardArchiveSearch, BoardArchiveSubject } from '@/lib/types/domain/board-archive';
 
+import { boardPageShape } from './board-schema';
 import { objectId } from './primitives';
+
+/** The query string of `GET /api/board/archive`. An empty `search` means everything. */
+export const boardArchiveQuerySchema = z.object(
+  boardPageShape
+) satisfies z.ZodType<BoardArchiveSearch>;
 
 /**
  * What the archive's Server Actions read from outside: the one thing they

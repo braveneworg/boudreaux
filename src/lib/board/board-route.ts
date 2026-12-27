@@ -110,19 +110,19 @@ export const boardReadRoute = <TParams = unknown>(
  * audit log. A failure is answered as {@link boardReadRoute} answers one.
  *
  * @param what - What the route reads, for the log line of a failure.
- * @param handler - The read, handed what the board reads of the member.
+ * @param handler - The read, handed what the board reads of the member, and the request.
  */
 export const boardMemberRoute = (
   what: string,
-  handler: (user: BoardSessionUser) => Promise<NextResponse>
+  handler: (user: BoardSessionUser, request: NextRequest) => Promise<NextResponse>
 ): ReturnType<ReturnType<typeof withRateLimit>> =>
   withRateLimit(
     boardReadLimiter,
     BOARD_READ_LIMIT
   )(
-    withAuth(async (_request, _context, { user: { id, username, role } }) => {
+    withAuth(async (request, _context, { user: { id, username, role } }) => {
       try {
-        return await handler({ id, username, role });
+        return await handler({ id, username, role }, request);
       } catch (error) {
         return answerFailure(what, error);
       }

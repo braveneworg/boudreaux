@@ -29,7 +29,7 @@ import { attachmentProgressSchema } from '@/lib/validation/board-attachment-sche
  * Imported by client hooks, so it must stay free of `server-only` modules.
  */
 
-const authorSchema = z.object({
+export const boardAuthorSchema = z.object({
   id: z.string(),
   username: z.string().nullable(),
   avatarHash: z.string(),
@@ -42,7 +42,7 @@ const topicRowShape = {
   // The version before it sends none with a list, and may answer an open page after a rollback.
   tags: z.array(z.string()).default([]),
   accent: z.enum(BOARD_ACCENTS),
-  creator: authorSchema.nullable(),
+  creator: boardAuthorSchema.nullable(),
   replyCount: z.number(),
   createdAt: z.string(),
 };
@@ -93,7 +93,7 @@ const messageShape = {
   // Sent by no version before descriptions were messages.
   isDescription: z.boolean().default(false),
   parentId: z.string().nullable(),
-  author: authorSchema.nullable(),
+  author: boardAuthorSchema.nullable(),
   hidden: z.boolean(),
   bodyHtml: z.string(),
   status: z.enum(BOARD_SHOWN_STATUSES),
@@ -116,7 +116,7 @@ export const boardTopicViewSchema = z.object({
   description: z.string(),
   // The version before it sends none, and may answer an open page after a rollback.
   descriptionMessage: boardMessageViewSchema.nullable().default(null),
-  participants: z.array(authorSchema),
+  participants: z.array(boardAuthorSchema),
   participantCount: z.number(),
 }) satisfies z.ZodType<BoardTopicView>;
 
