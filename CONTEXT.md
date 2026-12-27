@@ -641,8 +641,9 @@ _Avoid_: tag on its own (`Artist.tags`), hashtag, label.
 
 **topic category** — the one of the board's ten subjects a **topic** is in,
 General unless its creator chose another. Pressed, it lists the topics that
-share it, the newest first. The code's name for the one tag or category
-pressed is `pick`.
+share it, the newest first. A topic stored with a category the board does not
+have, because another version of it did, is one of General's. The code's name
+for the one tag or category pressed is `pick`.
 _Avoid_: section, board, channel.
 
 **description** (of a topic) — what a **topic** is for, in its creator's

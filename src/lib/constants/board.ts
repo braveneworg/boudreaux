@@ -25,6 +25,10 @@ export const BOARD_CATEGORIES = [
 
 export type BoardCategory = (typeof BOARD_CATEGORIES)[number];
 
+/** A stored or sent category read back as one of the board's, or General when it is none of them. */
+export const toBoardCategory = (value: string): BoardCategory =>
+  BOARD_CATEGORIES.find((category) => category === value) ?? 'GENERAL';
+
 /** Each category with the label its chip and its dropdown option show, in display order. */
 export const BOARD_CATEGORY_OPTIONS: ReadonlyArray<{ value: BoardCategory; label: string }> = [
   { value: 'GENERAL', label: 'General' },

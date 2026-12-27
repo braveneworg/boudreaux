@@ -4,7 +4,7 @@
 import type { BoardTopicPick } from '@/lib/board/board-pick';
 import type { ArchivedBoardPicks } from '@/lib/types/domain/board-archive';
 
-import { storedCategoriesUnder } from './board-archived-picks';
+import { boardTopicShownUnder } from './board-archived-picks';
 
 import type { PipelineStage } from 'mongoose';
 
@@ -18,7 +18,7 @@ export const boardTopicWith = (
 ): object =>
   kind === 'tag'
     ? { tags: { $in: archived.tags.includes(value) ? [] : [value] } }
-    : { category: { $in: storedCategoriesUnder([value], archived) } };
+    : boardTopicShownUnder([value], archived);
 
 /** The newest first. The id breaks a tie, so the order never changes between pages. */
 const NEWEST_FIRST = { createdAt: -1, _id: -1 } as const;
