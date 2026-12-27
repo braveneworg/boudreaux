@@ -35,9 +35,14 @@ const SCRIPT_REFERENCE = /scripts\/[\w./-]+\.(?:m?js|ts)/g;
 /**
  * Entries that write to a database and that the search of `scripts/` does
  * not find. The local runner of the Stripe webhook stores purchases through
- * the Lambda's handlers.
+ * the Lambda's handlers, and the board bot's two entries leave the writing to
+ * the modules they load.
  */
-const LISTED_WRITING_FILES = ['stripe-webhook/src/local-runner/main.ts'];
+const LISTED_WRITING_FILES = [
+  'scripts/board-bot/board-bot-clear.ts',
+  'scripts/board-bot/board-bot.ts',
+  'stripe-webhook/src/local-runner/main.ts',
+];
 /**
  * A flag before the path of a listed entry. Its package script passes one,
  * and that flag is what loads `.env`, so the run with a flag needs an ask

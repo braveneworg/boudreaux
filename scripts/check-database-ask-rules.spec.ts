@@ -220,6 +220,33 @@ describe('findMissingAskRules', () => {
   });
 });
 
+describe('the board bot', () => {
+  // Its two entries leave the writing to the modules they load.
+  it('requires both entries and their package scripts', () => {
+    const entries = ['scripts/board-bot/board-bot.ts', 'scripts/board-bot/board-bot-clear.ts'];
+    for (const entry of entries) writeFile(entry, 'await main();\n');
+    writeFile(
+      'package.json',
+      JSON.stringify({
+        scripts: {
+          'board:bot': `pnpm exec tsx ${entries[0]}`,
+          'board:bot:clear': `pnpm exec tsx ${entries[1]}`,
+        },
+      })
+    );
+
+    expect(requiredAskCommands(root)).toEqual(
+      expect.arrayContaining([
+        ...entries.map((entry) => `pnpm exec tsx ${entry}`),
+        'pnpm run board:bot',
+        'pnpm board:bot',
+        'pnpm run board:bot:clear',
+        'pnpm board:bot:clear',
+      ])
+    );
+  });
+});
+
 describe('this repository', () => {
   it('has an ask rule for every command that can write to the database', () => {
     expect(findMissingAskRules(REPO_ROOT)).toEqual([]);
