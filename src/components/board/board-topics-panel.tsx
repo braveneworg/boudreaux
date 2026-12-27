@@ -99,6 +99,7 @@ export const BoardTopicsPanel = ({
         onSortChange={setSort}
         openTopicId={openTopicId}
         orderRef={orderRef}
+        viewer={viewer}
       />
       <BoardCreateTopicDialog
         open={creating}

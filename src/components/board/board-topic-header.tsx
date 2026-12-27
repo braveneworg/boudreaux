@@ -15,6 +15,8 @@ interface BoardTopicHeaderProps {
   topic: BoardTopicView;
   /** What the topic is for, when it is brief enough to go here. */
   about?: ReactNode;
+  /** What a moderator can do to the topic, beside who started it. */
+  action?: ReactNode;
   className?: string;
 }
 
@@ -46,7 +48,7 @@ const Participants = ({ participants, participantCount }: ParticipantsProps) => 
  * category and tags, each a way to the topics that share it, and the people who have posted in it. What it is for
  * goes over the tags when it is brief (`isBriefBoardDescription`).
  */
-export const BoardTopicHeader = ({ topic, about, className }: BoardTopicHeaderProps) => {
+export const BoardTopicHeader = ({ topic, about, action, className }: BoardTopicHeaderProps) => {
   const { title, creator, createdAt, category, tags, accent } = topic;
 
   return (
@@ -65,7 +67,7 @@ export const BoardTopicHeader = ({ topic, about, className }: BoardTopicHeaderPr
       <h2 className="font-fake-four-cutout col-span-2 m-0 text-[1.75rem] leading-none tracking-[0.02em] text-balance text-zinc-950 uppercase md:col-span-1 md:text-[2.375rem]">
         {title}
       </h2>
-      <p className="col-span-2 row-start-2 mt-2 mb-0 flex flex-wrap items-center gap-x-2 text-sm text-zinc-800">
+      <div className="col-span-2 row-start-2 mt-2 flex items-center gap-x-2 text-sm text-zinc-800">
         <BoardAvatar author={creator} size={28} />
         <span>
           {creator?.username ? (
@@ -75,7 +77,8 @@ export const BoardTopicHeader = ({ topic, about, className }: BoardTopicHeaderPr
           )}{' '}
           started this <BoardTime iso={createdAt} />
         </span>
-      </p>
+        {action}
+      </div>
       <div className="col-span-2 row-start-3 mt-2 empty:hidden">{about}</div>
       <div className="col-start-1 row-start-4 mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
         <BoardPickLink

@@ -9,10 +9,13 @@ import type { ComponentProps, RefObject } from 'react';
 import { useDebounce } from '@/hooks/use-debounce';
 import { boardPickName } from '@/lib/board/board-pick';
 import { BOARD_SEARCH_MAX } from '@/lib/constants/board';
+import type { BoardViewer } from '@/lib/types/domain/board';
 
+import { BoardDeleteButton } from './board-delete-button';
 import { BoardPickBar } from './board-pick-link';
 import { BoardTopicList } from './board-topic-list';
 import { BoardTopicSortNav } from './board-topic-sort-nav';
+import { useBoardLocation } from './use-board-location';
 
 interface BoardTopicBrowserProps
   extends
@@ -20,6 +23,8 @@ interface BoardTopicBrowserProps
     Pick<ComponentProps<typeof BoardTopicList>, 'pick' | 'openTopicId'> {
   /** What says how the list is ordered or narrowed: the focus goes here when that changes. */
   orderRef: RefObject<HTMLDivElement | null>;
+  /** Who is looking: a moderator can delete the tag or category picked. */
+  viewer: BoardViewer | null;
 }
 
 /**
@@ -35,7 +40,9 @@ export const BoardTopicBrowser = ({
   onSortChange,
   openTopicId,
   orderRef,
+  viewer,
 }: BoardTopicBrowserProps) => {
+  const { topicId, view, q, go } = useBoardLocation();
   const [typed, setTyped] = useState('');
   const search = useDebounce(typed.trim(), 300);
 
@@ -62,7 +69,17 @@ export const BoardTopicBrowser = ({
         {pick === null ? (
           <BoardTopicSortNav sort={sort} onSortChange={onSortChange} />
         ) : (
-          <BoardPickBar pick={pick} />
+          <BoardPickBar pick={pick}>
+            <BoardDeleteButton
+              subject={pick}
+              viewer={viewer}
+              // Every topic again: none has it any more.
+              onDeleted={() => go({ topicId, view, q, pick: null })}
+              className="ml-auto"
+            >
+              Delete
+            </BoardDeleteButton>
+          </BoardPickBar>
         )}
       </div>
       <BoardTopicList sort={sort} search={search} pick={pick} openTopicId={openTopicId} />
