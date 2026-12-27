@@ -148,6 +148,21 @@ describe('BoardTopicsPanel', () => {
     );
   });
 
+  it('shows a moderator the way to the archive', () => {
+    renderPanel(moderator(0));
+
+    expect(screen.getByRole('link', { name: 'Archive' })).toHaveAttribute(
+      'href',
+      '/community/archive'
+    );
+  });
+
+  it('shows a member no way to the archive', () => {
+    renderPanel();
+
+    expect(screen.queryByRole('link', { name: 'Archive' })).not.toBeInTheDocument();
+  });
+
   it('shows a member no way to who can attach', () => {
     renderPanel();
 

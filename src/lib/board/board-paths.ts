@@ -15,6 +15,9 @@ import { isValidObjectId } from '@/lib/utils/validation/object-id';
 /** The message board's page. */
 export const BOARD_PATH = '/community';
 
+/** Where a moderator finds and restores what was deleted from the board. */
+export const BOARD_ARCHIVE_PATH = `${BOARD_PATH}/archive`;
+
 /**
  * Where an admin sees who has been reported for abuse, and removes them
  * from the board. The email and the text message an admin gets about a

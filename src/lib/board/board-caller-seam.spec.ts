@@ -30,6 +30,8 @@ import type { AppSource } from '@/test-utils/app-sources';
 const SEAM = 'lib/board/board-route.ts';
 /** The board's page, which answers a suspended account with its own not found. */
 const PAGE = 'app/community/(board)/page.tsx';
+/** The archive's page, which answers anyone but a moderator with that not found too. */
+const ARCHIVE_PAGE = 'app/community/archive/page.tsx';
 /** Where the board's route handlers are, with whatever sits beside them. */
 const BOARD_ROUTES = 'app/api/board/';
 /** The modules that read the session, by file name: `@/auth`, and what it reads through. */
@@ -125,11 +127,11 @@ describe('how the scans read a source', () => {
 describe('who is calling the board', () => {
   const sources = appSources();
 
-  it('is asked by the seam and by the page, and by no other source', () => {
+  it('is asked by the seam and by the two pages, and by no other source', () => {
     expect(
       askersIn(sources),
       'Build the route with boardCallerRoute, which answers a suspended account itself.'
-    ).toEqual([PAGE, SEAM]);
+    ).toEqual([PAGE, ARCHIVE_PAGE, SEAM]);
   });
 
   it('is not worked out under the board’s routes: no source there names a module that reads the session', () => {

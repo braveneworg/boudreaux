@@ -5,9 +5,21 @@
 
 import Link from 'next/link';
 
-import { ArrowUpRight, Flag, Megaphone, Paperclip, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  Archive,
+  ArrowUpRight,
+  Flag,
+  Megaphone,
+  Paperclip,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
 
-import { BOARD_MODERATORS_PATH, BOARD_REPORTED_MEMBERS_PATH } from '@/lib/board/board-paths';
+import {
+  BOARD_ARCHIVE_PATH,
+  BOARD_MODERATORS_PATH,
+  BOARD_REPORTED_MEMBERS_PATH,
+} from '@/lib/board/board-paths';
 import type { BoardView } from '@/lib/board/board-paths';
 import { cn } from '@/lib/utils';
 
@@ -40,6 +52,9 @@ interface PanelPage {
   Icon: LucideIcon;
 }
 
+/** A moderator's page off the board: what was deleted, to restore it. */
+const ARCHIVE_PAGE: PanelPage = { href: BOARD_ARCHIVE_PATH, label: 'Archive', Icon: Archive };
+
 /** The board's admin pages: where moderators are named and a removed member is let back. */
 const ADMIN_PAGES: PanelPage[] = [
   { href: BOARD_MODERATORS_PATH, label: 'Moderators and removed members', Icon: ShieldCheck },
@@ -48,8 +63,8 @@ const ADMIN_PAGES: PanelPage[] = [
 
 /**
  * The rows above the topics: the announcements with a count of the unread
- * ones, for a moderator the messages awaiting approval and who can attach
- * video and audio, and for an admin the pages where moderators are named
+ * ones, for a moderator the messages awaiting approval, who can attach
+ * video and audio and the archive, and for an admin the pages where moderators are named
  * and a removed member is let back.
  */
 export const BoardPanelLinks = ({ topicId, view, unread, held, isAdmin }: BoardPanelLinksProps) => (
@@ -90,12 +105,14 @@ export const BoardPanelLinks = ({ topicId, view, unread, held, isAdmin }: BoardP
         <span className="flex-1">Who can attach</span>
       </BoardLink>
     )}
-    {(isAdmin ? ADMIN_PAGES : []).map(({ href, label, Icon }) => (
-      <Link key={href} href={href} className={cn(ROW_CLASS, 'bg-white')}>
-        <Icon aria-hidden="true" className="size-5 shrink-0" />
-        <span className="flex-1">{label}</span>
-        <ArrowUpRight aria-hidden="true" className="size-5 shrink-0" />
-      </Link>
-    ))}
+    {[...(held === null ? [] : [ARCHIVE_PAGE]), ...(isAdmin ? ADMIN_PAGES : [])].map(
+      ({ href, label, Icon }) => (
+        <Link key={href} href={href} className={cn(ROW_CLASS, 'bg-white')}>
+          <Icon aria-hidden="true" className="size-5 shrink-0" />
+          <span className="flex-1">{label}</span>
+          <ArrowUpRight aria-hidden="true" className="size-5 shrink-0" />
+        </Link>
+      )
+    )}
   </>
 );
