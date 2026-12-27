@@ -7,8 +7,6 @@ import { countRows } from '@/test-utils/contract-db/contract-database';
 import type { DeleteRule } from '@/test-utils/contract-db/delete-rules';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
-import { applyDeleteRules, type RemovalOptions } from './apply-delete-rules';
-import { modelNameOf } from './registry';
 import {
   RULE_CASES,
   isStored,
@@ -17,6 +15,8 @@ import {
   outcomeOf,
   seedPair,
 } from '../test-utils/contract-support';
+import { applyDeleteRules, type RemovalOptions } from './apply-delete-rules';
+import { modelNameOf } from './registry';
 
 import type { ClientSession, Connection } from 'mongoose';
 

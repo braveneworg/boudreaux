@@ -9,10 +9,10 @@
 
 import { dirname, resolve } from 'path';
 
+import { existsSync, mkdirSync } from '../src/lib/system-utils';
 import { cleanupOldBackups } from './mongo-backup-retention';
 import { exitText, runMongoTool, startFailureOf, TOOLS_HELP } from './mongo-tool';
 import { parseMongoUri } from './mongo-uri';
-import { existsSync, mkdirSync } from '../src/lib/system-utils';
 
 const failDump = (...lines: string[]): never => {
   console.error('');

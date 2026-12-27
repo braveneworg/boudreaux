@@ -30,8 +30,8 @@ import type {
 } from '@/lib/validation/bio-generation-schema';
 import type { CreateBioLinkInput } from '@/lib/validation/bio-link-input-schema';
 
-import { useArtistBioGenerationStatusQuery } from './use-artist-bio-generation-status-query';
 import { uploadBioImage } from '../utils/upload-bio-image';
+import { useArtistBioGenerationStatusQuery } from './use-artist-bio-generation-status-query';
 
 /** Image types the presign step accepts for artist bio images. */
 export const BIO_IMAGE_UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;

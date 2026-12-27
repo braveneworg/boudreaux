@@ -6,8 +6,8 @@ import { expect } from '@playwright/test';
 import { database } from './e2e-database';
 import { newStampedUserContext } from './stamped-user';
 
-import type { StampedUser } from './stamped-user';
 import type { BoardCategory } from '../../src/lib/constants/board';
+import type { StampedUser } from './stamped-user';
 import type { Browser, Locator, Page } from '@playwright/test';
 
 /**

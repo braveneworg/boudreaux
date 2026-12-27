@@ -5,10 +5,10 @@ import { randomUUID } from 'node:crypto';
 
 import { requireContractDatabaseUrl } from '@/test-utils/contract-db/contract-database';
 
-import { seedAdmins } from './admins';
-import { seedDevelopment } from './development';
 import { EVERY_ROW } from '../database/filters';
 import { openDatabase } from '../database/open-database';
+import { seedAdmins } from './admins';
+import { seedDevelopment } from './development';
 
 // The seed replaces every artist, so it gets a database of its own.
 const url = new URL(requireContractDatabaseUrl());

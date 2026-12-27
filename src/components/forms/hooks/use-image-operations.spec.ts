@@ -8,8 +8,8 @@ import { toast } from 'sonner';
 import { type ImageItem } from '@/components/ui/image-uploader';
 import type { RegisterImageResult } from '@/lib/actions/register-image-actions';
 
-import { useImageOperations } from './use-image-operations';
 import { uploadAndRegisterImages } from '../utils/upload-images';
+import { useImageOperations } from './use-image-operations';
 
 import type * as UploadImagesModule from '../utils/upload-images';
 

@@ -14,9 +14,9 @@
  */
 import dotenv from 'dotenv';
 
+import { openDatabase } from '../database/open-database';
 import { seedAdmins } from './admins';
 import { seedDevelopment } from './development';
-import { openDatabase } from '../database/open-database';
 
 const main = async (): Promise<void> => {
   // Values already in the environment win, so a `DATABASE_URL` on the command does too.

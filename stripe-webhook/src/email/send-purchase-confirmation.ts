@@ -4,8 +4,8 @@
 
 import { SendEmailCommand } from '@aws-sdk/client-ses';
 
-import { sesClient } from './ses-client.js';
 import { claimConfirmationEmail, releaseConfirmationEmail } from '../data/purchases.js';
+import { sesClient } from './ses-client.js';
 import { buildPurchaseConfirmationEmailHtml } from './templates/purchase-confirmation-html.js';
 import { buildPurchaseConfirmationEmailText } from './templates/purchase-confirmation-text.js';
 

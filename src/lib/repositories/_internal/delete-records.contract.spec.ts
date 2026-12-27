@@ -17,10 +17,10 @@ import {
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 import type { ContractModel } from '@/test-utils/contract-db/stored-rows';
 
+import { TourRepository } from '../tours/tour-repository';
 import { deleteRecord, deleteRecords } from './delete-records';
 import { toDataError } from './map-mongo-error';
 import { runTransaction } from './transaction';
-import { TourRepository } from '../tours/tour-repository';
 
 // Contract: the one delete function (ADR-0036) has the schema package apply
 // every delete rule the contract expects, in a transaction. The rules it is held

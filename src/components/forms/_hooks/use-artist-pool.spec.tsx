@@ -15,8 +15,8 @@ import { queryKeys } from '@/lib/query-keys';
 import type { BioGenerationStatusResponse } from '@/lib/validation/bio-generation-schema';
 import { fetchAndParse, HttpError } from '@/utils/fetch-and-parse';
 
-import { applyDisplayImagesToStatus, useArtistPool } from './use-artist-pool';
 import { uploadBioImage, type UploadBioImageResult } from '../utils/upload-bio-image';
+import { applyDisplayImagesToStatus, useArtistPool } from './use-artist-pool';
 
 vi.mock('../utils/upload-bio-image', () => ({ uploadBioImage: vi.fn() }));
 vi.mock('@/lib/actions/set-artist-display-images-action', () => ({

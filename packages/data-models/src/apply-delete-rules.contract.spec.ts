@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import type { DeleteRule, DeleteRuleKind } from '@/test-utils/contract-db/delete-rules';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
-import { applyDeleteRules, type RemovalOptions } from './apply-delete-rules';
 import {
   RULE_CASES,
   isStored,
@@ -15,6 +14,7 @@ import {
   outcomeOf,
   seedPair,
 } from '../test-utils/contract-support';
+import { applyDeleteRules, type RemovalOptions } from './apply-delete-rules';
 
 import type { Connection } from 'mongoose';
 

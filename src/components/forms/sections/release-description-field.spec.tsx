@@ -9,8 +9,8 @@ import { toast } from 'sonner';
 import { Form } from '@/components/ui/form';
 import type { ReleaseFormData } from '@/lib/validation/create-release-schema';
 
-import { ReleaseDescriptionField } from './release-description-field';
 import { useReleaseDescriptionLookupQuery } from '../_hooks/use-release-description-lookup-query';
+import { ReleaseDescriptionField } from './release-description-field';
 
 import type { UseFormSetValue } from 'react-hook-form';
 

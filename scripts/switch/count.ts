@@ -15,9 +15,9 @@
 import { writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
+import { withDatabase } from '../database/with-database';
 import { readCountReport } from './count-reads';
 import { formatCountReport } from './count-report';
-import { withDatabase } from '../database/with-database';
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const args = process.argv.slice(2);

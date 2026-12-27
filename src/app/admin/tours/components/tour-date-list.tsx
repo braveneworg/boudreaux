@@ -27,8 +27,8 @@ import { TicketProviderIcon } from '@/components/ui/ticket-provider-icon';
 import { deleteTourDateAction } from '@/lib/actions/tour-date-actions';
 import { formatTourDate, formatTourTime } from '@/lib/utils/timezone';
 
-import { ArtistPillList } from './artist-pill-list';
 import { useTourDatesQuery } from '../_hooks/use-tour-dates-query';
+import { ArtistPillList } from './artist-pill-list';
 
 import type { HeadlinerWithRelations } from './artist-pill';
 

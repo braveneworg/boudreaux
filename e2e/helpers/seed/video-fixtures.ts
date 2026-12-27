@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { videoRow } from '../../../scripts/seed/video-rows';
+import { database } from '../e2e-database';
 import {
   ENRICH_GUEST_ARTIST_ID,
   ENRICH_INFO_VIDEO_ID,
@@ -10,8 +12,6 @@ import {
   REVIEW_ARTIST_ID,
   REVIEW_VIDEO_ID,
 } from './seeded-rows';
-import { videoRow } from '../../../scripts/seed/video-rows';
-import { database } from '../e2e-database';
 
 /** Archived, so no listing shows these videos; the specs open them by address. */
 const ARCHIVED_AT = new Date('2026-01-11T00:00:00.000Z');

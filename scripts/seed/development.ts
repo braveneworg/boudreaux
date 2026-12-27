@@ -1,9 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { EVERY_ROW } from '../database/filters';
 import { DEFAULT_ARTISTS_WITH_URLS } from './artist-rows';
 import { defaultVideoRows } from './video-rows';
-import { EVERY_ROW } from '../database/filters';
 
 import type { ToolDatabase } from '../database/open-database';
 

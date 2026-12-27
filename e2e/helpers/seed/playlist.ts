@@ -1,10 +1,10 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { database } from '../e2e-database';
 import { TRACK_SECONDS } from './formats';
 import { PUBLIC_PLAYLIST_SNAPSHOT_TITLE, PUBLIC_PLAYLIST_TITLE } from './seeded-rows';
 import { TEST_USERS } from './users';
-import { database } from '../e2e-database';
 
 import type { SeededTrackFile } from './formats';
 

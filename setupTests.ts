@@ -222,6 +222,11 @@ if (typeof window !== 'undefined') {
   // Mock scrollIntoView for JSDOM
   Element.prototype.scrollIntoView = vi.fn();
 
+  // happy-dom 21 gives every element an `animate`, which Motion then refuses to
+  // drive ("No valid elements provided"). Without it the app takes its path for
+  // a browser that cannot animate; a spec about motion sets its own `animate`.
+  Reflect.deleteProperty(Element.prototype, 'animate');
+
   // Polyfill Range rect methods for jsdom. ProseMirror/Tiptap's coordsAtPos
   // (reached via scrollToSelection when content is inserted) builds a Range and
   // calls getClientRects()/getBoundingClientRect() on it, both of which jsdom

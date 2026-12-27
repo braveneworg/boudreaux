@@ -12,6 +12,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { queryKeys } from '@/lib/query-keys';
 import type { VideoFormData } from '@/lib/validation/create-video-schema';
 
+import { useReleaseDateLookupQuery } from '../_hooks/use-release-date-lookup-query';
 import {
   classifyLookupResult,
   createLookupBudget,
@@ -22,7 +23,6 @@ import {
   type LookupBudget,
   type LookupOutcome,
 } from './release-date-lookup-policy';
-import { useReleaseDateLookupQuery } from '../_hooks/use-release-date-lookup-query';
 
 import type { VideoUploadStatus } from './use-video-upload';
 import type { UseFormReturn } from 'react-hook-form';

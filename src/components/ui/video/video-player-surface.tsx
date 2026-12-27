@@ -13,8 +13,8 @@ import videojs from 'video.js';
 import { bindPlayerVolumePersistence } from '@/hooks/use-player-prefs';
 import { cn } from '@/lib/utils';
 
-import { getVideoMimeType } from './get-video-mime-type';
 import { claimPlayback, releasePlayback } from '../playback-session';
+import { getVideoMimeType } from './get-video-mime-type';
 
 import type Player from 'video.js/dist/types/player';
 

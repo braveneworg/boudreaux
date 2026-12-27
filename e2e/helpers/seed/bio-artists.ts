@@ -1,13 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { database } from '../e2e-database';
 import {
   BIO_CUSTOM_MEDIA_ARTIST_ID,
   BIO_FILTER_INSERT_ARTIST_ID,
   BIO_PALETTE_ARTIST_ID,
   PLACEHOLDER_COVER_ART,
 } from './seeded-rows';
-import { database } from '../e2e-database';
 
 /**
  * Insert one extra ArtistBioLink row for the bio-palette artist. The palette

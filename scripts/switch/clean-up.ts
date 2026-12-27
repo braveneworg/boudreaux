@@ -16,11 +16,11 @@
  */
 import { pathToFileURL } from 'node:url';
 
+import { withDatabase } from '../database/with-database';
 import { applyRemovals, restoreRemoved, type CleanupCounts } from './cleanup-apply';
 import { planCleanup } from './cleanup-plan';
 import { summarizeCleanup } from './cleanup-report';
 import { readRemovedFile, writeRemovedFile } from './removed-file';
-import { withDatabase } from '../database/with-database';
 
 import type { Db } from 'mongodb';
 

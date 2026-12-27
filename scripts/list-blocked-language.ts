@@ -17,8 +17,6 @@
 
 import dotenv from 'dotenv';
 
-import { EVERY_ROW } from './database/filters';
-import { openDatabase, type ToolDatabase } from './database/open-database';
 import {
   findBlockedWord,
   hasSlurInName,
@@ -27,6 +25,8 @@ import {
 import { listedRelease, publicArtist } from '../src/lib/repositories/_internal/visibility';
 import { deriveArtistDisplayName } from '../src/lib/utils/artist-display-name';
 import { boardBodyLinks, boardBodyText, withoutMentions } from '../src/lib/utils/board-body-text';
+import { EVERY_ROW } from './database/filters';
+import { openDatabase, type ToolDatabase } from './database/open-database';
 
 import type { BlockedWordKind } from '../src/lib/language-filter/language-filter';
 

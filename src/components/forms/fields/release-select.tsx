@@ -22,8 +22,8 @@ import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/comp
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDebounce } from '@/hooks/use-debounce';
 
-import { useFieldValidator } from './use-field-validator';
 import { useReleaseListQuery } from '../_hooks/use-release-list-query';
+import { useFieldValidator } from './use-field-validator';
 
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
