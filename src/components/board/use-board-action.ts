@@ -14,7 +14,7 @@ import { notifyIfStaleServerAction } from '@/components/stale-page-toast';
 import { queryKeys } from '@/lib/query-keys';
 import { STALE_PAGE_MESSAGE } from '@/lib/utils/stale-server-action';
 
-import type { BoardActionAnswer, BoardActionEntry, BoardReadAgain } from './board-action-entries';
+import type { BoardActionAnswer, BoardActionEntry, BoardReadAgain } from './board-action-entry';
 import type { QueryKey } from '@tanstack/react-query';
 
 /**

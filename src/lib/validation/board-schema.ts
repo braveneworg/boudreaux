@@ -27,7 +27,7 @@ import { objectId, username } from './primitives';
  * routes answer with are in `board-wire-schema.ts`.
  */
 
-/** The furthest the topic list may be paged; far past anything a visitor scrolls to. */
+/** The furthest a list may be paged; far past anything a reader scrolls to. */
 const MAX_SKIP = 100_000;
 
 /**
@@ -38,7 +38,7 @@ const MAX_SKIP = 100_000;
 export const BOARD_BODY_HTML_MAX = 40_000;
 
 /** A typed tag before it is tidied: room for the `#` and spaces a member may type. */
-const RAW_TAG_MAX = BOARD_TAG_MAX * 2;
+export const RAW_TAG_MAX = BOARD_TAG_MAX * 2;
 
 /** The pick two checked parameters name: at most one of them is set. */
 const pickOf = (tag?: string, category?: BoardCategory): BoardTopicPick | undefined => {
@@ -47,6 +47,18 @@ const pickOf = (tag?: string, category?: BoardCategory): BoardTopicPick | undefi
   }
 
   return category && { kind: 'category', value: category };
+};
+
+/** Which page of a list to read, as its query string says it. */
+export const boardPageShape = {
+  skip: z.coerce.number().int().min(0).max(MAX_SKIP).default(0),
+  take: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(BOARD_TOPIC_PAGE_SIZE * 2)
+    .default(BOARD_TOPIC_PAGE_SIZE),
+  search: z.string().trim().max(BOARD_SEARCH_MAX).default(''),
 };
 
 /**
@@ -59,14 +71,7 @@ const pickOf = (tag?: string, category?: BoardCategory): BoardTopicPick | undefi
 export const boardTopicListQuerySchema = z
   .object({
     sort: z.enum(BOARD_TOPIC_SORTS).default('trending'),
-    skip: z.coerce.number().int().min(0).max(MAX_SKIP).default(0),
-    take: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(BOARD_TOPIC_PAGE_SIZE * 2)
-      .default(BOARD_TOPIC_PAGE_SIZE),
-    search: z.string().trim().max(BOARD_SEARCH_MAX).default(''),
+    ...boardPageShape,
     tag: z
       .string()
       .max(RAW_TAG_MAX)

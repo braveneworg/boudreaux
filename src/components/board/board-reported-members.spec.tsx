@@ -25,6 +25,7 @@ vi.mock('@/hooks/queries/use-infinite-reported-users-query', () => ({
 }));
 vi.mock('@/hooks/use-infinite-scroll', () => ({ useInfiniteScroll: vi.fn() }));
 vi.mock('@/hooks/use-debounce', () => ({ useDebounce: (value: string) => value }));
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
   restoreBoardMemberAction: vi.fn(),
 }));

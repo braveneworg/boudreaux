@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
-import { BOARD_ACCENTS, BOARD_CATEGORIES, BOARD_MESSAGE_STATUSES } from '@/lib/constants/board';
+import { BOARD_ACCENTS, BOARD_CATEGORIES, BOARD_SHOWN_STATUSES } from '@/lib/constants/board';
 import { BOARD_ATTACHES, BOARD_ATTACHMENT_KINDS } from '@/lib/constants/board-attachments';
 import type {
   BoardAnnouncement,
@@ -29,7 +29,7 @@ import { attachmentProgressSchema } from '@/lib/validation/board-attachment-sche
  * Imported by client hooks, so it must stay free of `server-only` modules.
  */
 
-const authorSchema = z.object({
+export const boardAuthorSchema = z.object({
   id: z.string(),
   username: z.string().nullable(),
   avatarHash: z.string(),
@@ -42,7 +42,7 @@ const topicRowShape = {
   // The version before it sends none with a list, and may answer an open page after a rollback.
   tags: z.array(z.string()).default([]),
   accent: z.enum(BOARD_ACCENTS),
-  creator: authorSchema.nullable(),
+  creator: boardAuthorSchema.nullable(),
   replyCount: z.number(),
   createdAt: z.string(),
 };
@@ -93,10 +93,10 @@ const messageShape = {
   // Sent by no version before descriptions were messages.
   isDescription: z.boolean().default(false),
   parentId: z.string().nullable(),
-  author: authorSchema.nullable(),
+  author: boardAuthorSchema.nullable(),
   hidden: z.boolean(),
   bodyHtml: z.string(),
-  status: z.enum(BOARD_MESSAGE_STATUSES),
+  status: z.enum(BOARD_SHOWN_STATUSES),
   hasLink: z.boolean(),
   upCount: z.number(),
   downCount: z.number(),
@@ -116,7 +116,7 @@ export const boardTopicViewSchema = z.object({
   description: z.string(),
   // The version before it sends none, and may answer an open page after a rollback.
   descriptionMessage: boardMessageViewSchema.nullable().default(null),
-  participants: z.array(authorSchema),
+  participants: z.array(boardAuthorSchema),
   participantCount: z.number(),
 }) satisfies z.ZodType<BoardTopicView>;
 
@@ -173,6 +173,8 @@ export const boardViewerStateSchema = z.object({
     .nullable(),
   unreadAnnouncements: z.number(),
   heldMessages: z.number(),
+  // The version before the archive sends none, and may answer an open page after a rollback.
+  archivedCategories: z.array(z.enum(BOARD_CATEGORIES)).default([]),
 }) satisfies z.ZodType<BoardViewerState>;
 
 /** `GET /api/board/attachments/draft`: the member's draft, and whether they agreed. */

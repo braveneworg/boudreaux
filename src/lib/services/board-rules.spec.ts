@@ -4,7 +4,18 @@
 import type { BoardViewer } from '@/lib/types/domain/board';
 import { BOARD_MEMBER_VIEWER } from '@/test-utils/board-record-fixtures';
 
-import { isBoardMessageHeld } from './board-rules';
+import {
+  assertCanTakePart,
+  assertModerator,
+  BoardForbiddenError,
+  BoardRuleError,
+  isBoardMessageHeld,
+} from './board-rules';
+
+const viewer = (over: Partial<BoardViewer> = {}): BoardViewer => ({
+  ...BOARD_MEMBER_VIEWER,
+  ...over,
+});
 
 describe('isBoardMessageHeld', () => {
   const member: BoardViewer = { ...BOARD_MEMBER_VIEWER, attaches: 'held' };
@@ -22,5 +33,45 @@ describe('isBoardMessageHeld', () => {
     ['a moderator’s attachment with a link beside it', moderator, [true, true], false],
   ] as const)('answers for %s', (_what, viewer, [hasLink, hasAttachment], isHeld) => {
     expect(isBoardMessageHeld(viewer, hasLink, hasAttachment)).toBe(isHeld);
+  });
+});
+
+describe('assertCanTakePart', () => {
+  it('lets a member with a username take part', () => {
+    expect(() => assertCanTakePart(viewer())).not.toThrow();
+  });
+
+  it('refuses a removed member in words they can read', () => {
+    expect(() => assertCanTakePart(viewer({ isRemoved: true }))).toThrow(
+      new BoardRuleError(
+        'INVALID_INPUT',
+        'You were removed from the message board. You can still read it.'
+      )
+    );
+  });
+
+  it('asks a nameless member to choose a username first', () => {
+    expect(() => assertCanTakePart(viewer({ username: null }))).toThrow(
+      new BoardRuleError('INVALID_INPUT', 'Choose a username on your profile before you post.')
+    );
+  });
+
+  it('tells a removed member so before asking them for a username', () => {
+    expect(() => assertCanTakePart(viewer({ isRemoved: true, username: null }))).toThrow(
+      new BoardRuleError(
+        'INVALID_INPUT',
+        'You were removed from the message board. You can still read it.'
+      )
+    );
+  });
+});
+
+describe('assertModerator', () => {
+  it('lets a moderator through', () => {
+    expect(() => assertModerator(viewer({ isModerator: true }))).not.toThrow();
+  });
+
+  it('refuses anyone else', () => {
+    expect(() => assertModerator(viewer())).toThrow(BoardForbiddenError);
   });
 });

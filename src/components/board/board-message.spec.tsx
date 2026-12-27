@@ -19,6 +19,7 @@ import { ANN, MESSAGE_ID, boardMessageFixture, boardViewerFixture } from './boar
 import { BoardMessage } from './board-message';
 
 vi.mock('@/lib/actions/board-actions', () => ({ voteBoardMessageAction: vi.fn() }));
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
   decideBoardMessageAction: vi.fn(),
   kickBoardMemberAction: vi.fn(),
@@ -150,15 +151,6 @@ describe('BoardMessage', () => {
     expect(
       screen.getByText('A moderator did not approve this message. Only you can see it.')
     ).toBeInTheDocument();
-  });
-
-  it('leaves a placeholder for a hidden message, with no author and nothing to press', () => {
-    renderMessage({ hidden: true, author: null, bodyHtml: '' }, moderator);
-
-    expect(
-      screen.getByText('This message is hidden: its author was removed from the board.')
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('offers a moderator the removal of the author, never of themselves', () => {

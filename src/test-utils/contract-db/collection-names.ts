@@ -22,6 +22,7 @@ export const COLLECTION_NAMES: Record<ContractModel, string> = {
   bannedIdentity: 'bannedIdentities',
   bannerNotification: 'bannerNotifications',
   boardAttachment: 'boardAttachments',
+  boardArchivedPick: 'boardArchivedPicks',
   boardMember: 'boardMembers',
   boardMessage: 'boardMessages',
   boardPicture: 'boardPictures',

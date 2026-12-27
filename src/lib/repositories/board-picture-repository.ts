@@ -8,6 +8,7 @@ import { toRow, type Row } from '@fakefour/data-models';
 import { dataModel } from '@/lib/mongoose';
 import type { BoardPictureRecord, CreateBoardPictureData } from '@/lib/types/domain/board-picture';
 
+import { boardMessageFilter } from './_internal/board-message-filter';
 import { boardPictureFilter } from './_internal/board-picture-filter';
 import { boardPictureJob } from './_internal/board-reencode-writes';
 import { deleteRecord } from './_internal/delete-records';
@@ -75,15 +76,18 @@ export const BoardPictureRepository = repository({
     messageIds.length === 0 ? [] : findPictures({ messageId: { $in: messageIds } }),
 
   /**
-   * What an author posted in messages that are approved: the pictures whose
-   * files are, or were, on the CDN. Whether the author is removed from the
-   * board is not looked at.
+   * What an author posted in messages that are approved and not archived:
+   * the pictures whose files are on the CDN while the author is on the board.
+   * Whether they are is not looked at.
    */
   findApprovedByAuthor: async (authorId: string): Promise<BoardPictureRecord[]> => {
     const pictures = await findPictures({ authorId, ...isPresent('messageId') });
     const approved = await dataModel('boardMessage')
       .find(
-        { _id: { $in: pictures.flatMap(({ messageId }) => messageId ?? []) }, status: 'APPROVED' },
+        {
+          _id: { $in: pictures.flatMap(({ messageId }) => messageId ?? []) },
+          ...boardMessageFilter.publicWithAuthor,
+        },
         { _id: 1 }
       )
       .lean();

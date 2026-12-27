@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
+import type { ReactNode } from 'react';
+
 import { X } from 'lucide-react';
 
 import { boardPickName, isSameBoardPick } from '@/lib/board/board-pick';
@@ -45,14 +47,18 @@ export const BoardPickLink = ({ pick, className }: BoardPickLinkProps) => {
 /**
  * Over a topic list that is narrowed to a tag or a category: which one, and
  * the way back to every topic. It stands where the choice of order does,
- * as a tag or a category brings its own order.
+ * as a tag or a category brings its own order. `children` is what a
+ * moderator can do to it.
  */
-export const BoardPickBar = ({ pick }: Pick<BoardPickLinkProps, 'pick'>) => {
+export const BoardPickBar = ({
+  pick,
+  children,
+}: Pick<BoardPickLinkProps, 'pick'> & { children?: ReactNode }) => {
   const { topicId, view, q, listFirst } = useBoardLocation();
   const name = boardPickName(pick);
 
   return (
-    <p className="m-0 flex flex-wrap items-center gap-2 border-b-2 border-black px-4 pt-2.5 pb-3 text-sm text-zinc-950">
+    <div className="flex flex-wrap items-center gap-2 border-b-2 border-black px-4 pt-2.5 pb-3 text-sm text-zinc-950">
       <span>Showing only</span>
       <BoardLink
         to={{ topicId, view, q, listFirst, pick: null }}
@@ -65,6 +71,7 @@ export const BoardPickBar = ({ pick }: Pick<BoardPickLinkProps, 'pick'>) => {
         {name}
         <X aria-hidden="true" className="size-4" strokeWidth={2.5} />
       </BoardLink>
-    </p>
+      {children}
+    </div>
   );
 };

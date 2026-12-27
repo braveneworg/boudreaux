@@ -31,6 +31,8 @@ const topic: BoardTopicWithCreatorRecord = {
   accent: 'pink',
   replyCount: 4,
   creatorRemovedAt: null,
+  archivedAt: null,
+  archivedBy: null,
   createdAt: CREATED,
   updatedAt: CREATED,
   creator: ann,
@@ -48,6 +50,10 @@ const message: BoardMessageInTopicRecord = {
   decidedAt: null,
   decidedBy: null,
   hiddenAt: null,
+  archivedAt: null,
+  archivedBy: null,
+  threadArchivedAt: null,
+  topicArchivedAt: null,
   upCount: 3,
   downCount: 1,
   replyCount: 2,
@@ -115,6 +121,14 @@ describe('toBoardMessageView', () => {
       attachment: null,
       pictures: [],
     });
+  });
+
+  it('is sent as archived, whatever a moderator had decided of it', () => {
+    const archived = { ...message, archivedAt: CREATED };
+
+    expect(toBoardMessageView(archived, 0, { attachment: null, pictures: [] }).status).toBe(
+      'ARCHIVED'
+    );
   });
 
   it('carries the attachment it was posted with', () => {

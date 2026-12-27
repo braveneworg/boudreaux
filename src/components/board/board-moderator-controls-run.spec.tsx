@@ -24,6 +24,7 @@ import { BoardModeratorControls } from './board-moderator-controls';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
   grantBoardModeratorAction: vi.fn(),
   removeBoardModeratorAction: vi.fn(),

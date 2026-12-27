@@ -14,6 +14,7 @@ import type {
 
 import { boardDraftFilter } from './_internal/board-draft-filter';
 import { claimMemberRow } from './_internal/board-member-claim';
+import { boardMessageFilter } from './_internal/board-message-filter';
 import { boardAttachmentJob } from './_internal/board-reencode-writes';
 import { deleteRecord } from './_internal/delete-records';
 import { repository } from './_internal/repository';
@@ -117,16 +118,16 @@ export const BoardAttachmentRepository = repository({
   },
 
   /**
-   * What an author posted in messages that are approved: the attachments
-   * whose files are, or were, on the CDN. Whether the author is removed from
-   * the board is not looked at.
+   * What an author posted in messages that are approved and not archived:
+   * the attachments whose files are on the CDN while the author is on the
+   * board. Whether they are is not looked at.
    */
   findApprovedByAuthor: async (authorId: string): Promise<BoardAttachmentRecord[]> => {
     const stored = await dataModel('boardAttachment').find({ authorId }).lean();
     const attachments = stored.map(toAttachment);
     const messageIds = attachments.flatMap(({ messageId }) => messageId ?? []);
     const approved = await dataModel('boardMessage')
-      .find({ _id: { $in: messageIds }, status: 'APPROVED' }, { _id: 1 })
+      .find({ _id: { $in: messageIds }, ...boardMessageFilter.publicWithAuthor }, { _id: 1 })
       .lean();
     const approvedIds = new Set(approved.map(({ _id }) => String(_id)));
     return attachments.filter(({ messageId }) => messageId && approvedIds.has(messageId));

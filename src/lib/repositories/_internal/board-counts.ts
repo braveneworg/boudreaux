@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { projectionOf, toPartialRow } from '@fakefour/data-models';
+
 import { dataModel } from '@/lib/mongoose';
 
 import { boardMessageFilter } from './board-message-filter';
@@ -75,6 +77,20 @@ export interface BoardMessagePlace {
   topicId: string;
   parentId: string | null;
 }
+
+const PLACE_FIELDS = ['topicId', 'parentId'] as const;
+
+/** Where a message sits, read inside the write's transaction. */
+export const placeOf = async (id: string, session: ClientSession): Promise<BoardMessagePlace> =>
+  toPartialRow(
+    'boardMessage',
+    await dataModel('boardMessage')
+      .findOne({ _id: id }, projectionOf(PLACE_FIELDS))
+      .session(session)
+      .orFail()
+      .lean(),
+    PLACE_FIELDS
+  );
 
 /** Recount every row a message that became public, or stopped being so, is counted on. */
 export const recountAround = async (

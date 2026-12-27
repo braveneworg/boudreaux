@@ -82,6 +82,7 @@ export const STORED_SHAPES = {
     timestamps: CREATED_AND_UPDATED,
     defaults: { category: 'GENERAL', replyCount: 0 },
   },
+  boardArchivedPick: { objectIds: ['archivedBy'], timestamps: ['archivedAt'] },
   boardVote: { objectIds: ['messageId', 'topicId', 'userId'], timestamps: CREATED },
   downloadEvent: { objectIds: ['userId', 'releaseId'], timestamps: ['downloadedAt', 'createdAt'] },
   featuredArtist: {

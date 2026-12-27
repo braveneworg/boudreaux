@@ -92,6 +92,7 @@ const samplesNamed = (label: string): { [M in ContractModel]: SeedRow<M> } => ({
     accent: 'yellow',
     tags: ['one'],
   },
+  boardArchivedPick: { kind: 'tag', value: label, archivedAt: new Date(), archivedBy: id() },
   boardVote: { messageId: id(), topicId: id(), userId: id(), value: -1 },
   downloadEvent: { userId: id(), releaseId: id(), formatType: 'FLAC', success: true },
   featuredArtist: { displayName: label, digitalFormatId: id(), releaseId: id() },

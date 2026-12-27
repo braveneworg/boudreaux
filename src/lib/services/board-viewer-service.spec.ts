@@ -1,21 +1,19 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { BoardArchiveRepository } from '@/lib/repositories/board-archive-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import { boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
-import {
-  assertCanTakePart,
-  assertModerator,
-  BoardForbiddenError,
-  BoardRuleError,
-} from './board-rules';
 import { BoardViewerService } from './board-viewer-service';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/lib/repositories/board-archive-repository', () => ({
+  BoardArchiveRepository: { findArchivedPicks: vi.fn(async () => ({ tags: [], categories: [] })) },
+}));
 vi.mock('@/lib/repositories/board-member-repository', () => ({
   BoardMemberRepository: { findByUserId: vi.fn() },
 }));
@@ -147,6 +145,7 @@ describe('BoardViewerService.state', () => {
       viewer: null,
       unreadAnnouncements: 0,
       heldMessages: 0,
+      archivedCategories: [],
     });
     expect(SmsBlastRepository.countSince).not.toHaveBeenCalled();
     expect(BoardModerationRepository.countHeld).not.toHaveBeenCalled();
@@ -162,6 +161,7 @@ describe('BoardViewerService.state', () => {
       viewer: viewer(),
       unreadAnnouncements: 2,
       heldMessages: 0,
+      archivedCategories: [],
     });
     expect(vi.mocked(SmsBlastRepository.countSince).mock.calls).toEqual([[READ_AT]]);
     expect(BoardModerationRepository.countHeld).not.toHaveBeenCalled();
@@ -174,6 +174,18 @@ describe('BoardViewerService.state', () => {
     await BoardViewerService.state(user);
 
     expect(vi.mocked(SmsBlastRepository.countSince).mock.calls).toEqual([[null]]);
+  });
+
+  it('names the categories a moderator archived, which no new topic may use', async () => {
+    vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(null);
+    vi.mocked(BoardArchiveRepository.findArchivedPicks).mockResolvedValueOnce({
+      tags: ['old'],
+      categories: ['TRADES'],
+    });
+
+    const { archivedCategories } = await BoardViewerService.state(user);
+
+    expect(archivedCategories).toEqual(['TRADES']);
   });
 
   it('counts no more unread announcements than the announcements view lists', async () => {
@@ -193,45 +205,5 @@ describe('BoardViewerService.state', () => {
     vi.mocked(BoardModerationRepository.countHeld).mockResolvedValueOnce(3);
 
     await expect(BoardViewerService.state(user)).resolves.toMatchObject({ heldMessages: 3 });
-  });
-});
-
-describe('assertCanTakePart', () => {
-  it('lets a member with a username take part', () => {
-    expect(() => assertCanTakePart(viewer())).not.toThrow();
-  });
-
-  it('refuses a removed member in words they can read', () => {
-    expect(() => assertCanTakePart(viewer({ isRemoved: true }))).toThrow(
-      new BoardRuleError(
-        'INVALID_INPUT',
-        'You were removed from the message board. You can still read it.'
-      )
-    );
-  });
-
-  it('asks a nameless member to choose a username first', () => {
-    expect(() => assertCanTakePart(viewer({ username: null }))).toThrow(
-      new BoardRuleError('INVALID_INPUT', 'Choose a username on your profile before you post.')
-    );
-  });
-
-  it('tells a removed member so before asking them for a username', () => {
-    expect(() => assertCanTakePart(viewer({ isRemoved: true, username: null }))).toThrow(
-      new BoardRuleError(
-        'INVALID_INPUT',
-        'You were removed from the message board. You can still read it.'
-      )
-    );
-  });
-});
-
-describe('assertModerator', () => {
-  it('lets a moderator through', () => {
-    expect(() => assertModerator(viewer({ isModerator: true }))).not.toThrow();
-  });
-
-  it('refuses anyone else', () => {
-    expect(() => assertModerator(viewer())).toThrow(BoardForbiddenError);
   });
 });

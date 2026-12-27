@@ -16,6 +16,7 @@ import { BoardComposerProvider } from './board-composer';
 import { BoardCreateTopicDialog } from './board-create-topic-dialog';
 
 vi.mock('@/lib/actions/board-actions', () => ({ createBoardTopicAction: vi.fn() }));
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({}));
 vi.mock('@/lib/actions/board-attaching-actions', () => ({}));
 vi.mock('@/lib/actions/board-attachment-actions', () => ({}));

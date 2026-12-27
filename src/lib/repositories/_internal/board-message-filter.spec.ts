@@ -8,13 +8,16 @@ import {
   boardThreadStartersFor,
 } from './board-message-filter';
 
+const IN_PLACE = { hiddenAt: null, threadArchivedAt: null, topicArchivedAt: null };
+const NOT_HIDDEN = { ...IN_PLACE, archivedAt: null };
+
 describe('boardMessageFilter', () => {
-  it('public is approved and not hidden', () => {
-    expect(boardMessageFilter.public).toEqual({ status: 'APPROVED', hiddenAt: null });
+  it('public is approved, not hidden and not archived', () => {
+    expect(boardMessageFilter.public).toEqual({ status: 'APPROVED', ...NOT_HIDDEN });
   });
 
-  it('held is awaiting approval and not hidden', () => {
-    expect(boardMessageFilter.held).toEqual({ status: 'HELD', hiddenAt: null });
+  it('held is awaiting approval, not hidden and not archived', () => {
+    expect(boardMessageFilter.held).toEqual({ status: 'HELD', ...NOT_HIDDEN });
   });
 
   it('listed is public and no topic’s description', () => {
@@ -28,15 +31,15 @@ describe('boardMessageFilter', () => {
 describe('boardMessagesVisibleTo', () => {
   const own = {
     authorId: 'user-1',
-    status: { $in: ['HELD', 'REMOVED'] },
-    hiddenAt: null,
+    ...IN_PLACE,
+    $or: [{ status: { $in: ['HELD', 'REMOVED'] } }, { archivedAt: { $ne: null } }],
   };
 
   it('shows a guest the public messages alone', () => {
     expect(boardMessagesVisibleTo(null)).toEqual(boardMessageFilter.public);
   });
 
-  it('shows a member the public messages and their own held and removed ones', () => {
+  it('shows a member the public messages and their own held, removed and archived ones', () => {
     expect(boardMessagesVisibleTo({ id: 'user-1', isModerator: false })).toEqual({
       $or: [boardMessageFilter.public, own],
     });
@@ -60,13 +63,21 @@ describe('boardMessagesBefore', () => {
 });
 
 describe('boardThreadStartersFor', () => {
-  it('is a message under no other, and no description, that the reader may see or that has public replies', () => {
+  it('is a message under no other, and no description, that the reader may see, or that has public replies and is not archived', () => {
     const reader = { id: 'user-1', isModerator: false };
 
     expect(boardThreadStartersFor(reader)).toEqual({
       parentId: null,
       isDescription: { $ne: true },
-      $or: [boardMessagesVisibleTo(reader), { replyCount: { $gt: 0 } }],
+      $or: [
+        boardMessagesVisibleTo(reader),
+        {
+          archivedAt: null,
+          threadArchivedAt: null,
+          topicArchivedAt: null,
+          replyCount: { $gt: 0 },
+        },
+      ],
     });
   });
 });

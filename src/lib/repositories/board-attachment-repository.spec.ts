@@ -12,6 +12,7 @@ import {
 } from '@/test-utils/fake-data-model';
 
 import { boardDraftFilter } from './_internal/board-draft-filter';
+import { boardMessageFilter } from './_internal/board-message-filter';
 import { BoardAttachmentRepository } from './board-attachment-repository';
 
 vi.mock('server-only', () => ({}));
@@ -189,7 +190,10 @@ describe('BoardAttachmentRepository', () => {
       ]);
       expect(attachments.find.mock.calls).toEqual([[{ authorId: AUTHOR_ID }]]);
       expect(messages.find.mock.calls).toEqual([
-        [{ _id: { $in: [MESSAGE_ID, HELD_MESSAGE_ID] }, status: 'APPROVED' }, { _id: 1 }],
+        [
+          { _id: { $in: [MESSAGE_ID, HELD_MESSAGE_ID] }, ...boardMessageFilter.publicWithAuthor },
+          { _id: 1 },
+        ],
       ]);
     });
   });

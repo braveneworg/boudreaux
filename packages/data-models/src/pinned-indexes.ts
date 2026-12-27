@@ -47,6 +47,7 @@ export const PINNED_INDEXES: ReadonlyArray<readonly [string, Readonly<Record<str
   ['BannerNotification_addedById_idx', { addedById: 1 }],
   ['BannerNotification_displayFrom_idx', { displayFrom: 1 }],
   ['BannerNotification_displayUntil_idx', { displayUntil: 1 }],
+  ['BoardArchivedPick_kind_value_key', { kind: 1, value: 1 }],
   ['BoardAttachment_uploadKey_key', { uploadKey: 1 }],
   ['BoardAttachment_authorId_messageId_idx', { authorId: 1, messageId: 1 }],
   ['BoardAttachment_messageId_idx', { messageId: 1 }],

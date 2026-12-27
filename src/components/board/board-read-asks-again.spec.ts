@@ -22,6 +22,8 @@ const SPEC_HARNESSES = 'test-utils/';
 /** Each view that hands a read to the module, and the hook that makes that read. */
 const HOOK_OF: Record<string, string> = {
   'components/board/board-announcements-view.tsx': 'use-board-announcements-query',
+  'components/board/board-archive-list.tsx': 'use-infinite-board-archive-query',
+  'components/board/board-archive-picks.tsx': 'use-board-archived-picks-query',
   'components/board/board-attaching-view.tsx': 'use-board-attaching-query',
   'components/board/board-held-queue.tsx': 'use-board-held-query',
   'components/board/board-message-list.tsx': 'use-infinite-board-messages-query',

@@ -22,6 +22,7 @@ vi.mock('@/hooks/queries/use-infinite-reported-users-query', () => ({
 }));
 vi.mock('@/hooks/use-infinite-scroll', () => ({ useInfiniteScroll: vi.fn() }));
 vi.mock('@/hooks/use-debounce', () => ({ useDebounce: (value: string) => value }));
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({ kickBoardMemberAction: vi.fn() }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => Date.parse('2026-12-17T15:45:00.000Z') }));
 

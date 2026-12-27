@@ -6,6 +6,7 @@ import {
   boardDraftStateSchema,
   boardMessageViewSchema,
   boardTopicViewSchema,
+  boardViewerStateSchema,
 } from './board-wire-schema';
 
 const message = {
@@ -40,6 +41,12 @@ const attachment = {
   posterUrl: '/api/board/attachments/a1/file?part=poster',
   durationSeconds: 12,
 };
+
+it('reads a viewer the version before the archive answered', () => {
+  const guest = { viewer: null, unreadAnnouncements: 0, heldMessages: 0 };
+
+  expect(boardViewerStateSchema.parse(guest)).toEqual({ ...guest, archivedCategories: [] });
+});
 
 describe('boardMessageViewSchema', () => {
   it.each([1, -1, 0])('takes a message whose reader voted %i', (myVote) => {

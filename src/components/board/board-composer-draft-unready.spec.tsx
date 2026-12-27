@@ -27,6 +27,7 @@ import {
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), message: vi.fn() } }));
 vi.mock('@/lib/actions/board-actions', () => ({ postBoardMessageAction: vi.fn() }));
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({}));
 vi.mock('@/lib/actions/board-attaching-actions', () => ({}));
 vi.mock('@/lib/actions/board-attachment-actions', () => ({

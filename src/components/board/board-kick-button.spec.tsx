@@ -17,6 +17,7 @@ import { BoardKickButton } from './board-kick-button';
  * button asks and says is in `board-message.spec.tsx`.
  */
 
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({ kickBoardMemberAction: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 

@@ -9,6 +9,7 @@ import type { BoardMessageWithAuthorRecord } from '@/lib/types/domain/board-reco
 import { countRows, deleteRows, findRows } from '@/test-utils/contract-db/contract-database';
 import { sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 
+import { BoardArchiveRepository } from './board-archive-repository';
 import { BoardMessageRepository } from './board-message-repository';
 import { BoardPictureRepository } from './board-picture-repository';
 
@@ -157,6 +158,14 @@ describe('BoardPictureRepository', () => {
     const found = await BoardPictureRepository.findApprovedByAuthor(authorId);
 
     expect(found.map(({ id }) => id)).toEqual([approved]);
+  });
+
+  it('finds none an archived message holds, which stays hidden when its author is let back', async () => {
+    const authorId = await newAuthor();
+    const { id } = await post(authorId, [refTo(await upload(authorId))], 'APPROVED');
+    await BoardArchiveRepository.archiveMessage(id, authorId, new Date());
+
+    await expect(BoardPictureRepository.findApprovedByAuthor(authorId)).resolves.toEqual([]);
   });
 
   it('lists what waits newest first, and finds pictures by their messages', async () => {

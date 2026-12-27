@@ -16,7 +16,7 @@ import { BoardConfirm } from './board-confirm';
 import { useBoardAction } from './use-board-action';
 
 interface BoardHeldNoticeProps {
-  /** A message that is not public: awaiting approval, or not approved. */
+  /** A message that is not public: awaiting approval, not approved, or archived. */
   message: BoardMessageView;
   viewer: BoardViewer | null;
 }
@@ -53,6 +53,26 @@ const superUserFrom = (
 const nameOf = ({ isDescription }: BoardMessageView): string =>
   isDescription ? 'description' : 'message';
 
+/** What heads the box, by why the message is not public. */
+const headingOf = ({ status }: BoardMessageView): string => {
+  if (status === 'HELD') {
+    return 'Awaiting approval';
+  }
+
+  return status === 'ARCHIVED' ? 'Removed by a moderator' : 'Not approved';
+};
+
+/** What the box says under a message that is not public. */
+const explanationOf = (message: BoardMessageView, who: string): string => {
+  if (message.status === 'HELD') {
+    return `${heldReason(message)} Only ${who} and moderators can see this until a moderator approves it.`;
+  }
+
+  return message.status === 'ARCHIVED'
+    ? `A moderator removed this ${nameOf(message)} from the board. Only ${who} can see it.`
+    : `A moderator did not approve this ${nameOf(message)}. Only ${who} can see it.`;
+};
+
 /** Who can see a message that is not public, as its reader is told. */
 const audience = ({ author }: BoardMessageView, viewer: BoardViewer | null): string =>
   author !== null && author.id === viewer?.id ? 'you' : (author?.username ?? 'its author');
@@ -62,8 +82,8 @@ const audience = ({ author }: BoardMessageView, viewer: BoardViewer | null): str
  * One awaiting approval is seen by its author and the moderators, says what
  * held it, and shows the pictures and attachment it was posted with; a
  * moderator gets Approve and Remove under it, and each asks before it
- * decides. One a moderator did not approve is seen by its author
- * alone, and says that.
+ * decides. One a moderator did not approve, or archived, is seen by its
+ * author alone, and says which.
  */
 export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
   const decide = useBoardAction(BOARD_ACTIONS.decide);
@@ -79,7 +99,7 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
     <div className="bg-menu-item-yellow-100 mt-1 border-2 border-dashed border-black px-3 py-2.5">
       <p className="text-menu-item-yellow-300 m-0 inline-flex items-center gap-1.5 bg-black px-2 py-0.5 text-[13px] font-bold">
         <Clock aria-hidden="true" className="size-3.5" />
-        {isHeld ? 'Awaiting approval' : 'Not approved'}
+        {headingOf(message)}
       </p>
       <BoardBody html={bodyHtml} pictures={pictures} className="mt-1.5" />
       {attachment !== null && (
@@ -89,11 +109,7 @@ export const BoardHeldNotice = ({ message, viewer }: BoardHeldNoticeProps) => {
           className="mt-2"
         />
       )}
-      <p className="mt-1.5 text-sm text-zinc-800">
-        {isHeld
-          ? `${heldReason(message)} Only ${who} and moderators can see this until a moderator approves it.`
-          : `A moderator did not approve this ${nameOf(message)}. Only ${who} can see it.`}
-      </p>
+      <p className="mt-1.5 text-sm text-zinc-800">{explanationOf(message, who)}</p>
       {isHeld && viewer?.isModerator === true && (
         <div className="mt-2 flex flex-wrap gap-2">
           <BoardApproveButton

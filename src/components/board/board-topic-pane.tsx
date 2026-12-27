@@ -9,13 +9,14 @@ import { isBriefBoardDescription } from '@/lib/board/board-description';
 import type { BoardTopicView, BoardViewer } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
+import { BoardDeleteButton } from './board-delete-button';
 import { BoardMessageList } from './board-message-list';
 import { boardReadOnScreen } from './board-read';
 import { BoardEmptyState } from './board-states';
 import { BoardTopicDescription } from './board-topic-description';
 import { BoardTopicHeader } from './board-topic-header';
 import { BOARD_BACK_LINK_CLASS } from './board-view-frame';
-import { BoardLink } from './use-board-location';
+import { BoardLink, useBoardLocation } from './use-board-location';
 
 import type { BoardReadResult } from './board-read';
 
@@ -67,6 +68,7 @@ const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
  * scrolls away with them.
  */
 const TopicHeads = ({ topic, viewer }: { topic: BoardTopicView; viewer: BoardViewer | null }) => {
+  const { go } = useBoardLocation();
   const about = <BoardTopicDescription topic={topic} viewer={viewer} />;
   const isBrief = isBriefBoardDescription(topic);
 
@@ -76,6 +78,17 @@ const TopicHeads = ({ topic, viewer }: { topic: BoardTopicView; viewer: BoardVie
       <BoardTopicHeader
         topic={topic}
         about={isBrief ? about : undefined}
+        action={
+          <BoardDeleteButton
+            subject={{ kind: 'topic', id: topic.id }}
+            viewer={viewer}
+            // To the list: there is no topic here any more.
+            onDeleted={() => go({})}
+            className="ml-auto shrink-0"
+          >
+            Delete
+          </BoardDeleteButton>
+        }
         className={STAYS_WHEN_ROOMY}
       />
       {/* Always there, so the list hears of a description that comes once it is approved. */}
@@ -106,7 +119,7 @@ export const BoardTopicPane = ({ topicQuery, viewer, mentionNames }: BoardTopicP
         // Fills the pane, so the line sits at its foot here too.
         <div className="min-h-0 flex-1 overflow-y-auto">
           <BoardEmptyState title="This topic is gone">
-            It may have been removed along with the member who started it.
+            A moderator deleted it, or removed the member who started it.
           </BoardEmptyState>
           <div className="px-5 pb-6">
             <BackToTopics />

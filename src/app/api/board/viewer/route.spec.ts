@@ -33,7 +33,7 @@ vi.mock('@/lib/services/board-viewer-service', () => ({
 const USER_ID = 'a'.repeat(24);
 const session = vi.mocked(auth);
 const state = vi.mocked(BoardViewerService.state);
-const guest = { viewer: null, unreadAnnouncements: 0, heldMessages: 0 };
+const guest = { viewer: null, unreadAnnouncements: 0, heldMessages: 0, archivedCategories: [] };
 
 const get = (): Promise<Response> =>
   Promise.resolve(

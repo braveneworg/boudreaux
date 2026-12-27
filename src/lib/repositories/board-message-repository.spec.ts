@@ -87,7 +87,9 @@ beforeEach(() => {
   members.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
   members.countDocuments.mockImplementation(() => fakeQuery(0));
   users.find.mockImplementation(() => fakeQuery([STORED_AUTHOR]));
+  // Its topic is claimed next, and says nothing of the archive.
   topics.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
+  topics.countDocuments.mockImplementation(() => fakeQuery(0));
   messages.updateOne.mockImplementation(() => fakeQuery({ matchedCount: 1 }));
 });
 
@@ -120,18 +122,23 @@ describe('BoardMessageRepository.create', () => {
 
     await BoardMessageRepository.create(createData);
 
-    expect(topics.updateOne.mock.calls).toEqual([[{ _id: TOPIC_ID }, { $set: { replyCount: 8 } }]]);
+    expect(topics.updateOne.mock.calls.at(-1)).toEqual([
+      { _id: TOPIC_ID },
+      { $set: { replyCount: 8 } },
+    ]);
     expect(messages.updateOne).not.toHaveBeenCalled();
   });
 
   it('also recounts the message an approved reply is under', async () => {
     storedAs({ ...STORED, parentId: PARENT_ID });
-    countsAre(8, 3);
+    // The first says that the message replied to is not archived.
+    countsAre(0, 8, 3);
 
     await BoardMessageRepository.create({ ...createData, parentId: PARENT_ID });
 
-    expect(messages.updateOne.mock.calls).toEqual([
-      [{ _id: PARENT_ID }, { $set: { replyCount: 3 } }],
+    expect(messages.updateOne.mock.calls.at(-1)).toEqual([
+      { _id: PARENT_ID },
+      { $set: { replyCount: 3 } },
     ]);
   });
 
@@ -141,7 +148,8 @@ describe('BoardMessageRepository.create', () => {
     await BoardMessageRepository.create({ ...createData, status: 'HELD' });
 
     expect(messages.countDocuments).not.toHaveBeenCalled();
-    expect(topics.updateOne).not.toHaveBeenCalled();
+    // The claim alone.
+    expect(topics.updateOne).toHaveBeenCalledTimes(1);
   });
 });
 

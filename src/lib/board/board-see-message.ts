@@ -8,14 +8,26 @@ export interface BoardMessageStanding {
   authorId: string;
   status: string;
   hiddenAt: Date | null;
+  archivedAt: Date | null;
+  threadArchivedAt: Date | null;
+  topicArchivedAt: Date | null;
 }
+
+/** What nothing has hidden or archived holds: a message as it is stored. */
+export const NOTHING_HIDES_IT = {
+  hiddenAt: null,
+  archivedAt: null,
+  threadArchivedAt: null,
+  topicArchivedAt: null,
+} as const;
 
 /**
  * Whether a reader may see a loaded message (ADR-0032). Everyone sees a
  * public one. A signed-in reader also sees their own while it is held, and
  * after a moderator removed it. A moderator also sees everyone's held ones.
- * One hidden with its author's removal is seen by nobody, its author
- * included.
+ * One a moderator archived by itself is left to its author alone. One hidden
+ * with its author's removal, or archived with its thread or topic, is seen
+ * by nobody, its author included.
  *
  * It is a rule about a message already read, and touches no database. The
  * repositories' filter `boardMessagesVisibleTo`
@@ -25,11 +37,22 @@ export interface BoardMessageStanding {
  * @param viewer - The reader; `null` for a guest.
  */
 export const canSeeBoardMessage = (
-  { authorId, status, hiddenAt }: BoardMessageStanding,
+  {
+    authorId,
+    status,
+    hiddenAt,
+    archivedAt,
+    threadArchivedAt,
+    topicArchivedAt,
+  }: BoardMessageStanding,
   viewer: BoardMessageReader | null
 ): boolean => {
-  if (hiddenAt !== null) {
+  if ([hiddenAt, threadArchivedAt, topicArchivedAt].some((at) => at !== null)) {
     return false;
+  }
+
+  if (archivedAt !== null) {
+    return viewer?.id === authorId;
   }
 
   if (status === 'APPROVED') {

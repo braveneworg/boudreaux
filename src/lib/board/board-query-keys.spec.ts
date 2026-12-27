@@ -14,11 +14,12 @@ describe('boardQueryKeys', () => {
     const { all, viewer, topicLists, topic, messageLists, replyLists, announcements, held } =
       boardQueryKeys;
     const keys = [viewer(), topicLists(), topic('t-1'), messageLists(), replyLists()];
-    const moderators = [held(), boardQueryKeys.attaching()];
+    const archive = [boardQueryKeys.archive(''), boardQueryKeys.archivedPicks()];
+    const moderators = [held(), boardQueryKeys.attaching(), ...archive];
     const own = [announcements(), boardQueryKeys.draftAttachment()];
 
     expect([...keys, ...own, ...moderators].map(([root]) => root)).toEqual(
-      Array.from({ length: 9 }, () => all[0])
+      Array.from({ length: 11 }, () => all[0])
     );
   });
 

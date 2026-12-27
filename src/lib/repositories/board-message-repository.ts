@@ -26,6 +26,7 @@ import {
 } from './_internal/board-message-filter';
 import { boardMessageSearchFilters } from './_internal/board-message-search-filter';
 import { storeBoardMessage } from './_internal/board-message-store';
+import { claimOpenPlace } from './_internal/board-place-claim';
 import {
   boardNewestFirst,
   boardOldestFirst,
@@ -62,7 +63,8 @@ export const BoardMessageRepository = repository({
    * Store a message. One that is public at once is counted on its topic, and
    * on the message it replies to, in the same transaction; writers racing on
    * one topic run again in turn. It claims its author's member row first, so
-   * it and a removal of the author run in turn too.
+   * it and a removal of the author run in turn too, and then its topic and
+   * the message it replies to, so it and the archiving of either do.
    *
    * @param attachmentId - The author's draft to post with it. The same
    *   transaction makes the draft the message's, so neither is stored
@@ -70,8 +72,8 @@ export const BoardMessageRepository = repository({
    * @param pictures - The author's pictures its body holds, posted by the
    *   same rule.
    * @throws DataError `NOT_FOUND` when the draft or a picture is no longer
-   *   waiting: already posted, removed, or not the author's; and when a public message's topic
-   *   or parent is not stored. `UNKNOWN` when the author is not stored.
+   *   waiting: already posted, removed, or not the author's; and when its topic or parent
+   *   is not stored, or was archived. `UNKNOWN` when the author is not stored.
    *   `INVALID_INPUT`, in words written for them, when the author was
    *   removed from the board.
    */
@@ -83,6 +85,7 @@ export const BoardMessageRepository = repository({
     runTransaction(async (session) => {
       await claimWritingMember(data.authorId, session);
       const author = await requireAuthor(data.authorId, session);
+      await claimOpenPlace(data, session);
       const message = await storeBoardMessage(data, { attachmentId, pictures }, session);
       if (message.status === 'APPROVED') {
         await recountAround(message, session);

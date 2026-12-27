@@ -6,6 +6,7 @@ import 'server-only';
 import { toRow, type Row } from '@fakefour/data-models';
 
 import { dataModel } from '@/lib/mongoose';
+import type { ArchivedBoardPicks } from '@/lib/types/domain/board-archive';
 import type {
   BoardDescriptionWithTopicRecord,
   BoardMessageReader,
@@ -18,18 +19,19 @@ import type {
   NewBoardDescription,
 } from '@/lib/types/domain/board-records';
 
+import { readArchivedPicks } from './_internal/board-archived-picks';
 import { claimWritingMember } from './_internal/board-member-claim';
 import { boardDescriptionFor } from './_internal/board-message-filter';
 import { storeBoardMessage } from './_internal/board-message-store';
-import { authorsById, boardOldestFirst, findMessages, requireAuthor } from './_internal/board-rows';
+import { boardOldestFirst, findMessages, requireAuthor } from './_internal/board-rows';
 import {
   boardTopicAbout,
   boardTopicFilter,
   boardTopicMatching,
 } from './_internal/board-topic-filter';
 import { boardPickOrder, boardTopicWith } from './_internal/board-topic-pick';
+import { shownTopics } from './_internal/board-topic-rows';
 import { allOf } from './_internal/filter-kit';
-import { joinRows } from './_internal/join-rows';
 import { readFullPage } from './_internal/read-full-page';
 import { repository } from './_internal/repository';
 import { runTransaction } from './_internal/transaction';
@@ -42,22 +44,13 @@ type _TopicDrift = AssertExact<BoardTopicRecord, Row<'boardTopic'>>;
 const _topicDrift: _TopicDrift = true;
 
 /** The clauses of a topic list: what it shows, and what a search of it finds. */
-const listedClauses = async (search = ''): Promise<object[]> => [
+const listedClauses = async (
+  search: string | undefined,
+  archived: ArchivedBoardPicks
+): Promise<object[]> => [
   boardTopicFilter.listed,
-  ...(search.trim() === '' ? [] : [await boardTopicMatching(search)]),
+  ...(search?.trim() ? [await boardTopicMatching(search, archived)] : []),
 ];
-
-/** Stored topics, each with its creator. One whose creator is not stored is left out. */
-const withCreators = async (stored: object[]): Promise<BoardTopicWithCreatorRecord[]> => {
-  const topics = stored.map((topic) => toRow('boardTopic', topic));
-  const creators = await authorsById(topics.map(({ creatorId }) => creatorId));
-  return joinRows(
-    topics,
-    creators,
-    ({ creatorId }) => creatorId,
-    (topic, creator) => ({ ...topic, creator })
-  );
-};
 
 /**
  * Store a topic inside a transaction, and answer it with its creator. It
@@ -145,7 +138,7 @@ export const BoardTopicRepository = repository({
 
   /** Find a topic the list shows, with its creator. Returns `null` otherwise. */
   findListedById: async (id: string): Promise<BoardTopicWithCreatorRecord | null> => {
-    const [topic] = await withCreators(
+    const [topic] = await shownTopics(await readArchivedPicks())(
       await dataModel('boardTopic')
         .find({ _id: id, ...boardTopicFilter.listed })
         .lean()
@@ -164,9 +157,10 @@ export const BoardTopicRepository = repository({
     search,
     excludeIds = [],
   }: BoardTopicRunQuery): Promise<BoardTopicWithCreatorRecord[]> => {
+    const archived = await readArchivedPicks();
     const direction = newestFirst ? -1 : 1;
     const filter = allOf(
-      ...(await listedClauses(search)),
+      ...(await listedClauses(search, archived)),
       ...(excludeIds.length === 0 ? [] : [{ _id: { $nin: excludeIds } }])
     );
 
@@ -179,7 +173,7 @@ export const BoardTopicRepository = repository({
           .skip(from)
           .limit(limit)
           .lean(),
-      withCreators
+      shownTopics(archived)
     );
   },
 
@@ -194,18 +188,22 @@ export const BoardTopicRepository = repository({
     take,
     search,
   }: BoardTopicPickQuery): Promise<BoardTopicWithCreatorRecord[]> => {
-    const filter = allOf(boardTopicWith(pick), ...(await listedClauses(search)));
+    const archived = await readArchivedPicks();
+    const filter = allOf(
+      boardTopicWith(pick, archived),
+      ...(await listedClauses(search, archived))
+    );
 
     return readFullPage(
       { skip, take },
       async (from, limit) =>
         dataModel('boardTopic').aggregate<object>([
           { $match: filter },
-          ...boardPickOrder(pick),
+          ...boardPickOrder(pick, archived),
           { $skip: from },
           { $limit: limit },
         ]),
-      withCreators
+      shownTopics(archived)
     );
   },
 
@@ -214,7 +212,7 @@ export const BoardTopicRepository = repository({
    * the message search also looks. Every such topic, in no order.
    */
   findIdsAbout: async (term: string): Promise<string[]> => {
-    const about = boardTopicAbout(term);
+    const about = boardTopicAbout(term, await readArchivedPicks());
     if (about === null) {
       return [];
     }
@@ -233,7 +231,8 @@ export const BoardTopicRepository = repository({
       return [];
     }
 
-    const filter = { _id: { $in: ids }, ...allOf(...(await listedClauses(search))) };
-    return withCreators(await dataModel('boardTopic').find(filter).lean());
+    const archived = await readArchivedPicks();
+    const filter = { _id: { $in: ids }, ...allOf(...(await listedClauses(search, archived))) };
+    return shownTopics(archived)(await dataModel('boardTopic').find(filter).lean());
   },
 });

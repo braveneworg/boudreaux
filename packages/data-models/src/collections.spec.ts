@@ -21,6 +21,7 @@ const COLLECTIONS = {
   BannedIdentity: 'bannedIdentities',
   BannerNotification: 'bannerNotifications',
   BoardAttachment: 'boardAttachments',
+  BoardArchivedPick: 'boardArchivedPicks',
   BoardMember: 'boardMembers',
   BoardMessage: 'boardMessages',
   BoardPicture: 'boardPictures',

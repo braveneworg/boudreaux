@@ -28,6 +28,9 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
+vi.mock('@/lib/repositories/board-archive-repository', () => ({
+  BoardArchiveRepository: { findArchivedPicks: vi.fn(async () => ({ tags: [], categories: [] })) },
+}));
 vi.mock('@/lib/repositories/board-topic-repository', () => ({
   BoardTopicRepository: {
     create: vi.fn(),

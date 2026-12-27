@@ -16,7 +16,7 @@ import { BoardEmptyState } from './board-states';
 import { BoardViewFrame } from './board-view-frame';
 import { useBoardAction } from './use-board-action';
 
-import type { BoardActionAnswer } from './board-action-entries';
+import type { BoardActionAnswer } from './board-action-entry';
 
 interface BoardAttachingViewProps {
   /** Who is looking and their counts; `undefined` while that is loading. */

@@ -59,6 +59,11 @@ export const BOARD_MESSAGE_STATUSES = ['HELD', 'APPROVED', 'REMOVED'] as const;
 
 export type BoardMessageStatus = (typeof BOARD_MESSAGE_STATUSES)[number];
 
+/** A message's status as its reader is sent it: one a moderator archived says so instead. */
+export const BOARD_SHOWN_STATUSES = [...BOARD_MESSAGE_STATUSES, 'ARCHIVED'] as const;
+
+export type BoardShownStatus = (typeof BOARD_SHOWN_STATUSES)[number];
+
 /** A member's role on the board, mirroring the schema's list. An admin is a moderator by their site role. */
 export const BOARD_MEMBER_ROLES = ['MEMBER', 'MODERATOR'] as const;
 

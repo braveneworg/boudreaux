@@ -21,6 +21,7 @@ const refresh = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
   grantBoardModeratorAction: vi.fn(),
   removeBoardModeratorAction: vi.fn(),
@@ -30,7 +31,6 @@ vi.mock('./use-board-now', () => ({ useBoardNow: () => Date.parse('2026-12-17T15
 
 const moderator = boardModeratorFixture;
 const removed = boardRemovedMemberFixture;
-
 const GRANTED = { success: true as const, data: { username: 'tapehiss' } };
 const NOT_SENT = 'That did not go through. Check your connection and try again.';
 

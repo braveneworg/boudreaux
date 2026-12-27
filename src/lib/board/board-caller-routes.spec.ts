@@ -182,9 +182,12 @@ beforeEach(() => {
   vi.stubEnv('E2E_MODE', '');
   session.mockReset();
   vi.mocked(BoardViewerService.resolve).mockReset().mockResolvedValue(BOARD_MEMBER_VIEWER);
-  vi.mocked(BoardViewerService.state)
-    .mockReset()
-    .mockResolvedValue({ viewer: null, unreadAnnouncements: 0, heldMessages: 0 });
+  vi.mocked(BoardViewerService.state).mockReset().mockResolvedValue({
+    viewer: null,
+    unreadAnnouncements: 0,
+    heldMessages: 0,
+    archivedCategories: [],
+  });
   vi.mocked(BoardMessageService.page).mockReset().mockResolvedValue({ rows: [], before: null });
   vi.mocked(BoardMessageService.search).mockReset().mockResolvedValue({ total: 0, rows: [] });
   vi.mocked(BoardMessageService.replies).mockReset().mockResolvedValue([]);

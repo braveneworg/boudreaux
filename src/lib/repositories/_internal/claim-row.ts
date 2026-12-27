@@ -6,7 +6,7 @@ import { dataModel } from '@/lib/mongoose';
 import type { ClientSession } from 'mongoose';
 
 /** The rows a transaction writes first, so that two transactions on one of them conflict. */
-type ClaimedModel = 'boardMember' | 'boardMessage' | 'tour' | 'tourDate';
+type ClaimedModel = 'boardMember' | 'boardMessage' | 'boardTopic' | 'tour' | 'tourDate';
 
 /**
  * Write the row's `updatedAt` inside a transaction, as the first thing it

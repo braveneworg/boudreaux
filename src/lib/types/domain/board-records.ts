@@ -72,6 +72,9 @@ export interface BoardTopicRecord {
   accent: string;
   replyCount: number;
   creatorRemovedAt: Date | null;
+  /** When a moderator archived it, and which one. */
+  archivedAt: Date | null;
+  archivedBy: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -94,6 +97,13 @@ export interface BoardMessageRecord {
   decidedAt: Date | null;
   decidedBy: string | null;
   hiddenAt: Date | null;
+  /** When a moderator archived it by itself, and which one. */
+  archivedAt: Date | null;
+  archivedBy: string | null;
+  /** When it was archived with the thread it replies in. */
+  threadArchivedAt: Date | null;
+  /** When it was archived with its topic. */
+  topicArchivedAt: Date | null;
   upCount: number;
   downCount: number;
   replyCount: number;

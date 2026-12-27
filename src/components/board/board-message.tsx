@@ -7,6 +7,7 @@ import type { BoardMessageView, BoardViewer } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
 import { BoardAvatar } from './board-avatar';
+import { BoardDeleteButton } from './board-delete-button';
 import { BoardKickButton } from './board-kick-button';
 import { BoardMessageContent } from './board-message-content';
 import { BoardTime } from './board-time';
@@ -26,10 +27,40 @@ interface BoardMessageProps {
 
 type WrittenProps = Pick<BoardMessageProps, 'message' | 'viewer' | 'variant'>;
 
+/**
+ * What a moderator can do from a message: delete one that is public, or
+ * hidden with the replies to it still there, and
+ * remove its author, who is not themselves, from the board. One that waits
+ * is approved or removed instead, and a description goes with its topic.
+ */
+const ModeratorButtons = ({ message, viewer }: Pick<BoardMessageProps, 'message' | 'viewer'>) => {
+  const { id, author, isDescription, parentId, replyCount, status } = message;
+  if (viewer?.isModerator !== true) {
+    return null;
+  }
+
+  return (
+    <span className="ml-auto flex gap-2">
+      {status === 'APPROVED' && !isDescription && (
+        <BoardDeleteButton
+          subject={{
+            kind: 'message',
+            id,
+            isReply: parentId !== null,
+            replyCount,
+            authorName: author?.username ?? null,
+          }}
+          viewer={viewer}
+        />
+      )}
+      {author !== null && author.id !== viewer.id && <BoardKickButton author={author} />}
+    </span>
+  );
+};
+
 /** The message's own content: who wrote it, when, and the body or the box that holds it back. */
 const Written = ({ message, viewer, variant }: WrittenProps) => {
   const { author, createdAt } = message;
-  const canKick = viewer?.isModerator === true && author !== null && author.id !== viewer.id;
 
   return (
     <>
@@ -40,7 +71,7 @@ const Written = ({ message, viewer, variant }: WrittenProps) => {
           {author?.username ?? 'member'}
         </span>
         <BoardTime iso={createdAt} className="text-[13px] text-zinc-700" />
-        {canKick && <BoardKickButton author={author} className="ml-auto" />}
+        <ModeratorButtons message={message} viewer={viewer} />
       </header>
       <BoardMessageContent
         message={message}
@@ -56,6 +87,8 @@ const Written = ({ message, viewer, variant }: WrittenProps) => {
  * plays the video or audio it was posted with; one held back shows why in a
  * dashed box; a hidden one is a placeholder with
  * no author and no words, kept so the replies under it still have a place.
+ * A moderator can delete a public or a hidden one, and remove the author of
+ * a public one from the board.
  */
 export const BoardMessage = ({
   message,
@@ -77,9 +110,12 @@ export const BoardMessage = ({
       />
       <div className="min-w-0 flex-1">
         {hidden ? (
-          <p className="m-0 text-[15px] text-zinc-700 italic">
-            This message is hidden: its author was removed from the board.
-          </p>
+          <div className="flex items-start gap-2.5">
+            <p className="m-0 min-w-0 text-[15px] text-zinc-700 italic">
+              This message is hidden: its author was removed from the board.
+            </p>
+            <ModeratorButtons message={message} viewer={viewer} />
+          </div>
         ) : (
           <Written message={message} viewer={viewer} variant={variant} />
         )}

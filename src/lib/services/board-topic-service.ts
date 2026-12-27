@@ -34,6 +34,7 @@ import { BoardAttachmentFiles } from './board-attachment-files';
 import { assertAllowedLanguage } from './board-language';
 import { DESCRIPTION_BODY } from './board-message-body';
 import { boardMessageContentOf } from './board-message-content';
+import { assertPicksInUse } from './board-picks-in-use';
 import { boardMessageViewsFor, boardReaderOf } from './board-reader-views';
 import { assertCanTakePart, BoardRuleError } from './board-rules';
 
@@ -177,11 +178,12 @@ export class BoardTopicService {
   }
 
   /**
-   * Start a topic. Refuses a member who may not take part, and one who
-   * already started the day's limit, and a word the language filter blocks
-   * in anything they wrote. The topic is listed at once. What the
-   * member wrote about it, with the pictures and the draft that go with it,
-   * is stored as a message, and waits for a moderator when one would.
+   * Start a topic. Refuses a member who may not take part, one who already
+   * started the day's limit, a word the language filter blocks in anything
+   * they wrote, and a tag or category a moderator archived. The topic is
+   * listed at once. What the member wrote about it, with the pictures and the
+   * draft that go with it, is stored as a message, and waits for a moderator
+   * when one would.
    *
    * @param now - The moment the day is counted back from.
    */
@@ -207,6 +209,8 @@ export class BoardTopicService {
         text,
       })),
     ]);
+    const storedTags = tidyTags(tags);
+    await assertPicksInUse(storedTags, category);
     const content = await boardMessageContentOf(
       viewer,
       { bodyHtml: description, attachmentId, parentId: null },
@@ -217,7 +221,7 @@ export class BoardTopicService {
       title: title.replace(/\s+/g, ' ').trim(),
       description: '',
       category,
-      tags: tidyTags(tags),
+      tags: storedTags,
       accent: boardAccentAt(await BoardTopicRepository.count()),
     };
     const topic = isBlank(content)

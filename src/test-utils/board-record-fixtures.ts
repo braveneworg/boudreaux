@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardViewer } from '@/lib/types/domain/board';
+import type { ArchivedBoardPicks } from '@/lib/types/domain/board-archive';
 import type { BoardAttachmentRecord } from '@/lib/types/domain/board-attachment';
 import type { BoardPictureRecord } from '@/lib/types/domain/board-picture';
 import type {
@@ -125,6 +126,10 @@ export const boardMessageRecord = (
   decidedAt: null,
   decidedBy: null,
   hiddenAt: null,
+  archivedAt: null,
+  archivedBy: null,
+  threadArchivedAt: null,
+  topicArchivedAt: null,
   upCount: 0,
   downCount: 0,
   replyCount: 0,
@@ -149,6 +154,8 @@ export const boardTopicRecord = (
   accent: 'yellow',
   replyCount: 0,
   creatorRemovedAt: null,
+  archivedAt: null,
+  archivedBy: null,
   createdAt: BOARD_FIXTURE_NOW,
   updatedAt: BOARD_FIXTURE_NOW,
   creator: BOARD_ANN,
@@ -189,3 +196,6 @@ export const boardRuleRefusal = (message: string, code = 'INVALID_INPUT'): Board
   code,
   message,
 });
+
+/** What a read of the topics leaves out while no moderator has archived a tag or category. */
+export const NOTHING_ARCHIVED: ArchivedBoardPicks = { tags: [], categories: [] };

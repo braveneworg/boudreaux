@@ -4,6 +4,7 @@
 import { boardPictureRecord } from '@/test-utils/board-record-fixtures';
 import { NO_DOCUMENT, fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
+import { boardMessageFilter } from './_internal/board-message-filter';
 import { boardPictureFilter } from './_internal/board-picture-filter';
 import { BoardPictureRepository } from './board-picture-repository';
 
@@ -101,7 +102,10 @@ describe('BoardPictureRepository', () => {
 
     expect(found.map(({ id }) => id)).toEqual([ID]);
     expect(messages.find.mock.calls).toEqual([
-      [{ _id: { $in: [APPROVED_ID, HELD_ID] }, status: 'APPROVED' }, { _id: 1 }],
+      [
+        { _id: { $in: [APPROVED_ID, HELD_ID] }, ...boardMessageFilter.publicWithAuthor },
+        { _id: 1 },
+      ],
     ]);
   });
 

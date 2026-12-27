@@ -671,6 +671,17 @@ never held. One a moderator removes loses its attachment and pictures.
 _Avoid_: pending (an async job state), awaiting approval as a noun,
 flagged.
 
+**archive** — what **board moderators** deleted from the **message board**
+and can put back: a **topic** with its **messages**, a message with its
+replies, one reply, a **topic tag** or a **topic category**. Nobody else sees
+what is in it, except that the author of a message that was itself deleted
+still sees that message, labelled "Removed by a moderator". An archived tag is on no topic, and the
+topics of an archived category are shown under General. An admin alone can
+delete something for good instead, and then it is in no archive. See
+[ADR-0040](docs/adr/0040-what-a-moderator-deletes-goes-to-an-archive.md).
+_Avoid_: trash, bin, soft-deleted (the checkbox a moderator is shown says
+"Soft delete"), hidden (a **removed member**'s messages).
+
 **board moderator** — a **member** an admin has trusted to approve **held
 messages** and to remove members from the **message board**. The role is the
 board's own: it reaches nothing else on the site, and admins moderate

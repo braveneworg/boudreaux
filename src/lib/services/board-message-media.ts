@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { isBoardMessagePublic } from '@/lib/board/board-see-message';
+import { isBoardMessagePublic, NOTHING_HIDES_IT } from '@/lib/board/board-see-message';
 import { attachmentFileKeys } from '@/lib/community/attachment-state';
 import { BoardAttachmentRepository } from '@/lib/repositories/board-attachment-repository';
 import { BoardPictureRepository } from '@/lib/repositories/board-picture-repository';
@@ -85,7 +85,7 @@ export const storedWithFiles = <Message extends BoardMessageWithAuthorRecord>(
   media: PostedMedia,
   store: () => Promise<Message>
 ): Promise<Message> =>
-  isBoardMessagePublic({ authorId, status, hiddenAt: null })
+  isBoardMessagePublic({ authorId, status, ...NOTHING_HIDES_IT })
     ? withMediaPublished(media, store)
     : store();
 
@@ -109,15 +109,29 @@ export const withMediaViews = async <Message extends BoardMessageWithAuthorRecor
   pictures: message === null ? [] : await boardPictureViewsOf(message, pictures),
 });
 
-/** The files of everything an author posted in approved messages. */
-export const approvedKeysOf = async (userId: string): Promise<string[]> => {
-  const [attachments, pictures] = await Promise.all([
-    BoardAttachmentRepository.findApprovedByAuthor(userId),
-    BoardPictureRepository.findApprovedByAuthor(userId),
-  ]);
+/** The files of what several messages were posted with. */
+export const fileKeysOf = ([attachments, pictures]: [
+  BoardAttachmentRecord[],
+  BoardPictureRecord[],
+]): string[] => [...attachments.flatMap(attachmentFileKeys), ...pictures.flatMap(pictureFileKeys)];
 
-  return [...attachments.flatMap(attachmentFileKeys), ...pictures.flatMap(pictureFileKeys)];
-};
+/** The files of everything these messages were posted with. */
+export const keysOfMessages = async (messageIds: string[]): Promise<string[]> =>
+  fileKeysOf(
+    await Promise.all([
+      BoardAttachmentRepository.findByMessageIds(messageIds),
+      BoardPictureRepository.findByMessageIds(messageIds),
+    ])
+  );
+
+/** The files of everything an author posted in approved messages that are not archived. */
+export const approvedKeysOf = async (userId: string): Promise<string[]> =>
+  fileKeysOf(
+    await Promise.all([
+      BoardAttachmentRepository.findApprovedByAuthor(userId),
+      BoardPictureRepository.findApprovedByAuthor(userId),
+    ])
+  );
 
 /**
  * Delete an attachment and every file it has. The files go only once the
