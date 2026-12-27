@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type { BoardTopicPick } from '@/lib/board/board-pick';
 import type { BoardMessageStanding } from '@/lib/board/board-see-message';
 import type { BoardCategory } from '@/lib/constants/board';
 
@@ -12,6 +13,9 @@ export interface BoardArchiveTarget {
   kind: 'topic' | 'message';
   id: string;
 }
+
+/** What a moderator archives and restores, and an admin deletes for good. */
+export type BoardArchiveSubject = BoardArchiveTarget | BoardTopicPick;
 
 /** What messages deleted for good were posted with, whose files are still to delete. */
 export interface DeletedBoardMedia {

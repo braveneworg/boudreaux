@@ -38,6 +38,7 @@ vi.mock('@/lib/actions/board-attachment-actions', () => ({
   removeBoardDraftAction: vi.fn(),
   requestBoardUploadAction: vi.fn(),
 }));
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
   decideBoardMessageAction: vi.fn(),
   grantBoardModeratorAction: vi.fn(),

@@ -18,6 +18,7 @@ import { BoardHeldNotice } from './board-held-notice';
  * `board-held-notice.spec.tsx`.
  */
 
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({ decideBoardMessageAction: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 

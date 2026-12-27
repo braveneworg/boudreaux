@@ -8,6 +8,7 @@ import { createQueryWrapper } from '@/test-utils/create-query-wrapper';
 import { boardMessageFixture } from './board-fixtures';
 import { BoardMessageResults } from './board-message-results';
 
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({}));
 
 describe('BoardMessageResults', () => {

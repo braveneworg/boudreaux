@@ -6,7 +6,7 @@ import type {
   BoardAccent,
   BoardCategory,
   BoardMemberRole,
-  BoardMessageStatus,
+  BoardShownStatus,
   BoardOwnVote,
   BoardTopicSort,
 } from '@/lib/constants/board';
@@ -133,7 +133,7 @@ export interface BoardMessageView {
    */
   hidden: boolean;
   bodyHtml: string;
-  status: BoardMessageStatus;
+  status: BoardShownStatus;
   hasLink: boolean;
   upCount: number;
   downCount: number;

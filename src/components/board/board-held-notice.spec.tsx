@@ -12,6 +12,7 @@ import { boardQuestion, pendingAction, pressAndConfirm } from '@/test-utils/pres
 import { MESSAGE_ID, boardMessageFixture, boardViewerFixture } from './board-fixtures';
 import { BoardHeldNotice } from './board-held-notice';
 
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({ decideBoardMessageAction: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
@@ -158,6 +159,22 @@ describe('BoardHeldNotice, a message a moderator did not approve', () => {
     expect(
       screen.getByText('A moderator did not approve this message. Only ann can see it.')
     ).toBeInTheDocument();
+  });
+});
+
+describe('BoardHeldNotice, a message a moderator archived', () => {
+  it('tells its author that a moderator removed it, and offers nothing', () => {
+    const message = boardMessageFixture({ status: 'ARCHIVED' });
+    render(
+      <BoardHeldNotice message={message} viewer={{ ...moderator, id: message.author?.id ?? '' }} />,
+      { wrapper: createQueryWrapper() }
+    );
+
+    expect(screen.getByText('Removed by a moderator')).toBeInTheDocument();
+    expect(
+      screen.getByText('A moderator removed this message from the board. Only you can see it.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });
 

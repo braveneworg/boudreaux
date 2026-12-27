@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { z } from 'zod';
 
-import { BOARD_ACCENTS, BOARD_CATEGORIES, BOARD_MESSAGE_STATUSES } from '@/lib/constants/board';
+import { BOARD_ACCENTS, BOARD_CATEGORIES, BOARD_SHOWN_STATUSES } from '@/lib/constants/board';
 import { BOARD_ATTACHES, BOARD_ATTACHMENT_KINDS } from '@/lib/constants/board-attachments';
 import type {
   BoardAnnouncement,
@@ -96,7 +96,7 @@ const messageShape = {
   author: authorSchema.nullable(),
   hidden: z.boolean(),
   bodyHtml: z.string(),
-  status: z.enum(BOARD_MESSAGE_STATUSES),
+  status: z.enum(BOARD_SHOWN_STATUSES),
   hasLink: z.boolean(),
   upCount: z.number(),
   downCount: z.number(),

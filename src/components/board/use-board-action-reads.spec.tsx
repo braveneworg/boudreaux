@@ -4,14 +4,15 @@
 import { act, waitFor } from '@testing-library/react';
 
 import * as boardActions from '@/lib/actions/board-actions';
+import * as archiveActions from '@/lib/actions/board-archive-actions';
 import * as attachingActions from '@/lib/actions/board-attaching-actions';
 import * as attachmentActions from '@/lib/actions/board-attachment-actions';
 import * as moderationActions from '@/lib/actions/board-moderation-actions';
 import * as pictureActions from '@/lib/actions/board-picture-actions';
 import { submitAbuseReportAction } from '@/lib/actions/submit-abuse-report-action';
 import { openBoardActionPage, startBoardRun } from '@/test-utils/board-action-page';
+import type { BoardActionRow } from '@/test-utils/board-action-row';
 import { boardActionRows } from '@/test-utils/board-action-rows';
-import type { BoardActionRow } from '@/test-utils/board-action-rows';
 
 /**
  * What a run reads again. The query client is the real one, with three
@@ -45,6 +46,11 @@ vi.mock('@/lib/actions/board-picture-actions', () => ({
   requestBoardPictureAction: vi.fn(),
   confirmBoardPictureAction: vi.fn(),
 }));
+vi.mock('@/lib/actions/board-archive-actions', () => ({
+  archiveBoardContentAction: vi.fn(),
+  restoreBoardContentAction: vi.fn(),
+  deleteBoardContentAction: vi.fn(),
+}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
   makeBoardSuperUserAction: vi.fn(),
   decideBoardMessageAction: vi.fn(),
@@ -57,6 +63,7 @@ vi.mock('@/lib/actions/submit-abuse-report-action', () => ({ submitAbuseReportAc
 
 const ROWS = boardActionRows({
   ...boardActions,
+  ...archiveActions,
   ...attachingActions,
   ...attachmentActions,
   ...moderationActions,

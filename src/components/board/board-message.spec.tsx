@@ -19,6 +19,7 @@ import { ANN, MESSAGE_ID, boardMessageFixture, boardViewerFixture } from './boar
 import { BoardMessage } from './board-message';
 
 vi.mock('@/lib/actions/board-actions', () => ({ voteBoardMessageAction: vi.fn() }));
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
   decideBoardMessageAction: vi.fn(),
   kickBoardMemberAction: vi.fn(),

@@ -18,6 +18,7 @@ import { BoardHeldNotice } from './board-held-notice';
 
 // A held message with pictures, and the moderator's yes that makes its author a super user.
 
+vi.mock('@/lib/actions/board-archive-actions', () => ({}));
 vi.mock('@/lib/actions/board-moderation-actions', () => ({
   decideBoardMessageAction: vi.fn(),
   makeBoardSuperUserAction: vi.fn(),

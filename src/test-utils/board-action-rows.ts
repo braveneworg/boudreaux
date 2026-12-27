@@ -4,8 +4,10 @@
 import { BOARD_ACTIONS } from '@/components/board/board-action-entries';
 import type { BoardActionName } from '@/components/board/board-action-entries';
 import { useBoardAction } from '@/components/board/use-board-action';
-import type { BoardActionRun, BoardRunWords } from '@/components/board/use-board-action';
 
+import { expected, NOT_SENT, row } from './board-action-row';
+
+import type { BoardActionRow } from './board-action-row';
 import type { FakeAction } from './fake-action';
 
 /**
@@ -18,67 +20,15 @@ import type { FakeAction } from './fake-action';
  * its fakes to {@link boardActionRows}.
  */
 
-export const NOT_REACHED = 'We could not reach the board. Check your connection and try again.';
-export const NOT_SENT = 'That did not go through. Check your connection and try again.';
 const REPORT_NOT_SENT = 'The report was not sent. Try again.';
 const ID = 'a'.repeat(24);
-
-/** A control that runs one action, with what it gives the run already in hand. */
-export interface BoardActionControl {
-  run: (said?: BoardRunWords) => Promise<unknown>;
-  busy: boolean;
-  readAgain: () => Promise<void>;
-}
-
-interface Expected {
-  /** The Server Action the entry names. */
-  action: FakeAction;
-  /** What the reader is told when the request never arrived. */
-  notReached: string;
-  refusalSaid: 'in a toast' | 'by its control';
-  /** What is read again once it has answered well. */
-  readsAgain:
-    'every board read' | 'the draft attachment' | 'the reported members' | 'the page' | 'nothing';
-}
-
-export interface BoardActionRow extends Expected {
-  /** The entry's name, and the page it runs from when that is not its own. */
-  label: string;
-  /** What the control gives the run. */
-  given: unknown;
-  /** The hook, as a control mounts it. */
-  useControl: () => BoardActionControl;
-}
-
-const row = <Input, Answer>(
-  label: string,
-  useRun: () => BoardActionRun<Input, Answer>,
-  given: Input,
-  expected: Expected
-): BoardActionRow => ({
-  label,
-  given,
-  ...expected,
-  useControl: () => {
-    const { run, busy, readAgain } = useRun();
-
-    return { run: (said) => run(given, said), busy, readAgain };
-  },
-});
-
-const expected = (
-  action: FakeAction,
-  refusalSaid: Expected['refusalSaid'],
-  readsAgain: Expected['readsAgain'],
-  notReached = NOT_REACHED
-): Expected => ({ action, refusalSaid, readsAgain, notReached });
-
 const TOAST = 'in a toast';
 const CONTROL = 'by its control';
 const BOARD = 'every board read';
 const DRAFT = 'the draft attachment';
 const ANN = { username: 'ann' };
 const MEMBER = { userId: ID };
+const TOPIC = { kind: 'topic', id: ID } as const;
 
 /** The Server Actions the entries name, by the names their modules export them under. */
 export type BoardActionFakes = Record<
@@ -87,6 +37,9 @@ export type BoardActionFakes = Record<
   | 'voteBoardMessageAction'
   | 'markBoardAnnouncementsReadAction'
   | 'decideBoardMessageAction'
+  | 'archiveBoardContentAction'
+  | 'restoreBoardContentAction'
+  | 'deleteBoardContentAction'
   | 'makeBoardSuperUserAction'
   | 'kickBoardMemberAction'
   | 'restoreBoardMemberAction'
@@ -142,6 +95,24 @@ export const boardActionRows = (fakes: BoardActionFakes): BoardActionRow[] => {
       () => useBoardAction(BOARD_ACTIONS.decide),
       { messageId: ID, status: 'APPROVED' },
       expected(fakes.decideBoardMessageAction, TOAST, BOARD)
+    ),
+    archive: row(
+      'archive',
+      () => useBoardAction(BOARD_ACTIONS.archive),
+      TOPIC,
+      expected(fakes.archiveBoardContentAction, TOAST, BOARD)
+    ),
+    restoreArchived: row(
+      'restoreArchived',
+      () => useBoardAction(BOARD_ACTIONS.restoreArchived),
+      TOPIC,
+      expected(fakes.restoreBoardContentAction, TOAST, BOARD)
+    ),
+    deleteForGood: row(
+      'deleteForGood',
+      () => useBoardAction(BOARD_ACTIONS.deleteForGood),
+      TOPIC,
+      expected(fakes.deleteBoardContentAction, TOAST, BOARD)
     ),
     makeSuperUser: row(
       'makeSuperUser',

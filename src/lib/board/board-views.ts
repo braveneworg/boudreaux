@@ -81,7 +81,7 @@ export const toBoardMessageView = (
   author: toBoardAuthor(message.author),
   hidden: false,
   bodyHtml: message.bodyHtml,
-  status: message.status,
+  status: message.archivedAt === null ? message.status : 'ARCHIVED',
   hasLink: message.hasLink,
   upCount: message.upCount,
   downCount: message.downCount,

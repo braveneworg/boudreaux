@@ -123,6 +123,14 @@ describe('toBoardMessageView', () => {
     });
   });
 
+  it('is sent as archived, whatever a moderator had decided of it', () => {
+    const archived = { ...message, archivedAt: CREATED };
+
+    expect(toBoardMessageView(archived, 0, { attachment: null, pictures: [] }).status).toBe(
+      'ARCHIVED'
+    );
+  });
+
   it('carries the attachment it was posted with', () => {
     expect(toBoardMessageView(message, 0, { attachment, pictures: [] }).attachment).toBe(
       attachment
