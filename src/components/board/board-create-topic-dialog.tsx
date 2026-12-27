@@ -20,6 +20,7 @@ import {
 import { Form } from '@/components/ui/form';
 import { readyBoardDraftId } from '@/lib/board/board-draft';
 import { boardTakePartRefusal } from '@/lib/board/board-take-part';
+import type { BoardCategory } from '@/lib/constants/board';
 import type { BoardTopicRow, BoardViewer } from '@/lib/types/domain/board';
 import { boardTopicFormSchema, splitBoardTags } from '@/lib/validation/board-schema';
 import type { BoardTopicFormValues } from '@/lib/validation/board-schema';
@@ -36,9 +37,13 @@ interface BoardCreateTopicDialogProps {
   onOpenChange: (open: boolean) => void;
   /** The reader as the board sees them; `null` for a guest. */
   viewer: BoardViewer | null;
+  /** The categories a moderator archived, which the topic may not have. */
+  archivedCategories?: readonly BoardCategory[];
   /** Called with the new topic's row once it is started. */
   onCreated: (topic: BoardTopicRow) => void;
 }
+
+const NONE_ARCHIVED: readonly BoardCategory[] = [];
 
 const EMPTY_TOPIC: BoardTopicFormValues = {
   title: '',
@@ -83,6 +88,7 @@ export const BoardCreateTopicDialog = ({
   open,
   onOpenChange,
   viewer,
+  archivedCategories = NONE_ARCHIVED,
   onCreated,
 }: BoardCreateTopicDialogProps) => {
   const formId = useId();
@@ -142,6 +148,7 @@ export const BoardCreateTopicDialog = ({
               <BoardTopicFields
                 control={form.control}
                 formId={formId}
+                archivedCategories={archivedCategories}
                 disabled={isSubmitting}
                 picturesWait={viewer?.attaches !== 'freely'}
                 attachment={attachment}

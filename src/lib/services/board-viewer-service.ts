@@ -6,6 +6,7 @@ import 'server-only';
 import { boardViewerOf } from '@/lib/board/board-standing';
 import type { BoardSessionUser } from '@/lib/board/board-standing';
 import { BOARD_ANNOUNCEMENT_LIMIT } from '@/lib/constants/board';
+import { BoardArchiveRepository } from '@/lib/repositories/board-archive-repository';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
@@ -25,26 +26,28 @@ export class BoardViewerService {
 
   /**
    * What the page is told about its viewer. A guest has no unread
-   * announcements; only a moderator is told how many messages are held.
+   * announcements, and starts no topic, so is told of no archived category; only a moderator is told how many messages are held.
    * The unread count stops at what the announcements view lists, so the
    * badge never promises more than opening it shows.
    */
   static async state(user: BoardSessionUser | null): Promise<BoardViewerState> {
     if (user === null) {
-      return { viewer: null, unreadAnnouncements: 0, heldMessages: 0 };
+      return { viewer: null, unreadAnnouncements: 0, heldMessages: 0, archivedCategories: [] };
     }
 
     const member = await BoardMemberRepository.findByUserId(user.id);
     const viewer = boardViewerOf(user, member);
-    const [unread, heldMessages] = await Promise.all([
+    const [unread, heldMessages, archived] = await Promise.all([
       SmsBlastRepository.countSince(member?.announcementsReadAt ?? null),
       viewer.isModerator ? BoardModerationRepository.countHeld() : 0,
+      BoardArchiveRepository.findArchivedPicks(),
     ]);
 
     return {
       viewer,
       unreadAnnouncements: Math.min(unread, BOARD_ANNOUNCEMENT_LIMIT),
       heldMessages,
+      archivedCategories: [...archived.categories],
     };
   }
 }

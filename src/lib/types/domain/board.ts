@@ -47,6 +47,8 @@ export interface BoardViewerState {
   unreadAnnouncements: number;
   /** Messages awaiting approval; 0 for anyone but a moderator. */
   heldMessages: number;
+  /** The categories a new topic may not have, as a moderator archived them; none for a guest. */
+  archivedCategories: BoardCategory[];
 }
 
 // =============================================================================

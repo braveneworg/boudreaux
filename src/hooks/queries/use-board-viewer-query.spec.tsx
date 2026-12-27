@@ -25,6 +25,7 @@ const guest: BoardViewerState = {
   viewer: null,
   unreadAnnouncements: 0,
   heldMessages: 0,
+  archivedCategories: [],
 };
 
 const getOptions = (overrides: QueryOptionsOverride<BoardViewerState> = {}): ViewerQueryOptions => {

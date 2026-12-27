@@ -31,6 +31,14 @@ interface BoardTopicsPanelProps {
   shownInOneColumn: boolean;
 }
 
+/** What the panel goes on until it is told who is looking. */
+const NOBODY_KNOWN_YET: BoardViewerState = {
+  viewer: null,
+  unreadAnnouncements: 0,
+  heldMessages: 0,
+  archivedCategories: [],
+};
+
 /**
  * The board's left column: the announcements, a moderator's approval queue,
  * then the topics with their Create button and what finds one.
@@ -45,7 +53,8 @@ export const BoardTopicsPanel = ({
   const { go, pick } = useBoardLocation();
   const [sort, setSort] = useState<BoardTopicSort>('trending');
   const [creating, setCreating] = useState(false);
-  const viewer = viewerState?.viewer ?? null;
+  const { viewer, unreadAnnouncements, heldMessages, archivedCategories } =
+    viewerState ?? NOBODY_KNOWN_YET;
   // Which list this is: every topic's, or that of one tag or category.
   const listAddress = boardHref({ pick });
   const lastListAddress = useRef(listAddress);
@@ -66,8 +75,8 @@ export const BoardTopicsPanel = ({
       <BoardPanelLinks
         topicId={topicId}
         view={view}
-        unread={viewerState?.unreadAnnouncements ?? 0}
-        held={viewer?.isModerator === true ? (viewerState?.heldMessages ?? 0) : null}
+        unread={unreadAnnouncements}
+        held={viewer?.isModerator === true ? heldMessages : null}
         isAdmin={viewer?.isAdmin === true}
       />
       <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2.5">
@@ -95,6 +104,7 @@ export const BoardTopicsPanel = ({
         open={creating}
         onOpenChange={setCreating}
         viewer={viewer}
+        archivedCategories={archivedCategories}
         // Every topic again: the new one may not have what the list is narrowed to.
         onCreated={({ id }) => go({ topicId: id, pick: null })}
       />

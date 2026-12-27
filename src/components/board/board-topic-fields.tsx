@@ -25,6 +25,7 @@ import {
   BOARD_TITLE_MAX,
   boardCategoryLabel,
 } from '@/lib/constants/board';
+import type { BoardCategory } from '@/lib/constants/board';
 import type { BoardTopicFormValues } from '@/lib/validation/board-schema';
 
 import { BoardDescriptionField } from './board-description-field';
@@ -36,6 +37,8 @@ interface BoardTopicFieldsProps {
   control: Control<BoardTopicFormValues>;
   /** The id of the form they belong to, which does not contain them. */
   formId: string;
+  /** The categories a moderator archived, which are not offered. */
+  archivedCategories: readonly BoardCategory[];
   /** While the topic is being created. */
   disabled: boolean;
   /** Whether a description with a picture in it waits for a moderator. */
@@ -48,6 +51,7 @@ interface BoardTopicFieldsProps {
 export const BoardTopicFields = ({
   control,
   formId,
+  archivedCategories,
   disabled,
   picturesWait,
   attachment,
@@ -91,7 +95,9 @@ export const BoardTopicFields = ({
               </SelectTrigger>
             </FormControl>
             <SelectContent>
-              {BOARD_CATEGORY_OPTIONS.map(({ value, label }) => (
+              {BOARD_CATEGORY_OPTIONS.filter(
+                ({ value }) => !archivedCategories.includes(value)
+              ).map(({ value, label }) => (
                 <SelectItem key={value} value={value}>
                   {label}
                 </SelectItem>
