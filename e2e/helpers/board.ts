@@ -6,7 +6,7 @@ import { expect } from '@playwright/test';
 import { database } from './e2e-database';
 import { newStampedUserContext } from './stamped-user';
 
-import type { BoardCategory } from '../../src/lib/constants/board';
+import type { BoardCategory } from '../../src/lib/constants/board-categories';
 import type { StampedUser } from './stamped-user';
 import type { Browser, Locator, Page } from '@playwright/test';
 
@@ -95,7 +95,7 @@ export const seedBoardTopic = async ({
   title,
   messages,
   tags = ['e2e'],
-  category = 'RECORDS',
+  category = 'VINYL',
 }: SeededTopicInput): Promise<string> => {
   const { id } = await database.create('boardTopic', {
     creatorId,

@@ -3,60 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 /**
- * Client-safe constants for the message board (ADR-0032): its categories,
- * states and roles, every limit, and how its lists are paged and sorted.
+ * Client-safe constants for the message board (ADR-0032): its states and
+ * roles, every limit, and how its lists are paged and sorted. Its categories
+ * are in `./board-categories`.
  * Shared by the page (client), the validation schemas and the services
  * (server), so this module carries no `'server-only'` marker.
  */
-
-/** Every category a topic can have, mirroring the schema's list. */
-export const BOARD_CATEGORIES = [
-  'GENERAL',
-  'RECORDS',
-  'RELEASES',
-  'SHOWS',
-  'GEAR',
-  'WRITING',
-  'ZINES',
-  'ART',
-  'TRADES',
-  'LABEL',
-] as const;
-
-export type BoardCategory = (typeof BOARD_CATEGORIES)[number];
-
-/** A stored or sent category read back as one of the board's, or General when it is none of them. */
-export const toBoardCategory = (value: string): BoardCategory =>
-  BOARD_CATEGORIES.find((category) => category === value) ?? 'GENERAL';
-
-/** Each category with the label its chip and its dropdown option show, in display order. */
-export const BOARD_CATEGORY_OPTIONS: ReadonlyArray<{ value: BoardCategory; label: string }> = [
-  { value: 'GENERAL', label: 'General' },
-  { value: 'RECORDS', label: 'Records' },
-  { value: 'RELEASES', label: 'Releases' },
-  { value: 'SHOWS', label: 'Shows' },
-  { value: 'GEAR', label: 'Gear' },
-  { value: 'WRITING', label: 'Writing' },
-  { value: 'ZINES', label: 'Zines' },
-  { value: 'ART', label: 'Art' },
-  { value: 'TRADES', label: 'Trades' },
-  { value: 'LABEL', label: 'Label' },
-];
-
-/** The label a category's chip shows. */
-export const boardCategoryLabel = (category: BoardCategory): string =>
-  BOARD_CATEGORY_OPTIONS.find(({ value }) => value === category)?.label ?? category;
-
-/** The categories whose label contains a term someone typed, whatever the case. */
-export const boardCategoriesMatching = (term: string): BoardCategory[] => {
-  const needle = term.trim().toLowerCase();
-
-  return needle === ''
-    ? []
-    : BOARD_CATEGORY_OPTIONS.filter(({ label }) => label.toLowerCase().includes(needle)).map(
-        ({ value }) => value
-      );
-};
 
 /** Every state a message can be in, mirroring the schema's list. */
 export const BOARD_MESSAGE_STATUSES = ['HELD', 'APPROVED', 'REMOVED'] as const;

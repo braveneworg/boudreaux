@@ -46,7 +46,7 @@ test.beforeAll(async () => {
       creatorId,
       title,
       description: '',
-      category: 'GEAR',
+      category: 'INSTRUMENTS',
       tags: [TAG, 'later'],
       accent: 'cyan',
       createdAt: new Date(BOARD_LONG_AGO.getTime() - (index + 1) * 60_000),
@@ -55,7 +55,7 @@ test.beforeAll(async () => {
   openId = await seedBoardTopic({
     creatorId,
     title: OPEN_TITLE,
-    category: 'ZINES',
+    category: 'ZINES_AND_PRINT',
     tags: ['earlier', TAG],
     messages: [{ authorId: creatorId, text: `First words, run ${STAMP}.` }],
   });
@@ -112,14 +112,18 @@ test('a category in the list shows its topics alone, and its address opens them'
   await gotoBoard(page, `/community?tag=${TAG}`);
   await page.getByRole('searchbox', { name: 'Search topics' }).fill(OPEN_TITLE);
   await expect(boardTopicStrips(page)).toHaveCount(1);
-  await boardTopicStrips(page).getByRole('link', { name: 'Zines, show its topics' }).click();
+  await boardTopicStrips(page)
+    .getByRole('link', { name: 'Zines & Print, show its topics' })
+    .click();
 
-  await expect(page).toHaveURL(/\?category=zines$/);
-  await expect(page.getByRole('link', { name: 'Zines, show every topic again' })).toBeVisible();
+  await expect(page).toHaveURL(/\?category=zines_and_print$/);
+  await expect(
+    page.getByRole('link', { name: 'Zines & Print, show every topic again' })
+  ).toBeVisible();
 
-  await gotoBoard(page, '/community?category=zines');
+  await gotoBoard(page, '/community?category=zines_and_print');
   await expect(boardTopicLink(page, OPEN_TITLE)).toBeVisible();
-  await expect(boardTopicStrips(page).filter({ hasNotText: 'Zines' })).toHaveCount(0);
+  await expect(boardTopicStrips(page).filter({ hasNotText: 'Zines & Print' })).toHaveCount(0);
 });
 
 test('on a phone a tag leads from its topic to the list, which stays narrowed', async ({

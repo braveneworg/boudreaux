@@ -51,9 +51,9 @@ it('reads a viewer the version before the archive answered', () => {
 
 it('reads a viewer without the archived categories only a newer version has', () => {
   const guest = { viewer: null, unreadAnnouncements: 0, heldMessages: 0 };
-  const sent = { ...guest, archivedCategories: ['POTTERY', 'ART'] };
+  const sent = { ...guest, archivedCategories: ['POTTERY', 'ALBUM_ART'] };
 
-  expect(boardViewerStateSchema.parse(sent).archivedCategories).toEqual(['ART']);
+  expect(boardViewerStateSchema.parse(sent).archivedCategories).toEqual(['ALBUM_ART']);
 });
 
 describe('boardMessageViewSchema', () => {
@@ -126,7 +126,7 @@ describe('boardTopicViewSchema', () => {
   const topic = {
     id: 't1',
     title: 'Flexi discs',
-    category: 'RECORDS',
+    category: 'VINYL',
     accent: 'cyan',
     creator: null,
     replyCount: 0,
@@ -152,7 +152,7 @@ describe('boardTopicViewSchema', () => {
     const page = { rows: [topic, { ...topic, category: 'POTTERY' }], nextSkip: null };
 
     expect(boardTopicPageSchema.parse(page).rows.map(({ category }) => category)).toEqual([
-      'RECORDS',
+      'VINYL',
       'GENERAL',
     ]);
   });

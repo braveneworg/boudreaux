@@ -12,22 +12,13 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  BOARD_CATEGORY_OPTIONS,
-  BOARD_TAGS_MAX,
-  BOARD_TITLE_MAX,
-  boardCategoryLabel,
-} from '@/lib/constants/board';
-import type { BoardCategory } from '@/lib/constants/board';
+import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { BOARD_TAGS_MAX, BOARD_TITLE_MAX } from '@/lib/constants/board';
+import { boardCategoryLabel } from '@/lib/constants/board-categories';
+import type { BoardCategory } from '@/lib/constants/board-categories';
 import type { BoardTopicFormValues } from '@/lib/validation/board-schema';
 
+import { BoardCategoryOptions } from './board-category-options';
 import { BoardDescriptionField } from './board-description-field';
 
 import type { BoardComposerAttachment } from './board-composer';
@@ -95,13 +86,7 @@ export const BoardTopicFields = ({
               </SelectTrigger>
             </FormControl>
             <SelectContent>
-              {BOARD_CATEGORY_OPTIONS.filter(
-                ({ value }) => !archivedCategories.includes(value)
-              ).map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
+              <BoardCategoryOptions archivedCategories={archivedCategories} />
             </SelectContent>
           </Select>
           <FormMessage />

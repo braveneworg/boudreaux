@@ -59,6 +59,11 @@ export const FORMATS = [
 export const VIDEO_CATEGORIES = ['MUSIC', 'INFORMATIONAL'] as const;
 export const VIDEO_ARTIST_ROLES = ['PRIMARY', 'FEATURED'] as const;
 
+/**
+ * What a stored topic's category may be. The nine after General are retired:
+ * the board has taken them out, and a topic may still be stored with one, so
+ * they stay (ADR-0041).
+ */
 export const BOARD_CATEGORIES = [
   'GENERAL',
   'RECORDS',
@@ -70,6 +75,49 @@ export const BOARD_CATEGORIES = [
   'ART',
   'TRADES',
   'LABEL',
+  'NEW_RELEASES',
+  'REISSUES',
+  'VINYL',
+  'TAPES_AND_CDS',
+  'DOWNLOADS',
+  'RECORD_STORES',
+  'CRATE_DIGGING',
+  'ARTIST_NEWS',
+  'COLLABORATIONS',
+  'SIDE_PROJECTS',
+  'LABEL_NEWS',
+  'LABEL_HISTORY',
+  'NEW_HAVEN',
+  'MERCH',
+  'PROGRESSIVE_HIP_HOP',
+  'INDIE_RAP',
+  'UNDERGROUND_HIP_HOP',
+  'INSTRUMENTALS',
+  'EXPERIMENTAL',
+  'FOLK_PUNK',
+  'PUNK_ROCK',
+  'ART_POP',
+  'ELECTRONIC',
+  'SONGWRITING',
+  'LYRICS',
+  'BEATS',
+  'SAMPLING',
+  'DRUMS',
+  'HOME_RECORDING',
+  'INSTRUMENTS',
+  'LIVE_SHOWS',
+  'TOUR_DATES',
+  'HOUSE_SHOWS',
+  'FESTIVALS',
+  'MUSIC_VIDEOS',
+  'LIVE_VIDEOS',
+  'ALBUM_ART',
+  'POSTERS_AND_FLYERS',
+  'PHOTOGRAPHY',
+  'ZINES_AND_PRINT',
+  'REVIEWS',
+  'INTERVIEWS',
+  'RADIO_AND_CHARTS',
 ] as const;
 
 export const BOARD_MESSAGE_STATUSES = ['HELD', 'APPROVED', 'REMOVED'] as const;

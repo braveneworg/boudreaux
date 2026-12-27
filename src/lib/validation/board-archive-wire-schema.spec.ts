@@ -5,7 +5,7 @@ import { boardArchivedPicksSchema } from './board-archive-wire-schema';
 
 const stamp = { archivedAt: '2026-12-27T10:00:00.000Z', archivedBy: 'ann' };
 const tag = { pick: { kind: 'tag', value: 'flexi' }, ...stamp };
-const category = { pick: { kind: 'category', value: 'ART' }, ...stamp };
+const category = { pick: { kind: 'category', value: 'ALBUM_ART' }, ...stamp };
 
 describe('boardArchivedPicksSchema', () => {
   it('takes the archived tags and categories', () => {

@@ -68,7 +68,7 @@ export const boardPictureFixture = (
 export const boardTopicFixture = (overrides: Partial<BoardTopicView> = {}): BoardTopicView => ({
   id: TOPIC_ID,
   title: 'Flexi discs',
-  category: 'RECORDS',
+  category: 'VINYL',
   accent: 'cyan',
   creator: ANN,
   replyCount: 3,

@@ -35,7 +35,7 @@ const message: ArchivedMessageRow = {
 };
 const picks: ArchivedPickRow[] = [
   { pick: { kind: 'tag', value: 'flexi' }, ...stamp },
-  { pick: { kind: 'category', value: 'TRADES' }, ...stamp, archivedBy: null },
+  { pick: { kind: 'category', value: 'MERCH' }, ...stamp, archivedBy: null },
 ];
 
 const answer = (body: unknown, status = 200) => ({
@@ -126,7 +126,7 @@ describe('BoardArchive, what it lists', () => {
 
     expect(rows.map(({ textContent }) => textContent)).toEqual([
       expect.stringMatching(/#flexi.*Deleted by mo Today at \d/),
-      expect.stringMatching(/Trades.*Deleted Today at \d/),
+      expect.stringMatching(/Merch.*Deleted Today at \d/),
     ]);
   });
 
@@ -175,7 +175,7 @@ describe('BoardArchive, restoring', () => {
     ['Restore the topic Flexi discs', { kind: 'topic', id: TOPIC_ID }],
     ['Restore the message by ann in Lathe cuts', { kind: 'message', id: MESSAGE_ID }],
     ['Restore the tag #flexi', { kind: 'tag', value: 'flexi' }],
-    ['Restore the category Trades', { kind: 'category', value: 'TRADES' }],
+    ['Restore the category Merch', { kind: 'category', value: 'MERCH' }],
   ] as const)('%s', async (name, subject) => {
     restore.mockResolvedValueOnce({ success: true, data: subject });
     show();

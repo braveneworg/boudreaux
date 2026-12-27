@@ -83,7 +83,7 @@ beforeAll(async () => {
     { name: 'titled', title: `${prefix}tapes of ${TERM.toUpperCase()}`, tags: [] },
     { name: 'tagged', title: `${prefix}tagged`, tags: [TERM] },
     { name: 'plain', title: `${prefix}plain`, tags: [] },
-    { name: 'zines', title: `${prefix}zines`, tags: [], category: 'ZINES' as const },
+    { name: 'zines', title: `${prefix}zines`, tags: [], category: 'ZINES_AND_PRINT' as const },
   ];
   for (const { name, ...topic } of topics) {
     const id = await insertRow('boardTopic', {

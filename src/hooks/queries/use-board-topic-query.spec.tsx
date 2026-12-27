@@ -27,7 +27,7 @@ const TOPIC_ID = 'c'.repeat(24);
 const topic: BoardTopicView = {
   id: TOPIC_ID,
   title: 'Flexi discs',
-  category: 'RECORDS',
+  category: 'VINYL',
   accent: 'orchid',
   creator: null,
   replyCount: 3,

@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { boardCategoryLabel } from '@/lib/constants/board';
-import type { BoardCategory } from '@/lib/constants/board';
+import { boardCategoryLabel } from '@/lib/constants/board-categories';
+import type { BoardCategory } from '@/lib/constants/board-categories';
 import { BoardArchiveRepository } from '@/lib/repositories/board-archive-repository';
 
 import { BoardRuleError } from './board-rules';

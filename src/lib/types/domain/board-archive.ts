@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardTopicPick } from '@/lib/board/board-pick';
 import type { BoardMessageStanding } from '@/lib/board/board-see-message';
-import type { BoardCategory } from '@/lib/constants/board';
+import type { BoardCategory } from '@/lib/constants/board-categories';
 
 import type { BoardAuthor } from './board';
 import type { BoardAttachmentRecord } from './board-attachment';

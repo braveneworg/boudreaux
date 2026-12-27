@@ -36,13 +36,13 @@ const IN_ORDER = ['first-new', 'first-old', 'second', 'third'];
 
 beforeAll(async () => {
   const creatorId = await seed('user');
-  const topic = { creatorId, category: 'ART', createdAt: JANUARY };
+  const topic = { creatorId, category: 'ALBUM_ART', createdAt: JANUARY };
   await seedTopic('third', { ...topic, tags: ['a', 'b', TAG], createdAt: MARCH });
   await seedTopic('first-old', { ...topic, tags: [TAG, 'a'] });
   await seedTopic('second', { ...topic, tags: ['a', TAG], createdAt: MARCH });
   await seedTopic('first-new', { ...topic, tags: [TAG], createdAt: MARCH });
   await seedTopic('longer-tag', { ...topic, tags: [`${TAG}-more`] });
-  await seedTopic('untagged', { ...topic, tags: undefined, category: 'GEAR' });
+  await seedTopic('untagged', { ...topic, tags: undefined, category: 'INSTRUMENTS' });
   await seedTopic('unlisted', { ...topic, tags: [TAG], creatorRemovedAt: MARCH });
 });
 
@@ -69,7 +69,7 @@ describe('BoardTopicRepository.findPicked (Docker Mongo contract)', () => {
   });
 
   it('answers a category’s topics alone, the newest first', async () => {
-    const art = await pickedNames({ kind: 'category', value: 'ART' }, { search: run });
+    const art = await pickedNames({ kind: 'category', value: 'ALBUM_ART' }, { search: run });
 
     expect([...art.slice(0, 3)].sort()).toEqual(['first-new', 'second', 'third']);
     expect([...art.slice(3)].sort()).toEqual(['first-old', 'longer-tag']);
