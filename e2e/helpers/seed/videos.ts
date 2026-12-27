@@ -1,9 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { E2E_PRODUCER_ONE_ID, POSTER_CANDIDATES_VIDEO_ID, SCHEDULED_VIDEO_ID } from './seeded-rows';
 import { defaultVideoRows, GOLF_TITLE, videoRow } from '../../../scripts/seed/video-rows';
 import { database } from '../e2e-database';
+import { E2E_PRODUCER_ONE_ID, POSTER_CANDIDATES_VIDEO_ID, SCHEDULED_VIDEO_ID } from './seeded-rows';
 
 /**
  * Store the listed videos, which the development seed stores too, and the

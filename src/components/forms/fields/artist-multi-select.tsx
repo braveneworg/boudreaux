@@ -23,8 +23,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { RemovablePill } from '@/components/ui/removable-pill';
 import { useDebounce } from '@/hooks/use-debounce';
 
-import { useFieldValidator } from './use-field-validator';
 import { useArtistListQuery } from '../_hooks/use-artist-list-query';
+import { useFieldValidator } from './use-field-validator';
 
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 

@@ -9,8 +9,8 @@ import videojs from 'video.js';
 
 import type { Release, Artist } from '@/lib/types/media-models';
 
-import { MediaPlayer } from './media-player';
 import { claimPlayback, releasePlayback } from '../../playback-session';
+import { MediaPlayer } from './media-player';
 
 import type * as PlaybackSession from '../../playback-session';
 

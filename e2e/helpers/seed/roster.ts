@@ -1,8 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { PLACEHOLDER_COVER_ART } from './seeded-rows';
 import { database } from '../e2e-database';
+import { PLACEHOLDER_COVER_ART } from './seeded-rows';
 
 /** Store what the public artists index lists beside the E2E Artist. */
 export const seedRoster = async (e2eArtistId: string): Promise<void> => {

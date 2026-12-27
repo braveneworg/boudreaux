@@ -9,6 +9,7 @@
 
 import { resolve } from 'path';
 
+import { existsSync } from '../src/lib/system-utils';
 import {
   exitText,
   runMongoTool,
@@ -17,7 +18,6 @@ import {
   type MongoToolRun,
 } from './mongo-tool';
 import { parseMongoUri } from './mongo-uri';
-import { existsSync } from '../src/lib/system-utils';
 
 const SUMMARY = /(\d+) document\(s\) restored successfully\. (\d+) document\(s\) failed to restore/;
 

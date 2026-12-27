@@ -7,10 +7,10 @@ import { shapeOf } from '@/test-utils/contract-db/documents';
 import { sampleRow, sampleSeeder } from '@/test-utils/contract-db/sample-rows';
 import { STORED_SHAPES } from '@/test-utils/contract-db/stored-shapes';
 
+import { openContractConnection } from '../test-utils/contract-support';
 import { boundModel } from './bind';
 import { toRow } from './read-row';
 import { MODEL_DEFINITIONS, type ModelKey } from './registry';
-import { openContractConnection } from '../test-utils/contract-support';
 
 import type { Connection, Schema } from 'mongoose';
 

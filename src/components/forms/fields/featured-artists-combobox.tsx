@@ -20,8 +20,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { RemovablePill } from '@/components/ui/removable-pill';
 import { useDebounce } from '@/hooks/use-debounce';
 
-import { buildArtistListParams, getArtistDisplayName } from './artist-combobox-helpers';
 import { useArtistListQuery } from '../_hooks/use-artist-list-query';
+import { buildArtistListParams, getArtistDisplayName } from './artist-combobox-helpers';
 
 import type { ArtistRow } from './artist-combobox-helpers';
 

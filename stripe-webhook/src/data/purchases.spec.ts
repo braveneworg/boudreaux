@@ -4,6 +4,7 @@
 
 import { Types } from 'mongoose';
 
+import { dataModel } from '../lib/database.js';
 import {
   claimConfirmationEmail,
   createPurchase,
@@ -13,7 +14,6 @@ import {
   releaseTitleOf,
   replacePayment,
 } from './purchases.js';
-import { dataModel } from '../lib/database.js';
 
 // What these store in MongoDB is pinned by the app's
 // `src/lib/stripe-webhook.contract.spec.ts`; here are the paths a database

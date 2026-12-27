@@ -13,8 +13,8 @@
  */
 import { pathToFileURL } from 'node:url';
 
-import { runRenames } from './renames';
 import { withDatabase } from '../database/with-database';
+import { runRenames } from './renames';
 
 const KNOWN = new Set(['--apply', '--back']);
 

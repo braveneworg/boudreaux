@@ -5,8 +5,8 @@ import { randomUUID } from 'node:crypto';
 
 import { requireContractDatabaseUrl } from '@/test-utils/contract-db/contract-database';
 
-import { collectReferencedDirs } from './references';
 import { openDatabase } from '../database/open-database';
+import { collectReferencedDirs } from './references';
 
 const stamp = `orphans-${randomUUID().slice(0, 8)}`;
 const database = openDatabase(requireContractDatabaseUrl());

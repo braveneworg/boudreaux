@@ -6,12 +6,12 @@
 import { useEffect, useId, useRef } from 'react';
 import type { MutableRefObject } from 'react';
 
+import { releasePlayback } from '../../playback-session';
 import {
   createPlayerInitializer,
   clearPlayerErrorState,
   getAudioMimeType,
 } from './create-player-initializer';
-import { releasePlayback } from '../../playback-session';
 
 import type Player from 'video.js/dist/types/player';
 

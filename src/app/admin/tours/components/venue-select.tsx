@@ -26,10 +26,10 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
+import { useVenueSearchQuery } from '../_hooks/use-venue-search-query';
 import { useVenueCreateDialog } from './use-venue-create-dialog';
 import { VenueCreateDialog } from './venue-create-dialog';
 import { VenueEditDialog } from './venue-edit-dialog';
-import { useVenueSearchQuery } from '../_hooks/use-venue-search-query';
 
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 

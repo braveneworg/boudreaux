@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { PLACEHOLDER_COVER_ART } from './seeded-rows';
 import { database } from '../e2e-database';
+import { PLACEHOLDER_COVER_ART } from './seeded-rows';
 
 import type { NewRow } from '../../../scripts/database/open-database';
 import type { Row } from '@fakefour/data-models';

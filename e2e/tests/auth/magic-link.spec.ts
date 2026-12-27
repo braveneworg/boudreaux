@@ -7,6 +7,9 @@ import { test, expect } from '../../fixtures/base.fixture';
 import { database } from '../../helpers/e2e-database';
 import { mockTurnstile, waitForTurnstileVerification } from '../../helpers/turnstile-mock';
 
+/** What better-auth stores before a link's token, so no other kind of row passes for one. */
+const STORED_TOKEN_PREFIX = /^magic-link:/;
+
 // better-auth issues magic links with a 5-minute lifetime (MAGIC_LINK_EXPIRES_IN
 // in src/lib/auth.ts). Tokens are single-use and stored server-side, so the
 // observable expiry/invalid behaviour is the verify endpoint's handling of a
@@ -44,9 +47,10 @@ test.describe('Magic-link verification', () => {
       await page.locator('input#email').fill(email);
       await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
       await expect(page).toHaveURL(/success/, { timeout: 15_000 });
-      const { identifier: token } = await database.get('verification', {
+      const { identifier } = await database.get('verification', {
         value: { $regex: `"${email}"` },
       });
+      const token = identifier.replace(STORED_TOKEN_PREFIX, '');
 
       await page.goto(`/api/auth/magic-link/verify?token=${token}&callbackURL=/profile`);
 

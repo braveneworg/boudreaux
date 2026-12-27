@@ -4,8 +4,8 @@
 
 import { Types } from 'mongoose';
 
-import { emailOfUser, findOrCreateBuyer } from './buyers.js';
 import { dataModel } from '../lib/database.js';
+import { emailOfUser, findOrCreateBuyer } from './buyers.js';
 
 vi.mock('../lib/database.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),

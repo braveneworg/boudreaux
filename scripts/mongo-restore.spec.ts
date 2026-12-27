@@ -3,8 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { resolve } from 'path';
 
-import { restoreDatabase } from './mongo-restore';
 import { fakeToolRun, unstartableToolRun } from '../src/test-utils/fake-tool-run';
+import { restoreDatabase } from './mongo-restore';
 
 const { existsSyncMock, spawnMock } = vi.hoisted(() => ({
   existsSyncMock: vi.fn(),

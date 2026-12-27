@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { storePurchase } from './store-purchase.js';
 import {
   createPurchase,
   heldPurchaseOf,
@@ -10,6 +9,7 @@ import {
   purchaseIdOfPayment,
   replacePayment,
 } from '../data/purchases.js';
+import { storePurchase } from './store-purchase.js';
 
 // What is stored in MongoDB is pinned by the app's
 // `src/lib/stripe-webhook-buy-again.contract.spec.ts`.

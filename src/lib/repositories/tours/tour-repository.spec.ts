@@ -13,8 +13,8 @@ import {
   storedVenue,
 } from '@/test-utils/tour-rows';
 
-import { TourRepository } from './tour-repository';
 import { containsText } from '../_internal/filter-kit';
+import { TourRepository } from './tour-repository';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));

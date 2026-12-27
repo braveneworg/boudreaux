@@ -1,8 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { exitText, runMongoTool, startFailureOf } from './mongo-tool';
 import { fakeToolRun, unstartableToolRun } from '../src/test-utils/fake-tool-run';
+import { exitText, runMongoTool, startFailureOf } from './mongo-tool';
 
 const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
 

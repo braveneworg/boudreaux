@@ -10,8 +10,8 @@ import {
 } from '@/test-utils/fake-data-model';
 import { ADMIN_ID, VENUE_ID, rowOf, storedVenue } from '@/test-utils/tour-rows';
 
-import { VenueRepository } from './venue-repository';
 import { containsText, equalsText } from '../_internal/filter-kit';
+import { VenueRepository } from './venue-repository';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/mongoose', () => ({ dataModel: vi.fn(), dataConnection: vi.fn() }));

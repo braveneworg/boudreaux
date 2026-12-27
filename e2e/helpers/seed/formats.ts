@@ -1,11 +1,11 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { TEST_USERS } from './users';
 import { database } from '../e2e-database';
+import { TEST_USERS } from './users';
 
-import type { SeededCatalogue } from './catalogue';
 import type { NewRow } from '../../../scripts/database/open-database';
+import type { SeededCatalogue } from './catalogue';
 
 /** A seeded track file, for the rows that point at one. */
 export interface SeededTrackFile {
