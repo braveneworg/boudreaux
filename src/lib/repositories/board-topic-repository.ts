@@ -10,6 +10,7 @@ import type {
   BoardDescriptionWithTopicRecord,
   BoardMessageReader,
   BoardMessageWithAuthorRecord,
+  BoardTopicPickQuery,
   BoardTopicRecord,
   BoardTopicRunQuery,
   BoardTopicWithCreatorRecord,
@@ -26,6 +27,7 @@ import {
   boardTopicFilter,
   boardTopicMatching,
 } from './_internal/board-topic-filter';
+import { boardPickOrder, boardTopicWith } from './_internal/board-topic-pick';
 import { allOf } from './_internal/filter-kit';
 import { joinRows } from './_internal/join-rows';
 import { readFullPage } from './_internal/read-full-page';
@@ -177,6 +179,32 @@ export const BoardTopicRepository = repository({
           .skip(from)
           .limit(limit)
           .lean(),
+      withCreators
+    );
+  },
+
+  /**
+   * A page of the listed topics with a tag, or in a category, in the order
+   * `boardPickOrder` gives. The filter goes into an aggregate pipeline, which the
+   * schema does not cast: each clause of it holds values as they are stored.
+   */
+  findPicked: async ({
+    pick,
+    skip,
+    take,
+    search,
+  }: BoardTopicPickQuery): Promise<BoardTopicWithCreatorRecord[]> => {
+    const filter = allOf(boardTopicWith(pick), ...(await listedClauses(search)));
+
+    return readFullPage(
+      { skip, take },
+      async (from, limit) =>
+        dataModel('boardTopic').aggregate<object>([
+          { $match: filter },
+          ...boardPickOrder(pick),
+          { $skip: from },
+          { $limit: limit },
+        ]),
       withCreators
     );
   },

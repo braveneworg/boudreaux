@@ -168,6 +168,16 @@ describe('Board', () => {
     expect(screen.getByRole('contentinfo')).not.toHaveClass('hidden');
   });
 
+  it('shows the topic list on a narrow screen when the address puts it first, and keeps the topic open', () => {
+    at(`topic=${OTHER_TOPIC}&tag=flexi&list=first`);
+
+    renderBoard();
+
+    expect(screen.getByRole('complementary', { name: 'Topics' })).not.toHaveClass('hidden');
+    expect(screen.getByRole('region', { name: 'Messages' })).toHaveClass('hidden', 'md:flex');
+    expect(topicQuery.mock.calls.at(-1)?.[0]).toBe(OTHER_TOPIC);
+  });
+
   it('offers the field for a message in the topic on screen', async () => {
     renderBoard();
 
@@ -223,6 +233,9 @@ describe('Board', () => {
     renderBoard(null);
 
     expect(screen.getByText('No topic is open')).toBeInTheDocument();
+    expect(
+      screen.getByText('Open one from the list, or start one with Create.')
+    ).toBeInTheDocument();
     expect(screen.getByText('Open a topic to write in it.')).toBeInTheDocument();
   });
 });

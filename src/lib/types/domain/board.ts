@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type { BoardTopicPick } from '@/lib/board/board-pick';
 import type {
   BoardAccent,
   BoardCategory,
@@ -59,6 +60,8 @@ export interface BoardTopicListQuery {
   take: number;
   /** A term read against the title, the category, the tags and the creator's username. */
   search?: string;
+  /** The one tag or category to list the topics of. It brings its own order, and `sort` is not read. */
+  pick?: BoardTopicPick;
 }
 
 /** A message's votes after one was cast, and the caster's own. */
@@ -90,6 +93,8 @@ export interface BoardTopicRow {
   id: string;
   title: string;
   category: BoardCategory;
+  /** Its tags, in the order its creator gave them. */
+  tags: string[];
   accent: BoardAccent;
   creator: BoardAuthor | null;
   replyCount: number;
@@ -105,7 +110,6 @@ export interface BoardTopicView extends BoardTopicRow {
    * they wrote nothing, and for a reader who may not see it.
    */
   descriptionMessage: BoardMessageView | null;
-  tags: string[];
   /** The first few people who posted in it, for the avatar stack. */
   participants: BoardAuthor[];
   participantCount: number;

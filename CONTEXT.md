@@ -617,7 +617,7 @@ field for a new message under both. Anyone may read it. What is open is in
 the address, so a topic can be linked. What others write shows on an open
 board as it comes in, without a reload. Its search finds a **message** by
 its words, by its author's username, or by the **topic** it is in: that
-topic's title, a tag, or its category. See
+topic's title, a **topic tag**, or its **topic category**. See
 [ADR-0032](docs/adr/0032-the-community-is-a-message-board-that-polls.md) and
 [ADR-0033](docs/adr/0033-the-board-is-told-when-to-read-again.md).
 _Avoid_: forum, chat, community page.
@@ -628,10 +628,22 @@ A reader without an account, or without a username, reads only.
 _Avoid_: chat user, participant (one who wrote in a given topic).
 
 **topic** — one titled conversation on the **message board**, started by a
-**member**: a title, an optional **description**, one category and up to
-five tags, over its **messages**. The topic list sorts by Trending (a week's
+**member**: a title, an optional **description**, one **topic category** and
+up to five **topic tags**, over its **messages**. The topic list sorts by Trending (a week's
 public messages and votes), Most recent or Oldest.
 _Avoid_: channel, thread (a message's replies), post.
+
+**topic tag** — a word a **member** gave a **topic** as they started it, up to
+five, in an order that is kept. Pressed, it lists the topics that share it:
+those that name it first, then second and so on, the newest first among
+equals. Unrelated to an artist's **tag**.
+_Avoid_: tag on its own (`Artist.tags`), hashtag, label.
+
+**topic category** — the one of the board's ten subjects a **topic** is in,
+General unless its creator chose another. Pressed, it lists the topics that
+share it, the newest first. The code's name for the one tag or category
+pressed is `pick`.
+_Avoid_: section, board, channel.
 
 **description** (of a topic) — what a **topic** is for, in its creator's
 words, shown under its title. It is a **message** of the topic, so it may

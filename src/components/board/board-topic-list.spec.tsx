@@ -4,6 +4,7 @@
 import { render, screen, within } from '@testing-library/react';
 
 import { useInfiniteBoardTopicsQuery } from '@/hooks/queries/use-infinite-board-topics-query';
+import type { BoardTopicPick } from '@/lib/board/board-pick';
 import type { BoardTopicRow } from '@/lib/types/domain/board';
 
 import { BoardTopicList } from './board-topic-list';
@@ -26,6 +27,7 @@ const topic = (overrides: Partial<BoardTopicRow> = {}): BoardTopicRow => ({
   accent: 'cyan',
   creator: { id: 'a'.repeat(24), username: 'ann', avatarHash: 'f'.repeat(64) },
   replyCount: 3,
+  tags: [],
   createdAt: '2026-12-17T15:33:00.000Z',
   ...overrides,
 });
@@ -49,16 +51,36 @@ const pages = (...rows: BoardTopicRow[]): object => ({
   data: { pages: [{ rows, nextSkip: null }] },
 });
 
-const renderList = (search = '', openTopicId: string | null = null) =>
-  render(<BoardTopicList sort="trending" search={search} openTopicId={openTopicId} />);
+const renderList = (
+  search = '',
+  openTopicId: string | null = null,
+  pick: BoardTopicPick | null = null
+) =>
+  render(<BoardTopicList sort="trending" search={search} pick={pick} openTopicId={openTopicId} />);
 
 describe('BoardTopicList', () => {
-  it('asks for the list in the order and the search it is given', () => {
+  it('asks for the list in the order, the search and the pick it is given', () => {
+    const pick = { kind: 'tag', value: 'flexi' } as const;
     answer(pages());
 
-    render(<BoardTopicList sort="oldest" search="zines" openTopicId={null} />);
+    render(<BoardTopicList sort="oldest" search="zines" pick={pick} openTopicId={null} />);
 
-    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'oldest', search: 'zines' });
+    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'oldest', search: 'zines', pick });
+  });
+
+  it('leads from a topic’s category and tags to the topics that share them, beside its own link', () => {
+    answer(pages(topic({ tags: ['flexi', '7-inch'] })));
+
+    renderList();
+
+    expect(
+      screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])
+    ).toEqual([
+      ['Flexi discs', `/community?topic=${FIRST}`],
+      ['Records', '/community?category=records'],
+      ['#flexi', '/community?tag=flexi'],
+      ['#7-inch', '/community?tag=7-inch'],
+    ]);
   });
 
   it('lists each topic as a link to it, with who started it, its replies and its age', () => {
@@ -69,7 +91,10 @@ describe('BoardTopicList', () => {
     renderList();
 
     const [first, second] = screen.getAllByRole('listitem');
-    expect(within(first).getByRole('link')).toHaveAttribute('href', `/community?topic=${FIRST}`);
+    expect(within(first).getByRole('link', { name: 'Flexi discs' })).toHaveAttribute(
+      'href',
+      `/community?topic=${FIRST}`
+    );
     expect(first).toHaveTextContent('Flexi discs');
     expect(first).toHaveTextContent('Records');
     expect(first).toHaveTextContent('@ann');
@@ -118,6 +143,25 @@ describe('BoardTopicList', () => {
     renderList('polka');
 
     expect(screen.getByText('No topics match “polka”')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['', 'No topics tagged #flexi'],
+    ['polka', 'No topics tagged #flexi match “polka”'],
+  ])('says no topic has the tag picked, with the search “%s”', (search, title) => {
+    answer(pages());
+
+    renderList(search, null, { kind: 'tag', value: 'flexi' });
+
+    expect(screen.getByText(title)).toBeInTheDocument();
+  });
+
+  it('says no topic is in the category picked', () => {
+    answer(pages());
+
+    renderList('', null, { kind: 'category', value: 'RECORDS' });
+
+    expect(screen.getByText('No topics in Records')).toBeInTheDocument();
   });
 
   it('says the list did not load', () => {

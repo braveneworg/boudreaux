@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import type { BoardTopicPick } from '@/lib/board/board-pick';
+
 /** The root of every board key: invalidate it to refresh the whole board. */
 const all = ['board'] as const;
 
@@ -16,9 +18,14 @@ export const boardQueryKeys = {
   viewer: () => [...all, 'viewer'] as const,
   /** Every topic list, whatever its order and search. */
   topicLists: () => [...all, 'topics'] as const,
-  /** One topic list, by its order and normalised search. */
-  topics: (sort: string, search = '') =>
-    [...boardQueryKeys.topicLists(), sort, search.trim().toLowerCase()] as const,
+  /** One topic list, by its order, normalised search, and the tag or category it is narrowed to. */
+  topics: (sort: string, search = '', pick: BoardTopicPick | null = null) =>
+    [
+      ...boardQueryKeys.topicLists(),
+      sort,
+      search.trim().toLowerCase(),
+      ...(pick === null ? [] : [pick.kind, pick.value]),
+    ] as const,
   /** Every topic that has been opened: what heads each of them. */
   openTopics: () => [...all, 'topic'] as const,
   /** An open topic's header, with what it is for. */

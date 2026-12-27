@@ -185,7 +185,7 @@ describe('BoardTopicsPanel', () => {
   it('lists the trending topics first, and the order the reader picks after', async () => {
     renderPanel();
 
-    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'trending', search: '' });
+    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'trending', search: '', pick: null });
     expect(screen.getByRole('button', { name: 'Trending' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -193,7 +193,7 @@ describe('BoardTopicsPanel', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Most recent' }));
 
-    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'recent', search: '' });
+    expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'recent', search: '', pick: null });
     expect(screen.getByRole('button', { name: 'Most recent' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -206,7 +206,11 @@ describe('BoardTopicsPanel', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search topics' }), ' zines ');
 
     await waitFor(() =>
-      expect(query.mock.calls.at(-1)?.[0]).toEqual({ sort: 'trending', search: 'zines' })
+      expect(query.mock.calls.at(-1)?.[0]).toEqual({
+        sort: 'trending',
+        search: 'zines',
+        pick: null,
+      })
     );
   });
 

@@ -36,6 +36,32 @@ describe('useBoardLocation', () => {
   });
 });
 
+describe('the tag or category the list is narrowed to', () => {
+  it('is kept by a link to somewhere else on the board', () => {
+    searchParams.current = new URLSearchParams('tag=flexi');
+
+    render(<BoardLink to={{ topicId: TOPIC_ID }}>Flexi discs</BoardLink>);
+
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      `/community?topic=${TOPIC_ID}&tag=flexi`
+    );
+  });
+
+  it('is kept by going somewhere else, and dropped by asking for none', () => {
+    searchParams.current = new URLSearchParams('tag=flexi');
+    const { result } = renderHook(() => useBoardLocation());
+
+    result.current.go({ view: 'held' });
+    result.current.go({ topicId: TOPIC_ID, pick: null });
+
+    expect(pushState.mock.calls.map(([, , href]) => href)).toEqual([
+      '/community?view=held&tag=flexi',
+      `/community?topic=${TOPIC_ID}`,
+    ]);
+  });
+});
+
 describe('BoardLink', () => {
   it('is a real link to the place, for a click before the page is ready', () => {
     render(<BoardLink to={{ topicId: TOPIC_ID }}>Flexi discs</BoardLink>);

@@ -85,18 +85,24 @@ describe('the message board’s page', () => {
 
     expect(vi.mocked(seedBoardPage).mock.calls.at(0)?.slice(1)).toEqual([
       null,
-      { topicId: null, view: null, q: '' },
+      { topicId: null, view: null, q: '', pick: null, listFirst: false },
     ]);
   });
 
   it('reads for the signed-in reader, where the address says they are', async () => {
     vi.mocked(boardCaller).mockResolvedValue({ banned: false, user: USER });
 
-    await open({ topic: NAMED, view: 'search', q: ' tour ' });
+    await open({ topic: NAMED, view: 'search', q: ' tour ', tag: 'Flexi' });
 
     expect(vi.mocked(seedBoardPage).mock.calls.at(0)?.slice(1)).toEqual([
       USER,
-      { topicId: NAMED, view: 'search', q: 'tour' },
+      {
+        topicId: NAMED,
+        view: 'search',
+        q: 'tour',
+        pick: { kind: 'tag', value: 'flexi' },
+        listFirst: false,
+      },
     ]);
   });
 
@@ -107,6 +113,8 @@ describe('the message board’s page', () => {
       topicId: NAMED,
       view: null,
       q: '',
+      pick: null,
+      listFirst: false,
     });
   });
 

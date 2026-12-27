@@ -39,6 +39,8 @@ const topicRowShape = {
   id: z.string(),
   title: z.string(),
   category: z.enum(BOARD_CATEGORIES),
+  // The version before it sends none with a list, and may answer an open page after a rollback.
+  tags: z.array(z.string()).default([]),
   accent: z.enum(BOARD_ACCENTS),
   creator: authorSchema.nullable(),
   replyCount: z.number(),
@@ -114,7 +116,6 @@ export const boardTopicViewSchema = z.object({
   description: z.string(),
   // The version before it sends none, and may answer an open page after a rollback.
   descriptionMessage: boardMessageViewSchema.nullable().default(null),
-  tags: z.array(z.string()),
   participants: z.array(authorSchema),
   participantCount: z.number(),
 }) satisfies z.ZodType<BoardTopicView>;
