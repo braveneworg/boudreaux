@@ -62,6 +62,27 @@ describe('GET /api/board/topics', () => {
     expect(list.mock.calls).toEqual([[{ sort: 'recent', skip: 20, take: 10, search: 'zines' }]]);
   });
 
+  it.each([
+    ['tag=%23Flexi', { kind: 'tag', value: 'flexi' }],
+    ['category=records', { kind: 'category', value: 'RECORDS' }],
+  ])('asks for the topics with what %s names', async (query, pick) => {
+    list.mockResolvedValueOnce({ rows: [], nextSkip: null });
+
+    await get(`?${query}`);
+
+    expect(list.mock.calls).toEqual([[{ sort: 'trending', skip: 0, take: 20, pick }]]);
+  });
+
+  it.each(['tag=%23', 'category=polka', 'tag=flexi&category=records', `tag=${'x'.repeat(49)}`])(
+    'refuses %s, which names no one tag or category',
+    async (query) => {
+      const response = await get(`?${query}`);
+
+      expect(response.status).toBe(400);
+      expect(list).not.toHaveBeenCalled();
+    }
+  );
+
   it('is never cached and reads no session', async () => {
     list.mockResolvedValueOnce({ rows: [], nextSkip: null });
 

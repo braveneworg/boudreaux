@@ -47,6 +47,8 @@ const at = (location: Partial<BoardLocation> = {}): BoardLocation => ({
   topicId: null,
   view: null,
   q: '',
+  pick: null,
+  listFirst: false,
   ...location,
 });
 
@@ -83,6 +85,22 @@ describe('seedBoardPage', () => {
     expect(vi.mocked(BoardTopicService.list).mock.calls).toEqual([
       [{ sort: 'trending', skip: 0, take: 20 }],
     ]);
+  });
+
+  it('seeds the topics with the tag the address names in their place', async () => {
+    const pick = { kind: 'tag', value: 'flexi' } as const;
+
+    const { queryClient, defaultTopicId } = await seed({ pick });
+
+    expect(queryClient.getQueryData(queryKeys.board.topics('trending', '', pick))).toEqual({
+      pages: [TOPICS],
+      pageParams: [0],
+    });
+    expect(queryClient.getQueryData(queryKeys.board.topics('trending', ''))).toBeUndefined();
+    expect(vi.mocked(BoardTopicService.list).mock.calls).toEqual([
+      [{ sort: 'trending', skip: 0, take: 20, pick }],
+    ]);
+    expect(defaultTopicId).toBe(FIRST);
   });
 
   it('answers the first topic of that list as the one to open when the address names none', async () => {

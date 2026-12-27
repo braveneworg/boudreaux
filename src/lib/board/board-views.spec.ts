@@ -78,6 +78,7 @@ describe('toBoardTopicRow', () => {
       id: 't1',
       title: 'Flexi discs',
       category: 'RECORDS',
+      tags: ['flexi'],
       accent: 'pink',
       creator: annView,
       replyCount: 4,

@@ -29,12 +29,16 @@ describe('BoardTopicHeader', () => {
     expect(screen.getByText(/A removed member started this/)).toBeInTheDocument();
   });
 
-  it('shows its category and tags', () => {
+  it('leads from its category and each of its tags to the topics that share it', () => {
     render(<BoardTopicHeader topic={boardTopicFixture()} />);
 
-    expect(screen.getByText('Records')).toBeInTheDocument();
-    expect(screen.getByText('#flexi')).toBeInTheDocument();
-    expect(screen.getByText('#7-inch')).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])
+    ).toEqual([
+      ['Records', '/community?category=records'],
+      ['#flexi', '/community?tag=flexi'],
+      ['#7-inch', '/community?tag=7-inch'],
+    ]);
   });
 
   it('counts the people who have posted, for a reader who cannot see the avatars', () => {

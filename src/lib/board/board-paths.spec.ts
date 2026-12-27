@@ -6,10 +6,23 @@ import {
   boardAttachmentFilePath,
   boardHref,
   boardShownTopicId,
+  isBoardAtList,
   readBoardLocation,
 } from './board-paths';
 
+import type { BoardLocation } from './board-paths';
+
 const TOPIC_ID = 'c'.repeat(24);
+
+/** A place on the board with nothing picked and nothing open, but for what a case names. */
+const place = (over: Partial<BoardLocation>): BoardLocation => ({
+  topicId: null,
+  view: null,
+  q: '',
+  pick: null,
+  listFirst: false,
+  ...over,
+});
 
 const read = (query: string): ReturnType<typeof readBoardLocation> =>
   readBoardLocation(new URLSearchParams(query));
@@ -46,13 +59,49 @@ describe('boardHref', () => {
   });
 });
 
+describe('boardHref with a pick', () => {
+  const pick = { kind: 'tag', value: 'flexi' } as const;
+
+  it('names the tag or the category the list is narrowed to', () => {
+    expect(boardHref({ pick })).toBe('/community?tag=flexi');
+    expect(boardHref({ topicId: TOPIC_ID, pick: { kind: 'category', value: 'ZINES' } })).toBe(
+      `/community?topic=${TOPIC_ID}&category=zines`
+    );
+  });
+
+  it('says the list comes first over an open topic or a view', () => {
+    expect(boardHref({ topicId: TOPIC_ID, pick, listFirst: true })).toBe(
+      `/community?topic=${TOPIC_ID}&tag=flexi&list=first`
+    );
+    expect(boardHref({ view: 'held', listFirst: true })).toBe('/community?view=held&list=first');
+  });
+
+  it('does not say so with nothing open, where the list is first already', () => {
+    expect(boardHref({ pick, listFirst: true })).toBe('/community?tag=flexi');
+  });
+});
+
+describe('isBoardAtList', () => {
+  const NOTHING_OPEN = { topicId: null, view: null, listFirst: false };
+
+  it('is the list with nothing open, and with the list put first', () => {
+    expect(isBoardAtList(NOTHING_OPEN)).toBe(true);
+    expect(isBoardAtList({ ...NOTHING_OPEN, topicId: TOPIC_ID, listFirst: true })).toBe(true);
+  });
+
+  it('is not the list under a topic or a view', () => {
+    expect(isBoardAtList({ ...NOTHING_OPEN, topicId: TOPIC_ID })).toBe(false);
+    expect(isBoardAtList({ ...NOTHING_OPEN, view: 'held' })).toBe(false);
+  });
+});
+
 describe('readBoardLocation', () => {
   it('reads a bare address as the board with nothing open', () => {
-    expect(read('')).toEqual({ topicId: null, view: null, q: '' });
+    expect(read('')).toEqual(place({}));
   });
 
   it('reads the open topic', () => {
-    expect(read(`topic=${TOPIC_ID}`)).toEqual({ topicId: TOPIC_ID, view: null, q: '' });
+    expect(read(`topic=${TOPIC_ID}`)).toEqual(place({ topicId: TOPIC_ID }));
   });
 
   it('reads a topic that no id can be as no topic', () => {
@@ -60,7 +109,7 @@ describe('readBoardLocation', () => {
   });
 
   it.each(['announcements', 'held', 'attaching'] as const)('reads the %s view', (view) => {
-    expect(read(`view=${view}&topic=${TOPIC_ID}`)).toEqual({ topicId: TOPIC_ID, view, q: '' });
+    expect(read(`view=${view}&topic=${TOPIC_ID}`)).toEqual(place({ topicId: TOPIC_ID, view }));
   });
 
   it('reads a view it does not know as no view', () => {
@@ -68,19 +117,25 @@ describe('readBoardLocation', () => {
   });
 
   it('reads a search with its trimmed term', () => {
-    expect(read('view=search&q=%20%40ann%20')).toEqual({
-      topicId: null,
-      view: 'search',
-      q: '@ann',
-    });
+    expect(read('view=search&q=%20%40ann%20')).toEqual(place({ view: 'search', q: '@ann' }));
   });
 
   it('reads a search with no term as no view', () => {
-    expect(read('view=search&q=%20')).toEqual({ topicId: null, view: null, q: '' });
+    expect(read('view=search&q=%20')).toEqual(place({}));
+  });
+
+  it('reads the list as first only when the address says so in full', () => {
+    expect([read('list=first').listFirst, read('list=1').listFirst]).toEqual([true, false]);
   });
 
   it('reads back what boardHref writes', () => {
-    const location = { topicId: TOPIC_ID, view: 'search' as const, q: 'tape & glue' };
+    const location = place({
+      topicId: TOPIC_ID,
+      view: 'search',
+      q: 'tape & glue',
+      pick: { kind: 'tag', value: 'flexi' },
+      listFirst: true,
+    });
 
     expect(read(boardHref(location).split('?')[1] ?? '')).toEqual(location);
   });

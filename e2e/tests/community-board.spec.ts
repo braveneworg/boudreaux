@@ -9,6 +9,7 @@ import {
   boardMessages,
   boardTopicLink,
   boardTopicPath,
+  boardTopicStrips,
   deleteBoardUsers,
   gotoBoard,
   openBoardPageAs,
@@ -165,7 +166,9 @@ test('a member starts a topic, posts in it, answers and votes', async ({ browser
       'aria-pressed',
       'true'
     );
-    await expect(boardTopicLink(page, STARTED_TITLE)).toContainText('2 replies');
+    await expect(boardTopicStrips(page).filter({ hasText: STARTED_TITLE })).toContainText(
+      '2 replies'
+    );
   });
 
   await page.context().close();

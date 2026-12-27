@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type { BoardTopicPick } from '@/lib/board/board-pick';
 import type {
   BoardAccent,
   BoardCategory,
@@ -167,6 +168,14 @@ export interface BoardTopicRunQuery {
   search?: string;
   /** Topics already placed ahead of this run: the trending ones. */
   excludeIds?: string[];
+}
+
+/** A page of the topics with one tag, or in one category. */
+export interface BoardTopicPickQuery {
+  pick: BoardTopicPick;
+  skip: number;
+  take: number;
+  search?: string;
 }
 
 /** How much went on in a topic over a period: its public messages, or its votes. */

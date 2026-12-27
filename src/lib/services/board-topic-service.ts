@@ -80,6 +80,22 @@ const trendingRows = async (
   return [...head, ...rest];
 };
 
+/** One more than a page of the topic list a reader asked for, in its order. */
+const listRows = async (
+  query: BoardTopicListQuery,
+  now: Date
+): Promise<BoardTopicWithCreatorRecord[]> => {
+  const { sort, skip, take, search, pick } = query;
+  const wanted = take + 1;
+  if (pick) {
+    return BoardTopicRepository.findPicked({ pick, skip, take: wanted, search });
+  }
+
+  return sort === 'trending'
+    ? trendingRows(query, wanted, now)
+    : BoardTopicRepository.findRun({ newestFirst: sort === 'recent', skip, take: wanted, search });
+};
+
 /** The first few people who posted in a topic, in the order they first did. */
 const participantsOf = async (ids: string[]): Promise<BoardAuthor[]> => {
   const shown = ids.slice(0, BOARD_PARTICIPANT_AVATARS);
@@ -117,17 +133,8 @@ export class BoardTopicService {
    * @param now - The moment "the last seven days" is counted back from.
    */
   static async list(query: BoardTopicListQuery, now: Date = new Date()): Promise<BoardTopicPage> {
-    const { sort, skip, take, search } = query;
-    const wanted = take + 1;
-    const rows =
-      sort === 'trending'
-        ? await trendingRows(query, wanted, now)
-        : await BoardTopicRepository.findRun({
-            newestFirst: sort === 'recent',
-            skip,
-            take: wanted,
-            search,
-          });
+    const { skip, take } = query;
+    const rows = await listRows(query, now);
 
     return {
       rows: rows.slice(0, take).map(toBoardTopicRow),
@@ -156,7 +163,6 @@ export class BoardTopicService {
       ...toBoardTopicRow(topic),
       description: topic.creatorRemovedAt === null ? topic.description : '',
       descriptionMessage,
-      tags: topic.tags,
       participants: await participantsOf(participantIds),
       participantCount: participantIds.length,
     };

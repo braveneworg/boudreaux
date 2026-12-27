@@ -4,10 +4,10 @@
 'use client';
 
 import { getZineAccentClass } from '@/components/ui/zine-panel';
-import { boardCategoryLabel } from '@/lib/constants/board';
 import type { BoardTopicRow } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
+import { BoardPickLink } from './board-pick-link';
 import { BoardTime } from './board-time';
 import { BoardLink } from './use-board-location';
 
@@ -24,35 +24,39 @@ export const boardReplyCountLabel = (count: number): string =>
 /**
  * One topic in the list. The open topic is a white card with a hard border
  * and an offset shadow; every other is a flush strip in its own accent's
- * lighter tone.
+ * lighter tone. A press anywhere on it opens the topic, but for its category
+ * and its tags, which lead to the topics that share them: the title's link
+ * is stretched over the strip, and those lie over it.
  */
 export const BoardTopicListItem = ({ topic, open }: BoardTopicListItemProps) => {
-  const { id, title, category, accent, creator, replyCount, createdAt } = topic;
+  const { id, title, category, tags, accent, creator, replyCount, createdAt } = topic;
 
   return (
     <li
       data-board-topic={id}
       className={cn(
+        'relative isolate',
         open
           ? 'mt-2 mr-3.5 mb-3 ml-2 border-[3px] border-black bg-zinc-50 shadow-[5px_5px_0_0_var(--color-menu-item-pink-300)]'
           : cn('border-t border-black bg-(--card-accent-soft)', getZineAccentClass(accent))
       )}
     >
-      <BoardLink
-        to={{ topicId: id }}
-        current={open}
-        className={cn(
-          'block text-zinc-950 no-underline hover:text-zinc-950 focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-black',
-          open ? 'px-3 pt-2.25 pb-2' : 'px-4 pt-2.75 pb-2.5'
-        )}
-      >
-        <span className={cn('block text-base leading-tight', open ? 'font-bold' : 'font-semibold')}>
+      <div className={cn('text-zinc-950', open ? 'px-3 pt-2.25 pb-2' : 'px-4 pt-2.75 pb-2.5')}>
+        <BoardLink
+          to={{ topicId: id }}
+          current={open}
+          className={cn(
+            "block text-base leading-tight text-zinc-950 no-underline after:absolute after:inset-0 after:content-[''] hover:text-zinc-950 focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-offset-[-3px] focus-visible:after:outline-black",
+            open ? 'font-bold' : 'font-semibold'
+          )}
+        >
           {title}
-        </span>
-        <span className="mt-1.25 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px] text-zinc-800">
-          <span className="border border-black bg-zinc-50 px-1.5 text-zinc-950">
-            {boardCategoryLabel(category)}
-          </span>
+        </BoardLink>
+        <div className="mt-1.25 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px] text-zinc-800">
+          <BoardPickLink
+            pick={{ kind: 'category', value: category }}
+            className="aria-[current=true]:bg-menu-item-yellow-200 relative z-10 border border-black bg-zinc-50 px-1.5 hover:bg-zinc-200 aria-[current=true]:font-bold"
+          />
           {creator?.username && <span>@{creator.username}</span>}
           <span className="ml-auto whitespace-nowrap">{boardReplyCountLabel(replyCount)}</span>
           <BoardTime
@@ -60,8 +64,19 @@ export const BoardTopicListItem = ({ topic, open }: BoardTopicListItemProps) => 
             as="age"
             className="font-semibold whitespace-nowrap text-zinc-950"
           />
-        </span>
-      </BoardLink>
+        </div>
+        {tags.length > 0 && (
+          <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1 text-[13px]">
+            {tags.map((tag) => (
+              <BoardPickLink
+                key={tag}
+                pick={{ kind: 'tag', value: tag }}
+                className="aria-[current=true]:bg-menu-item-yellow-200 relative z-10 underline underline-offset-3 hover:decoration-2 aria-[current=true]:font-bold"
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </li>
   );
 };
