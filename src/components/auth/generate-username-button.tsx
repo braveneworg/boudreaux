@@ -6,10 +6,10 @@
 import { useEffect, useState } from 'react';
 
 import { RefreshCwIcon } from 'lucide-react';
-import { generateUsername } from 'unique-username-generator';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { generateCleanUsername } from '@/lib/utils/generate-clean-username';
 
 import type { UseFormReturn, FieldValues, Path } from 'react-hook-form';
 
@@ -33,7 +33,7 @@ export const GenerateUsernameButton = <T extends FieldValues>({
     setIsGenerating(true);
 
     // Generate a random username
-    const newUsername = generateUsername('', 4);
+    const newUsername = generateCleanUsername();
 
     // Update both username and confirmUsername fields
     form.setValue(fieldsToPopulate[0], newUsername as T[Path<T>], {

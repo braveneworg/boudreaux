@@ -28,6 +28,8 @@ export interface BoardRunFailure {
   code: 'STALE_PAGE' | 'UNKNOWN';
   /** Never set. Named so a control can read the field of a refusal without telling the two apart. */
   fieldErrors?: undefined;
+  /** Never set, for the same reason. */
+  blockedLanguage?: undefined;
 }
 
 /** What a control has the run say for it. */

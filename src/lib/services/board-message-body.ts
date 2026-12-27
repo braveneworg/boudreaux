@@ -9,9 +9,9 @@ import {
   BOARD_MESSAGE_MAX,
 } from '@/lib/constants/board';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
+import { boardBodyText } from '@/lib/utils/board-body-text';
 import {
   boardBodyHasLink,
-  boardBodyText,
   boardMentionCandidates,
   sanitizeBoardBody,
 } from '@/lib/utils/sanitize-board-html';
@@ -23,6 +23,8 @@ const MENTION_LOOKUPS = 20;
 
 /** What one kind of body may be, and what its author is told when it is not. */
 export interface BoardBodyRules {
+  /** What it is, as its author is told when a word of it is blocked. */
+  name: string;
   /** The form field a refusal is shown on. */
   field: string;
   /** The longest its text may be. */
@@ -34,6 +36,7 @@ export interface BoardBodyRules {
 
 /** A message in a topic, or a reply. */
 export const MESSAGE_BODY: BoardBodyRules = {
+  name: 'Your message',
   field: 'bodyHtml',
   max: BOARD_MESSAGE_MAX,
   tooLong: `Keep a message to ${BOARD_MESSAGE_MAX.toLocaleString('en-US')} characters.`,
@@ -42,6 +45,7 @@ export const MESSAGE_BODY: BoardBodyRules = {
 
 /** What a topic is started with: optional, so it may be a file and no words. */
 export const DESCRIPTION_BODY: BoardBodyRules = {
+  name: 'The description',
   field: 'description',
   max: BOARD_DESCRIPTION_MAX,
   tooLong: BOARD_DESCRIPTION_TOO_LONG,

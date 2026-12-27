@@ -4,10 +4,11 @@
 import * as z from 'zod';
 
 import { username } from './primitives';
+import { refuseBlockedUsername } from './profile-language';
 
 export const changeUsernameSchema = z
   .object({
-    username,
+    username: username.superRefine(refuseBlockedUsername),
     confirmUsername: z.string(),
   })
   .refine((data) => data.username === data.confirmUsername, {

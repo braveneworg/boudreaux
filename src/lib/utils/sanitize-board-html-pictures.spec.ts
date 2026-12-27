@@ -2,7 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { boardBodyPictures } from './board-body-pictures';
-import { boardBodyHasLink, boardBodyText, sanitizeBoardBody } from './sanitize-board-html';
+import { boardBodyText } from './board-body-text';
+import { boardBodyHasLink, sanitizeBoardBody } from './sanitize-board-html';
 
 vi.mock('server-only', () => ({}));
 

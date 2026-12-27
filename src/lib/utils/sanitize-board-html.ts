@@ -10,6 +10,7 @@ import {
   emptyFigures,
   storedFigureAttributes,
 } from '@/lib/utils/board-body-pictures';
+import { boardBodyText } from '@/lib/utils/board-body-text';
 import { isHttpsUrl } from '@/lib/utils/is-https-url';
 
 /**
@@ -133,34 +134,6 @@ const trimEmptyParagraphs = (body: string): string => {
  */
 export const sanitizeBoardBody = (html: string, knownUsernames: ReadonlySet<string>): string =>
   trimEmptyParagraphs(emptyFigures(sanitizeHtml(html, optionsFor(knownUsernames))).trim()).trim();
-
-const TEXT_OPTIONS: sanitizeHtml.IOptions = {
-  allowedTags: [],
-  allowedAttributes: {},
-  disallowedTagsMode: 'discard',
-};
-
-/** Where a line of text ends: a closed paragraph or heading, or a line break. */
-const LINE_END = /<\/(?:p|h2|h3)>|<br\s*\/?>/gi;
-
-/** Decode the entities sanitize-html writes into text and attribute values. */
-const decodeEntities = (value: string): string =>
-  value
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&');
-
-/**
- * Message HTML as the text a reader sees, on one line: markup removed and
- * entities decoded. It is what the search reads and what the length limit
- * counts, so a tag name never matches and a word split by bold or italic
- * stays whole.
- */
-export const boardBodyText = (html: string): string =>
-  decodeEntities(sanitizeHtml(html.replace(LINE_END, ' '), TEXT_OPTIONS))
-    .replace(/\s+/g, ' ')
-    .trim();
 
 /**
  * Every username a body may be mentioning, in lower case and once each, in

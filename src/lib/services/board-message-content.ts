@@ -8,6 +8,7 @@ import type { BoardViewer } from '@/lib/types/domain/board';
 import { boardBodyPictures } from '@/lib/utils/board-body-pictures';
 
 import { BoardAttachmentService } from './board-attachment-service';
+import { assertAllowedLanguage, bodyWritings } from './board-language';
 import { storedBoardBodyOf } from './board-message-body';
 import { BoardPictureService } from './board-picture-service';
 import { isBoardMessageHeld } from './board-rules';
@@ -39,7 +40,8 @@ export interface BoardMessageContent {
  * It only reads. The write that stores the message claims the media.
  *
  * @param rules - What a body of its kind may be.
- * @throws BoardRuleError naming the broken rule.
+ * @throws BoardRuleError naming the broken rule; a BoardLanguageError when
+ *   it is a word the language filter blocks.
  */
 export const boardMessageContentOf = async (
   viewer: BoardViewer,
@@ -52,6 +54,13 @@ export const boardMessageContentOf = async (
       : await BoardAttachmentService.postable(viewer, attachmentId, parentId);
   const pictures = await BoardPictureService.postable(viewer, boardBodyPictures(bodyHtml));
   const body = await storedBoardBodyOf(bodyHtml, pictures.length > 0, rules);
+  await assertAllowedLanguage(
+    bodyWritings(rules, {
+      bodyHtml: body.bodyHtml,
+      descriptions: pictures.map(({ alt }) => alt),
+      fileName: attachment?.fileName ?? null,
+    })
+  );
   const hasMedia = attachment !== null || pictures.length > 0;
   const isHeld = isBoardMessageHeld(viewer, body.hasLink, hasMedia);
 

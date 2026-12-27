@@ -209,8 +209,8 @@ describe('GenerateUsernameButton', () => {
 
     it('should set both username and confirmUsername fields with generated value', async () => {
       const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
-      const generatedUsername = 'test-user-5678';
-      mockGenerateUsername.mockReturnValue(generatedUsername);
+      const generatedUsername = 'testuser5678';
+      mockGenerateUsername.mockReturnValue('test-user-5678');
 
       render(
         <GenerateUsernameButton
@@ -263,7 +263,7 @@ describe('GenerateUsernameButton', () => {
 
       expect(mockForm.setValue).toHaveBeenCalledWith(
         'username',
-        'generated-username-1234',
+        'generatedusername1234',
         expect.objectContaining(DEFAULT_SET_VALUE_OPTIONS)
       );
     });
@@ -288,7 +288,7 @@ describe('GenerateUsernameButton', () => {
       await user.click(button);
       expect(mockForm.setValue).toHaveBeenCalledWith(
         'username',
-        'username-1111',
+        'username1111',
         expect.objectContaining(DEFAULT_SET_VALUE_OPTIONS)
       );
 
@@ -301,7 +301,7 @@ describe('GenerateUsernameButton', () => {
       await user.click(button);
       expect(mockForm.setValue).toHaveBeenCalledWith(
         'username',
-        'username-2222',
+        'username2222',
         expect.objectContaining(DEFAULT_SET_VALUE_OPTIONS)
       );
 
@@ -314,7 +314,7 @@ describe('GenerateUsernameButton', () => {
       await user.click(button);
       expect(mockForm.setValue).toHaveBeenCalledWith(
         'username',
-        'username-3333',
+        'username3333',
         expect.objectContaining(DEFAULT_SET_VALUE_OPTIONS)
       );
 

@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { generateUsername } from 'unique-username-generator';
+import { generateCleanUsername } from '@/lib/utils/generate-clean-username';
 
 /** The subset of the to-be-created user this hook reads and writes. */
 export interface UsernameBackfillInput {
@@ -13,10 +13,10 @@ export interface UsernameBackfillInput {
 
 /**
  * Generate a placeholder username, matching how the signup action seeds one
- * (`generateUsername('', 4)`). Users are prompted to set their real username
+ * (`generateCleanUsername()`). Users are prompted to set their real username
  * later via the change-username action.
  */
-export const generatePlaceholderUsername = (): string => generateUsername('', 4);
+export const generatePlaceholderUsername = (): string => generateCleanUsername();
 
 /**
  * better-auth `databaseHooks.user.create.before` body.

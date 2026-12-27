@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 import { BoardEditorToolbar } from './board-editor-toolbar';
+import { BoardLanguageWarning } from './board-language-warning';
 import { useBoardFieldEditor } from './use-board-field-editor';
 
 import type { BoardComposerField } from './board-composer';
@@ -84,6 +85,46 @@ const REPLY = {
   send: 'h-8.5 self-end border-2 border-black bg-black px-4 text-sm font-semibold text-zinc-50 hover:bg-zinc-800 hover:text-zinc-50',
 } as const;
 
+interface EditorRefusalProps {
+  field: BoardComposerField;
+  /** Where the caret goes back to once a warning is closed. */
+  editor: Editor | null;
+}
+
+/** Why the last send was refused, under the field, with the warning when it was for its language. */
+const EditorRefusal = ({ field, editor }: EditorRefusalProps) => {
+  const { refusal, warnsOfLanguage, closeWarning } = field;
+  // Leaving the board with the warning open closes it too, after the editor has gone.
+  const focusEditor = (): void => {
+    if (editor !== null && !editor.isDestroyed) {
+      editor.commands.focus();
+    }
+  };
+
+  return (
+    <>
+      {refusal !== null && (
+        <p
+          role="alert"
+          data-board-flip="move"
+          className={cn(
+            COMPOSER_CELL.ownRow,
+            'mt-1.5 basis-full text-sm font-semibold text-zinc-950'
+          )}
+        >
+          {refusal}
+        </p>
+      )}
+      <BoardLanguageWarning
+        open={warnsOfLanguage}
+        message={refusal ?? ''}
+        onClose={closeWarning}
+        restoreFocus={focusEditor}
+      />
+    </>
+  );
+};
+
 /**
  * The board's rich-text editor: the field in the bar under the board and
  * the reply field inside a thread are the same editor at two sizes. Enter
@@ -112,7 +153,7 @@ export const BoardEditor = ({
     ),
   });
   const isEmpty = useEditorState({ editor, selector: selectIsEmpty }) ?? true;
-  const { sending, refusal, send } = field;
+  const { sending, send } = field;
 
   // Caught on the way down: the editor's own keymap would turn it into a line break.
   const sendOnModEnter = (event: KeyboardEvent): void => {
@@ -185,18 +226,7 @@ export const BoardEditor = ({
       </div>
       {isComposer && sendButton}
       {below}
-      {refusal !== null && (
-        <p
-          role="alert"
-          data-board-flip="move"
-          className={cn(
-            COMPOSER_CELL.ownRow,
-            'mt-1.5 basis-full text-sm font-semibold text-zinc-950'
-          )}
-        >
-          {refusal}
-        </p>
-      )}
+      <EditorRefusal field={field} editor={editor} />
     </div>
   );
 };

@@ -710,6 +710,20 @@ written in, clear of the last one's votes, and can be dragged. What is typed for
 belongs to the member, not to a topic, and shows wherever they are writing.
 _Avoid_: editor (the text field alone), input box, compose bar.
 
+**language filter** — what refuses hateful and sexual language: slurs,
+phrases that call a group less than human, words that shame a body, sex
+organs and explicit sex. It
+reads whatever a **member** writes on the **message board**, moderators and
+admins included, and the username, name and address on a profile. A group's
+own name is never refused, nor is swearing that is not turned on someone's
+body, nor the name of a band it knows, or of an **Artist** or **Release**
+here. A **message** it refuses is not stored, and
+its writer is warned and keeps their words; it is not a **held message**.
+What was stored before it is left as it is. A word it refuses is a
+**blocked word**.
+_Avoid_: hate speech filter (half of what it does), profanity filter
+(swearing is allowed), moderation (a **board moderator**'s), censor.
+
 **removed member** — a **member** a **board moderator** took off the
 **message board**. They can still read; they cannot take part, and what they
 wrote is hidden from everyone else, its **attachments** with it: a

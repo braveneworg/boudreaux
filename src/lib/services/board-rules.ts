@@ -7,7 +7,7 @@ import { DataError } from '@/lib/types/domain/errors';
 
 /**
  * Rules shared across the board (ADR-0032, ADR-0034): who may take part,
- * who may moderate, which message is held, and the two errors a refusal is
+ * who may moderate, which message is held, and the errors a refusal is
  * raised as.
  */
 
@@ -23,6 +23,17 @@ export class BoardRuleError extends DataError {
   ) {
     super(code, message);
     this.name = 'BoardRuleError';
+  }
+}
+
+/**
+ * What a member wrote holds a word the language filter blocks. A broken rule
+ * like any other, told apart so the page can warn them in a dialog.
+ */
+export class BoardLanguageError extends BoardRuleError {
+  constructor(message: string, field: string) {
+    super('INVALID_INPUT', message, field);
+    this.name = 'BoardLanguageError';
   }
 }
 

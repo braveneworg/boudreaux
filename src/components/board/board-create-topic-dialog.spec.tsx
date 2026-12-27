@@ -71,6 +71,30 @@ beforeEach(() => {
 });
 
 describe('BoardCreateTopicDialog', () => {
+  it('warns of a word that is not allowed, and keeps the topic to be changed', async () => {
+    const words = 'The title contains “word”, which we don’t allow here.';
+    createTopic.mockResolvedValueOnce({
+      success: false,
+      error: words,
+      code: 'INVALID_INPUT',
+      fieldErrors: { title: [words] },
+      blockedLanguage: true,
+    });
+    renderDialog();
+    await fill('A blocked word');
+    await submit();
+
+    const warning = await screen.findByRole('alertdialog', { name: 'Your post wasn’t sent' });
+    expect(warning).toHaveAccessibleDescription(words);
+    await userEvent.click(screen.getByRole('button', { name: 'Change it' }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('Title')).toHaveValue('A blocked word');
+    expect(screen.getByLabelText('Title')).toHaveFocus();
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('starts the topic with what was typed, its tags split, and reports it', async () => {
     const row = { id: TOPIC_ID, title: 'Flexi discs' };
     createTopic.mockResolvedValueOnce({ success: true, data: row });

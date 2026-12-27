@@ -24,6 +24,8 @@ const field = (over: Partial<BoardComposerField> = {}): BoardComposerField => ({
   picturesWait: false,
   sending: false,
   refusal: null,
+  warnsOfLanguage: false,
+  closeWarning: () => undefined,
   send: vi.fn(async () => undefined),
   ...over,
 });

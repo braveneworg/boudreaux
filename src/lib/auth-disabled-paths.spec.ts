@@ -53,7 +53,7 @@ describe('the auth paths this app serves', () => {
     return response.status;
   };
 
-  it.each(['/admin/remove-user', '/admin/remove-user?disableCookieCache=true'])(
+  it.each(['/admin/remove-user', '/admin/remove-user?disableCookieCache=true', '/update-user'])(
     'does not serve %s',
     async (path) => {
       expect(await post(path)).toBe(404);

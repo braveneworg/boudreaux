@@ -9,8 +9,6 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { generateUsername } from 'unique-username-generator';
-
 import { auth } from '@/lib/auth';
 import { UserRepository } from '@/lib/repositories/user-repository';
 import { SignupSettingsService } from '@/lib/services/signup-settings-service';
@@ -21,6 +19,7 @@ import { setUnknownError } from '@/lib/utils/auth/auth-utils';
 import { getActionState } from '@/lib/utils/auth/get-action-state';
 import { isTimeoutDataError } from '@/lib/utils/data-error-helpers';
 import { validateEmailSecurity } from '@/lib/utils/email-security';
+import { generateCleanUsername } from '@/lib/utils/generate-clean-username';
 import { loggers } from '@/lib/utils/logger';
 import { checkPublicFormGuards } from '@/lib/utils/public-form-guards';
 import { rateLimit } from '@/lib/utils/rate-limit';
@@ -138,7 +137,7 @@ export const signupAction = async (
         termsAcceptedAt: new Date(),
         name: null,
         image: null,
-        username: generateUsername('', 4),
+        username: generateCleanUsername(),
         // Persist the SMS / email opt-ins chosen at signup (default off). Users
         // can change them anytime from their profile.
         allowSmsNotifications: parsed.data.allowSmsNotifications ?? false,

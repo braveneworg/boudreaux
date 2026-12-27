@@ -21,10 +21,10 @@ import type { BoardComposerField, BoardComposerPlace } from './board-composer';
 
 const HELD_NOTICE = 'A moderator will look at your message before anyone else can see it.';
 
-/** How a field's last send stands: on its way or not, and why it was refused. */
-type FieldSend = Pick<BoardComposerField, 'sending' | 'refusal'>;
+/** How a field's last send stands: on its way or not, why it was refused, and whether to warn of it. */
+type FieldSend = Pick<BoardComposerField, 'sending' | 'refusal' | 'warnsOfLanguage'>;
 
-const NOTHING_SENT: FieldSend = { sending: false, refusal: null };
+const NOTHING_SENT: FieldSend = { sending: false, refusal: null, warnsOfLanguage: false };
 
 /** One name for each place: a topic's own field, or the reply field under one of its messages. */
 const placeKey = ({ topicId, parentId }: BoardComposerPlace): string =>
@@ -86,8 +86,8 @@ export const BoardComposerFieldsPart = ({ attaches, children }: BoardComposerFie
     );
   };
 
-  /** Post one body to a place. Resolves to why it was refused, or `null` once it is posted. */
-  const postTo = async (place: BoardComposerPlace, bodyHtml: string): Promise<string | null> => {
+  /** Post one body to a place. Resolves to how the send ended: refused, or not once it is posted. */
+  const postTo = async (place: BoardComposerPlace, bodyHtml: string): Promise<FieldSend> => {
     const { topicId, parentId } = place;
     const attachmentId = attachmentFor(place);
     const result = await post.run({
@@ -101,7 +101,11 @@ export const BoardComposerFieldsPart = ({ attaches, children }: BoardComposerFie
         void queryClient.invalidateQueries({ queryKey: queryKeys.board.draftAttachment() });
       }
 
-      return result.error;
+      return {
+        sending: false,
+        refusal: result.error,
+        warnsOfLanguage: result.blockedLanguage === true,
+      };
     }
 
     if (result.data.status === 'HELD') {
@@ -111,7 +115,7 @@ export const BoardComposerFieldsPart = ({ attaches, children }: BoardComposerFie
       setPosted((now) => new Map(now).set(topicId, (now.get(topicId) ?? 0) + 1));
     }
 
-    return null;
+    return NOTHING_SENT;
   };
 
   const send = async (place: BoardComposerPlace): Promise<void> => {
@@ -122,24 +126,26 @@ export const BoardComposerFieldsPart = ({ attaches, children }: BoardComposerFie
     }
 
     onTheirWay.current.add(key);
-    noteSend(key, { sending: true, refusal: null });
-    let refusal: string | null = null;
+    noteSend(key, { ...NOTHING_SENT, sending: true });
+    let ended = NOTHING_SENT;
     try {
-      refusal = await postTo(place, bodyHtml);
-      if (refusal === null) {
+      ended = await postTo(place, bodyHtml);
+      if (ended.refusal === null) {
         written.current.delete(key);
       }
     } finally {
       onTheirWay.current.delete(key);
-      noteSend(key, { sending: false, refusal });
+      noteSend(key, ended);
     }
   };
 
   const fieldAt = (place: BoardComposerPlace): BoardComposerField => {
     const key = placeKey(place);
+    const lastSend = sends.get(key) ?? NOTHING_SENT;
 
     return {
-      ...(sends.get(key) ?? NOTHING_SENT),
+      ...lastSend,
+      closeWarning: () => noteSend(key, { ...lastSend, warnsOfLanguage: false }),
       picturesWait: attaches !== 'freely',
       written: () => written.current.get(key) ?? '',
       write: (bodyHtml) => {

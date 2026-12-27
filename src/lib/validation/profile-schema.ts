@@ -4,6 +4,7 @@
 import { z } from 'zod';
 
 import { formBoolean } from '@/lib/validation/form-boolean';
+import { refuseSlurInName } from '@/lib/validation/profile-language';
 import { COUNTRIES } from '@/utils/countries';
 import { US_STATES } from '@/utils/states';
 
@@ -11,11 +12,13 @@ export const profileSchema = z.object({
   firstName: z
     .string()
     .max(50, { message: 'First name must be less than 50 characters' })
+    .superRefine(refuseSlurInName)
     .optional()
     .or(z.literal('')),
   lastName: z
     .string()
     .max(50, { message: 'Last name must be less than 50 characters' })
+    .superRefine(refuseSlurInName)
     .optional()
     .or(z.literal('')),
   phone: z
@@ -28,16 +31,19 @@ export const profileSchema = z.object({
   addressLine1: z
     .string()
     .max(100, { message: 'Address must be less than 100 characters' })
+    .superRefine(refuseSlurInName)
     .optional()
     .or(z.literal('')),
   addressLine2: z
     .string()
     .max(100, { message: 'Address line 2 must be less than 100 characters' })
+    .superRefine(refuseSlurInName)
     .optional()
     .or(z.literal('')),
   city: z
     .string()
     .max(50, { message: 'City must be less than 50 characters' })
+    .superRefine(refuseSlurInName)
     .optional()
     .or(z.literal('')),
   state: z
