@@ -27,6 +27,13 @@ const inPlace = {
 /** Nor archived by itself, which leaves it to its author alone. */
 const notHidden = { ...inPlace, ...isUnset('archivedAt') };
 
+/** Archived neither by itself nor with its thread or topic. */
+const notArchived = {
+  ...isUnset('archivedAt'),
+  ...isUnset('threadArchivedAt'),
+  ...isUnset('topicArchivedAt'),
+};
+
 /**
  * Not its topic's description, which is shown under its title in place of the list
  * (ADR-0039). Absent on every message older than the field.
@@ -38,6 +45,11 @@ export const boardMessageFilter = {
   public: { status: 'APPROVED', ...notHidden },
   /** A public message of the topic's own list: what a topic counts and a search finds. */
   listed: { status: 'APPROVED', ...notHidden, ...notDescription },
+  /**
+   * A message anyone sees while its author is on the board: approved, and not
+   * archived. Whether the author is removed is not looked at.
+   */
+  publicWithAuthor: { status: 'APPROVED', ...notArchived },
   /** A message awaiting approval: the moderators' queue. */
   held: { status: 'HELD', ...notHidden },
   /** A message a moderator archived by itself: a thread, or one reply. */

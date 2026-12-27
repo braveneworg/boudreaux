@@ -113,6 +113,24 @@ describe('BoardArchiveRepository, on a message', () => {
   });
 });
 
+describe('BoardArchiveRepository.findApprovedIn', () => {
+  it.each([
+    ['a topic', 'topic', { topicId: TOPIC_ID }],
+    ['a message', 'message', { $or: [{ _id: TOPIC_ID }, { parentId: TOPIC_ID }] }],
+  ] as const)(
+    'reads the approved messages of %s, the oldest first',
+    async (_what, kind, inside) => {
+      const reading = fakeQuery([]);
+      messages.find.mockReturnValueOnce(reading);
+
+      await BoardArchiveRepository.findApprovedIn({ kind, id: TOPIC_ID });
+
+      expect(messages.find.mock.calls[0]?.[0]).toEqual({ ...inside, status: 'APPROVED' });
+      expect(reading.chain[0]).toEqual(['sort', { createdAt: 1, _id: 1 }]);
+    }
+  );
+});
+
 describe('BoardArchiveRepository, on a tag or category', () => {
   it('lists it with who archived it, and when', async () => {
     picks.create.mockResolvedValueOnce([]);

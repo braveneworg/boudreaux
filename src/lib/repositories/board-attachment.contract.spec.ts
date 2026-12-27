@@ -8,6 +8,7 @@ import type { CreateBoardAttachmentData } from '@/lib/types/domain/board-attachm
 import type { CreateBoardMessageData } from '@/lib/types/domain/board-records';
 import { countRows, deleteRows, insertRow } from '@/test-utils/contract-db/contract-database';
 
+import { BoardArchiveRepository } from './board-archive-repository';
 import { BoardAttachmentRepository } from './board-attachment-repository';
 import { BoardMessageRepository } from './board-message-repository';
 import { BoardTopicRepository } from './board-topic-repository';
@@ -160,6 +161,13 @@ describe('board attachments (Docker Mongo contract)', () => {
     const found = await BoardAttachmentRepository.findApprovedByAuthor(idOf('dee'));
 
     expect(found.map(({ id }) => id)).toEqual([approved]);
+  });
+
+  it('finds none an archived message carries, which stays hidden when its author is let back', async () => {
+    const messageId = await post('lou', await draftFor('lou'), 'APPROVED');
+    await BoardArchiveRepository.archiveMessage(messageId, idOf('ann'), NOW);
+
+    await expect(BoardAttachmentRepository.findApprovedByAuthor(idOf('lou'))).resolves.toEqual([]);
   });
 
   it('stores no message for a draft that was already posted', async () => {

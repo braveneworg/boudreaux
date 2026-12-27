@@ -183,3 +183,33 @@ describe('archiving a topic (Docker Mongo contract)', () => {
     await expect(BoardArchiveRepository.restoreTopic(topicId)).resolves.toBe(false);
   });
 });
+
+describe('what a file decision reads (Docker Mongo contract)', () => {
+  it('finds the approved messages of a topic, replies included, as each stands', async () => {
+    const topicId = await newTopic('standings');
+    const starter = await post(topicId, 'ann');
+    const reply = await post(topicId, 'bob', { parentId: starter });
+    await post(topicId, 'bob', { status: 'HELD' });
+    await BoardArchiveRepository.archiveMessage(starter, idOf('mod'), AT);
+
+    const found = await BoardArchiveRepository.findApprovedIn({ kind: 'topic', id: topicId });
+
+    expect(
+      found.map(({ id, archivedAt, threadArchivedAt }) => [id, archivedAt, threadArchivedAt])
+    ).toEqual([
+      [starter, AT, null],
+      [reply, null, AT],
+    ]);
+  });
+
+  it('finds a thread’s message and its replies, and nothing beside them', async () => {
+    const topicId = await newTopic('standings-thread');
+    const starter = await post(topicId, 'ann');
+    const reply = await post(topicId, 'bob', { parentId: starter });
+    await post(topicId, 'bob');
+
+    const found = await BoardArchiveRepository.findApprovedIn({ kind: 'message', id: starter });
+
+    expect(found.map(({ id }) => id)).toEqual([starter, reply]);
+  });
+});

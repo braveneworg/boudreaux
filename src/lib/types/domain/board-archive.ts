@@ -1,7 +1,19 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import type { BoardMessageStanding } from '@/lib/board/board-see-message';
 import type { BoardCategory } from '@/lib/constants/board';
+
+/** What of a conversation a moderator archives: a topic, or a message with its replies. */
+export interface BoardArchiveTarget {
+  kind: 'topic' | 'message';
+  id: string;
+}
+
+/** A message of a target, with what says whether anyone may see it. */
+export interface ArchivableMessage extends BoardMessageStanding {
+  id: string;
+}
 
 /** A topic tag or topic category a moderator archived, as it is stored. */
 export interface BoardArchivedPickRecord {

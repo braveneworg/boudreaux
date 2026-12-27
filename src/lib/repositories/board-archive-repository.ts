@@ -7,7 +7,11 @@ import { projectionOf, toPartialRow } from '@fakefour/data-models';
 
 import type { BoardTopicPick } from '@/lib/board/board-pick';
 import { dataModel } from '@/lib/mongoose';
-import type { ArchivedBoardPicks } from '@/lib/types/domain/board-archive';
+import type {
+  ArchivableMessage,
+  ArchivedBoardPicks,
+  BoardArchiveTarget,
+} from '@/lib/types/domain/board-archive';
 
 import { readArchivedPicks } from './_internal/board-archived-picks';
 import { recountAround, recountReplies, recountTopic } from './_internal/board-counts';
@@ -23,6 +27,15 @@ import type { BoardMessagePlace } from './_internal/board-counts';
 import type { ClientSession } from 'mongoose';
 
 const PLACE_FIELDS = ['topicId', 'parentId'] as const;
+const STANDING_FIELDS = [
+  'id',
+  'authorId',
+  'status',
+  'hiddenAt',
+  'archivedAt',
+  'threadArchivedAt',
+  'topicArchivedAt',
+] as const;
 
 /** A topic's description goes with its topic, and is never archived by itself. */
 const inList = { isDescription: { $ne: true } };
@@ -142,6 +155,20 @@ export const BoardArchiveRepository = repository({
       await recountAround(await placeOf(id, session), session);
       return true;
     }),
+
+  /**
+   * The approved messages of a topic, its description among them, or a
+   * message and its replies, each as it stands now: what decides where the
+   * files of their media are.
+   */
+  findApprovedIn: async ({ kind, id }: BoardArchiveTarget): Promise<ArchivableMessage[]> => {
+    const inside = kind === 'topic' ? { topicId: id } : { $or: [{ _id: id }, { parentId: id }] };
+    const stored = await dataModel('boardMessage')
+      .find({ ...inside, status: 'APPROVED' }, projectionOf(STANDING_FIELDS))
+      .sort({ createdAt: 1, _id: 1 })
+      .lean();
+    return stored.map((message) => toPartialRow('boardMessage', message, STANDING_FIELDS));
+  },
 
   /**
    * Archive a tag or a category. It is listed and no topic is written: every
