@@ -16,27 +16,48 @@ export interface Desk {
   signIn: (username: string) => Promise<void>;
   /** A page of its own for a bot who signed in, at a path. The caller closes its context. */
   open: (username: string, path: string) => Promise<Page>;
+  /** A browser context somebody will look at: a bot who signed in, or a visitor. The caller closes it. */
+  seat: (username: string | null, look: Look) => Promise<BrowserContext>;
+  /** The path that signs a bot in, from the newest email the site wrote it. */
+  linkFor: (username: string) => Promise<string>;
+}
+
+/** What a browser context is made for. */
+export interface Look {
+  /** Its screen, say. */
+  options?: BrowserContextOptions;
+  /** Has the context answer some requests itself. */
+  prepare?: (context: BrowserContext) => Promise<void>;
 }
 
 interface DeskParts {
   browser: Browser;
   siteUrl: string;
   database: ToolDatabase;
-  /** Prepares each new browser context: what a run on Docker shows its pictures with. */
-  prepare?: (context: BrowserContext) => Promise<void>;
-  /** What each context is made with: a clip's screen, say. */
-  options?: BrowserContextOptions;
+  /** How the pages look that nobody watches. */
+  look: Look;
 }
 
 type SignedIn = Awaited<ReturnType<BrowserContext['storageState']>>;
 
 /** An address for each bot, as if each sat at a connection of its own; none can be a real one. */
-const addressOf = (username: string): string =>
+const addressOf = (username: string | null): string =>
   `10.44.0.${BOTS.findIndex((bot) => bot.username === username) + 1}`;
 
 /** Waits until the board answers a click: the server sends its buttons before their handlers. */
 export const waitForBoard = (page: Page): Promise<void> =>
   page.locator('[data-board][data-hydrated="true"]').waitFor();
+
+/**
+ * Opens a path without waiting for all it shows: a picture from a host that
+ * does not answer would hold it up, and the board says itself when it is ready.
+ */
+export const goTo = async (page: Page, path: string): Promise<void> => {
+  await page.goto(path, { waitUntil: 'domcontentloaded' });
+};
+
+const addressBook = (username: string): string =>
+  BOTS.find((bot) => bot.username === username)?.email ?? '';
 
 /** The token of the newest link sent to an address. */
 const newestToken = async (database: ToolDatabase, email: string): Promise<string> => {
@@ -46,10 +67,10 @@ const newestToken = async (database: ToolDatabase, email: string): Promise<strin
   return token;
 };
 
-export const openDesk = ({ browser, siteUrl, database, prepare, options }: DeskParts): Desk => {
+export const openDesk = ({ browser, siteUrl, database, look }: DeskParts): Desk => {
   const signedIn = new Map<string, SignedIn>();
 
-  const contextFor = async (username: string): Promise<BrowserContext> => {
+  const seat: Desk['seat'] = async (username, { options, prepare }) => {
     const address = addressOf(username);
     const context = await browser.newContext({
       baseURL: siteUrl,
@@ -58,7 +79,7 @@ export const openDesk = ({ browser, siteUrl, database, prepare, options }: DeskP
       // The site lets the browser upload to the real storage only: see `relayUploads`.
       bypassCSP: true,
       reducedMotion: 'reduce',
-      storageState: signedIn.get(username),
+      storageState: username ? signedIn.get(username) : undefined,
       ...options,
     });
     context.setDefaultTimeout(PATIENCE_MS);
@@ -67,18 +88,23 @@ export const openDesk = ({ browser, siteUrl, database, prepare, options }: DeskP
     return context;
   };
 
+  const linkFor = async (username: string): Promise<string> => {
+    const token = await newestToken(database, addressBook(username));
+    return `/api/auth/magic-link/verify?token=${token}&callbackURL=%2Fcommunity`;
+  };
+
   return {
+    seat,
+    linkFor,
     signIn: async (username) => {
-      const context = await contextFor(username);
+      const context = await seat(username, look);
       try {
         const page = await context.newPage();
-        const email = BOTS.find((bot) => bot.username === username)?.email ?? '';
-        await page.goto('/signin');
-        await page.locator('input#email').fill(email);
+        await goTo(page, '/signin');
+        await page.locator('input#email').fill(addressBook(username));
         await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
         await page.waitForURL(/\/success\//);
-        const token = await newestToken(database, email);
-        await page.goto(`/api/auth/magic-link/verify?token=${token}&callbackURL=%2Fcommunity`);
+        await goTo(page, await linkFor(username));
         await waitForBoard(page);
         signedIn.set(username, await context.storageState());
       } finally {
@@ -87,8 +113,8 @@ export const openDesk = ({ browser, siteUrl, database, prepare, options }: DeskP
     },
     open: async (username, path) => {
       if (!signedIn.has(username)) throw new Error(`${username} has not signed in`);
-      const page = await (await contextFor(username)).newPage();
-      await page.goto(path);
+      const page = await (await seat(username, look)).newPage();
+      await goTo(page, path);
       await waitForBoard(page);
       return page;
     },

@@ -4,7 +4,7 @@
 import { topicPage, type TopicPage } from '../browser/topic-page';
 import { inLanes } from './lanes';
 import { safeMessage } from './safe-message';
-import { toVisits, type Deed } from './visits';
+import { toVisits, type Deed, type Visit } from './visits';
 
 import type { ToolDatabase } from '../../database/open-database';
 import type { Desk } from '../browser/desk';
@@ -70,7 +70,7 @@ export const doDeeds = async <D extends Deed>(
 ): Promise<void> => {
   const progress = progressOf(say, what, deeds.length);
 
-  const failures = await inLanes(toVisits(deeds), lanes, async ({ topicId, username, deeds }) => {
+  const visit = async ({ topicId, username, deeds }: Visit<D>): Promise<void> => {
     const page = await desk.open(username, `/community?topic=${topicId}`);
     try {
       const topic = topicPage(page, titles.get(topicId) ?? '');
@@ -83,6 +83,9 @@ export const doDeeds = async <D extends Deed>(
     } finally {
       await page.context().close();
     }
-  });
+  };
+  // Nobody is in two topics at once: the board keeps one waiting attachment for each member,
+  // and a second one would throw the first away.
+  const failures = await inLanes(toVisits(deeds), lanes, visit, ({ username }) => username);
   tellOfFailures(say, failures);
 };

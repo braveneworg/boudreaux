@@ -20,7 +20,8 @@ export interface Options {
 /** Reads the options of `board:bot` and `board:bot:clear`. @throws On one that makes no sense. */
 export const readOptions = (args: string[]): Options => {
   const { values } = parseArgs({
-    args,
+    // pnpm hands on the `--` that some write before a script's options.
+    args: args.filter((arg) => arg !== '--'),
     options: {
       live: { type: 'boolean', default: false },
       threads: { type: 'string', default: String(MOST_THREADS) },

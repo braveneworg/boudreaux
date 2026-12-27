@@ -7,8 +7,8 @@ import { appointCrew } from '../browser/crew';
 import { openDesk, type Desk } from '../browser/desk';
 import { showPublished, withoutDecoration } from '../browser/outside';
 import { BOTS } from '../plan/cast';
-import { fileShelf } from './file-shelf';
-import { inLanes } from './lanes';
+import { SHELF_FOLDER, fileShelf } from './file-shelf';
+import { inLanes, withTries } from './lanes';
 import { localReencoder } from './reencoder';
 import { buildSite, isBuilt, startSite } from './site';
 import { startStandIn } from './stand-in';
@@ -16,30 +16,34 @@ import { startStandIn } from './stand-in';
 import type { ToolDatabase } from '../../database/open-database';
 import type { Place } from './place';
 
-/** Where a Docker run keeps what it uploads. Out of git's sight, and gone with the build. */
-const SHELF_FOLDER = '.next/board-bot-files';
 /** Signing in asks Cloudflare each time, which is not made for crowds. */
 const DOORS = 4;
+const SIGN_IN_TRIES = 3;
 
 interface BackstageInput {
   place: Place;
   database: ToolDatabase;
   keepsBuild: boolean;
+  /** Signs the bots in and gives them their roles, for a run in which they do something. */
+  hasCast: boolean;
   say: (line: string) => void;
 }
 
 /** All that stands between the bots and the board, up and running. */
 export interface Backstage {
-  /** For work nobody watches. Everyone has signed in, and has their role. */
+  /** For work nobody watches. The cast, when there is one, has signed in and has its roles. */
   desk: Desk;
   /** Prepares a browser context somebody will look at. */
   dress: (context: BrowserContext) => Promise<void>;
-  siteUrl: string;
+  /** Says when the run was interrupted, and nothing more should be started. */
+  signal: AbortSignal;
   close: () => Promise<void>;
 }
 
 const signEveryoneIn = async (desk: Desk): Promise<void> => {
-  const [failure] = await inLanes(BOTS, DOORS, ({ username }) => desk.signIn(username));
+  const [failure] = await inLanes(BOTS, DOORS, ({ username }) =>
+    withTries(SIGN_IN_TRIES, () => desk.signIn(username))
+  );
   // A visit by one who is not signed in fails, so there is no use in going on.
   if (failure) throw new Error('Not every bot could sign in', { cause: failure });
 };
@@ -49,7 +53,7 @@ const signEveryoneIn = async (desk: Desk): Promise<void> => {
  * opens the browser, and brings every bot in with the role it plays.
  */
 export const openBackstage = async (input: BackstageInput): Promise<Backstage> => {
-  const { place, database, keepsBuild, say } = input;
+  const { place, database, keepsBuild, hasCast, say } = input;
   const { storage } = place;
   const closing: Array<() => Promise<void> | void> = [];
   const close = async (): Promise<void> => {
@@ -75,19 +79,31 @@ export const openBackstage = async (input: BackstageInput): Promise<Backstage> =
     const browser = await chromium.launch({ channel: 'chrome' });
     closing.push(() => browser.close());
     // Ctrl-C shuts the browser, every visit fails, and the run ends as any other does.
-    const interrupt = (): void => void browser.close();
-    process.once('SIGINT', interrupt);
+    // It stays listening: with nobody left to hear it, a second one ends the run half cleaned up.
+    const interrupted = new AbortController();
+    const interrupt = (): void => {
+      interrupted.abort(new Error('The run was interrupted'));
+      void browser.close();
+    };
+    process.on('SIGINT', interrupt);
     closing.push(() => void process.off('SIGINT', interrupt));
 
-    const desk = openDesk({ browser, siteUrl: site.url, database, prepare: withoutDecoration });
-    say(`Signing in ${BOTS.length} bots`);
-    await signEveryoneIn(desk);
-    await appointCrew(desk);
+    const desk = openDesk({
+      browser,
+      siteUrl: site.url,
+      database,
+      look: { prepare: withoutDecoration },
+    });
+    if (hasCast) {
+      say(`Signing in ${BOTS.length} bots`);
+      await signEveryoneIn(desk);
+      await appointCrew(desk);
+    }
 
     const dress = async (context: BrowserContext): Promise<void> => {
       if (storage.isLocal) await showPublished(context, { shelf, bucket: storage.mediaBucket });
     };
-    return { desk, dress, siteUrl: site.url, close };
+    return { desk, dress, signal: interrupted.signal, close };
   } catch (error) {
     await close();
     throw error;

@@ -6,7 +6,8 @@ const FAILURES_IN_A_ROW = 8;
 
 /**
  * Does the jobs in the order given, several at a time. One that fails is
- * passed over: the next run plans it again.
+ * passed over: the next run plans it again. Two jobs of one `whose` are never
+ * done at once.
  *
  * @returns What failed.
  * @throws When so many fail in a row that the site or the browser must be gone.
@@ -14,14 +15,24 @@ const FAILURES_IN_A_ROW = 8;
 export const inLanes = async <Job>(
   jobs: readonly Job[],
   lanes: number,
-  run: (job: Job) => Promise<void>
+  run: (job: Job) => Promise<void>,
+  whose?: (job: Job) => string
 ): Promise<Error[]> => {
   const waiting = [...jobs];
+  const busy = new Set<string>();
   const failures: Error[] = [];
   let inARow = 0;
 
+  // A lane that finds only jobs of those at work ends: whoever is at work goes on with them.
+  const next = (): Job | undefined => {
+    const index = waiting.findIndex((job) => !whose || !busy.has(whose(job)));
+    return index === -1 ? undefined : waiting.splice(index, 1).at(0);
+  };
+
   const lane = async (): Promise<void> => {
-    for (let job = waiting.shift(); job !== undefined; job = waiting.shift()) {
+    for (let job = next(); job !== undefined; job = next()) {
+      const owner = whose?.(job);
+      if (owner !== undefined) busy.add(owner);
       try {
         await run(job);
         inARow = 0;
@@ -32,10 +43,22 @@ export const inLanes = async <Job>(
           waiting.length = 0;
           throw new Error(`${inARow} in a row failed`, { cause: error });
         }
+      } finally {
+        if (owner !== undefined) busy.delete(owner);
       }
     }
   };
 
   await Promise.all(Array.from({ length: lanes }, lane));
   return failures;
+};
+
+/** Does something again when it fails: for what a moment without a network can undo. */
+export const withTries = async (tries: number, run: () => Promise<void>): Promise<void> => {
+  try {
+    await run();
+  } catch (error) {
+    if (tries <= 1) throw error;
+    await withTries(tries - 1, run);
+  }
 };

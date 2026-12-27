@@ -12,16 +12,19 @@ import type { PostedFile } from '../browser/topic-page';
 import type { SeededRandom } from '../plan/random';
 import type { ThreadContent } from '../plan/threads';
 
+/** A picture, drawn anew. */
+export const drawnPicture = async (random: SeededRandom): Promise<PostedFile> => {
+  const { svg, alt } = drawing(random);
+  const buffer = await sharp(Buffer.from(svg)).png().toBuffer();
+  return { kind: 'picture', name: 'drawing.png', mimeType: 'image/png', buffer, alt };
+};
+
 /** The file a thread is posted with: a picture drawn for it, a clip from the folder, or none. */
 export const fileFor = async (
   content: ThreadContent,
   { clipsFolder, random }: { clipsFolder: string; random: SeededRandom }
 ): Promise<PostedFile | undefined> => {
-  if (content.kind === 'picture') {
-    const { svg, alt } = drawing(random);
-    const buffer = await sharp(Buffer.from(svg)).png().toBuffer();
-    return { kind: 'picture', name: 'drawing.png', mimeType: 'image/png', buffer, alt };
-  }
+  if (content.kind === 'picture') return drawnPicture(random);
   if (content.kind === 'clip') {
     const { file, about } = content.clip;
     const buffer = await readFile(path.join(clipsFolder, file));

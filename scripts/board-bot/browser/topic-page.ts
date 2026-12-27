@@ -46,6 +46,21 @@ const insertPicture = async (page: Page, file: PostedFile): Promise<void> => {
   await dialog.waitFor({ state: 'hidden' });
 };
 
+/**
+ * Takes out a clip that was left waiting by a post that failed: the site
+ * keeps it for its member, and would send it along with their next message.
+ */
+const dropLeftover = async (page: Page): Promise<void> => {
+  const attach = page.getByRole('button', { name: 'Attach video or audio' });
+  const leftover = page.getByRole('button', { name: /^Remove \S+\.mp4$/ });
+  // Only those who may attach have either.
+  if (!(await attach.or(leftover).first().isVisible())) return;
+  await attach.and(page.locator(':enabled')).or(leftover).first().waitFor();
+  if (!(await leftover.isVisible())) return;
+  await leftover.click();
+  await leftover.waitFor({ state: 'hidden' });
+};
+
 const attachClip = async (page: Page, file: PostedFile): Promise<void> => {
   const attach = page.getByRole('button', { name: 'Attach video or audio' });
   await attach.and(page.locator(':enabled')).waitFor();
@@ -93,6 +108,7 @@ export const topicPage = (page: Page, title: string): TopicPage => {
   return {
     post: async (body, file) => {
       const field = page.getByRole('textbox', { name: `Message ${title}` });
+      await dropLeftover(page);
       await writeBody(page, field, body);
       if (file) {
         pickForUpload(page, file);

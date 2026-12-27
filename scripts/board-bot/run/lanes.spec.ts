@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { inLanes } from './lanes';
+import { inLanes, withTries } from './lanes';
 
 describe('inLanes', () => {
   it('does every job, no more at once than there are lanes', async () => {
@@ -20,6 +20,30 @@ describe('inLanes', () => {
     expect(done.sort()).toEqual([1, 2, 3, 4, 5]);
     expect(most).toBe(2);
     expect(failures).toEqual([]);
+  });
+
+  it('never does two jobs for the same bot at once, and leaves none out', async () => {
+    const jobs = ['a1', 'a2', 'a3', 'b1', 'c1', 'c2'];
+    const busy = new Set<string>();
+    const clashes: string[] = [];
+    const done: string[] = [];
+
+    await inLanes(
+      jobs,
+      3,
+      async (job) => {
+        const bot = job.charAt(0);
+        if (busy.has(bot)) clashes.push(job);
+        busy.add(bot);
+        await Promise.resolve();
+        busy.delete(bot);
+        done.push(job);
+      },
+      (job) => job.charAt(0)
+    );
+
+    expect(clashes).toEqual([]);
+    expect(done.sort()).toEqual(jobs);
   });
 
   it('goes on past a job that fails, and tells of it', async () => {
@@ -45,5 +69,22 @@ describe('inLanes', () => {
       )
     ).rejects.toThrow('8 in a row failed');
     expect(run).toHaveBeenCalledTimes(8);
+  });
+});
+
+describe('withTries', () => {
+  it('goes on once a try succeeds', async () => {
+    const run = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+
+    await withTries(3, run);
+
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after the last try, with its reason', async () => {
+    const run = vi.fn(async () => Promise.reject(new Error('offline')));
+
+    await expect(withTries(3, run)).rejects.toThrow('offline');
+    expect(run).toHaveBeenCalledTimes(3);
   });
 });

@@ -28,6 +28,10 @@ describe('readOptions', () => {
     expect(() => readOptions([`--threads=${threads}`])).toThrow('--threads');
   });
 
+  it('passes over the dashes pnpm hands on', () => {
+    expect(readOptions(['--', '--threads', '88']).threads).toBe(88);
+  });
+
   it('refuses an option it does not know', () => {
     expect(() => readOptions(['--production'])).toThrow('--production');
   });
