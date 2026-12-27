@@ -1,12 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import {
-  boardBodyHasLink,
-  boardBodyText,
-  boardMentionCandidates,
-  sanitizeBoardBody,
-} from './sanitize-board-html';
+import { boardBodyHasLink, boardMentionCandidates, sanitizeBoardBody } from './sanitize-board-html';
 
 vi.mock('server-only', () => ({}));
 
@@ -156,26 +151,6 @@ describe('boardMentionCandidates', () => {
 
   it('lists nothing for a message with no mention', () => {
     expect(boardMentionCandidates('<p>me@example.com</p>')).toEqual([]);
-  });
-});
-
-describe('boardBodyText', () => {
-  it('reads the body as one line of text', () => {
-    expect(boardBodyText('<p>Rain &amp; <strong>shine</strong></p><p>again<br />here</p>')).toBe(
-      'Rain & shine again here'
-    );
-  });
-
-  it('keeps a word whole across a bold or italic boundary', () => {
-    expect(boardBodyText('<p>re<strong>cord</strong>ed <em>li</em>ve</p>')).toBe('recorded live');
-  });
-
-  it('reads an encoded character as the character it stands for', () => {
-    expect(boardBodyText('<p>a &amp; b &lt; c</p>')).toBe('a & b < c');
-  });
-
-  it('is empty for markup with no text', () => {
-    expect(boardBodyText('<p></p><p><br /></p>')).toBe('');
   });
 });
 

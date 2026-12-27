@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -26,6 +26,7 @@ import type { BoardTopicFormValues } from '@/lib/validation/board-schema';
 
 import { BOARD_ACTIONS } from './board-action-entries';
 import { useBoardComposerAttachment } from './board-composer';
+import { BoardLanguageWarning } from './board-language-warning';
 import { BoardTakePartNotice } from './board-take-part-notice';
 import { BoardTopicFields } from './board-topic-fields';
 import { useBoardAction } from './use-board-action';
@@ -60,11 +61,21 @@ const namedRefusals = (
     isTopicField(field) && message !== undefined ? [{ field, message }] : []
   );
 
+/** The warning about a word that is not allowed: whether it is open, what it says, and of which field. */
+interface LanguageWarning {
+  open: boolean;
+  message: string;
+  field: (typeof FIELDS)[number];
+}
+
+const NO_WARNING: LanguageWarning = { open: false, message: '', field: 'title' };
+
 /**
  * The dialog that starts a topic. A reader who cannot take part is shown
  * why, and where to put it right, in place of the form. The form applies
  * the action's own rules before sending; whatever the server still refuses
  * is shown on the field it names, or above the buttons when it names none.
+ * One refused for its language is warned of in a dialog too.
  * A video or audio file the member has ready goes with the topic, as one
  * goes with their next message.
  */
@@ -83,6 +94,7 @@ export const BoardCreateTopicDialog = ({
   });
   const refusal = boardTakePartRefusal(viewer);
   const { isSubmitting, errors } = form.formState;
+  const [warning, setWarning] = useState<LanguageWarning>(NO_WARNING);
 
   const submit = async (values: BoardTopicFormValues): Promise<void> => {
     const attachmentId = readyBoardDraftId(attachment?.state);
@@ -105,6 +117,9 @@ export const BoardCreateTopicDialog = ({
     named.forEach(({ field, message }) => form.setError(field, { type: 'server', message }));
     if (named.length === 0) {
       form.setError('root', { type: 'server', message: result.error });
+    }
+    if (result.blockedLanguage) {
+      setWarning({ open: true, message: result.error, field: named.at(0)?.field ?? 'title' });
     }
   };
 
@@ -136,6 +151,12 @@ export const BoardCreateTopicDialog = ({
                   {errors.root.message}
                 </p>
               )}
+              <BoardLanguageWarning
+                open={warning.open}
+                message={warning.message}
+                onClose={() => setWarning((now) => ({ ...now, open: false }))}
+                restoreFocus={() => form.setFocus(warning.field)}
+              />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                   Cancel

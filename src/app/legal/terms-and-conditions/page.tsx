@@ -24,7 +24,7 @@ export default function TermsAndConditionsPage() {
         >
           <h1 id="terms-and-conditions">Terms and Conditions</h1>
           <PageSectionParagraph>
-            <strong>Last Updated: November 4, 2025</strong>
+            <strong>Last Updated: December 26, 2026</strong>
           </PageSectionParagraph>
           <PageSectionParagraph>
             Welcome to our music platform. By accessing or using this web application, you agree to
@@ -78,7 +78,8 @@ export default function TermsAndConditionsPage() {
               <li>Violate or infringe upon the intellectual property rights of others</li>
               <li>
                 Upload, post, or transmit any content that is unlawful, harmful, threatening,
-                abusive, harassing, defamatory, vulgar, obscene, or otherwise objectionable
+                abusive, harassing, defamatory, hateful, or sexually explicit. This includes slurs
+                and language that demeans people for who they are. Swearing alone is allowed
               </li>
               <li>
                 Distribute viruses, malware, or any other technologies that may harm the service or
@@ -389,8 +390,8 @@ export default function TermsAndConditionsPage() {
           </PageSectionParagraph>
 
           <PageSectionParagraph className="text-sm italic">
-            This Terms and Conditions document was last updated on November 4, 2025 and is effective
-            immediately.
+            This Terms and Conditions document was last updated on December 26, 2026 and is
+            effective immediately.
           </PageSectionParagraph>
         </ZinePanel>
       </ContentContainer>

@@ -52,6 +52,10 @@ export interface BoardComposerField {
   sending: boolean;
   /** Why the last send from here was refused; `null` when it was not, or none was sent. */
   refusal: string | null;
+  /** Whether that was for its language, and the writer has yet to close the warning. */
+  warnsOfLanguage: boolean;
+  /** Close that warning. The refusal stays until the next send. */
+  closeWarning: () => void;
   /**
    * Send what is written here, with the member's draft attachment when it
    * is ready and this is a message of the topic's own. Once posted, nothing

@@ -31,6 +31,7 @@ import type { BoardTopicWithCreatorRecord } from '@/lib/types/domain/board-recor
 import type { CreateBoardTopicInput } from '@/lib/validation/board-schema';
 
 import { BoardAttachmentFiles } from './board-attachment-files';
+import { assertAllowedLanguage } from './board-language';
 import { DESCRIPTION_BODY } from './board-message-body';
 import { boardMessageContentOf } from './board-message-content';
 import { boardMessageViewsFor, boardReaderOf } from './board-reader-views';
@@ -44,6 +45,13 @@ const DAILY_LIMIT_MESSAGE = `You can start ${BOARD_TOPICS_PER_DAY} topics a day.
 /** Tags as stored: tidied, without blanks or repeats, and no more than the board allows. */
 const tidyTags = (tags: string[]): string[] =>
   [...new Set(tags.map(normalizeBoardTag).filter((tag) => tag !== ''))].slice(0, BOARD_TAGS_MAX);
+
+/**
+ * Whether tidying a tag took out more than its capitals and spaces: what is
+ * left may then be a word nobody typed, as "recordé" leaves "record".
+ */
+const isRewritten = (tag: string): boolean =>
+  normalizeBoardTag(tag) !== tag.trim().toLowerCase().replace(/^#+/, '').replace(/\s+/g, '-');
 
 /**
  * One more than a page of the trending order: the most active topics of the
@@ -164,7 +172,8 @@ export class BoardTopicService {
 
   /**
    * Start a topic. Refuses a member who may not take part, and one who
-   * already started the day's limit. The topic is listed at once. What the
+   * already started the day's limit, and a word the language filter blocks
+   * in anything they wrote. The topic is listed at once. What the
    * member wrote about it, with the pictures and the draft that go with it,
    * is stored as a message, and waits for a moderator when one would.
    *
@@ -184,6 +193,14 @@ export class BoardTopicService {
       throw new BoardRuleError('LIMIT_EXCEEDED', DAILY_LIMIT_MESSAGE);
     }
 
+    await assertAllowedLanguage([
+      { name: 'The title', field: 'title', text: title },
+      ...[...tags, ...tags.filter(isRewritten).map(normalizeBoardTag)].map((text) => ({
+        name: 'A tag',
+        field: 'tags',
+        text,
+      })),
+    ]);
     const content = await boardMessageContentOf(
       viewer,
       { bodyHtml: description, attachmentId, parentId: null },

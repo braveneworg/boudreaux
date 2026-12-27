@@ -603,9 +603,14 @@
       }
     },
     {
-      // These build RegExps from config text they read on purpose: the nginx
-      // specs' reader, and the dashboard spec.
-      "files": ["nginx/nginx-conf-reader.ts", "observability/grafana/dashboards/app-logs.spec.ts"],
+      // These build RegExps on purpose, never from what a visitor sends: the
+      // nginx specs' reader, the dashboard spec, and the language filter,
+      // which reads its own word lists, and names cut to letters and digits.
+      "files": [
+        "nginx/nginx-conf-reader.ts",
+        "observability/grafana/dashboards/app-logs.spec.ts",
+        "src/lib/language-filter/word-patterns.ts"
+      ],
       "rules": {
         "security/detect-non-literal-regexp": "off"
       }

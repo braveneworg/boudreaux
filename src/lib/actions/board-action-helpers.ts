@@ -6,7 +6,11 @@ import 'server-only';
 import type { ServerSession } from '@/lib/auth/get-server-session';
 import { signalBoardChange } from '@/lib/board/board-change-signal';
 import { BOARD_ACTION_LIMIT, boardActionLimiter } from '@/lib/config/rate-limit-tiers';
-import { BoardForbiddenError, BoardRuleError } from '@/lib/services/board-rules';
+import {
+  BoardForbiddenError,
+  BoardLanguageError,
+  BoardRuleError,
+} from '@/lib/services/board-rules';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
 import type { BoardActionResult, BoardViewer } from '@/lib/types/domain/board';
 import { DataError, isDataErrorWithCode } from '@/lib/types/domain/errors';
@@ -70,7 +74,8 @@ export const boardInvalidInput = (issues: z.core.$ZodIssue[]): BoardActionResult
  * Map a thrown error to the action failure shape. A moderator-only refusal
  * is `FORBIDDEN`. A refusal written for the member (a rule a service
  * raised, or a board repository's own, with no cause) keeps its code and
- * its message, and lands on its field when it names one. Anything else, a
+ * its message, lands on its field when it names one, and says so when it is
+ * for the member's language. Anything else, a
  * database failure included, collapses to `fallback`, so internals never
  * reach the client.
  *
@@ -98,6 +103,7 @@ export const boardFailureFromError = (
       error: error.message,
       code: error.code,
       ...(field !== undefined && { fieldErrors: { [field]: [error.message] } }),
+      ...(error instanceof BoardLanguageError && { blockedLanguage: true }),
     };
   }
 

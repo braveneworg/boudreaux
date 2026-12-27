@@ -168,6 +168,8 @@ describe('BoardEditor', () => {
       picturesWait: false,
       sending,
       refusal: null,
+      warnsOfLanguage: false,
+      closeWarning: vi.fn(),
       send: vi.fn(async () => undefined),
     });
     const { rerender } = render(<Editor field={field(true)} />, {
@@ -189,6 +191,8 @@ describe('BoardEditor', () => {
       picturesWait: false,
       sending,
       refusal: null,
+      warnsOfLanguage: false,
+      closeWarning: vi.fn(),
       send: vi.fn(async () => undefined),
     });
     const { rerender } = render(<Editor field={field(true)} />, {

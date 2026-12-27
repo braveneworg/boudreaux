@@ -206,4 +206,6 @@ export type BoardActionResult<T = undefined> =
       error: string;
       code: DataErrorCode | 'UNAUTHENTICATED' | 'BANNED' | 'FORBIDDEN';
       fieldErrors?: Record<string, string[]>;
+      /** Set when it was refused for a word the language filter blocks. */
+      blockedLanguage?: true;
     };

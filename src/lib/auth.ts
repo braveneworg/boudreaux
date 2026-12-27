@@ -101,7 +101,9 @@ export const auth = betterAuth({
   // session delete a user through remove-user, and nothing here uses it. The
   // MongoDB adapter would delete the user alone, and leave their other records
   // behind: purchases, playlists, board messages.
-  disabledPaths: ['/admin/remove-user'],
+  // update-user would let a user store a name past the language filter, and
+  // nothing here uses it: the profile is saved by its own action.
+  disabledPaths: ['/admin/remove-user', '/update-user'],
   emailAndPassword: {
     // Passwordless: no username/password login, now or ever.
     enabled: false,

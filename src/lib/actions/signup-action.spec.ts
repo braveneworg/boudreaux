@@ -155,7 +155,7 @@ describe('signupAction', () => {
         termsAcceptedAt: expect.any(Date),
         name: null,
         image: null,
-        username: 'test-user-1234',
+        username: 'testuser1234',
         // Opt-ins default to false when absent from parsed data.
         allowSmsNotifications: false,
         allowEmailNotifications: false,
@@ -198,10 +198,10 @@ describe('signupAction', () => {
 
       await expect(signupAction(mockInitialState, mockFormData)).rejects.toThrow('NEXT_REDIRECT');
 
-      expect(mockGenerateUsername).toHaveBeenCalledWith('', 4);
+      expect(mockGenerateUsername).toHaveBeenCalledWith('-', 4);
       expect(mockCreateUser).toHaveBeenCalledWith(
         expect.objectContaining({
-          username: 'test-user-1234',
+          username: 'testuser1234',
         })
       );
     });
