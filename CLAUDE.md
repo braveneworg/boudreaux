@@ -1,6 +1,6 @@
 # boudreaux — Claude Code
 
-Read [~/.config/agents/AGENTS.md](~/.config/agents/AGENTS.md) before doing
+Read [~/.agents/AGENTS.md](~/.agents/AGENTS.md) before doing
 anything — it governs how to work overall, interact, and manage sessions.
 
 @AGENTS.md
