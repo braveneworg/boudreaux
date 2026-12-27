@@ -111,6 +111,38 @@ describe('BoardArchiveFiles.archived', () => {
   });
 });
 
+describe('BoardArchiveFiles.deleted', () => {
+  it('deletes every file and upload of what was deleted, the public ones first', async () => {
+    const media = { attachments: [song], pictures: [photo] };
+
+    await expect(BoardArchiveFiles.deleted(async () => media)).resolves.toBe(true);
+
+    const files = [...SONG_KEYS, ...PHOTO_KEYS];
+    expect([store.unpublish.mock.calls, store.deletePrivate.mock.calls]).toEqual([
+      [[files]],
+      [[[...files, song.uploadKey, photo.uploadKey]]],
+    ]);
+  });
+
+  it('deletes no file when there was nothing to delete', async () => {
+    await expect(BoardArchiveFiles.deleted(async () => null)).resolves.toBe(false);
+    expect([store.unpublish.mock.calls, store.deletePrivate.mock.calls]).toEqual([[], []]);
+  });
+
+  it('still deletes the private files when the public ones could not be, and logs why', async () => {
+    store.unpublish.mockRejectedValueOnce(new Error('S3 is down'));
+
+    await expect(
+      BoardArchiveFiles.deleted(async () => ({ attachments: [song], pictures: [] }))
+    ).resolves.toBe(true);
+
+    expect(store.deletePrivate.mock.calls).toEqual([[[...SONG_KEYS, song.uploadKey]]]);
+    expect(logged.mock.calls).toEqual([
+      ['[board attachments] taking deleted files off the CDN failed', { error: 'S3 is down' }],
+    ]);
+  });
+});
+
 describe('BoardArchiveFiles.restored', () => {
   it.each([
     [

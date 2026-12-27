@@ -84,14 +84,23 @@ const privateBucket = (): string => {
   return bucket;
 };
 
-/** Delete `keys` from `bucket`. Every caller has already ruled out an empty list. */
+/** The most objects S3 deletes in one request. */
+const DELETE_LIMIT = 1000;
+
+/**
+ * Delete `keys` from `bucket`, in as many requests as S3 needs. Every caller
+ * has already ruled out an empty list.
+ */
 const deleteFrom = async (bucket: string, keys: string[]): Promise<void> => {
-  await getS3Client().send(
-    new DeleteObjectsCommand({
-      Bucket: bucket,
-      Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
-    })
-  );
+  for (let start = 0; start < keys.length; start += DELETE_LIMIT) {
+    const batch = keys.slice(start, start + DELETE_LIMIT);
+    await getS3Client().send(
+      new DeleteObjectsCommand({
+        Bucket: bucket,
+        Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
+      })
+    );
+  }
 };
 
 /** A stale file at the edge is a nuisance, never a reason to fail the write it follows. */

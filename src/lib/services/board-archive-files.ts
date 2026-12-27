@@ -6,10 +6,14 @@ import 'server-only';
 import { isBoardMessagePublic } from '@/lib/board/board-see-message';
 import { BoardArchiveRepository } from '@/lib/repositories/board-archive-repository';
 import { attachmentStore } from '@/lib/services/submission-attachment-store';
-import type { ArchivableMessage, BoardArchiveTarget } from '@/lib/types/domain/board-archive';
+import type {
+  ArchivableMessage,
+  BoardArchiveTarget,
+  DeletedBoardMedia,
+} from '@/lib/types/domain/board-archive';
 
 import { boardAttachmentCleanup } from './board-attachment-cleanup';
-import { keysOfMessages } from './board-message-media';
+import { fileKeysOf, keysOfMessages } from './board-message-media';
 
 const idsOf = (messages: ArchivableMessage[]): string[] => messages.map(({ id }) => id);
 
@@ -99,5 +103,36 @@ export class BoardArchiveFiles {
         }
       }, 'taking off files that were not restored');
     }
+  }
+  /**
+   * An admin deletes a topic or a message for good: every file its media
+   * have, and the uploads they were made from, are deleted once it is
+   * written. Each is best effort: a storage failure is logged and the
+   * deletion stands.
+   *
+   * @param remove - The write; it answers the media of what it deleted, or
+   *   `null` when there was nothing to delete.
+   * @returns Whether there was anything to delete.
+   * @throws What the write failed with; no file is deleted then.
+   */
+  static async deleted(remove: () => Promise<DeletedBoardMedia | null>): Promise<boolean> {
+    const media = await remove();
+    if (media === null) {
+      return false;
+    }
+
+    const { attachments, pictures } = media;
+    const files = fileKeysOf([attachments, pictures]);
+    const uploads = [...attachments, ...pictures].map(({ uploadKey }) => uploadKey);
+    await boardAttachmentCleanup(
+      () => attachmentStore.unpublish(files),
+      'taking deleted files off the CDN'
+    );
+    await boardAttachmentCleanup(
+      () => attachmentStore.deletePrivate([...files, ...uploads]),
+      'deleting the files of what was deleted'
+    );
+
+    return true;
   }
 }

@@ -13,20 +13,17 @@ import type {
   BoardArchiveTarget,
 } from '@/lib/types/domain/board-archive';
 
-import { readArchivedPicks } from './_internal/board-archived-picks';
-import { recountAround, recountReplies, recountTopic } from './_internal/board-counts';
-import { boardMessageFilter } from './_internal/board-message-filter';
+import { readArchivedPicks, unlessListed } from './_internal/board-archived-picks';
+import { placeOf, recountAround, recountReplies, recountTopic } from './_internal/board-counts';
+import { boardMessageFilter, notDescription } from './_internal/board-message-filter';
 import { boardTopicFilter } from './_internal/board-topic-filter';
 import { deleteRecords } from './_internal/delete-records';
 import { isPresent, isUnset } from './_internal/filter-kit';
-import { toDataError } from './_internal/map-mongo-error';
 import { repository } from './_internal/repository';
 import { runTransaction } from './_internal/transaction';
 
-import type { BoardMessagePlace } from './_internal/board-counts';
 import type { ClientSession } from 'mongoose';
 
-const PLACE_FIELDS = ['topicId', 'parentId'] as const;
 const STANDING_FIELDS = [
   'id',
   'authorId',
@@ -37,24 +34,9 @@ const STANDING_FIELDS = [
   'topicArchivedAt',
 ] as const;
 
-/** A topic's description goes with its topic, and is never archived by itself. */
-const inList = { isDescription: { $ne: true } };
-
 /** What an archived topic or message is stamped with, and what clears it. */
 const stampOf = (archivedBy: string, archivedAt: Date) => ({ archivedAt, archivedBy });
 const NO_STAMP = { archivedAt: null, archivedBy: null };
-
-/** Where a message sits, read inside the write's transaction. */
-const placeOf = async (id: string, session: ClientSession): Promise<BoardMessagePlace> =>
-  toPartialRow(
-    'boardMessage',
-    await dataModel('boardMessage')
-      .findOne({ _id: id }, projectionOf(PLACE_FIELDS))
-      .session(session)
-      .orFail()
-      .lean(),
-    PLACE_FIELDS
-  );
 
 /** The messages of a topic that were replied to. */
 const repliedToIn = async (topicId: string, session: ClientSession): Promise<string[]> => {
@@ -122,7 +104,7 @@ export const BoardArchiveRepository = repository({
     runTransaction(async (session) => {
       const { matchedCount } = await dataModel('boardMessage')
         .updateOne(
-          { _id: id, ...inList, ...isUnset('archivedAt') },
+          { _id: id, ...notDescription, ...isUnset('archivedAt') },
           { $set: stampOf(archivedBy, at) }
         )
         .session(session);
@@ -179,22 +161,17 @@ export const BoardArchiveRepository = repository({
     { kind, value }: BoardTopicPick,
     archivedBy: string,
     archivedAt: Date
-  ): Promise<boolean> => {
-    try {
+  ): Promise<boolean> =>
+    unlessListed(async () => {
       await dataModel('boardArchivedPick').create([{ kind, value, archivedAt, archivedBy }]);
-      return true;
-    } catch (error) {
-      if (toDataError(error).code === 'DUPLICATE') {
-        return false;
-      }
+    }),
 
-      throw error;
-    }
-  },
-
-  /** Take a tag or a category off the list, which shows it again on every topic that has it. */
+  /**
+   * Take a tag or a category off the list, which shows it again on every
+   * topic that has it. One deleted for good stays on it.
+   */
   restorePick: async ({ kind, value }: BoardTopicPick): Promise<boolean> =>
-    (await deleteRecords('boardArchivedPick', { kind, value })) > 0,
+    (await deleteRecords('boardArchivedPick', { kind, value, ...isUnset('deletedAt') })) > 0,
 
   /** The tags and categories that are archived. */
   findArchivedPicks: async (): Promise<ArchivedBoardPicks> => readArchivedPicks(),

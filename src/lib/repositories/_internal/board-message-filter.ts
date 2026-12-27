@@ -36,9 +36,10 @@ const notArchived = {
 
 /**
  * Not its topic's description, which is shown under its title in place of the list
- * (ADR-0039). Absent on every message older than the field.
+ * (ADR-0039), and is archived and deleted with its topic, never by itself. Absent on every message
+ * older than the field.
  */
-const notDescription = { isDescription: { $ne: true } };
+export const notDescription = { isDescription: { $ne: true } };
 
 export const boardMessageFilter = {
   /** A message anyone sees: approved, and not hidden. */

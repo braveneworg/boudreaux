@@ -110,7 +110,7 @@ export const withMediaViews = async <Message extends BoardMessageWithAuthorRecor
 });
 
 /** The files of what several messages were posted with. */
-const fileKeysOf = ([attachments, pictures]: [
+export const fileKeysOf = ([attachments, pictures]: [
   BoardAttachmentRecord[],
   BoardPictureRecord[],
 ]): string[] => [...attachments.flatMap(attachmentFileKeys), ...pictures.flatMap(pictureFileKeys)];

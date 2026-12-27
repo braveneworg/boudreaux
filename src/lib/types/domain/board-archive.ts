@@ -4,10 +4,19 @@
 import type { BoardMessageStanding } from '@/lib/board/board-see-message';
 import type { BoardCategory } from '@/lib/constants/board';
 
+import type { BoardAttachmentRecord } from './board-attachment';
+import type { BoardPictureRecord } from './board-picture';
+
 /** What of a conversation a moderator archives: a topic, or a message with its replies. */
 export interface BoardArchiveTarget {
   kind: 'topic' | 'message';
   id: string;
+}
+
+/** What messages deleted for good were posted with, whose files are still to delete. */
+export interface DeletedBoardMedia {
+  attachments: BoardAttachmentRecord[];
+  pictures: BoardPictureRecord[];
 }
 
 /** A message of a target, with what says whether anyone may see it. */
@@ -22,6 +31,8 @@ export interface BoardArchivedPickRecord {
   value: string;
   archivedAt: Date;
   archivedBy: string;
+  /** When an admin deleted it for good, after which it cannot be restored. */
+  deletedAt: Date | null;
 }
 
 /** The tags and categories no reader is shown, while a moderator has them archived. */

@@ -8,6 +8,8 @@ import type { BoardCategory } from '@/lib/constants/board';
 import { dataModel } from '@/lib/mongoose';
 import type { ArchivedBoardPicks, BoardArchivedPickRecord } from '@/lib/types/domain/board-archive';
 
+import { toDataError } from './map-mongo-error';
+
 import type { AssertExact } from './drift';
 
 // Fail `pnpm run typecheck` if the hand-written record drifts from the stored row.
@@ -31,6 +33,20 @@ export const readArchivedPicks = async (): Promise<ArchivedBoardPicks> => {
     tags: valuesOf('tag'),
     categories: BOARD_CATEGORIES.filter((category) => named.includes(category)),
   };
+};
+
+/** Run a write that lists a tag or category, and say whether it did: not one that is listed already. */
+export const unlessListed = async (list: () => Promise<void>): Promise<boolean> => {
+  try {
+    await list();
+    return true;
+  } catch (error) {
+    if (toDataError(error).code === 'DUPLICATE') {
+      return false;
+    }
+
+    throw error;
+  }
 };
 
 /** A topic as a reader is shown it, without what a moderator archived. */
