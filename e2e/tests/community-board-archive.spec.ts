@@ -103,7 +103,7 @@ test('a deleted message leaves with its replies, and is restored with them', asy
     const question = moderatorPage.getByRole('alertdialog', { name: 'Delete this message?' });
     await expect(question).toContainText('The message and its reply leave the board.');
     await expect(question.getByRole('checkbox', { name: 'Soft delete' })).toBeChecked();
-    await expect(question.getByRole('checkbox', { name: 'Soft delete' })).toBeDisabled();
+    await expect(question.getByRole('checkbox', { name: 'Soft delete' })).toBeEnabled();
 
     await confirmBoardQuestion(moderatorPage, 'Delete');
 

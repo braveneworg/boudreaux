@@ -41,3 +41,20 @@ So, additionally:
 - Run the specs, don't reason about them. `pnpm exec playwright test
 <file> --project=chromium` on each touched spec takes under a minute and
   catches both classes before CI does.
+
+## A changed state breaks an assertion no string search finds
+
+On 2026-12-28 the "Soft delete" checkbox, which only an admin could
+uncheck, was opened to every moderator (ADR-0043). `e2e/` was searched for
+the words that changed ("Only an admin", the old link label) and the specs
+that named an admin were rewritten. `community-board-archive.spec.ts` also
+held `toBeDisabled()` on that checkbox, in a test whose words did not
+change, and it failed shard 2 in CI. The local run that would have caught
+it was skipped, because another container held port 27018.
+
+- When a control changes state (disabled, hidden, checked) and not its
+  words, grep `e2e/` for the control's accessible name, here
+  `grep -rn "Soft delete" e2e/`, and read every assertion on it.
+- A spec that was edited is run before it is pushed. When the Docker Mongo
+  port is held by a container that is not yours, say so and ask, before
+  the push and not after it.
