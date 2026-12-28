@@ -22,6 +22,7 @@ const ENV_FILES = ['.env', '.env.local', '.env.production', '.env.production.loc
 
 const START_TRIES = 120;
 const START_GAP_MS = 500;
+const STOP_MS = 5000;
 
 const ended = (program: ChildProcess): Promise<number | null> =>
   new Promise((resolve, reject) => {
@@ -98,7 +99,10 @@ export const startSite = async (place: Place, standInUrl: string): Promise<Runni
   const exit = ended(server);
   const stop = async (): Promise<void> => {
     server.kill();
+    // It first finishes what it is at, for as long as that takes, and the bots wait to be signed out.
+    const cutShort = setTimeout(() => server.kill('SIGKILL'), STOP_MS);
     await exit;
+    clearTimeout(cutShort);
   };
 
   for (let tries = 0; tries < START_TRIES; tries += 1) {

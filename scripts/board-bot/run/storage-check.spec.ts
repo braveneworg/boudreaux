@@ -78,6 +78,16 @@ describe('checkStorage', () => {
     expect(placesOf('delete')).toEqual(placesOf('put'));
   });
 
+  it('names a file it may not delete, and still deletes the others', async () => {
+    refused.does = 'delete';
+    refused.bucket = 'the-uploads/copies/';
+
+    await expect(checkStorage(storage)).rejects.toThrow(
+      /^Delete this by hand, for the key in the env file may not: the-uploads\/copies\/board-bot-check-\S+$/
+    );
+    expect(placesOf('delete')).toHaveLength(2);
+  });
+
   it('has nothing to check on this machine', async () => {
     await checkStorage({ ...storage, isLocal: true });
 

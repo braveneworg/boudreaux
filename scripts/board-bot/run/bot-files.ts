@@ -1,10 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { publishedAttachmentKey } from '@fakefour/job-contract';
+import { attachmentCopyPrefix, publishedAttachmentKey } from '@fakefour/job-contract';
 
 import type { ToolDatabase } from '../../database/open-database';
 import type { ClearedFiles } from './cleared-files';
+
+/** What the re-encoder writes for a picture and for a video. */
+const COPY_NAMES = ['copy.jpg', 'copy.mp4', 'card.webp', 'poster.jpg'];
 
 /** What a file the bots uploaded is kept under: the upload, and the copies made of it. */
 export interface BotFile {
@@ -25,10 +28,13 @@ export const readBotFiles = async (
     database.find('boardAttachment', own),
   ]);
   return [...pictures.map((row) => ({ ...row, posterKey: null })), ...attachments].map(
-    ({ messageId, uploadKey, copyKey, cardKey, posterKey }) => ({
+    ({ id, authorId, messageId, uploadKey, copyKey, cardKey, posterKey }) => ({
       messageId: messageId ?? null,
       uploadKey,
-      copyKeys: [copyKey, cardKey, posterKey].filter((key) => typeof key === 'string'),
+      // A run that was interrupted may have copies the site never heard of.
+      copyKeys: copyKey
+        ? [copyKey, cardKey, posterKey].filter((key) => typeof key === 'string')
+        : COPY_NAMES.map((name) => `${attachmentCopyPrefix(authorId, id)}${name}`),
     })
   );
 };

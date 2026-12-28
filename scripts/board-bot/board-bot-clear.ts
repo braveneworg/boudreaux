@@ -4,7 +4,6 @@
 import { openDatabase, type ToolDatabase } from '../database/open-database';
 import { checkCamera } from './film/camera';
 import { filmClearing } from './film/film-board';
-import { endRun } from './run/accounts';
 import { openBackstage } from './run/backstage';
 import { applyClearing, readClearing, type Clearing } from './run/clear';
 import { filesInS3, filesOnShelf, type ClearedFiles } from './run/cleared-files';
@@ -16,6 +15,7 @@ import { checkPlace, readLiveTopicIds } from './run/live-check';
 import { readOptions, type Options } from './run/options';
 import { dockerPlace, livePlace, type Place } from './run/place';
 import { safeMessage } from './run/safe-message';
+import { signEveryoneOut } from './run/sign-out';
 
 /**
  * `pnpm run board:bot:clear`: deletes what the bots made. It shows how much
@@ -98,7 +98,7 @@ const clear = async (database: ToolDatabase, place: Place, options: Options): Pr
   }
 
   // Whoever stays is a member like any other, whatever a stopped run left them as.
-  await endRun(database);
+  await signEveryoneOut(database, { warn: console.error });
   const work = async (afterTopic?: AfterTopic): Promise<void> => {
     await applyClearing(database, { store: storeOf(place), afterTopic });
   };

@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { setTimeout as delay } from 'node:timers/promises';
+
 /** This many failures with nothing done between them, and the rest would fail too. */
 const FAILURES_IN_A_ROW = 8;
 
@@ -60,11 +62,16 @@ export const inLanes = async <Job>(
 };
 
 /** Does something again when it fails: for what a moment without a network can undo. */
-export const withTries = async (tries: number, run: () => Promise<void>): Promise<void> => {
+export const withTries = async (
+  tries: number,
+  run: () => Promise<void>,
+  pauseMs = 0
+): Promise<void> => {
   try {
     await run();
   } catch (error) {
     if (tries <= 1) throw error;
-    await withTries(tries - 1, run);
+    await delay(pauseMs);
+    await withTries(tries - 1, run, pauseMs);
   }
 };

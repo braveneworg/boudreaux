@@ -35,6 +35,29 @@ export const targetsFor = (threads: number): Targets => ({
   unwanted: some(threads, UNWANTED),
 });
 
+/** What a run has to work with. */
+interface Means {
+  /** How many threads are old enough to have been answered. */
+  open: number;
+  /** How many clips there are to post. */
+  clips: number;
+}
+
+/**
+ * The targets a run can meet. A clip is posted as a thread and dated today,
+ * so a small board may be all clips, with nobody to have answered yet.
+ */
+export const withinReach = (
+  targets: Targets,
+  { open, clips }: Means
+): Targets & Pick<Means, 'clips'> => ({
+  ...targets,
+  clips: Math.min(clips, targets.threads),
+  // One reply for each thread is the least the bots write, and one vote the least of theirs.
+  replies: Math.min(targets.replies, open),
+  votes: Math.min(targets.votes, open),
+});
+
 /** A number split into parts that differ by one at most, the larger ones first. */
 export const shares = (total: number, parts: number): number[] =>
   Array.from(

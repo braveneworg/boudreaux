@@ -9,9 +9,31 @@ import { publishedAttachmentKey } from '@fakefour/job-contract';
 import { s3Of } from './s3';
 
 import type { Storage } from './place';
+import type { S3Client } from '@aws-sdk/client-s3';
+
+/** Where S3 keeps a file. */
+interface StoredAt {
+  Bucket: string;
+  Key: string;
+}
 
 const nameOf = (error: unknown): string =>
   typeof error === 'object' && error !== null && 'name' in error ? String(error.name) : 'unknown';
+
+/** Deletes each file, whatever becomes of the others. @throws When one is left, naming it. */
+const deleteAll = async (client: S3Client, files: readonly StoredAt[]): Promise<void> => {
+  const left: string[] = [];
+  for (const file of files) {
+    try {
+      await client.send(new DeleteObjectCommand(file));
+    } catch {
+      left.push(`${file.Bucket}/${file.Key}`);
+    }
+  }
+  if (left.length > 0) {
+    throw new Error(`Delete this by hand, for the key in the env file may not: ${left.join(', ')}`);
+  }
+};
 
 /**
  * Does once, with a file of a few bytes, what a live run does with every
@@ -49,7 +71,7 @@ export const checkStorage = async (storage: Storage): Promise<void> => {
     },
   ];
 
-  const written: Array<typeof upload> = [];
+  const written: StoredAt[] = [];
   try {
     for (const { file, what, write } of steps) {
       try {
@@ -60,6 +82,6 @@ export const checkStorage = async (storage: Storage): Promise<void> => {
       written.push(file);
     }
   } finally {
-    for (const file of written) await client.send(new DeleteObjectCommand(file));
+    await deleteAll(client, written);
   }
 };

@@ -41,6 +41,7 @@
       "Bash(tsx scripts/backfill-*)",
       "Bash(tsx scripts/board-bot/*)",
       "Bash(tsx * scripts/board-bot/*)",
+      "Bash(node * scripts/board-bot/*)",
       "Bash(tsx scripts/check-query-plans*)",
       "Bash(tsx scripts/dedupe-*)",
       "Bash(tsx scripts/ensure-indexes.ts *)",

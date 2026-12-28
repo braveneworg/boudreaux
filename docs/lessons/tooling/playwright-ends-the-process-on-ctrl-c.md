@@ -24,6 +24,9 @@ Two more ways out of the same `finally` were found in the same review:
 - Launch with `handleSIGINT: false`, `handleSIGTERM: false` and
   `handleSIGHUP: false` when the script has anything to put back, and listen
   to all three itself, from before the first write until after the last.
+- Start such a script with `node --import tsx <file>`. The `tsx` command
+  passes a signal on to the program it started and kills that within a tenth
+  of a second when it does not answer, which one that is busy does not.
 - Catch inside a `context.route()` handler, and answer with `route.abort()`.
 - Try the clean-up by interrupting a real run on Docker, and look at the rows.
   Send the signal to the whole process group (`kill -INT -- -<group>`), as a

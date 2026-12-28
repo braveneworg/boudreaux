@@ -13,6 +13,8 @@ let member: string;
 let bot: string;
 let topicId: string;
 let thread: string;
+/** The names of the files that were deleted. */
+const removed: string[] = [];
 
 const seedUser = async (username: string, email: string): Promise<string> =>
   (await database.create('user', { username, email })).id;
@@ -28,10 +30,23 @@ const seedMessage = async (authorId: string, parentId: string | null = null): Pr
     })
   ).id;
 
+const seedPicture = async (messageId: string | null): Promise<string> =>
+  (
+    await database.create('boardPicture', {
+      authorId: bot,
+      messageId,
+      uploadKey: 'uploads/drawn',
+      uploadBytes: 1,
+      uploadType: 'image/png',
+    })
+  ).id;
+
 /** Clears the board while a member acts: after it was read, and just before anything is deleted. */
 const clearWhile = async (act: () => Promise<unknown>): Promise<void> => {
   let hasActed = false;
-  const remove = async (): Promise<void> => {
+  removed.length = 0;
+  const remove = async (_bucket: string, keys: readonly string[]): Promise<void> => {
+    removed.push(...keys);
     if (hasActed) return;
     hasActed = true;
     await act();
@@ -72,6 +87,30 @@ describe('clearing while a member writes (Docker Mongo contract)', () => {
 
     await expect(database.count('boardMessage', { _id: thread })).resolves.toBe(1);
     await expect(database.count('boardMessage', { parentId: thread })).resolves.toBe(1);
+  });
+
+  it('leaves the picture of a thread they answer while an earlier topic goes', async () => {
+    await seedMessage(member);
+    await database.create('boardTopic', {
+      creatorId: bot,
+      title: 'Goes first',
+      description: 'About it.',
+      accent: 'yellow',
+    });
+    await seedPicture(thread);
+
+    await clearWhile(() => seedMessage(member, thread));
+
+    expect(removed).toEqual([]);
+    await expect(database.count('boardPicture', { messageId: thread })).resolves.toBe(1);
+  });
+
+  it('deletes the copies of a picture whose re-encode was never heard of', async () => {
+    const pictureId = await seedPicture(null);
+
+    await clearWhile(async () => undefined);
+
+    expect(removed).toContain(`copies/${bot}/${pictureId}/copy.jpg`);
   });
 
   it('takes everything of the bots’ when nobody writes', async () => {

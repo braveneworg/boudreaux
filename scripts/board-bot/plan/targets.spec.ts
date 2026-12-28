@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { shares, targetsFor } from './targets';
+import { shares, targetsFor, withinReach } from './targets';
 
 describe('targetsFor', () => {
   it('is what the owner asked for at 10,000 threads', () => {
@@ -33,5 +33,22 @@ describe('shares', () => {
 
     expect(parts.reduce((sum, part) => sum + part, 0)).toBe(10_000);
     expect([...new Set(parts)].sort()).toEqual([227, 228]);
+  });
+});
+
+describe('withinReach', () => {
+  it('asks for all of it when there are threads enough to answer', () => {
+    expect(withinReach(targetsFor(1000), { open: 960, clips: 33 })).toEqual({
+      ...targetsFor(1000),
+      clips: 33,
+    });
+  });
+
+  it('asks for no answers to the clips of today, nor for more clips than threads', () => {
+    expect(withinReach(targetsFor(20), { open: 0, clips: 33 })).toMatchObject({
+      clips: 20,
+      replies: 0,
+      votes: 0,
+    });
   });
 });

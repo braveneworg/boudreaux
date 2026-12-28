@@ -4,11 +4,14 @@
 import { TOPIC_WORDS } from '../phrases/words';
 import { auditBoard } from '../plan/audit';
 import { shortfalls } from '../plan/shortfalls';
-import { targetsFor } from '../plan/targets';
+import { targetsFor, withinReach } from '../plan/targets';
 import { readAuditedRows } from './audited-rows';
 import { readBoard } from './board-state';
 
 import type { ToolDatabase } from '../../database/open-database';
+
+/** Nobody is planned to answer a thread sooner. */
+const HOUR_MS = 60 * 60 * 1000;
 
 /** What a run was to leave on the board. */
 interface Wanted {
@@ -28,13 +31,22 @@ export interface Report {
 export const reportOn = async (database: ToolDatabase, wanted: Wanted): Promise<Report> => {
   const { topics, threads, votes, have, held, clips } = await readBoard(database);
   const replies = threads.reduce((sum, thread) => sum + thread.replies, 0);
-  const { replies: wantedReplies, votes: wantedVotes } = targetsFor(wanted.threads);
+  const answerable = threads.filter(({ at }) => at.getTime() < Date.now() - HOUR_MS);
+  const within = withinReach(targetsFor(wanted.threads), {
+    open: answerable.length,
+    clips: wanted.clips,
+  });
   const missing = shortfalls([
     { what: 'topics', have: topics.length, wanted: TOPIC_WORDS.length },
-    { what: 'threads', have: threads.length, wanted: wanted.threads },
-    { what: 'clips', have: clips.length, wanted: wanted.clips },
-    { what: 'replies', have: replies, wanted: wantedReplies },
-    { what: 'votes', have: votes.length, wanted: wantedVotes },
+    { what: 'threads', have: threads.length, wanted: within.threads },
+    { what: 'clips', have: clips.length, wanted: within.clips },
+    { what: 'replies', have: replies, wanted: within.replies },
+    { what: 'votes', have: votes.length, wanted: within.votes },
+    {
+      what: 'messages for the moderators to remove',
+      have: have.unwanted,
+      wanted: within.unwanted,
+    },
   ]);
 
   return {
@@ -44,6 +56,9 @@ export const reportOn = async (database: ToolDatabase, wanted: Wanted): Promise<
       `${votes.length} votes. ${have.unwanted} messages were removed, and ${held.length} wait.`,
     problems: [
       ...missing.map((what) => `Missing: ${what}. Run it again: it does the rest.`),
+      ...(held.length > 0
+        ? [`Waiting for a moderator: ${held.length} messages. Run it again: it decides on them.`]
+        : []),
       ...auditBoard(await readAuditedRows(database), new Date()).map((what) => `Wrong: ${what}`),
     ],
   };

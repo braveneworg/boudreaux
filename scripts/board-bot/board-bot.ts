@@ -9,7 +9,7 @@ import { checkCamera } from './film/camera';
 import { filmBoard } from './film/film-board';
 import { yearBefore } from './plan/calendar';
 import { seededRandom } from './plan/random';
-import { createAccounts, endRun, makeAdmin, readBotIds } from './run/accounts';
+import { createAccounts, makeAdmin, readBotIds } from './run/accounts';
 import { openBackstage } from './run/backstage';
 import { boardDates } from './run/board-dates';
 import { readBoard } from './run/board-state';
@@ -24,6 +24,7 @@ import { writePace } from './run/pace';
 import { dockerPlace, livePlace, type Place } from './run/place';
 import { reportOn } from './run/report';
 import { safeMessage } from './run/safe-message';
+import { signEveryoneOut } from './run/sign-out';
 import { checkStorage } from './run/storage-check';
 
 import type { Clip } from './plan/threads';
@@ -96,7 +97,7 @@ const fill = async ({ database, place, options, clips, signal }: Run): Promise<v
       await close();
     }
   } finally {
-    await endRun(database);
+    await signEveryoneOut(database, { warn: console.error });
     await dates.settle(await readBotIds(database));
   }
 };

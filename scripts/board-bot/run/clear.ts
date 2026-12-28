@@ -5,7 +5,7 @@ import { planClearing, type ClearingPlan } from '../plan/clearing';
 import { readBotIds } from './accounts';
 import { readBotFiles, removeFiles, type BotFile } from './bot-files';
 import { recountMessages, recountTopics } from './recount';
-import { deleteMessagesOfBots, deleteTopicOfBots } from './spare-members';
+import { deleteBots, deleteMessagesOfBots, deleteTopicOfBots, readAnswered } from './spare-members';
 
 import type { ToolDatabase } from '../../database/open-database';
 import type { ClearedFiles } from './cleared-files';
@@ -90,7 +90,8 @@ export const applyClearing = async (
     await afterTopic?.();
   }
   for (const ids of batchesOf(messageIds)) {
-    await removeFilesOf(ids);
+    const answered = await readAnswered(database, botIds);
+    await removeFilesOf(ids.filter((id) => !answered.has(id)));
     await deleteMessagesOfBots(database, ids, botIds);
   }
   await removeFilesOf([null]);
@@ -100,7 +101,7 @@ export const applyClearing = async (
 
   // Read again: a bot whose words a member built on meanwhile stays with them.
   const left = await readClearing(database);
-  if (left.botIds.length > 0) await database.purge('user', { _id: { $in: left.botIds } });
+  await deleteBots(database, left.botIds);
   await recountTopics(database, left.kept.topicIds);
   await recountMessages(database, left.kept.messageIds);
 };
