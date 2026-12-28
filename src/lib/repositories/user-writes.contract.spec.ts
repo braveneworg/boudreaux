@@ -135,6 +135,28 @@ describe('UserRepository writes (Docker Mongo contract)', () => {
   });
 
   it.each([
+    ['who was never banned', { banned: undefined }],
+    ['whose ban was lifted', { banned: false }],
+  ])('makes a user %s an admin', async (_, fields) => {
+    const id = await userOfItsOwn(fields);
+
+    expect(await UserRepository.grantAdminRole(id)).toBeUndefined();
+
+    expect(await readRow('user', id, ['role'])).toEqual({ role: 'admin' });
+  });
+
+  it('refuses to make a banned user an admin, and leaves their role', async () => {
+    const id = await userOfItsOwn({ banned: true });
+
+    await expect(UserRepository.grantAdminRole(id)).rejects.toMatchObject({
+      name: 'DataError',
+      code: 'NOT_FOUND',
+    });
+    expect(await readRow('user', id, ['role'])).toEqual({ role: 'user' });
+  });
+
+  it.each([
+    ['grantAdminRole', () => UserRepository.grantAdminRole(ABSENT)],
     ['updateUsername', () => UserRepository.updateUsername(ABSENT, `${prefix}x`)],
     ['updateEmail', () => UserRepository.updateEmail(ABSENT, emailOf('x'), 'old@example.com')],
     ['updateProfile', () => UserRepository.updateProfile(ABSENT, { name: 'x' })],

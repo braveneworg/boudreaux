@@ -144,8 +144,9 @@ describe('UserRepository reads (Docker Mongo contract)', () => {
       await UserRepository.findEmailById(ABSENT),
       await UserRepository.findByUsername(nobody),
       await UserRepository.findRoleByUsername(nobody),
+      await UserRepository.findRoleById(ABSENT),
       await UserRepository.findUploadAgreementVersion(ABSENT),
-    ]).toEqual([null, null, null, null, null, null, null]);
+    ]).toEqual([null, null, null, null, null, null, null, null]);
   });
 
   it('matches an email and a username by their case', async () => {
@@ -161,6 +162,7 @@ describe('UserRepository reads (Docker Mongo contract)', () => {
       email: await UserRepository.findEmailById(ids.fan),
       contact: await UserRepository.findByUsername(FAN.username),
       role: await UserRepository.findRoleByUsername(FAN.username),
+      roleById: await UserRepository.findRoleById(ids.admin),
       agreement: await UserRepository.findUploadAgreementVersion(ids.fan),
       noAgreement: await UserRepository.findUploadAgreementVersion(ids.bare),
     }).toEqual({
@@ -168,6 +170,7 @@ describe('UserRepository reads (Docker Mongo contract)', () => {
       email: { email: FAN.email },
       contact: { id: ids.fan, ...FAN },
       role: { id: ids.fan, username: FAN.username, role: 'user', banned: false },
+      roleById: { id: ids.admin, username: expect.any(String), role: 'admin', banned: false },
       agreement: 3,
       noAgreement: null,
     });

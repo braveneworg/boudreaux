@@ -5,6 +5,7 @@ import 'server-only';
 
 import { projectionOf, toPartialRow, toRow, type Row } from '@fakefour/data-models';
 
+import { CONSTANTS } from '@/lib/constants';
 import { dataModel } from '@/lib/mongoose';
 import type {
   CreateUserData,
@@ -14,6 +15,8 @@ import type {
   UserContactRecord,
   UserEmailRecord,
   UserIdRecord,
+  UserListRecord,
+  UserPageQuery,
   UserRoleRecord,
   UserSmsRecipientRecord,
   UserUsernameRecord,
@@ -38,6 +41,7 @@ type UserField = keyof Row<'user'>;
 
 /** What a role is granted or refused by. */
 const ROLE_FIELDS = ['id', 'username', 'role', 'banned'] as const;
+const LIST_FIELDS = ['id', 'username', 'email', 'role', 'banned', 'createdAt'] as const;
 
 /** What names one user: each is unique. */
 type UserKey = { _id: string } | { email: string } | { username: string };
@@ -193,6 +197,40 @@ export const UserRepository = repository({
     const user = await findFields({ _id: id }, ['uploadAgreementVersion']);
 
     return user?.uploadAgreementVersion ?? null;
+  },
+
+  /** The role and ban flag of the user with an id, or `null` when nobody has it. */
+  findRoleById: async (id: string): Promise<UserRoleRecord | null> =>
+    findFields({ _id: id }, ROLE_FIELDS),
+
+  /**
+   * One page of the users a search finds, for the admins' list: the last
+   * stored first. A blank search finds everyone.
+   */
+  findPage: async ({ search, skip, take }: UserPageQuery): Promise<UserListRecord[]> => {
+    // A page of none reads nothing: MongoDB would take a limit of 0 for no limit.
+    if (take === 0) {
+      return [];
+    }
+
+    const stored = await dataModel('user')
+      .find(userFilter.matching(search), projectionOf(LIST_FIELDS))
+      .sort({ _id: -1 })
+      .skip(skip)
+      .limit(take)
+      .lean();
+    return stored.map((user) => toPartialRow('user', user, LIST_FIELDS));
+  },
+
+  /**
+   * Make a user an admin. The write names the state it needs: a banned user
+   * is not matched, so one banned since they were read is not made an admin.
+   * `NOT_FOUND` for nobody, and for a banned user.
+   */
+  grantAdminRole: async (id: string): Promise<void> => {
+    await dataModel('user')
+      .updateOne({ _id: id, ...userFilter.notBanned }, { $set: { role: CONSTANTS.ROLES.ADMIN } })
+      .orFail();
   },
 
   /** Record that a user accepted the upload agreement at a version of its wording. */

@@ -107,6 +107,12 @@ describe('the site’s searches read a term as text (Docker Mongo contract)', ()
       ).resolves.toEqual(expect.any(Array));
     });
 
+    it('the admins’ list of users answers', async () => {
+      await expect(UserRepository.findPage({ search: term, skip: 0, take: 5 })).resolves.toEqual(
+        expect.any(Array)
+      );
+    });
+
     it('the name lookups answer', async () => {
       await expect(ReleaseRepository.findByTitleInsensitive(term)).resolves.toBeNull();
       await expect(VenueRepository.findByName(term)).resolves.toEqual([]);
