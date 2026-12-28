@@ -91,13 +91,13 @@ export const boardViewerStateFixture = (
   ...overrides,
 });
 
-/** A moderator as the admin's list is handed one. */
+/** A moderator as a list of them is handed one. */
 export const boardModeratorFixture = (
   username: string | null,
   userId = `id-${username}`
 ): BoardMemberRow => ({ userId, username, role: 'MODERATOR', removedAt: null });
 
-/** A member removed from the board, as the admin's list is handed one. */
+/** A member removed from the board, as a list of them is handed one. */
 export const boardRemovedMemberFixture = (
   username: string | null,
   userId = `id-${username}`

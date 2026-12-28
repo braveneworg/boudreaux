@@ -106,7 +106,7 @@ export class BoardArchiveFiles {
   }
 
   /**
-   * An admin deletes a topic or a message for good: every file its media
+   * A moderator deletes a topic or a message for good: every file its media
    * have, and the uploads they were made from, are deleted once it is
    * written. Each is best effort: a storage failure is logged and the
    * deletion stands.

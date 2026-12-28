@@ -37,9 +37,10 @@ export interface BoardModeratorControlsProps {
 /**
  * Where an admin says who moderates the message board, naming a user by
  * their email or their username, and lets a member who was removed from it
- * back. A moderator approves held messages and
- * removes members; the role is the board's own, apart from the site's. A
- * change holds from that person's next request.
+ * back, as a moderator does on the board's own page. A moderator approves
+ * held messages, removes members and lets them back; the role is the
+ * board's own, apart from the site's. A change holds from that person's
+ * next request.
  */
 export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps) => {
   const form = useForm<BoardModeratorFormInput, unknown, BoardModeratorFormValues>({

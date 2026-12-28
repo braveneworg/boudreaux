@@ -150,6 +150,6 @@ export const BoardConfirm = ({
 export const removalQuestion = (name: string): BoardQuestion => ({
   title: `Remove ${name} from the board?`,
   description:
-    'They will not be able to post, and every message they wrote will be hidden. An admin can let them back.',
+    'They will not be able to post, and every message they wrote will be hidden. A moderator can let them back.',
   confirmLabel: 'Remove from the board',
 });

@@ -685,16 +685,18 @@ and can put back: a **topic** with its **messages**, a message with its
 replies, one reply, a **topic tag** or a **topic category**. Nobody else sees
 what is in it, except that the author of a message that was itself deleted
 still sees that message, labelled "Removed by a moderator". An archived tag is on no topic, and the
-topics of an archived category are shown under General. An admin alone can
+topics of an archived category are shown under General. A moderator can
 delete something for good instead, and then it is in no archive. See
 [ADR-0040](docs/adr/0040-what-a-moderator-deletes-goes-to-an-archive.md).
 _Avoid_: trash, bin, soft-deleted (the checkbox a moderator is shown says
 "Soft delete"), hidden (a **removed member**'s messages).
 
 **board moderator** — a **member** an admin has trusted to approve **held
-messages** and to remove members from the **message board**. The role is the
-board's own: it reaches nothing else on the site, and admins moderate
-without it.
+messages**, to remove members from the **message board** and let them back,
+and to delete from it. The role is the board's own: it reaches nothing else
+on the site, and admins moderate without it. On the board an admin does
+nothing a moderator cannot; only an admin says who is one. See
+[ADR-0043](docs/adr/0043-a-board-moderator-does-what-an-admin-does-on-the-board.md).
 _Avoid_: approver, manager (roles the site no longer has), mod.
 
 **can attach** — said of a **member** who may post a video or an audio
@@ -707,7 +709,7 @@ _Avoid_: uploader, contributor, verified (nothing was checked).
 **super user** — a **member** who **can attach** and whose **attachments** and
 **pictures** are not held: a message of theirs with one is public at once. A
 **board moderator** makes them one while approving a message of theirs that
-carries a file, and an admin can from the list of who can attach. It ends
+carries a file, or from the list of who can attach. It ends
 when their leave to attach is taken back. A link in their message still
 holds it. The code's name for it is `exempt`.
 _Avoid_: exempt from approval (its name before pictures), trusted, power
@@ -748,7 +750,7 @@ _Avoid_: hate speech filter (half of what it does), profanity filter
 **message board**. They can still read; they cannot take part, and what they
 wrote is hidden from everyone else, its **attachments** with it: a
 **message** others replied to stays as a placeholder with no author and no
-words. An admin can let them back, and everything returns.
+words. A moderator can let them back, and everything returns.
 _Avoid_: banned (a suspended account, site-wide), kicked, blocked.
 
 **standing** — what a **member** may do on the **message board** right now:

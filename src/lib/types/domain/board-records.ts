@@ -33,7 +33,7 @@ export interface BoardMemberRecord {
   /** When a moderator let them attach video and audio; `null` when none has. */
   attachAllowedAt: Date | null;
   attachAllowedBy: string | null;
-  /** When an admin exempted their attachments from approval; `null` when none has. */
+  /** When a moderator exempted their attachments from approval; `null` when none has. */
   attachExemptAt: Date | null;
   attachExemptBy: string | null;
   createdAt: Date;

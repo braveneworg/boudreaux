@@ -12,7 +12,7 @@ import { BoardDeletionRepository } from './board-deletion-repository';
 import { BoardMessageRepository } from './board-message-repository';
 import { BoardTopicRepository } from './board-topic-repository';
 
-// Contract: what an admin deletes for good is gone from a real MongoDB with
+// Contract: what a moderator deletes for good is gone from a real MongoDB with
 // everything that hangs on it, and nothing beside it is. Runs only under
 // `pnpm run test:db`.
 

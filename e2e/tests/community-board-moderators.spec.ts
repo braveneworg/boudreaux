@@ -75,7 +75,7 @@ test('an admin makes a member a moderator, and takes the role back', async ({
 
   await test.step('the admin reaches the moderators from the board', async () => {
     await gotoBoard(adminPage);
-    await adminPage.getByRole('link', { name: 'Moderators and removed members' }).click();
+    await adminPage.getByRole('link', { name: 'Moderators', exact: true }).click();
 
     await expect(
       adminPage.getByRole('heading', { level: 1, name: 'Board moderators' })

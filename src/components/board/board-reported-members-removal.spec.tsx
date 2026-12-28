@@ -54,7 +54,7 @@ describe('BoardReportedMembers, an admin removing a reported member', () => {
     expect(
       screen.getByRole('alertdialog', { name: 'Remove rowdy from the board?' })
     ).toHaveAccessibleDescription(
-      'They will not be able to post, and every message they wrote will be hidden. An admin can let them back.'
+      'They will not be able to post, and every message they wrote will be hidden. A moderator can let them back.'
     );
   });
 

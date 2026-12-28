@@ -166,7 +166,7 @@ export class BoardAttachmentFiles {
   }
 
   /**
-   * An admin lets a removed member back: the files of their approved
+   * A moderator lets a removed member back: the files of their approved
    * messages go back on the CDN first, so no message shows again without
    * its attachment. They come off again if letting them back failed, unless
    * the member is back all the same: the write that shows their messages

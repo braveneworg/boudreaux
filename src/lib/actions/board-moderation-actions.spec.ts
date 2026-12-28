@@ -9,6 +9,7 @@ import { BoardForbiddenError, BoardRuleError } from '@/lib/services/board-rules'
 import { BoardStandingService } from '@/lib/services/board-standing-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
 import type { BoardViewer } from '@/lib/types/domain/board';
+import { logSecurityEvent } from '@/lib/utils/audit-log';
 
 import {
   decideBoardMessageAction,
@@ -26,6 +27,7 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
   BOARD_ACTION_LIMIT: 60,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/lib/utils/audit-log', () => ({ logSecurityEvent: vi.fn() }));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
@@ -58,6 +60,8 @@ const viewer: BoardViewer = {
 };
 const REFUSAL = { success: false as const, error: 'Unauthorized', code: 'FORBIDDEN' as const };
 const MODERATORS_PATH = '/admin/community/moderators';
+/** The two pages that list who is removed: the admin's, and the moderators'. */
+const REMOVED_LISTS = [[MODERATORS_PATH], ['/community/removed-members']];
 
 beforeEach(() => {
   vi.mocked(gateAction).mockResolvedValue({ success: true, session: { user } as never });
@@ -75,7 +79,7 @@ describe.each([
   ['makeBoardSuperUserAction', makeBoardSuperUserAction, { messageId: ID }, 'signed-in'],
   ['grantBoardModeratorAction', grantBoardModeratorAction, { emailOrUsername: 'fan' }, 'admin'],
   ['removeBoardModeratorAction', removeBoardModeratorAction, { username: 'fan' }, 'admin'],
-  ['restoreBoardMemberAction', restoreBoardMemberAction, { userId: ID }, 'admin'],
+  ['restoreBoardMemberAction', restoreBoardMemberAction, { userId: ID }, 'signed-in'],
 ] as const)('%s', (_name, action, input, access) => {
   it(`crosses the gate as ${access}`, async () => {
     await action(input);
@@ -131,7 +135,7 @@ describe('kickBoardMemberAction', () => {
       data: { userId: ID },
     });
     expect(vi.mocked(BoardStandingService.removeMember).mock.calls).toEqual([[viewer, ID]]);
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual(REMOVED_LISTS);
   });
 });
 
@@ -205,13 +209,30 @@ describe('removeBoardModeratorAction', () => {
 });
 
 describe('restoreBoardMemberAction', () => {
-  it('lets the member back and refreshes the admin’s list', async () => {
+  it('lets the member back, as the moderator who asked, and refreshes both lists', async () => {
     await expect(restoreBoardMemberAction({ userId: ID })).resolves.toEqual({
       success: true,
       data: { userId: ID },
     });
-    expect(vi.mocked(BoardStandingService.restoreMember).mock.calls).toEqual([[ID]]);
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
+    expect(vi.mocked(BoardStandingService.restoreMember).mock.calls).toEqual([[viewer, ID]]);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual(REMOVED_LISTS);
+  });
+
+  // Letting back leaves no stamp on the member's row, so the audit log holds it.
+  it('records who let whom back', async () => {
+    await restoreBoardMemberAction({ userId: ID });
+
+    expect(vi.mocked(logSecurityEvent).mock.calls).toEqual([
+      [{ event: 'board.member.restored', userId: viewer.id, metadata: { userId: ID } }],
+    ]);
+  });
+
+  it('answers forbidden to a member who is not a moderator, and records nothing', async () => {
+    vi.mocked(BoardStandingService.restoreMember).mockRejectedValueOnce(new BoardForbiddenError());
+
+    await expect(restoreBoardMemberAction({ userId: ID })).resolves.toEqual(REFUSAL);
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 });
 

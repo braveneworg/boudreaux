@@ -12,8 +12,6 @@ import { BoardConfirm } from './board-confirm';
 interface BoardAttachingListProps {
   /** The members a moderator let attach, the most recently let first. */
   members: BoardAttachingRow[];
-  /** Whether the reader is an admin, who alone makes a super user from here, or stops one. */
-  isAdmin: boolean;
   /** While a change to who can attach is on its way. */
   isWorking: boolean;
   /** Takes the leave to attach back; its question stays open until this settles. */
@@ -25,12 +23,11 @@ interface BoardAttachingListProps {
 /**
  * The members who can attach video and audio, each with whether what they
  * attach waits for approval. A moderator takes the leave back, which asks
- * first; an admin also makes or unmakes a super user. Both act by username, so a
+ * first, and makes or unmakes a super user. Both act by username, so a
  * member whose account has none any more is listed without controls.
  */
 export const BoardAttachingList = ({
   members,
-  isAdmin,
   isWorking,
   onStop,
   onExempt,
@@ -56,20 +53,18 @@ export const BoardAttachingList = ({
         </span>
         {username !== null && (
           <span className="flex items-center gap-4">
-            {isAdmin && (
-              <span className="flex items-center gap-2">
-                <Switch
-                  id={`exempt-${userId}`}
-                  checked={exempt}
-                  disabled={isWorking}
-                  aria-label={`Make ${username} a super user`}
-                  onCheckedChange={(checked) => onExempt(username, checked)}
-                />
-                <label htmlFor={`exempt-${userId}`} className="text-sm font-medium text-zinc-950">
-                  Super user
-                </label>
-              </span>
-            )}
+            <span className="flex items-center gap-2">
+              <Switch
+                id={`exempt-${userId}`}
+                checked={exempt}
+                disabled={isWorking}
+                aria-label={`Make ${username} a super user`}
+                onCheckedChange={(checked) => onExempt(username, checked)}
+              />
+              <label htmlFor={`exempt-${userId}`} className="text-sm font-medium text-zinc-950">
+                Super user
+              </label>
+            </span>
             <BoardConfirm
               trigger={
                 <Button

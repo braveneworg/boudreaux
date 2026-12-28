@@ -14,6 +14,9 @@
   on 2026-12-26: a message can also hold pictures, a member "exempt from
   approval" is now called a super user, and a moderator can make one while
   approving what they posted.
+  Amended by
+  [ADR-0043](0043-a-board-moderator-does-what-an-admin-does-on-the-board.md)
+  on 2026-12-28: any moderator makes a super user by name, too.
 - **Date**: 2026-12-19
 
 ## Context

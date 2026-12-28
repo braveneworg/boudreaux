@@ -19,8 +19,7 @@ import { onBoardUsername, runBoardAction } from './board-action-helpers';
  * Server Actions for who may attach video and audio to a message
  * (ADR-0034). Each crosses the action gate as `'signed-in'`: a moderator is
  * a board role, which the site's gate does not know. `BoardStandingService`
- * refuses a member who is not a moderator, and refuses the exemption to
- * anyone who is not an admin on the board; the action then answers
+ * refuses a member who is not a moderator; the action then answers
  * `FORBIDDEN`.
  *
  * None signals the open boards: the member learns of it from their own
@@ -69,7 +68,7 @@ export const disallowBoardAttachingAction = async (input: unknown): Promise<Name
 
 /**
  * Exempt the attachments of the member with a username from approval, or
- * stop exempting them. Admins only.
+ * stop exempting them. Moderators only.
  */
 export const exemptBoardAttachingAction = async (input: unknown): Promise<NamedResult> => {
   const gate = await gateAction('signed-in');

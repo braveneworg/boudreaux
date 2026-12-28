@@ -51,11 +51,11 @@ const NAMES_THE_USERNAME = {
   fieldErrors: { username: ['No member has that username.'] },
 };
 
-const admin = boardViewerStateFixture({
-  viewer: boardViewerFixture({ isAdmin: true, isModerator: true, attaches: 'freely' }),
+const moderator = boardViewerStateFixture({
+  viewer: boardViewerFixture({ isModerator: true, attaches: 'freely' }),
 });
 
-/** Show an admin the view with fan on the list. */
+/** Show a moderator the view with fan on the list. */
 const renderView = () => {
   vi.mocked(useBoardAttachingQuery).mockReturnValue({
     data: [{ userId: 'id-fan', username: 'fan', exempt: false }],
@@ -63,7 +63,9 @@ const renderView = () => {
     refetch: vi.fn(),
   } as never);
   const page = boardReReadsPage();
-  render(<BoardAttachingView viewerState={admin} topicId={TOPIC_ID} />, { wrapper: page.wrapper });
+  render(<BoardAttachingView viewerState={moderator} topicId={TOPIC_ID} />, {
+    wrapper: page.wrapper,
+  });
 
   return page;
 };

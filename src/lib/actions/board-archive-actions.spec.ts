@@ -63,7 +63,7 @@ describe.each([
     name: 'deleteBoardContentAction',
     action: deleteBoardContentAction,
     serve: service.deleteForGood,
-    gate: 'admin',
+    gate: 'signed-in',
     event: 'board.content.deleted',
   },
 ] as const)('$name', ({ action, serve, gate, event }) => {

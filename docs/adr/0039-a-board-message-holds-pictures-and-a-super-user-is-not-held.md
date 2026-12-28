@@ -10,6 +10,10 @@
   What a message can hold, how a description is stored, where the files live and which songs can be
   picked are this record's choices; merging the change that carries it
   accepts them.
+  Amended by
+  [ADR-0043](0043-a-board-moderator-does-what-an-admin-does-on-the-board.md)
+  on 2026-12-28: the switch in the list of who can attach is every
+  moderator's.
 - **Date**: 2026-12-26
 
 ## Context

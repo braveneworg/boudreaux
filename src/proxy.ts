@@ -26,8 +26,9 @@ const PUBLIC_ROUTES = [
   /^\/success\/.*/, // /success/* with wildcard
   /^\/api\/auth/, // better-auth API routes
   /^\/api\/health/, // Health check endpoint should be public
-  // The message board, and any one segment under it: its archive, whose page
-  // answers not found to whoever is not a moderator, and the addresses
+  // The message board, and any one segment under it: its archive and its
+  // removed members, whose pages answer not found to whoever is not a
+  // moderator, and the addresses
   // submissions had, matched only so that they can be redirected.
   /^\/community$/,
   /^\/community\/[^/]+$/,

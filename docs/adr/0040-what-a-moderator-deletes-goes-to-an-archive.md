@@ -9,6 +9,9 @@
   "Removed by a moderator". How it is stored, what a tag or category deleted
   for good means, and where the page and its link are, are this record's
   choices; merging the change that carries it accepts them.
+  Amended by
+  [ADR-0043](0043-a-board-moderator-does-what-an-admin-does-on-the-board.md)
+  on 2026-12-28: any moderator may uncheck it and delete for good.
 - **Date**: 2026-12-27
 
 ## Context

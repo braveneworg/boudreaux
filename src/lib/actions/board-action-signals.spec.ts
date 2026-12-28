@@ -47,6 +47,8 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
   BOARD_ACTION_LIMIT: 60,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+// Letting a member back is written to the audit log, which this spec does not read.
+vi.mock('@/lib/utils/audit-log', () => ({ logSecurityEvent: vi.fn() }));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));

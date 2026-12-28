@@ -3,14 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import 'server-only';
 
-import { isBoardAdmin } from '@/lib/board/board-standing';
 import { BoardArchiveRepository } from '@/lib/repositories/board-archive-repository';
 import { BoardDeletionRepository } from '@/lib/repositories/board-deletion-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
 import type { BoardArchiveSubject } from '@/lib/types/domain/board-archive';
 
 import { BoardArchiveFiles } from './board-archive-files';
-import { assertModerator, BoardForbiddenError, BoardRuleError } from './board-rules';
+import { assertModerator, BoardRuleError } from './board-rules';
 
 const UNCHANGED_MESSAGE = 'Nothing changed: it is gone, or another moderator got there first.';
 const GENERAL_MESSAGE = 'General can’t be deleted. Topics that lose their category go there.';
@@ -31,9 +30,8 @@ const refuseUnchanged = (changed: boolean): void => {
 /**
  * What a moderator takes off the board and puts back: a topic, a message
  * with its replies, one reply, a tag or a category. Archiving hides it and
- * restoring undoes that; deleting for good is an admin's alone and cannot
- * be undone. Where the files of what they hide are is `BoardArchiveFiles`'s
- * to decide. Each method refuses whoever may not do it, whatever the caller
+ * restoring undoes that; deleting for good cannot be undone. Where the
+ * files of what they hide are is `BoardArchiveFiles`'s to decide. Each method refuses whoever may not do it, whatever the caller
  * already checked, and says so when there was nothing left to change.
  */
 export class BoardArchiveService {
@@ -78,15 +76,13 @@ export class BoardArchiveService {
     refuseUnchanged(await ('id' in subject ? BoardArchiveFiles.restored(subject, write) : write()));
   }
 
-  /** Delete something so that nobody can restore it, archived or not. Admins only. General stays. */
+  /** Delete something so that nobody can restore it, archived or not. Moderators only. General stays. */
   static async deleteForGood(
     viewer: BoardViewer,
     subject: BoardArchiveSubject,
     now: Date = new Date()
   ): Promise<void> {
-    if (!isBoardAdmin(viewer)) {
-      throw new BoardForbiddenError();
-    }
+    assertModerator(viewer);
     refuseGeneral(subject);
 
     switch (subject.kind) {

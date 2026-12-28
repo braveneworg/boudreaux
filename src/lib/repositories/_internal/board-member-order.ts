@@ -25,7 +25,7 @@ const compareListed = (a: ListedMember, b: ListedMember): number => {
 };
 
 /**
- * The order of the admin's list of moderators and removed members (ADR-0032):
+ * The order of a list of moderators and removed members (ADR-0032):
  * the removed members first, the most recently removed at the top, then the
  * moderators who are not removed, by username. A moderator who is removed is
  * listed with the removed. A tie is broken by id, so every read answers the

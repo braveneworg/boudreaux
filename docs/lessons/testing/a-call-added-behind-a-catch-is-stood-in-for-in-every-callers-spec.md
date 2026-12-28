@@ -47,6 +47,14 @@ Rules:
   (`bail: 1`), so one timeout there can hide others. The local run does
   not stop.
 
+- It happened again on 2026-12-28. `restoreBoardMemberAction` gained a
+  `logSecurityEvent` call, and its own spec stood in for the audit log.
+  `board-action-signals.spec.ts` calls the same action with the real one,
+  which threw on that spec's partial logger, and the action's catch turned
+  the throw into "tells the open boards, 0 times". Before adding a call to
+  an action, find every spec that calls the action
+  (`grep -rl <action> src | grep spec`), not only the spec beside it.
+
 - A spec that grows past the line limit is split. It is not put back.
 
 See `docs/lessons/testing/not-tothrow-proves-nothing-where-errors-are-caught.md`.

@@ -107,7 +107,7 @@ describe('BoardStandingService.makeSuperUser', () => {
       boardRefusalOf(BoardStandingService.makeSuperUser(moderator, MESSAGE_ID, NOW))
     ).resolves.toEqual(
       boardRuleRefusal(
-        'That member was removed from the board. An admin has to let them back first.'
+        'That member was removed from the board. A moderator has to let them back first.'
       )
     );
     expect(members.setAttachExempt).not.toHaveBeenCalled();

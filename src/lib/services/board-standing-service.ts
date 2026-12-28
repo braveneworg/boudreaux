@@ -9,7 +9,6 @@ import {
   boardStandingRefusal,
   holdsLeaveToAttach,
   holdsModeratorRole,
-  isBoardAdmin,
   isRemovedFromBoard,
 } from '@/lib/board/board-standing';
 import type { BoardStanding, BoardStandingChange } from '@/lib/board/board-standing';
@@ -21,7 +20,7 @@ import type { BoardViewer } from '@/lib/types/domain/board';
 import { BoardAttachmentFiles } from './board-attachment-files';
 import { BoardAttachmentService } from './board-attachment-service';
 import { requireNewModerator } from './board-new-moderator';
-import { assertModerator, BoardForbiddenError, BoardRuleError } from './board-rules';
+import { assertModerator, BoardRuleError } from './board-rules';
 import { requireBoardUser, storedBoardStandingOf, storedBoardUserOf } from './board-user-lookup';
 
 const SUSPENDED_ATTACH_MESSAGE = 'That account is suspended, so it cannot be let attach.';
@@ -66,8 +65,8 @@ const refuseByStanding = (change: BoardStandingChange, standing: BoardStanding):
  *
  * Refusals are `BoardRuleError`s, written for whoever asked and shown as
  * is. A member who is not a moderator gets a `BoardForbiddenError` from the
- * methods that take a viewer; the others are for an admin, which the action
- * gate decides.
+ * methods that take a viewer; the others, which say who moderates, are for
+ * an admin, which the action gate decides.
  */
 export class BoardStandingService {
   /**
@@ -111,9 +110,8 @@ export class BoardStandingService {
 
   /**
    * Exempt a member's attachments from approval, so they are public at once,
-   * or stop exempting them. Admins only: a moderator who is not an admin is
-   * refused, and so is an admin who was removed from the board. The member's
-   * row must hold a leave to attach.
+   * or stop exempting them. Moderators only. The member's row must hold a
+   * leave to attach.
    */
   static async setAttachExempt(
     viewer: BoardViewer,
@@ -121,9 +119,7 @@ export class BoardStandingService {
     exempt: boolean,
     now: Date = new Date()
   ): Promise<void> {
-    if (!isBoardAdmin(viewer)) {
-      throw new BoardForbiddenError();
-    }
+    assertModerator(viewer);
 
     const { user, member } = await requireBoardUser(username);
     if (!holdsLeaveToAttach(member)) {
@@ -236,9 +232,12 @@ export class BoardStandingService {
   /**
    * Let a removed member back: their messages and topics show again, with
    * the files of their attachments back on the CDN first, and what their
-   * row still holds decides again. Refuses a member who is not removed.
+   * row still holds decides again. Moderators only. Refuses a member who is
+   * not removed.
    */
-  static async restoreMember(userId: string): Promise<void> {
+  static async restoreMember(viewer: BoardViewer, userId: string): Promise<void> {
+    assertModerator(viewer);
+
     if (!isRemovedFromBoard(await BoardMemberRepository.findByUserId(userId))) {
       refuse(NOT_REMOVED_MESSAGE);
     }

@@ -24,7 +24,8 @@ import type { StampedUser } from '../helpers/stamped-user';
 /**
  * The board's moderation and its announcements: a message with a link is
  * held until a moderator approves it, a moderator removes a member and
- * their messages go with them, and an announcement is new until it is read.
+ * their messages go with them until the moderator lets them back, and an
+ * announcement is new until it is read.
  *
  * Every user is a stamped user of this run: a moderator's role, a removal
  * and a read mark are state no other spec may see on a seeded user.
@@ -149,7 +150,7 @@ test('a message with a link waits for a moderator, and is public once approved',
   await moderatorPage.context().close();
 });
 
-test('a moderator removes a member, and their messages are hidden from everyone', async ({
+test('a moderator removes a member, whose messages are hidden, and lets them back', async ({
   browser,
   page,
 }) => {
@@ -190,6 +191,38 @@ test('a moderator removes a member, and their messages are hidden from everyone'
     await expect(
       rowdyPage.getByText('You were removed from the message board. You can still read it.')
     ).toBeVisible();
+  });
+
+  await test.step('the moderator finds them among the removed, and lets them back', async () => {
+    await gotoBoard(moderatorPage);
+    await moderatorPage.getByRole('link', { name: 'Removed members' }).click();
+    await expect(
+      moderatorPage.getByRole('heading', { level: 1, name: 'Removed members' })
+    ).toBeVisible();
+    const row = moderatorPage
+      .getByRole('list', { name: 'Removed from the board' })
+      .getByRole('listitem')
+      .filter({ hasText: name });
+    await expect(
+      moderatorPage.locator('[data-hydrated="true"]').filter({ has: row })
+    ).toBeVisible();
+    await row.getByRole('button', { name: `Let ${name} back on the board` }).click();
+
+    await expect(moderatorPage.getByText(`${name} is back on the board.`)).toBeVisible();
+    await expect(row).toBeHidden();
+  });
+
+  await test.step('they can write again, and what they wrote is back', async () => {
+    await gotoBoard(rowdyPage, boardTopicPath(topicId));
+
+    await expect(rowdyPage.getByRole('textbox', { name: `Message ${TOPIC_TITLE}` })).toBeVisible();
+    await expect(boardMessages(rowdyPage).getByText(ROWDY_LINE)).toBeVisible();
+  });
+
+  await test.step('a member who is not a moderator is shown no such page', async () => {
+    await rowdyPage.goto('/community/removed-members');
+
+    await expect(rowdyPage.getByRole('img', { name: 'page not found' })).toBeVisible();
   });
 
   await moderatorPage.context().close();

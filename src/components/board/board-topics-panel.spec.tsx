@@ -181,11 +181,26 @@ describe('BoardTopicsPanel', () => {
     expect(screen.queryByRole('link', { name: /User submitted content/ })).not.toBeInTheDocument();
   });
 
-  it('leads an admin to the moderators and removed members, and to the reported members', () => {
+  it('leads a moderator to the removed members', () => {
+    renderPanel(moderator(0));
+
+    expect(screen.getByRole('link', { name: 'Removed members' })).toHaveAttribute(
+      'href',
+      '/community/removed-members'
+    );
+  });
+
+  it('shows a member no way to the removed members', () => {
+    renderPanel();
+
+    expect(screen.queryByRole('link', { name: 'Removed members' })).not.toBeInTheDocument();
+  });
+
+  it('leads an admin to the moderators and to the reported members', () => {
     renderPanel(admin());
 
     expect([
-      screen.getByRole('link', { name: 'Moderators and removed members' }).getAttribute('href'),
+      screen.getByRole('link', { name: 'Moderators' }).getAttribute('href'),
       screen.getByRole('link', { name: 'Reported members' }).getAttribute('href'),
     ]).toEqual(['/admin/community/moderators', '/admin/community/reported-members']);
   });
@@ -194,7 +209,7 @@ describe('BoardTopicsPanel', () => {
     renderPanel(moderator(0));
 
     expect(
-      screen.queryByRole('link', { name: /removed members|Reported members/ })
+      screen.queryByRole('link', { name: /^Moderators$|Reported members/ })
     ).not.toBeInTheDocument();
   });
 
