@@ -81,11 +81,7 @@ const clear = async (database: ToolDatabase, place: Place, options: Options): Pr
   // Whoever stays is a member like any other, whatever a stopped run left them as.
   await endRun(database);
   const work = async (afterTopic?: AfterTopic): Promise<void> => {
-    // Read again: a member may have answered a bot while the question was open.
-    await applyClearing(database, await readClearing(database), {
-      store: storeOf(place),
-      afterTopic,
-    });
+    await applyClearing(database, { store: storeOf(place), afterTopic });
   };
   if (films) await filmed({ database, place, keepsBuild }, work);
   else await work();

@@ -1,21 +1,29 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { publishedAttachmentKey } from '@fakefour/job-contract';
-
 import { planClearing, type ClearingPlan } from '../plan/clearing';
-import { ALL_BOTS } from './accounts';
+import { readBotIds } from './accounts';
+import { readBotFiles, removeFiles, type BotFile } from './bot-files';
+import { recountMessages, recountTopics } from './recount';
+import { deleteMessagesOfBots, deleteTopicOfBots } from './spare-members';
 
 import type { ToolDatabase } from '../../database/open-database';
 import type { ClearedFiles } from './cleared-files';
 
-/** How many rows one command names: a list of ten thousand ids is a slow one. */
+/** How many messages one transaction deletes. */
 const BATCH = 500;
 
 /** What a clearing deletes, and what it leaves for a member's sake. */
 export interface Clearing extends ClearingPlan {
-  /** What each file the bots uploaded is kept under: the upload, and the copies made of it. */
-  files: Array<{ uploadKey: string; copyKeys: string[] }>;
+  /** The files of the messages that go, and of what a bot uploaded and never posted. */
+  files: BotFile[];
+}
+
+/** Deletes the files from where they are kept, and tells of each topic that went. */
+interface ClearingTools {
+  store: ClearedFiles;
+  /** Waited for after each topic. */
+  afterTopic?: () => Promise<void>;
 }
 
 const batchesOf = <T>(items: readonly T[]): T[][] =>
@@ -23,85 +31,76 @@ const batchesOf = <T>(items: readonly T[]): T[][] =>
     items.slice(index * BATCH, (index + 1) * BATCH)
   );
 
-/** The files of the messages that go, and of what a bot uploaded and never posted. */
-const readFiles = async (
-  database: ToolDatabase,
-  { messageIds }: ClearingPlan,
-  botIds: readonly string[]
-): Promise<Clearing['files']> => {
-  const going = new Set(messageIds);
-  const own = { authorId: { $in: botIds } };
-  const [pictures, attachments] = await Promise.all([
-    database.find('boardPicture', own),
-    database.find('boardAttachment', own),
-  ]);
-  return [...pictures.map((row) => ({ ...row, posterKey: null })), ...attachments]
-    .filter(({ messageId }) => !messageId || going.has(messageId))
-    .map(({ uploadKey, copyKey, cardKey, posterKey }) => ({
-      uploadKey,
-      copyKeys: [copyKey, cardKey, posterKey].filter((key) => typeof key === 'string'),
-    }));
-};
-
 /** Reads what clearing the board would delete. It changes nothing. */
 export const readClearing = async (database: ToolDatabase): Promise<Clearing> => {
-  const botIds = (await database.find('user', ALL_BOTS)).map(({ id }) => id);
+  const botIds = await readBotIds(database);
   const topics = await database.find('boardTopic', { creatorId: { $in: botIds } });
   const [inTheirTopics, theirs] = await Promise.all([
     database.find('boardMessage', { topicId: { $in: topics.map(({ id }) => id) } }),
     database.find('boardMessage', { authorId: { $in: botIds } }),
   ]);
   // A description is its topic's: it goes, or stays, with it.
-  const messages = new Map(
-    [...inTheirTopics, ...theirs]
-      .filter(({ isDescription }) => !isDescription)
-      .map(({ id, topicId, authorId, parentId }) => [
-        id,
-        { id, topicId, authorId, parentId: parentId ?? null },
-      ])
-  );
-  const plan = planClearing({ botIds, topics, messages: [...messages.values()] });
+  const [descriptions, messages] = [true, false].map((isDescription) => [
+    ...new Map(
+      [...inTheirTopics, ...theirs]
+        .filter((message) => (message.isDescription ?? false) === isDescription)
+        .map(({ id, topicId, authorId, parentId }) => [
+          id,
+          { id, topicId, authorId, parentId: parentId ?? null },
+        ])
+    ).values(),
+  ]);
+  const plan = planClearing({ botIds, topics, messages });
 
-  return { ...plan, files: await readFiles(database, plan, botIds) };
-};
-
-/** Counts again the public messages of topics that stay, as the site does. */
-export const recount = async (
-  database: ToolDatabase,
-  topicIds: readonly string[]
-): Promise<void> => {
-  for (const topicId of topicIds) {
-    const left = await database.find('boardMessage', { topicId, status: 'APPROVED' });
-    const shown = left.filter(
-      ({ isDescription, hiddenAt, archivedAt, threadArchivedAt, topicArchivedAt }) =>
-        !isDescription && !hiddenAt && !archivedAt && !threadArchivedAt && !topicArchivedAt
-    );
-    await database.update('boardTopic', { _id: topicId }, { replyCount: shown.length });
-  }
+  const goingTopics = new Set(plan.topicIds);
+  const going = new Set([
+    ...plan.messageIds,
+    ...descriptions.filter(({ topicId }) => goingTopics.has(topicId)).map(({ id }) => id),
+  ]);
+  const files = await readBotFiles(database, botIds);
+  return { ...plan, files: files.filter(({ messageId }) => !messageId || going.has(messageId)) };
 };
 
 /**
- * Deletes what was read. The files go first: a clearing that stops halfway
- * still finds the rows that name the rest, and can be started again. The
- * topics go one at a time, each with all that is in it, so that nobody finds
- * one that is empty. `afterTopic` is waited for after each.
+ * Deletes what the bots made. The topics go one at a time, each with all
+ * that is in it, so that nobody finds one that is empty. The files of each
+ * go just before it: a clearing that stops halfway still finds the rows that
+ * name the rest, and can be started again. What a member writes in or
+ * answers meanwhile is left.
  */
 export const applyClearing = async (
   database: ToolDatabase,
-  { files, messageIds, topicIds, botIds, kept }: Clearing,
-  { store, afterTopic }: { store: ClearedFiles; afterTopic?: () => Promise<void> }
+  { store, afterTopic }: ClearingTools
 ): Promise<void> => {
-  const copyKeys = files.flatMap((file) => file.copyKeys);
-  await store.remove('media', copyKeys.map(publishedAttachmentKey));
-  await store.remove('uploads', [...files.map(({ uploadKey }) => uploadKey), ...copyKeys]);
+  const { topicIds, messageIds, files, ...plan } = await readClearing(database);
+  const botIds = [...plan.botIds, ...plan.kept.botIds];
+  const filesOf = Map.groupBy(files, ({ messageId }) => messageId);
+  const removeFilesOf = (ids: ReadonlyArray<string | null>): Promise<void> =>
+    removeFiles(
+      store,
+      ids.flatMap((id) => filesOf.get(id) ?? [])
+    );
 
   for (const topicId of topicIds) {
-    await database.purge('boardTopic', { _id: topicId });
+    const inIt = await database.find('boardMessage', { topicId });
+    if (inIt.every(({ authorId }) => botIds.includes(authorId))) {
+      await removeFilesOf(inIt.map(({ id }) => id));
+      await deleteTopicOfBots(database, topicId, botIds);
+    }
     await afterTopic?.();
   }
   for (const ids of batchesOf(messageIds)) {
-    await database.purge('boardMessage', { _id: { $in: ids } });
+    await removeFilesOf(ids);
+    await deleteMessagesOfBots(database, ids, botIds);
   }
-  await recount(database, kept.topicIds);
-  if (botIds.length > 0) await database.purge('user', { _id: { $in: botIds } });
+  await removeFilesOf([null]);
+  const waiting = { authorId: { $in: botIds }, messageId: null };
+  await database.purge('boardPicture', waiting);
+  await database.purge('boardAttachment', waiting);
+
+  // Read again: a bot whose words a member built on meanwhile stays with them.
+  const left = await readClearing(database);
+  if (left.botIds.length > 0) await database.purge('user', { _id: { $in: left.botIds } });
+  await recountTopics(database, left.kept.topicIds);
+  await recountMessages(database, left.kept.messageIds);
 };

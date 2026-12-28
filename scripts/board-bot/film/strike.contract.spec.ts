@@ -14,6 +14,7 @@ const during = new Date('2026-12-27T12:05:00Z');
 
 let database: ToolDatabase;
 let topicId: string;
+let bot: string;
 
 const seedTopic = async (creatorId: string, title: string, createdAt: Date): Promise<string> =>
   (
@@ -27,25 +28,38 @@ const seedTopic = async (creatorId: string, title: string, createdAt: Date): Pro
     })
   ).id;
 
-const seedMessage = (authorId: string, createdAt: Date, bodyText: string) =>
-  database.create('boardMessage', {
-    authorId,
-    topicId,
-    bodyHtml: `<p>${bodyText}</p>`,
-    bodyText,
-    createdAt,
-  });
+const seedMessage = async (
+  createdAt: Date,
+  bodyText: string,
+  more: { parentId?: string; replyCount?: number; upCount?: number } = {}
+): Promise<string> =>
+  (
+    await database.create('boardMessage', {
+      authorId: bot,
+      topicId,
+      bodyHtml: `<p>${bodyText}</p>`,
+      bodyText,
+      createdAt,
+      ...more,
+    })
+  ).id;
+
+const seedBot = async (username: string): Promise<string> =>
+  (await database.create('user', { username, email: `${username}@board-bot.invalid` })).id;
 
 beforeAll(async () => {
   database = openOwnDatabase();
-  const { id: bot } = await database.create('user', {
-    username: 'side-b-bot',
-    email: 'side-b-bot@board-bot.invalid',
-  });
+  bot = await seedBot('side-b-bot');
+  const other = await seedBot('low-end-bot');
   topicId = await seedTopic(bot, 'There before', before);
   await seedTopic(bot, 'Started on film', during);
-  await seedMessage(bot, before, 'posted');
-  await seedMessage(bot, during, 'filmed');
+  // As the board counted them while the cameras ran: one filmed reply and one filmed vote.
+  const parentId = await seedMessage(before, 'posted', { replyCount: 1, upCount: 2 });
+  await seedMessage(during, 'filmed');
+  await seedMessage(during, 'filmed reply', { parentId });
+  const vote = { messageId: parentId, topicId, value: 1 };
+  await database.create('boardVote', { ...vote, userId: bot, createdAt: before });
+  await database.create('boardVote', { ...vote, userId: other, createdAt: during });
 
   await strikeSet(database, FILMED_AT);
 });
@@ -61,5 +75,11 @@ describe('strikeSet (Docker Mongo contract)', () => {
       ['There before', 1],
     ]);
     expect(messages.map(({ bodyText }) => bodyText)).toEqual(['posted']);
+  });
+
+  it('takes the filmed vote and reply off the counts of what was there before', async () => {
+    const { replyCount, upCount } = await database.get('boardMessage', { bodyText: 'posted' });
+
+    expect([Number(replyCount), Number(upCount)]).toEqual([0, 1]);
   });
 });

@@ -21,7 +21,7 @@ const topicsLeft: number[] = [];
 
 let database: ToolDatabase;
 let clearing: Clearing;
-let ids: { member: string; keptTopic: string; answered: string; answer: string };
+let ids: { keptTopic: string; answered: string; answer: string };
 
 const seedUser = async (username: string, email: string): Promise<string> =>
   (await database.create('user', { username, email })).id;
@@ -64,6 +64,11 @@ const seedPicture = async (authorId: string, messageId: string | null, name: str
   });
 };
 
+const seedVote = async (userId: string, messageId: string, topicId: string) => {
+  await database.create('boardVote', { userId, messageId, topicId, value: 1 });
+  await database.update('boardMessage', { _id: messageId }, { upCount: 2 });
+};
+
 beforeAll(async () => {
   database = openOwnDatabase();
   const bot = await seedUser('side-b-bot', 'side-b-bot@board-bot.invalid');
@@ -79,16 +84,13 @@ beforeAll(async () => {
   await seedPicture(other, drawn, 'drawn');
   await seedPicture(other, null, 'draft');
   await seedPicture(member, null, 'theirs');
-  await database.create('boardVote', {
-    messageId: drawn,
-    topicId: keptTopic,
-    userId: member,
-    value: 1,
-  });
-  ids = { member, keptTopic, answered, answer };
+  await seedVote(member, drawn, keptTopic);
+  await seedVote(member, answered, keptTopic);
+  await seedVote(other, answered, keptTopic);
+  ids = { keptTopic, answered, answer };
 
   clearing = await readClearing(database);
-  await applyClearing(database, clearing, {
+  await applyClearing(database, {
     store: files,
     afterTopic: async () => {
       topicsLeft.push(await database.count('boardTopic', { title: { $ne: '' } }));
@@ -138,6 +140,12 @@ describe('clearing the board (Docker Mongo contract)', () => {
       'uploads/uploads/draft',
       'uploads/uploads/drawn',
     ]);
+  });
+
+  it('counts the votes afresh on what stays, without those of the bots that went', async () => {
+    const { upCount } = await database.get('boardMessage', { _id: ids.answered });
+
+    expect(Number(upCount)).toBe(1);
   });
 
   it('tells of each topic once it is gone', () => {

@@ -9,12 +9,24 @@ import type { ToolDatabase } from '../../database/open-database';
 import type { SeededRandom } from '../plan/random';
 
 /** The bots' accounts, whoever else is in the database. */
-export const ALL_BOTS = { email: { $regex: `${BOT_ADDRESS_ENDING}$` } } as const;
+export const ALL_BOTS = {
+  email: { $regex: `${BOT_ADDRESS_ENDING.replaceAll('.', String.raw`\.`)}$` },
+} as const;
+
+/** The user ids of the bots that have an account. */
+export const readBotIds = async (database: ToolDatabase): Promise<string[]> =>
+  (await database.find('user', ALL_BOTS)).map(({ id }) => id);
+
+/** The year the accounts are dated in, and what draws the dates. */
+interface Dating {
+  span: Span;
+  random: SeededRandom;
+}
 
 /** Stores the accounts that are missing, dated in the first days of the year the run fills. */
 export const createAccounts = async (
   database: ToolDatabase,
-  { span, random }: { span: Span; random: SeededRandom }
+  { span, random }: Dating
 ): Promise<void> => {
   const there = new Set((await database.find('user', ALL_BOTS)).map(({ email }) => email));
   const missing = BOTS.filter(({ email }) => !there.has(email));
@@ -50,7 +62,7 @@ export const makeAdmin = async (database: ToolDatabase): Promise<void> => {
  * nobody in. Safe to call twice, and with no bots at all.
  */
 export const endRun = async (database: ToolDatabase): Promise<void> => {
-  const userIds = (await database.find('user', ALL_BOTS)).map(({ id }) => id);
+  const userIds = await readBotIds(database);
   if (userIds.length === 0) return;
 
   await database.update('user', ALL_BOTS, { role: 'user' });
