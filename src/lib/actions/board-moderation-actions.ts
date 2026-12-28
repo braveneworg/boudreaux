@@ -15,11 +15,17 @@ import type { BoardActionResult, BoardMessageView } from '@/lib/types/domain/boa
 import {
   boardDecisionInputSchema,
   boardMemberInputSchema,
+  boardModeratorGrantInputSchema,
   boardSuperUserInputSchema,
   boardUsernameInputSchema,
 } from '@/lib/validation/board-schema';
 
-import { onBoardUsername, runBoardAction, runValidatedBoardAction } from './board-action-helpers';
+import {
+  onBoardUserField,
+  onBoardUsername,
+  runBoardAction,
+  runValidatedBoardAction,
+} from './board-action-helpers';
 
 /**
  * Server Actions for moderating the message board (ADR-0032). Each one
@@ -105,31 +111,33 @@ export const kickBoardMemberAction = async (
   );
 };
 
-/** What granting and removing the moderator role share once the gate is crossed. */
-const changeModerator = async (
-  input: unknown,
-  change: (username: string) => Promise<void>
-): Promise<BoardActionResult<{ username: string }>> =>
-  onBoardUsername(
-    await runValidatedBoardAction(
-      { schema: boardUsernameInputSchema, input, fallback: ROLE_FAILED, signalsChange: false },
-      async ({ username }) => {
-        await change(username);
-        revalidatePath(BOARD_MODERATORS_PATH);
-
-        return { username };
-      }
-    )
-  );
-
-/** Make the user with a username a moderator of the board. Admins only. */
+/**
+ * Make the user an email or a username names a moderator of the board, and
+ * answer their username. Admins only.
+ */
 export const grantBoardModeratorAction = async (
   input: unknown
 ): Promise<BoardActionResult<{ username: string }>> => {
   const gate = await gateAction('admin');
   if (!gate.success) return gate;
 
-  return changeModerator(input, (username) => BoardStandingService.grantModerator(username));
+  return onBoardUserField(
+    await runValidatedBoardAction(
+      {
+        schema: boardModeratorGrantInputSchema,
+        input,
+        fallback: ROLE_FAILED,
+        signalsChange: false,
+      },
+      async ({ emailOrUsername: key }) => {
+        const username = await BoardStandingService.grantModerator(key);
+        revalidatePath(BOARD_MODERATORS_PATH);
+
+        return { username };
+      }
+    ),
+    'emailOrUsername'
+  );
 };
 
 /** Return the moderator with a username to a plain member. Admins only. */
@@ -139,7 +147,17 @@ export const removeBoardModeratorAction = async (
   const gate = await gateAction('admin');
   if (!gate.success) return gate;
 
-  return changeModerator(input, (username) => BoardStandingService.removeModerator(username));
+  return onBoardUsername(
+    await runValidatedBoardAction(
+      { schema: boardUsernameInputSchema, input, fallback: ROLE_FAILED, signalsChange: false },
+      async ({ username }) => {
+        await BoardStandingService.removeModerator(username);
+        revalidatePath(BOARD_MODERATORS_PATH);
+
+        return { username };
+      }
+    )
+  );
 };
 
 /**

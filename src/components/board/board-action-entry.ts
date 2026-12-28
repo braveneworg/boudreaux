@@ -31,10 +31,10 @@ export interface BoardActionEntry<Input, Answer extends BoardActionAnswer> {
   /** Who says a refusal: the run, in a toast, or the control, in its own place. */
   refusalSaid: 'in a toast' | 'by its control';
   /**
-   * The field the action names a member by. When an answer says what is
-   * wrong with that field, those are the words of the refusal.
+   * The field the action names a member or a user by. When an answer says
+   * what is wrong with that field, those are the words of the refusal.
    */
-  refusalField?: 'username';
+  refusalField?: 'username' | 'emailOrUsername';
   /** Another page the action runs from, and what is said and read again there. */
   at?: { reportedMembers: Pick<BoardActionEntry<Input, Answer>, 'notReached' | 'readsAgain'> };
 }

@@ -100,12 +100,23 @@ const failureOf = (error: unknown, notReached: string): BoardRunFailure =>
 
 type Refusal = Extract<BoardActionAnswer, { success: false }>;
 
-/** The words a refusal is said in: what the answer said of the entry's field, when it did. */
-const wordsOf = (refusal: Refusal, field: 'username' | undefined): string => {
-  const ofTheField = field === 'username' ? refusal.fieldErrors?.username?.at(0) : undefined;
+type RefusalField = BoardActionEntry<never, never>['refusalField'];
 
-  return ofTheField ?? refusal.error;
+/** What a refusal said of the entry's field, when the entry names one and the answer spoke of it. */
+const saidOfTheField = ({ fieldErrors }: Refusal, field: RefusalField): string | undefined => {
+  switch (field) {
+    case 'username':
+      return fieldErrors?.username?.at(0);
+    case 'emailOrUsername':
+      return fieldErrors?.emailOrUsername?.at(0);
+    default:
+      return undefined;
+  }
 };
+
+/** The words a refusal is said in: what the answer said of the entry's field, when it did. */
+const wordsOf = (refusal: Refusal, field: RefusalField): string =>
+  saidOfTheField(refusal, field) ?? refusal.error;
 
 /** Whether a failure is the stale page, which the toast that reloads it has already said. */
 const isStalePage = (failure: object): boolean =>

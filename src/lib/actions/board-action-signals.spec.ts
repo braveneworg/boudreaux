@@ -139,7 +139,7 @@ describe.each([
 describe.each([
   ['voteBoardMessageAction', voteBoardMessageAction, { messageId: ID, value: 1 }],
   ['markBoardAnnouncementsReadAction', markBoardAnnouncementsReadAction, undefined],
-  ['grantBoardModeratorAction', grantBoardModeratorAction, { username: 'fan' }],
+  ['grantBoardModeratorAction', grantBoardModeratorAction, { emailOrUsername: 'fan' }],
   ['removeBoardModeratorAction', removeBoardModeratorAction, { username: 'fan' }],
   ['allowBoardAttachingAction', allowBoardAttachingAction, { username: 'fan' }],
   ['disallowBoardAttachingAction', disallowBoardAttachingAction, { username: 'fan' }],

@@ -87,6 +87,11 @@ const USERNAME_REFUSED = {
   fieldErrors: { username: ['No member has that username.'] },
 };
 
+const EMAIL_OR_USERNAME_REFUSED = {
+  ...USERNAME_REFUSED,
+  fieldErrors: { emailOrUsername: ['Enter an email or a username.'] },
+};
+
 /** What the Server Action does with the next call. */
 type Answers = (action: FakeAction) => void;
 
@@ -94,6 +99,8 @@ const answersWell: Answers = (action) => vi.mocked(action).mockResolvedValueOnce
 const refuses: Answers = (action) => vi.mocked(action).mockResolvedValueOnce(REFUSED);
 const namesTheUsername: Answers = (action) =>
   vi.mocked(action).mockResolvedValueOnce(USERNAME_REFUSED);
+const namesTheEmailOrUsername: Answers = (action) =>
+  vi.mocked(action).mockResolvedValueOnce(EMAIL_OR_USERNAME_REFUSED);
 const neverArrives: Answers = (action) =>
   vi.mocked(action).mockRejectedValueOnce(new TypeError('Failed to fetch'));
 const isStale: Answers = (action) => vi.mocked(action).mockRejectedValueOnce(staleActionError());
@@ -143,7 +150,17 @@ describe('useBoardAction: what a run answers', () => {
     });
   });
 
-  it.each(rowsOf('grantModerator', 'allowAttaching'))(
+  it.each(rowsOf('grantModerator'))(
+    '$label answers a refusal in what was said of the email or username',
+    async (row) => {
+      expect(await runWhenIt(namesTheEmailOrUsername, row)).toEqual({
+        ...EMAIL_OR_USERNAME_REFUSED,
+        error: 'Enter an email or a username.',
+      });
+    }
+  );
+
+  it.each(rowsOf('allowAttaching'))(
     '$label answers a refusal in what was said of the username',
     async (row) => {
       expect(await runWhenIt(namesTheUsername, row)).toEqual({

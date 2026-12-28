@@ -151,7 +151,7 @@ export const boardActionRows = (fakes: BoardActionFakes): BoardActionRow[] => {
     grantModerator: row(
       'grantModerator',
       () => useBoardAction(BOARD_ACTIONS.grantModerator),
-      ANN,
+      { emailOrUsername: 'ann@example.com' },
       expected(fakes.grantBoardModeratorAction, CONTROL, 'the page', NOT_SENT)
     ),
     removeModerator: row(

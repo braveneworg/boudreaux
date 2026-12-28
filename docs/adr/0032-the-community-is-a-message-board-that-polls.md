@@ -49,6 +49,15 @@ address, keeps itself current by polling, and has a moderation of its own.**
 - **A moderator is a role on the board, not on the site.** An admin gives
   and takes it by username; admins moderate without it. It reaches nothing
   outside the board, and a manager (ADR-0025) can hold it too.
+  - Amended 2026-12-28: an admin can give the role by the user's email as
+    well as by their username, in one field: what holds an `@` is read as
+    an email, and is matched whatever its case, since an account keeps
+    its email as it was typed. An email two accounts hold in different
+    capitals is refused. The page answers with the username the email
+    belongs to. A
+    user with no username is refused, since the role is taken back by
+    username and the list would show nobody to take it from. It is still
+    taken back by username alone.
 - **A message with a link is held until a moderator approves it.** Its
   author and the moderators see it, labelled as awaiting approval; nobody
   else does, and it counts nowhere. A moderator's own message is not held.

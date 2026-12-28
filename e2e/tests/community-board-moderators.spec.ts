@@ -20,8 +20,8 @@ import type { Page } from '@playwright/test';
 
 /**
  * The admin's side of the board: at /admin/community/moderators an admin
- * makes a member a moderator and takes the role back, and lets a member who
- * was removed from the board back on it.
+ * makes a member a moderator, naming them by username or by email, and takes
+ * the role back, and lets a member who was removed from the board back on it.
  *
  * The members are stamped users of this run. The admin is the seeded one:
  * nothing here changes their own state.
@@ -38,11 +38,13 @@ const controls = (page: Page) =>
 
 let helper: StampedUser | undefined;
 let removed: StampedUser | undefined;
+let emailed: StampedUser | undefined;
 let topicId = '';
 
 test.beforeAll(async () => {
   helper = await createStampedUser({ handle: `e2ehelper${STAMP}`, name: 'E2E Helper' });
   removed = await createStampedUser({ handle: `e2eremoved${STAMP}`, name: 'E2E Removed' });
+  emailed = await createStampedUser({ handle: `e2eemailed${STAMP}`, name: 'E2E Emailed' });
   await database.create('boardMember', { userId: removed.id, removedAt: new Date() });
   topicId = await seedBoardTopic({
     creatorId: helper.id,
@@ -52,7 +54,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await deleteBoardUsers([helper, removed]);
+  await deleteBoardUsers([helper, removed, emailed]);
 });
 
 test('an admin makes a member a moderator, and takes the role back', async ({
@@ -82,7 +84,7 @@ test('an admin makes a member a moderator, and takes the role back', async ({
 
   await test.step('the admin names them, and they are listed', async () => {
     await expect(controls(adminPage)).toBeVisible();
-    await adminPage.getByLabel('Username').fill(`@${name}`);
+    await adminPage.getByLabel('Email or username').fill(`@${name}`);
     await adminPage.getByRole('button', { name: 'Make moderator' }).click();
 
     await expect(adminPage.getByText(`${name} is now a moderator.`)).toBeVisible();
@@ -106,6 +108,20 @@ test('an admin makes a member a moderator, and takes the role back', async ({
   });
 
   await helperPage.context().close();
+});
+
+test('an admin makes a member a moderator by their email', async ({ adminPage }) => {
+  const name = emailed?.username ?? '';
+
+  await adminPage.goto(MODERATORS_PATH);
+  await expect(controls(adminPage)).toBeVisible();
+  await adminPage.getByLabel('Email or username').fill(emailed?.email ?? '');
+  await adminPage.getByRole('button', { name: 'Make moderator' }).click();
+
+  await expect(adminPage.getByText(`${name} is now a moderator.`)).toBeVisible();
+  await expect(
+    adminPage.getByRole('list', { name: 'Moderators' }).getByText(name, { exact: true })
+  ).toBeVisible();
 });
 
 test('an admin lets a removed member back on the board', async ({ adminPage, browser }) => {
