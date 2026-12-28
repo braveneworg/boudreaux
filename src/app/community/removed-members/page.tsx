@@ -41,7 +41,7 @@ export default async function BoardRemovedMembersPage() {
     notFound();
   }
 
-  const removed = await BoardMemberService.removed(viewer);
+  const removed = await BoardMemberService.listRemoved(viewer);
 
   return (
     <PageContainer>

@@ -201,7 +201,7 @@ describe('a write by a member removed after their viewer was read (Docker Mongo 
     expect({ outcome, stored: await stored(scene) }).toEqual({ outcome: REFUSED, stored: [] });
   });
 
-  // An admin who lets a member back leaves `removedAt` on the row, as null.
+  // A moderator who lets a member back leaves `removedAt` on the row, as null.
   it.each(WRITES)('stores $name by a member who was let back', async ({ send, stored }) => {
     const scene = await seedScene({ removedAt: null, removedBy: null });
 

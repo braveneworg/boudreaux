@@ -9,6 +9,7 @@ import { BoardForbiddenError, BoardRuleError } from '@/lib/services/board-rules'
 import { BoardStandingService } from '@/lib/services/board-standing-service';
 import { BoardViewerService } from '@/lib/services/board-viewer-service';
 import type { BoardViewer } from '@/lib/types/domain/board';
+import { logSecurityEvent } from '@/lib/utils/audit-log';
 
 import {
   decideBoardMessageAction,
@@ -26,6 +27,7 @@ vi.mock('@/lib/config/rate-limit-tiers', () => ({
   BOARD_ACTION_LIMIT: 60,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/lib/utils/audit-log', () => ({ logSecurityEvent: vi.fn() }));
 vi.mock('@/lib/utils/logger', () => ({
   loggers: { board: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } },
 }));
@@ -175,11 +177,21 @@ describe('restoreBoardMemberAction', () => {
     expect(vi.mocked(revalidatePath).mock.calls).toEqual(REMOVED_LISTS);
   });
 
-  it('answers forbidden to a member who is not a moderator', async () => {
+  // Letting back leaves no stamp on the member's row, so the audit log holds it.
+  it('records who let whom back', async () => {
+    await restoreBoardMemberAction({ userId: ID });
+
+    expect(vi.mocked(logSecurityEvent).mock.calls).toEqual([
+      [{ event: 'board.member.restored', userId: viewer.id, metadata: { userId: ID } }],
+    ]);
+  });
+
+  it('answers forbidden to a member who is not a moderator, and records nothing', async () => {
     vi.mocked(BoardStandingService.restoreMember).mockRejectedValueOnce(new BoardForbiddenError());
 
     await expect(restoreBoardMemberAction({ userId: ID })).resolves.toEqual(REFUSAL);
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(logSecurityEvent).not.toHaveBeenCalled();
   });
 });
 

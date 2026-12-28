@@ -66,8 +66,12 @@ role adds only the pages that are the site's.**
 ## Consequences
 
 - One moderator can delete a topic and everything under it with no way
-  back, and can undo another moderator's removal. Both are written to the
-  audit log, as before, with who did it.
+  back, and can undo another moderator's removal. Deleting was already
+  written to the audit log with who did it; letting a member back is now
+  written there too, since it leaves no stamp on the member's row.
+- An admin who was removed from the board can no longer let anyone back
+  from the admin's page, themselves included: the service asks for a
+  moderator, and a removed admin is not one. Another moderator has to.
 - Any moderator can make a member a super user without having seen
   anything they uploaded. Before, that took an admin, or an approved upload.
 - `isBoardAdmin` is gone: the board asks nowhere whether a moderator is

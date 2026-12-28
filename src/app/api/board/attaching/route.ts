@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
  * GET /api/board/attaching
  *
  * The members a moderator let attach video and audio, the most recently let
- * first, each with whether an admin exempted them from approval. Signed-in
+ * first, each with whether a moderator exempted them from approval. Signed-in
  * only, through `withAuth`; a member who is not a moderator is refused by
  * the service and answered forbidden.
  */

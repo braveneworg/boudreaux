@@ -22,7 +22,7 @@ vi.mock('@/lib/services/board-viewer-service', () => ({
   BoardViewerService: { resolve: vi.fn() },
 }));
 vi.mock('@/lib/services/board-member-service', () => ({
-  BoardMemberService: { removed: vi.fn() },
+  BoardMemberService: { listRemoved: vi.fn() },
 }));
 vi.mock('@/components/board/board-removed-members', () => ({
   BoardRemovedMembers: ({ removed }: { removed: BoardMemberRow[] }) => (
@@ -39,7 +39,7 @@ const ROWDY: BoardMemberRow = {
 };
 const caller = vi.mocked(boardCaller);
 const resolve = vi.mocked(BoardViewerService.resolve);
-const removed = vi.mocked(BoardMemberService.removed);
+const removed = vi.mocked(BoardMemberService.listRemoved);
 
 const signIn = (isModerator: boolean): void => {
   caller.mockResolvedValueOnce({ banned: false, user: USER });

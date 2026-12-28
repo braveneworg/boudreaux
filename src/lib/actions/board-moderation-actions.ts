@@ -12,6 +12,7 @@ import { BOARD_MODERATORS_PATH, BOARD_REMOVED_MEMBERS_PATH } from '@/lib/board/b
 import { BoardModerationService } from '@/lib/services/board-moderation-service';
 import { BoardStandingService } from '@/lib/services/board-standing-service';
 import type { BoardActionResult, BoardMessageView } from '@/lib/types/domain/board';
+import { logSecurityEvent } from '@/lib/utils/audit-log';
 import {
   boardDecisionInputSchema,
   boardMemberInputSchema,
@@ -150,7 +151,8 @@ export const removeBoardModeratorAction = async (
 
 /**
  * Let a removed member back on the board: their messages and topics show
- * again. Moderators only.
+ * again. Moderators only. Who did it goes in the audit log: letting back
+ * leaves no stamp on the member's row.
  */
 export const restoreBoardMemberAction = async (
   input: unknown
@@ -163,6 +165,7 @@ export const restoreBoardMemberAction = async (
     { schema: boardMemberInputSchema, input, fallback: RESTORE_FAILED, signalsChange: true },
     async (viewer, { userId }) => {
       await BoardStandingService.restoreMember(viewer, userId);
+      logSecurityEvent({ event: 'board.member.restored', userId: viewer.id, metadata: { userId } });
       revalidateRemovedLists();
 
       return { userId };

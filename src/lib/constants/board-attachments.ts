@@ -15,7 +15,7 @@ import { attachmentUploadLimitBytes } from '@fakefour/job-contract';
  * - `held`: they may, and a message of theirs that carries an attachment is
  *   held until a moderator approves it. A member a moderator let attach.
  * - `freely`: they may, and it is public at once. A moderator, an admin, and
- *   a member an admin exempted from approval.
+ *   a member a moderator exempted from approval.
  */
 export const BOARD_ATTACHES = ['never', 'held', 'freely'] as const;
 

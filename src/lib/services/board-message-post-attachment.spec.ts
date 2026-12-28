@@ -99,7 +99,7 @@ describe('BoardMessageService.post, with an attachment', () => {
 
   it.each([
     ['a moderator', MODERATOR],
-    ['a member an admin exempted', EXEMPT_MEMBER],
+    ['a member a moderator exempted', EXEMPT_MEMBER],
   ])('makes what %s posts public at once', async (_who, viewer) => {
     ready();
     stores();

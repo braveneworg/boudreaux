@@ -41,7 +41,7 @@ describe('BoardMemberService.list', () => {
   });
 });
 
-describe('BoardMemberService.removed', () => {
+describe('BoardMemberService.listRemoved', () => {
   const moderator: BoardViewer = { ...BOARD_MEMBER_VIEWER, isModerator: true };
 
   it('lists a moderator the removed members alone, without their email', async () => {
@@ -50,13 +50,13 @@ describe('BoardMemberService.removed', () => {
       { ...boardMemberRecord({ role: 'MODERATOR' }), user: { username: 'fan' } },
     ]);
 
-    await expect(BoardMemberService.removed(moderator)).resolves.toEqual([
+    await expect(BoardMemberService.listRemoved(moderator)).resolves.toEqual([
       { userId: USER_ID, username: 'rowdy', role: 'MEMBER', removedAt: '2026-12-10T00:00:00.000Z' },
     ]);
   });
 
   it('refuses a member who is not a moderator, and reads nothing', async () => {
-    await expect(BoardMemberService.removed(BOARD_MEMBER_VIEWER)).rejects.toBeInstanceOf(
+    await expect(BoardMemberService.listRemoved(BOARD_MEMBER_VIEWER)).rejects.toBeInstanceOf(
       BoardForbiddenError
     );
     expect(BoardMemberRepository.findModeratorsAndRemoved).not.toHaveBeenCalled();

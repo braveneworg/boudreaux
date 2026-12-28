@@ -75,7 +75,7 @@ const holdsExemption = (member: StoredMember): boolean =>
 /**
  * The precedence. The first standing that holds is the answer, so what a
  * row holds under it decides nothing until what outranks it is gone: the
- * leaves of a removed member stay on their row, and return when an admin
+ * leaves of a removed member stay on their row, and return when a moderator
  * lets them back.
  */
 const PRECEDENCE: ReadonlyArray<

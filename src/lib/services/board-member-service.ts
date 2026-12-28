@@ -10,7 +10,12 @@ import type { BoardMemberWithUserRecord } from '@/lib/types/domain/board-records
 import { assertModerator } from './board-rules';
 
 /** A stored member with their username, as a list shows them. */
-const toRow = ({ userId, role, removedAt, user }: BoardMemberWithUserRecord): BoardMemberRow => ({
+const toMemberRow = ({
+  userId,
+  role,
+  removedAt,
+  user,
+}: BoardMemberWithUserRecord): BoardMemberRow => ({
   userId,
   username: user.username,
   role,
@@ -29,15 +34,15 @@ export class BoardMemberService {
    * that it is an admin who reads.
    */
   static async list(): Promise<BoardMemberRow[]> {
-    return (await BoardMemberRepository.findModeratorsAndRemoved()).map(toRow);
+    return (await BoardMemberRepository.findModeratorsAndRemoved()).map(toMemberRow);
   }
 
   /** Every removed member, the most recently removed first. Moderators only. */
-  static async removed(viewer: BoardViewer): Promise<BoardMemberRow[]> {
+  static async listRemoved(viewer: BoardViewer): Promise<BoardMemberRow[]> {
     assertModerator(viewer);
 
     const members = await BoardMemberRepository.findModeratorsAndRemoved();
 
-    return members.filter(({ removedAt }) => removedAt !== null).map(toRow);
+    return members.filter(({ removedAt }) => removedAt !== null).map(toMemberRow);
   }
 }
