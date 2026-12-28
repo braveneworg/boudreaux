@@ -21,6 +21,7 @@ interface StampedUserInput {
 interface StampedUser {
   id: string;
   username: string;
+  email: string;
   storageState: StorageState;
 }
 
@@ -31,8 +32,9 @@ interface StampedUser {
  * deletes the rows it created, by id, in `afterAll`.
  */
 const createStampedUser = async ({ handle, name }: StampedUserInput): Promise<StampedUser> => {
+  const email = `${handle}@example.invalid`;
   const { id } = await database.create('user', {
-    email: `${handle}@example.invalid`,
+    email,
     name,
     username: handle,
     role: 'user',
@@ -47,7 +49,12 @@ const createStampedUser = async ({ handle, name }: StampedUserInput): Promise<St
     userId: id,
     expiresAt: new Date(Date.now() + SESSION_LIFETIME_MS),
   });
-  return { id, username: handle, storageState: await createStorageState(token, E2E_AUTH_SECRET) };
+  return {
+    id,
+    username: handle,
+    email,
+    storageState: await createStorageState(token, E2E_AUTH_SECRET),
+  };
 };
 
 /** Open a browser context signed in as a stamped user, with the CDN answered locally. */

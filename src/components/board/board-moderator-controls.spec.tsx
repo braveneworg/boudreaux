@@ -31,16 +31,10 @@ vi.mock('./use-board-now', () => ({ useBoardNow: () => Date.parse('2026-12-17T15
 
 const moderator = boardModeratorFixture;
 const removed = boardRemovedMemberFixture;
-const GRANTED = { success: true as const, data: { username: 'tapehiss' } };
 const NOT_SENT = 'That did not go through. Check your connection and try again.';
 
 const renderControls = (members: BoardMemberRow[] = []) =>
   render(<BoardModeratorControls members={members} />, { wrapper: createQueryWrapper() });
-
-const makeModerator = async (typed: string): Promise<void> => {
-  await userEvent.type(screen.getByLabelText('Username'), typed);
-  await userEvent.click(screen.getByRole('button', { name: 'Make moderator' }));
-};
 
 beforeEach(() => {
   refresh.mockReset();
@@ -67,84 +61,6 @@ describe('BoardModeratorControls', () => {
     expect(
       within(screen.getByRole('list', { name: 'Removed from the board' })).getByText('rowdy')
     ).toBeInTheDocument();
-  });
-
-  describe('making a moderator', () => {
-    it('asks for the user by username, without the @ a pasted one carries', async () => {
-      vi.mocked(grantBoardModeratorAction).mockResolvedValueOnce(GRANTED);
-      renderControls();
-
-      await makeModerator('  @tapehiss ');
-
-      expect(vi.mocked(grantBoardModeratorAction).mock.calls).toEqual([[{ username: 'tapehiss' }]]);
-    });
-
-    it('says it is done, empties the field and reads the list again', async () => {
-      vi.mocked(grantBoardModeratorAction).mockResolvedValueOnce(GRANTED);
-      renderControls();
-
-      await makeModerator('tapehiss');
-
-      await waitFor(() =>
-        expect(vi.mocked(toast.success).mock.calls).toEqual([['tapehiss is now a moderator.']])
-      );
-      expect(screen.getByLabelText('Username')).toHaveValue('');
-      expect(refresh).toHaveBeenCalledTimes(1);
-    });
-
-    it('says under the field why the user could not be made one', async () => {
-      vi.mocked(grantBoardModeratorAction).mockResolvedValueOnce({
-        success: false,
-        code: 'INVALID_INPUT',
-        error: 'No user has that username.',
-      });
-      renderControls();
-
-      await makeModerator('nobody');
-
-      expect(await screen.findByRole('alert')).toHaveTextContent('No user has that username.');
-      expect(screen.getByLabelText('Username')).toHaveAccessibleDescription(
-        'No user has that username.'
-      );
-      expect(refresh).not.toHaveBeenCalled();
-    });
-
-    it('clears the reason once the admin types again', async () => {
-      vi.mocked(grantBoardModeratorAction).mockResolvedValueOnce({
-        success: false,
-        code: 'INVALID_INPUT',
-        error: 'No user has that username.',
-      });
-      renderControls();
-      await makeModerator('nobody');
-      await screen.findByRole('alert');
-
-      await userEvent.type(screen.getByLabelText('Username'), 'x');
-
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    it('asks for a username when none was typed, and asks the server nothing', async () => {
-      renderControls();
-
-      await makeModerator('   ');
-
-      expect(await screen.findByRole('alert')).toHaveTextContent('Enter a username.');
-      expect(grantBoardModeratorAction).not.toHaveBeenCalled();
-    });
-
-    it('says so under the field, and frees its buttons, when the request never arrived', async () => {
-      vi.mocked(grantBoardModeratorAction).mockRejectedValueOnce(new TypeError('Failed to fetch'));
-      renderControls([moderator('dustjacket')]);
-
-      await makeModerator('tapehiss');
-
-      expect(await screen.findByRole('alert')).toHaveTextContent(NOT_SENT);
-      expect(screen.getByRole('button', { name: 'Make moderator' })).toBeEnabled();
-      expect(
-        screen.getByRole('button', { name: 'Remove dustjacket as a moderator' })
-      ).toBeEnabled();
-    });
   });
 
   describe('taking the role back', () => {

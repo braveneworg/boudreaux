@@ -26,7 +26,7 @@ vi.mock('@/lib/repositories/board-moderation-repository', () => ({
   BoardModerationRepository: {},
 }));
 vi.mock('@/lib/repositories/user-repository', () => ({
-  UserRepository: { findRoleByUsername: vi.fn() },
+  UserRepository: { findRoleByEmail: vi.fn(), findRoleByUsername: vi.fn() },
 }));
 // The draft module is the real one: here nobody holds a draft. What a change
 // does to one is in `board-attachment-holder-transitions.spec.ts`.
@@ -47,7 +47,9 @@ vi.mock('@/lib/services/submission-attachment-store', () => ({
 const USER_ID = 'a'.repeat(24);
 const AT = new Date('2026-12-10T00:00:00.000Z');
 
-const found = (over: { role?: string | null; banned?: boolean | null } = {}) => ({
+const found = (
+  over: { username?: string | null; role?: string | null; banned?: boolean | null } = {}
+) => ({
   id: USER_ID,
   username: 'fan',
   role: 'user',
@@ -70,20 +72,46 @@ describe('BoardStandingService.grantModerator', () => {
     vi.mocked(UserRepository.findRoleByUsername).mockResolvedValueOnce(found());
     members.findByUserId.mockResolvedValueOnce(null);
 
-    await expect(BoardStandingService.grantModerator('fan')).resolves.toBeUndefined();
+    await expect(BoardStandingService.grantModerator({ username: 'fan' })).resolves.toBe('fan');
     expect(vi.mocked(UserRepository.findRoleByUsername).mock.calls).toEqual([['fan']]);
     expect(members.setRole.mock.calls).toEqual([[USER_ID, 'MODERATOR']]);
+  });
+
+  it('makes the user an email names a moderator, and answers their username', async () => {
+    vi.mocked(UserRepository.findRoleByEmail).mockResolvedValueOnce(found());
+    members.findByUserId.mockResolvedValueOnce(null);
+
+    await expect(BoardStandingService.grantModerator({ email: 'fan@example.com' })).resolves.toBe(
+      'fan'
+    );
+    expect(vi.mocked(UserRepository.findRoleByEmail).mock.calls).toEqual([['fan@example.com']]);
+    expect(members.setRole.mock.calls).toEqual([[USER_ID, 'MODERATOR']]);
+  });
+
+  it('refuses an email nobody has', async () => {
+    vi.mocked(UserRepository.findRoleByEmail).mockResolvedValueOnce(null);
+
+    await expect(
+      boardRefusalOf(BoardStandingService.grantModerator({ email: 'ghost@example.com' }))
+    ).resolves.toEqual(boardRuleRefusal('No user has that email.', 'NOT_FOUND'));
+    expect(members.setRole).not.toHaveBeenCalled();
   });
 
   it('refuses a username nobody has', async () => {
     vi.mocked(UserRepository.findRoleByUsername).mockResolvedValueOnce(null);
 
-    await expect(boardRefusalOf(BoardStandingService.grantModerator('ghost'))).resolves.toEqual(
-      boardRuleRefusal('No user has that username.', 'NOT_FOUND')
-    );
+    await expect(
+      boardRefusalOf(BoardStandingService.grantModerator({ username: 'ghost' }))
+    ).resolves.toEqual(boardRuleRefusal('No user has that username.', 'NOT_FOUND'));
   });
 
   it.each([
+    [
+      'a user who has chosen no username',
+      found({ username: null }),
+      null,
+      'That user has no username yet. Ask them to choose one first.',
+    ],
     [
       'a suspended account',
       found({ banned: true }),
@@ -118,9 +146,9 @@ describe('BoardStandingService.grantModerator', () => {
   ])('refuses %s', async (_name, user, member, message) => {
     named(user, member);
 
-    await expect(boardRefusalOf(BoardStandingService.grantModerator('fan'))).resolves.toEqual(
-      boardRuleRefusal(message)
-    );
+    await expect(
+      boardRefusalOf(BoardStandingService.grantModerator({ username: 'fan' }))
+    ).resolves.toEqual(boardRuleRefusal(message));
     expect(members.setRole).not.toHaveBeenCalled();
   });
 });

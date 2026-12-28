@@ -1,7 +1,11 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { boardLinkFormSchema, boardUsernameFormSchema } from './board-form-schema';
+import {
+  boardLinkFormSchema,
+  boardModeratorFormSchema,
+  boardUsernameFormSchema,
+} from './board-form-schema';
 
 const messageOf = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
   result.error?.issues[0]?.message;
@@ -28,6 +32,42 @@ describe('boardUsernameFormSchema', () => {
 
   it('refuses what no username can hold, in the site’s own words', () => {
     expect(messageOf(boardUsernameFormSchema.safeParse({ username: 'tape hiss' }))).toBe(
+      'Invalid username. You can only use letters, numbers, underscores, and dashes.'
+    );
+  });
+});
+
+describe('boardModeratorFormSchema', () => {
+  const read = (emailOrUsername: string) => boardModeratorFormSchema.safeParse({ emailOrUsername });
+
+  it.each([
+    ['an email, without the space around it', '  Fan@Example.com ', 'Fan@Example.com'],
+    ['a username pasted with its @ and the space around it', '  @tape-hiss_9 ', 'tape-hiss_9'],
+  ])('reads %s', (_name, typed, emailOrUsername) => {
+    expect(read(typed).data).toEqual({ emailOrUsername });
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['an @ alone', ' @ '],
+  ])('asks for an email or a username when it is given %s', (_name, typed) => {
+    expect(messageOf(read(typed))).toBe('Enter an email or a username.');
+  });
+
+  it.each([
+    ['no domain', 'fan@'],
+    ['two @', 'fan@@example.com'],
+    ['a space', 'fan club@example.com'],
+  ])('asks for a full email address when what holds an @ has %s', (_name, typed) => {
+    expect(messageOf(read(typed))).toBe('Enter a full email address.');
+  });
+
+  it('says a username has at least two characters', () => {
+    expect(messageOf(read('a'))).toBe('A username has at least two characters.');
+  });
+
+  it('refuses what no username can hold, in the site’s own words', () => {
+    expect(messageOf(read('tape hiss'))).toBe(
       'Invalid username. You can only use letters, numbers, underscores, and dashes.'
     );
   });

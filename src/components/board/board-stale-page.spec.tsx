@@ -70,7 +70,7 @@ describe('the board’s screens on a page older than the deploy', () => {
     vi.mocked(grantBoardModeratorAction).mockRejectedValueOnce(staleActionError());
     render(<BoardModeratorControls members={[]} />);
 
-    await userEvent.type(screen.getByLabelText('Username'), 'tapehiss');
+    await userEvent.type(screen.getByLabelText('Email or username'), 'tapehiss');
     await userEvent.click(screen.getByRole('button', { name: 'Make moderator' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(STALE_PAGE_MESSAGE);

@@ -52,6 +52,7 @@ import type {
   PostBoardMessageRequest,
   boardAttachExemptInputSchema,
   boardMemberInputSchema,
+  boardModeratorGrantInputSchema,
   boardUsernameInputSchema,
 } from '@/lib/validation/board-schema';
 
@@ -59,6 +60,7 @@ import type { BoardActionAnswer, BoardActionEntry } from './board-action-entry';
 import type { z } from 'zod';
 
 type MemberInput = z.input<typeof boardMemberInputSchema>;
+type ModeratorGrantInput = z.input<typeof boardModeratorGrantInputSchema>;
 type UsernameInput = z.input<typeof boardUsernameInputSchema>;
 
 /**
@@ -157,11 +159,11 @@ export const BOARD_ACTIONS = {
     at: { reportedMembers: { notReached: NOT_SENT, readsAgain: 'the reported members' } },
   },
   grantModerator: {
-    action: (input: UsernameInput) => grantBoardModeratorAction(input),
+    action: (input: ModeratorGrantInput) => grantBoardModeratorAction(input),
     notReached: NOT_SENT,
     readsAgain: 'the page',
     refusalSaid: 'by its control',
-    refusalField: 'username',
+    refusalField: 'emailOrUsername',
   },
   removeModerator: {
     action: (input: UsernameInput) => removeBoardModeratorAction(input),

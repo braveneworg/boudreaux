@@ -13,17 +13,18 @@ import {
   isRemovedFromBoard,
 } from '@/lib/board/board-standing';
 import type { BoardStanding, BoardStandingChange } from '@/lib/board/board-standing';
+import type { BoardUserKey } from '@/lib/board/board-user-key';
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { BoardModerationRepository } from '@/lib/repositories/board-moderation-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
 
 import { BoardAttachmentFiles } from './board-attachment-files';
 import { BoardAttachmentService } from './board-attachment-service';
+import { requireModeratorCandidate } from './board-moderator-candidate';
 import { assertModerator, BoardForbiddenError, BoardRuleError } from './board-rules';
 import { requireBoardUser, storedBoardStandingOf, storedBoardUserOf } from './board-user-lookup';
 
 const SUSPENDED_ATTACH_MESSAGE = 'That account is suspended, so it cannot be let attach.';
-const SUSPENDED_MODERATOR_MESSAGE = 'That account is suspended, so it cannot be made a moderator.';
 const SUSPENDED_SUPER_USER_MESSAGE =
   'That account is suspended, so it cannot be made a super user.';
 const NO_APPROVED_MEDIA_MESSAGE = 'That message has no approved picture, video or audio.';
@@ -170,18 +171,17 @@ export class BoardStandingService {
   }
 
   /**
-   * Make a user a moderator. Refuses an unknown username, a suspended
-   * account, a removed member, an admin and a moderator.
+   * Make the user an email or a username names a moderator, and answer their
+   * username. Refuses whom `requireModeratorCandidate` refuses, a removed
+   * member, an admin and a moderator.
    */
-  static async grantModerator(username: string): Promise<void> {
-    const { user, member } = await requireBoardUser(username);
-    if (user.banned === true) {
-      refuse(SUSPENDED_MODERATOR_MESSAGE);
-    }
+  static async grantModerator(key: BoardUserKey): Promise<string> {
+    const { user, member, username } = await requireModeratorCandidate(key);
 
     refuseByStanding('grant-moderator', boardStandingOf(user, member));
-
     await BoardMemberRepository.setRole(user.id, 'MODERATOR');
+
+    return username;
   }
 
   /**

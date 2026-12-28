@@ -41,6 +41,12 @@ const NAMES_THE_USERNAME = {
   fieldErrors: { username: ['No member has that username.'] },
 };
 
+/** The same of the one field a user is made a moderator by. */
+const NAMES_THE_FIELD = {
+  ...NAMES_THE_USERNAME,
+  fieldErrors: { emailOrUsername: ['Enter an email address or a username.'] },
+};
+
 /** Show the page with one moderator and one removed member. */
 const renderControls = (): void => {
   render(
@@ -71,7 +77,7 @@ describe('BoardModeratorControls, a change as it runs', () => {
     grant.mockReturnValueOnce(running.then(() => NAMES_THE_USERNAME));
     renderControls();
 
-    await userEvent.type(screen.getByLabelText('Username'), 'tapehiss');
+    await userEvent.type(screen.getByLabelText('Email or username'), 'tapehiss');
     await userEvent.click(screen.getByRole('button', { name: 'Make moderator' }));
     const onItsWay = off();
     settle();
@@ -80,14 +86,16 @@ describe('BoardModeratorControls, a change as it runs', () => {
     expect(onItsWay).toEqual([true, true, true]);
   });
 
-  it('says under the field what the refusal said of the username', async () => {
-    grant.mockResolvedValueOnce(NAMES_THE_USERNAME);
+  it('says under the field what the refusal said of it', async () => {
+    grant.mockResolvedValueOnce(NAMES_THE_FIELD);
     renderControls();
 
-    await userEvent.type(screen.getByLabelText('Username'), 'tapehiss');
+    await userEvent.type(screen.getByLabelText('Email or username'), 'tapehiss');
     await userEvent.click(screen.getByRole('button', { name: 'Make moderator' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No member has that username.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Enter an email address or a username.'
+    );
   });
 
   it('says in the toast what the refusal said of the username, for a moderator not removed', async () => {

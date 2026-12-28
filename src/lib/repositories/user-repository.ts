@@ -170,6 +170,10 @@ export const UserRepository = repository({
   findRoleByUsername: async (username: string): Promise<UserRoleRecord | null> =>
     findFields({ username }, ['id', 'username', 'role', 'banned']),
 
+  /** The role and ban flag of the user with an email, or `null` when none has it. */
+  findRoleByEmail: async (email: string): Promise<UserRoleRecord | null> =>
+    findFields({ email }, ['id', 'username', 'role', 'banned']),
+
   /** The version of the upload agreement a user accepted; `null` for none, or no such user. */
   findUploadAgreementVersion: async (id: string): Promise<number | null> => {
     const user = await findFields({ _id: id }, ['uploadAgreementVersion']);

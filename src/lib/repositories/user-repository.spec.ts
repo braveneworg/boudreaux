@@ -98,6 +98,14 @@ describe('UserRepository reads', () => {
       stored: { _id: USER_ID, username: 'fan', role: 'user', banned: false },
       expected: { id: USER_ID, username: 'fan', role: 'user', banned: false },
     },
+    {
+      method: 'findRoleByEmail',
+      read: () => UserRepository.findRoleByEmail('fan@example.com'),
+      filter: { email: 'fan@example.com' },
+      projection: { _id: 1, username: 1, role: 1, banned: 1 },
+      stored: { _id: USER_ID, username: null, role: 'user', banned: false },
+      expected: { id: USER_ID, username: null, role: 'user', banned: false },
+    },
   ])('$method', ({ read, filter, projection, stored, expected }) => {
     it('reads only its own fields', async () => {
       const reading = fakeQuery(stored);

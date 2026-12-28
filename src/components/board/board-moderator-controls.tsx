@@ -5,6 +5,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -18,10 +19,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { useHydrated } from '@/hooks/use-hydrated';
 import type { BoardMemberRow } from '@/lib/types/domain/board';
-import { boardUsernameFormSchema } from '@/lib/validation/board-form-schema';
+import { boardModeratorFormSchema } from '@/lib/validation/board-form-schema';
 import type {
-  BoardUsernameFormInput,
-  BoardUsernameFormValues,
+  BoardModeratorFormInput,
+  BoardModeratorFormValues,
 } from '@/lib/validation/board-form-schema';
 
 import { BOARD_ACTIONS } from './board-action-entries';
@@ -34,15 +35,16 @@ export interface BoardModeratorControlsProps {
 }
 
 /**
- * Where an admin says who moderates the message board, and lets a member
- * who was removed from it back. A moderator approves held messages and
+ * Where an admin says who moderates the message board, naming a user by
+ * their email or their username, and lets a member who was removed from it
+ * back. A moderator approves held messages and
  * removes members; the role is the board's own, apart from the site's. A
  * change holds from that person's next request.
  */
 export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps) => {
-  const form = useForm<BoardUsernameFormInput, unknown, BoardUsernameFormValues>({
-    resolver: zodResolver(boardUsernameFormSchema),
-    defaultValues: { username: '' },
+  const form = useForm<BoardModeratorFormInput, unknown, BoardModeratorFormValues>({
+    resolver: zodResolver(boardModeratorFormSchema),
+    defaultValues: { emailOrUsername: '' },
   });
   const grantModerator = useBoardAction(BOARD_ACTIONS.grantModerator);
   const removeModerator = useBoardAction(BOARD_ACTIONS.removeModerator);
@@ -53,17 +55,19 @@ export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps)
   const moderators = members.filter(({ role }) => role === 'MODERATOR');
   const removed = members.filter(({ removedAt }) => removedAt !== null);
 
-  /** Make a member a moderator. Why not is said under the field, in its words for the username. */
-  const grant = async ({ username }: BoardUsernameFormValues): Promise<void> => {
-    const result = await grantModerator.run(
-      { username },
-      { done: `${username} is now a moderator.` }
-    );
+  /**
+   * Make a user a moderator. Who it was is said by the username the server
+   * answers, which an email does not show. Why not is said under the field,
+   * in the server's words for what was typed.
+   */
+  const grant = async ({ emailOrUsername }: BoardModeratorFormValues): Promise<void> => {
+    const result = await grantModerator.run({ emailOrUsername });
     if (!result.success) {
-      form.setError('username', { type: 'server', message: result.error });
+      form.setError('emailOrUsername', { type: 'server', message: result.error });
       return;
     }
 
+    toast.success(`${result.data.username} is now a moderator.`);
     form.reset();
   };
 
@@ -75,10 +79,10 @@ export const BoardModeratorControls = ({ members }: BoardModeratorControlsProps)
         <form className="max-w-md" noValidate onSubmit={form.handleSubmit(grant)}>
           <FormField
             control={form.control}
-            name="username"
+            name="emailOrUsername"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Username</FormLabel>
+                <FormLabel>Email or username</FormLabel>
                 <div className="flex min-w-0 items-center gap-2">
                   <FormControl>
                     <Input
