@@ -134,4 +134,16 @@ describe('planThreads', () => {
   it('plans nothing for a board that is full', () => {
     expect(plan(44, 1, { links: 9, pictures: 9, unwanted: 9 }, [])).toEqual([]);
   });
+
+  it('finds a topic for each clip even when the board is full', () => {
+    const clips = Array.from({ length: 33 }, (_, index) => ({
+      file: `desktop-${index}.mp4`,
+      about: 'writing a reply',
+    }));
+
+    const late = plan(10_000, 1000, { links: 500, pictures: 200, unwanted: 25 }, clips);
+
+    expect(late.map(({ content }) => content.kind)).toEqual(clips.map(() => 'clip'));
+    expect(new Set(late.map(({ topicId }) => topicId)).size).toBe(33);
+  });
 });

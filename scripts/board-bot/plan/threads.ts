@@ -163,10 +163,13 @@ export const planThreads = (input: ThreadsInput): PlannedThread[] => {
   };
 
   const contents = contentsFor(input);
+  const missing = placesFor(input);
+  // Clips filmed on a board that is full are posted on top of it, each in a topic of its own.
+  const onTop = random.shuffled(topics).slice(0, Math.max(0, input.clips.length - missing.length));
   const unwanted = Math.max(0, targets.unwanted - have.unwanted);
 
   return [
-    ...placesFor(input).map((topic, index) =>
+    ...[...missing, ...onTop].map((topic, index) =>
       threadIn(topic, contents.at(index) ?? { kind: 'words' })
     ),
     ...Array.from({ length: unwanted }, () => threadIn(random.pick(topics), { kind: 'unwanted' })),
