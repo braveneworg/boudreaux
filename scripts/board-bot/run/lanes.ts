@@ -4,6 +4,10 @@
 /** This many failures with nothing done between them, and the rest would fail too. */
 const FAILURES_IN_A_ROW = 8;
 
+/** What was thrown, as an error whatever it was. */
+export const asError = (thrown: unknown): Error =>
+  thrown instanceof Error ? thrown : new Error(String(thrown));
+
 /**
  * Does the jobs in the order given, several at a time. One that fails is
  * passed over: the next run plans it again. Two jobs of one `whose` are never
@@ -22,6 +26,7 @@ export const inLanes = async <Job>(
   const busy = new Set<string>();
   const failures: Error[] = [];
   let inARow = 0;
+  let gaveUp: Error | undefined;
 
   // A lane that finds only jobs of those at work ends: whoever is at work goes on with them.
   const next = (): Job | undefined => {
@@ -37,11 +42,11 @@ export const inLanes = async <Job>(
         await run(job);
         inARow = 0;
       } catch (error) {
-        failures.push(error instanceof Error ? error : new Error(String(error)));
+        failures.push(asError(error));
         inARow += 1;
         if (inARow >= FAILURES_IN_A_ROW) {
           waiting.length = 0;
-          throw new Error(`${inARow} in a row failed`, { cause: error });
+          gaveUp ??= new Error(`${inARow} in a row failed`, { cause: error });
         }
       } finally {
         if (owner !== undefined) busy.delete(owner);
@@ -50,6 +55,7 @@ export const inLanes = async <Job>(
   };
 
   await Promise.all(Array.from({ length: lanes }, lane));
+  if (gaveUp) throw gaveUp;
   return failures;
 };
 

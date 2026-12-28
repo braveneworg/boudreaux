@@ -11,6 +11,7 @@ import { filesInS3, filesOnShelf, type ClearedFiles } from './run/cleared-files'
 import { typesPhrase } from './run/confirm';
 import { readEnvFiles } from './run/env-files';
 import { SHELF_FOLDER, fileShelf } from './run/file-shelf';
+import { hearInterruptions } from './run/interruptions';
 import { checkPlace, readLiveTopicIds } from './run/live-check';
 import { readOptions, type Options } from './run/options';
 import { dockerPlace, livePlace, type Place } from './run/place';
@@ -43,16 +44,34 @@ const agrees = async (isSure: boolean, { isLive }: Place): Promise<boolean> =>
 
 type AfterTopic = () => Promise<void>;
 
-/** Films the board while it is cleared, on a site that runs for as long. */
+/** The board to clear, and how. */
+interface FilmedClearing {
+  database: ToolDatabase;
+  place: Place;
+  keepsBuild: boolean;
+}
+
+/** Films the board while it is cleared, on a site that runs for as long. Ctrl-C ends both. */
 const filmed = async (
-  { database, place, keepsBuild }: { database: ToolDatabase; place: Place; keepsBuild: boolean },
+  { database, place, keepsBuild }: FilmedClearing,
   work: (afterTopic: AfterTopic) => Promise<void>
 ): Promise<void> => {
-  const backstage = await openBackstage({ place, database, keepsBuild, hasCast: false, say });
+  const { signal, ignore } = hearInterruptions(say);
   try {
-    await filmClearing({ ...backstage, database, say }, work);
+    const parts = { place, database, keepsBuild, hasCast: false, signal, say };
+    const { desk, dress, close } = await openBackstage(parts);
+    try {
+      await filmClearing({ desk, dress, database, signal, say }, (takeFrame) =>
+        work(async () => {
+          signal.throwIfAborted();
+          await takeFrame();
+        })
+      );
+    } finally {
+      await close();
+    }
   } finally {
-    await backstage.close();
+    ignore();
   }
 };
 

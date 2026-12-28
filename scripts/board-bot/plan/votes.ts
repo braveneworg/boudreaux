@@ -16,6 +16,7 @@ export interface MessageState {
   id: string;
   topicId: string;
   author: string;
+  /** When every reader could first see it. */
   at: Date;
 }
 

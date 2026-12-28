@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { answerRequests } from './answer';
+
 import type { BrowserContext, Page, Route } from '@playwright/test';
 
 /** A file a bot picks. */
@@ -52,5 +54,5 @@ export const relayUploads = async (context: BrowserContext, siteUrl: string): Pr
     await route.fulfill({ status: answer.status, headers: allowed });
   };
 
-  await context.route(isUpload, relay);
+  await answerRequests(context, isUpload, relay);
 };

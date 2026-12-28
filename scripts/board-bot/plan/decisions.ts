@@ -7,8 +7,8 @@ import { UNWANTED_ADDRESS } from './compose';
 
 import type { SeededRandom } from './random';
 
-/** A bot's post that waits for a moderator. */
-export interface HeldPost {
+/** A bot's message that waits for a moderator. */
+export interface HeldMessage {
   id: string;
   topicId: string;
   at: Date;
@@ -25,7 +25,7 @@ export interface PlannedDecision {
 }
 
 interface DecisionsInput {
-  held: readonly HeldPost[];
+  held: readonly HeldMessage[];
   span: Span;
   random: SeededRandom;
 }

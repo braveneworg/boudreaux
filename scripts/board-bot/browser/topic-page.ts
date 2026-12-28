@@ -8,7 +8,7 @@ import type { Body } from '../plan/body';
 import type { Locator, Page } from '@playwright/test';
 
 /** How long a picture or a clip may take to be re-encoded. */
-const REENCODE_MS = 90_000;
+export const REENCODE_MS = 90_000;
 /** A run fills each topic with a few hundred messages, thirty to a page. */
 const MOST_PAGES = 60;
 
@@ -76,11 +76,13 @@ const attachClip = async (page: Page, file: PostedFile): Promise<void> => {
 
 /** Presses a button that has the site act, and waits until it answered. */
 const pressAndWait = async (page: Page, button: Locator): Promise<void> => {
-  const answered = page.waitForResponse(
-    (response) => response.request().method() === 'POST' && response.url().includes('/community')
-  );
-  await button.click();
-  const answer = await answered;
+  // Both at once: an answer waited for by itself would fail unheard when the click does.
+  const [answer] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().includes('/community')
+    ),
+    button.click(),
+  ]);
   if (!answer.ok()) throw new Error(`The site answered ${answer.status()}`);
 };
 

@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { goTo, waitForBoard } from '../../browser/desk';
+import { BOT_ADDRESS_ENDING } from '../../plan/cast';
 import { messageRows, openTopic, post, topicStrips } from './moves';
 
 import type { Scene } from '../stage';
@@ -20,7 +21,7 @@ export const signIn = (username: string): Scene => ({
     await page.locator('input#email').waitFor();
     await tell('No password: only your email address.');
     await hand.press(page.locator('input#email'));
-    await hand.write(`${username}@board-bot.invalid`);
+    await hand.write(`${username}${BOT_ADDRESS_ENDING}`);
     await hand.press(page.getByRole('button', { name: 'Email me a sign-in link' }));
     await page.waitForURL(/\/success\//);
     await tell('A link is on its way. Open it from your email…');

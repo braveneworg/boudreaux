@@ -19,10 +19,16 @@ export const drawnPicture = async (random: SeededRandom): Promise<PostedFile> =>
   return { kind: 'picture', name: 'drawing.png', mimeType: 'image/png', buffer, alt };
 };
 
+/** Where files come from: a folder of clips, and what draws the pictures. */
+interface FileSources {
+  clipsFolder: string;
+  random: SeededRandom;
+}
+
 /** The file a thread is posted with: a picture drawn for it, a clip from the folder, or none. */
 export const fileFor = async (
   content: ThreadContent,
-  { clipsFolder, random }: { clipsFolder: string; random: SeededRandom }
+  { clipsFolder, random }: FileSources
 ): Promise<PostedFile | undefined> => {
   if (content.kind === 'picture') return drawnPicture(random);
   if (content.kind === 'clip') {

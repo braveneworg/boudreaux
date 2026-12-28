@@ -21,6 +21,11 @@ const writeSegment = async ({ keyboard }: Page, segment: Segment): Promise<void>
       if (shortcut) await keyboard.press(shortcut);
       await keyboard.insertText(segment.text);
       if (shortcut) await keyboard.press(shortcut);
+      return;
+    }
+    default: {
+      const unhandled: never = segment;
+      throw new Error(`No way to write ${JSON.stringify(unhandled)}`);
     }
   }
 };

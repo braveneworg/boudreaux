@@ -5,9 +5,11 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { goTo, waitForBoard } from '../browser/desk';
-import { ALL_BOTS } from '../run/accounts';
+import { readBotIds } from '../run/accounts';
 import { CLIPS_FOLDER } from '../run/clips-folder';
+import { asError } from '../run/lanes';
 import { safeMessage } from '../run/safe-message';
+import { tellOfFailures } from '../run/shift';
 import { withFilm, type Fit } from './camera';
 import { drawOver, showCaption, waitForOverlay } from './overlay';
 import { SCREENS, type Studio } from './studio';
@@ -18,9 +20,9 @@ import type { ToolDatabase } from '../../database/open-database';
 const CLIP: Fit = { least: 20, most: 36 };
 const FIRST_PAUSE_MS = 400;
 /** Each pause is a little longer than the one before: nobody knows how long the work will take. */
-const pauseAfter = (picture: number): number => FIRST_PAUSE_MS * (1 + picture / 60);
-/** How many pictures are taken of one topic before the next: two seconds of the clip, or so. */
-const PICTURES_A_TOPIC = 60;
+const pauseAfter = (frame: number): number => FIRST_PAUSE_MS * (1 + frame / 60);
+/** How many frames are taken of one topic before the next: two seconds of the clip, or so. */
+const FRAMES_A_TOPIC = 60;
 
 const threadsOf = async (database: ToolDatabase, bots: readonly string[]): Promise<number> =>
   database.count('boardMessage', {
@@ -31,71 +33,82 @@ const threadsOf = async (database: ToolDatabase, bots: readonly string[]): Promi
   });
 
 /** The board as a visitor finds it: the list, or one topic after another once there are some. */
-const pathFor = (topics: readonly string[], picture: number): string => {
-  const topicId = topics.at(Math.floor(picture / PICTURES_A_TOPIC) % Math.max(topics.length, 1));
+const pathFor = (topics: readonly string[], frame: number): string => {
+  const topicId = topics.at(Math.floor(frame / FRAMES_A_TOPIC) % Math.max(topics.length, 1));
   return topicId ? `/community?sort=recent&topic=${topicId}` : '/community?sort=recent';
 };
 
-/** Takes a picture of the board as it is now. One that fails is one picture less. */
-type TakePicture = () => Promise<void>;
+/** Takes a frame of the board as it is now. One that fails is one frame less. */
+type TakeFrame = () => Promise<void>;
 
 interface TimeLapse {
   file: string;
-  /** What is written over a picture, by how many messages the bots have. */
+  /** What is written over a frame, by how many messages the bots have. */
   caption: (threads: number) => string;
 }
 
 /**
- * Makes a clip in which hours pass in seconds, of the pictures `work` has
+ * Makes a clip in which hours pass in seconds, of the frames `work` has
  * taken. The board is shown as it was before the work and as it is after.
  * A clip that fails is told of, and does not stop the work.
  */
 export const filmLapse = async (
-  { desk, database, dress, say }: Studio,
+  { desk, database, dress, signal, say }: Studio,
   { file, caption }: TimeLapse,
-  work: (takePicture: TakePicture) => Promise<void>
+  work: (takeFrame: TakeFrame) => Promise<void>
 ): Promise<void> => {
-  const bots = (await database.find('user', ALL_BOTS)).map(({ id }) => id);
+  const bots = await readBotIds(database);
+  const missed: Error[] = [];
   const context = await desk.seat(null, { options: SCREENS.desktop, prepare: dress });
-  const page = await context.newPage();
-  await drawOver(page, true);
+  try {
+    const page = await context.newPage();
+    await drawOver(page, true);
 
-  await withFilm(async (film) => {
-    let taken = 0;
-    const showBoard = async (): Promise<void> => {
-      const topics = await database.find('boardTopic', { creatorId: { $in: bots } });
-      const topicIds = topics.map(({ id }) => id);
-      await goTo(page, pathFor(topicIds, taken));
-      await waitForBoard(page);
-      await waitForOverlay(page);
-      await showCaption(page, caption(await threadsOf(database, bots)));
-      await film.snap(page);
-      taken += 1;
-    };
-    const takePicture = (): Promise<void> => showBoard().catch(() => undefined);
+    await withFilm(async (film) => {
+      let taken = 0;
+      const showBoard = async (): Promise<void> => {
+        const topics = await database.find('boardTopic', { creatorId: { $in: bots } });
+        const topicIds = topics.map(({ id }) => id);
+        await goTo(page, pathFor(topicIds, taken));
+        await waitForBoard(page);
+        await waitForOverlay(page);
+        await showCaption(page, caption(await threadsOf(database, bots)));
+        await film.snap(page);
+        taken += 1;
+      };
+      const takeFrame = async (): Promise<void> => {
+        // The work is not to stop because the camera did.
+        if (signal.aborted) return;
+        await showBoard().catch((error: unknown) => missed.push(asError(error)));
+      };
 
-    await takePicture();
-    await work(takePicture);
-    await takePicture();
-    await film
-      .develop(path.join(CLIPS_FOLDER, file), CLIP)
-      .catch((error: unknown) => say(`${file} was not made: ${safeMessage(error)}`));
-  });
-  await context.close();
+      await takeFrame();
+      await work(takeFrame);
+      await takeFrame();
+      signal.throwIfAborted();
+      await film
+        .develop(path.join(CLIPS_FOLDER, file), CLIP)
+        .catch((error: unknown) => say(`${file} was not made: ${safeMessage(error)}`));
+    });
+  } finally {
+    await context.close();
+  }
+  if (missed.length > 0) say(`${missed.length} frames of ${file} were not taken:`);
+  tellOfFailures(say, missed);
 };
 
-/** Films work that says nothing of how far it is: a picture now and then, for as long as it takes. */
+/** Films work that says nothing of how far it is: a frame now and then, for as long as it takes. */
 export const filmWhile = (
   studio: Studio,
   lapse: TimeLapse,
   work: () => Promise<void>
 ): Promise<void> =>
-  filmLapse(studio, lapse, async (takePicture) => {
+  filmLapse(studio, lapse, async (takeFrame) => {
     let isDone = false;
     const filming = (async (): Promise<void> => {
-      for (let picture = 0; !isDone; picture += 1) {
-        await delay(pauseAfter(picture));
-        await takePicture();
+      for (let frame = 0; !isDone; frame += 1) {
+        await delay(pauseAfter(frame));
+        await takeFrame();
       }
     })();
     try {

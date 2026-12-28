@@ -45,10 +45,16 @@ export interface Studio {
   say: (line: string) => void;
 }
 
+/** A scene, and the page it is played on. */
+interface StagedScene {
+  scene: Scene;
+  page: Page;
+}
+
 const rollScene = async (
   studio: Studio,
   { file, screen }: PlannedClip,
-  { scene, page }: { scene: Scene; page: Page }
+  { scene, page }: StagedScene
 ): Promise<void> => {
   const isTouch = screen === 'phone';
   const drawing = await drawnPicture(seededRandom(file));

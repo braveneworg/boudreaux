@@ -13,6 +13,7 @@ import { readBoard, type BoardState } from './board-state';
 import { answerAndVote, decideHeld, postThreads, startTopics, type Names } from './phases';
 
 import type { Span } from '../plan/calendar';
+import type { SeededRandom } from '../plan/random';
 import type { Shift } from './shift';
 
 /** A pass makes up for what failed in the one before; what fails three times will fail again. */
@@ -34,7 +35,7 @@ const namesIn = ({ ids, topics }: BoardState): Names => ({
 });
 
 /** A generator of its own for each step, and another one when the board has grown since. */
-const randomFor = (step: string, { already }: BoardState) =>
+const randomFor = (step: string, { already }: BoardState): SeededRandom =>
   seededRandom(`${step} after ${already.length}`);
 
 const fillTopics = async (shift: Shift, { span }: FillInput): Promise<void> => {
@@ -56,7 +57,7 @@ const fillTopics = async (shift: Shift, { span }: FillInput): Promise<void> => {
 const settleHeld = async (shift: Shift, { span }: FillInput): Promise<BoardState> => {
   const state = await readBoard(shift.database);
   if (state.held.length === 0) return state;
-  shift.say(`Deciding on ${state.held.length} posts that wait`);
+  shift.say(`Deciding on ${state.held.length} messages that wait`);
   const decisions = planDecisions({ held: state.held, span, random: randomFor('held', state) });
   await decideHeld(shift, decisions, namesIn(state));
   return readBoard(shift.database);

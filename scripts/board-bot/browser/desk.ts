@@ -113,10 +113,17 @@ export const openDesk = ({ browser, siteUrl, database, look }: DeskParts): Desk 
     },
     open: async (username, path) => {
       if (!signedIn.has(username)) throw new Error(`${username} has not signed in`);
-      const page = await (await seat(username, look)).newPage();
-      await goTo(page, path);
-      await waitForBoard(page);
-      return page;
+      const context = await seat(username, look);
+      try {
+        const page = await context.newPage();
+        await goTo(page, path);
+        await waitForBoard(page);
+        return page;
+      } catch (error) {
+        // Whoever asked has no page to close it by.
+        await context.close();
+        throw error;
+      }
     },
   };
 };

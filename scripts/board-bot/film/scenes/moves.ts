@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { REENCODE_MS } from '../../browser/topic-page';
+
 import type { Stage } from '../stage';
 import type { Locator, Page } from '@playwright/test';
 
@@ -54,7 +56,7 @@ export const addPicture = async ({ page, hand, drawing }: Stage): Promise<void> 
   await dialog.getByLabel('Picture to add').setInputFiles(drawing);
   await hand.press(dialog.getByLabel('What it shows'));
   await hand.write(drawing.alt);
-  await dialog.getByText('Ready to insert.').waitFor({ timeout: 90_000 });
+  await dialog.getByText('Ready to insert.').waitFor({ timeout: REENCODE_MS });
   await hand.rest(500);
   await hand.press(dialog.getByRole('button', { name: 'Insert picture' }));
   await dialog.waitFor({ state: 'hidden' });

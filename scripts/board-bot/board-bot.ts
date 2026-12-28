@@ -1,27 +1,32 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { setTimeout as delay } from 'node:timers/promises';
+
 import { openDatabase, type ToolDatabase } from '../database/open-database';
 import { ensureIndexes } from '../ensure-indexes';
 import { checkCamera } from './film/camera';
 import { filmBoard } from './film/film-board';
-import { auditBoard } from './plan/audit';
 import { yearBefore } from './plan/calendar';
 import { seededRandom } from './plan/random';
-import { createAccounts, endRun, makeAdmin } from './run/accounts';
-import { readAuditedRows } from './run/audited-rows';
+import { createAccounts, endRun, makeAdmin, readBotIds } from './run/accounts';
 import { openBackstage } from './run/backstage';
 import { boardDates } from './run/board-dates';
 import { readBoard } from './run/board-state';
-import { CLIPS_FOLDER, readyClips } from './run/clips-folder';
+import { CLIPS_FOLDER, checkClips, readyClips } from './run/clips-folder';
 import { typesPhrase } from './run/confirm';
 import { readEnvFiles } from './run/env-files';
 import { fillBoard } from './run/fill';
+import { hearInterruptions } from './run/interruptions';
 import { checkPlace, readLiveTopicIds } from './run/live-check';
 import { readOptions, type Options } from './run/options';
 import { writePace } from './run/pace';
 import { dockerPlace, livePlace, type Place } from './run/place';
+import { reportOn } from './run/report';
 import { safeMessage } from './run/safe-message';
+import { checkStorage } from './run/storage-check';
+
+import type { Clip } from './plan/threads';
 
 /**
  * `pnpm run board:bot`: fills the community board with threads, replies and
@@ -35,7 +40,7 @@ import { safeMessage } from './run/safe-message';
 const LANES = 10;
 const say = (line: string): void => console.info(line);
 
-/** Checks that the database is the one meant, and makes a Docker one ready. */
+/** Checks that the database is the one meant, and that it can be filled; makes a Docker one ready. */
 const checkDatabase = async (database: ToolDatabase, { isLive }: Place): Promise<void> => {
   const { db } = await database.connection();
   if (!db) throw new Error('The database is not open');
@@ -48,7 +53,8 @@ const checkDatabase = async (database: ToolDatabase, { isLive }: Place): Promise
     liveIds: await readLiveTopicIds(),
     storedIds: topics.map(({ _id }) => String(_id)),
   });
-  if (!isLive) await ensureIndexes(db);
+  if (isLive) checkClips(await readyClips(), (await readBoard(database)).clips);
+  else await ensureIndexes(db);
 };
 
 const agreesToGoLive = (threads: number): Promise<boolean> =>
@@ -57,57 +63,70 @@ const agreesToGoLive = (threads: number): Promise<boolean> =>
     'fill the live board'
   );
 
-const report = async (database: ToolDatabase, wanted: number): Promise<void> => {
-  const { topics, threads, votes, have, held, clips } = await readBoard(database);
-  const replies = threads.reduce((sum, thread) => sum + thread.replies, 0);
-  say(
-    `The bots have ${topics.length} topics, ${threads.length} threads (${have.links} with a link, ` +
-      `${have.pictures} with a picture, ${clips.length} with a clip), ${replies} replies and ` +
-      `${votes.length} votes. ${have.unwanted} posts were removed, and ${held.length} wait.`
-  );
-  if (threads.length < wanted) {
-    console.error(
-      `${wanted - threads.length} threads are missing. Run it again: it does the rest.`
-    );
-    process.exitCode = 1;
-  }
-  const findings = auditBoard(await readAuditedRows(database), new Date());
-  if (findings.length === 0) {
-    say('Every date holds.');
-    return;
-  }
-  for (const finding of findings) console.error(`Wrong: ${finding}`);
-  process.exitCode = 1;
-};
+interface Run {
+  database: ToolDatabase;
+  place: Place;
+  options: Options;
+  clips: readonly Clip[];
+  signal: AbortSignal;
+}
 
-const run = async (database: ToolDatabase, place: Place, options: Options): Promise<void> => {
-  const startedAt = Date.now();
-  const span = yearBefore(new Date(startedAt));
+/** Fills the board, and films it when asked to. However it ends, no bot is left signed in. */
+const fill = async ({ database, place, options, clips, signal }: Run): Promise<void> => {
+  const { keepsBuild, threads, films } = options;
+  const span = yearBefore(new Date());
   await createAccounts(database, { span, random: seededRandom('accounts') });
   const dates = await boardDates(database);
+  // A bot that waits for its turn stops waiting when the run is interrupted.
+  const pace = writePace({ sleep: (ms) => delay(ms, undefined, { signal }) });
 
   try {
     await makeAdmin(database);
-    const { keepsBuild, threads, films } = options;
-    const backstage = await openBackstage({ place, database, keepsBuild, hasCast: true, say });
+    const parts = { place, database, keepsBuild, hasCast: true, signal, say };
+    const { desk, dress, close } = await openBackstage(parts);
     try {
-      const { desk, dress, signal } = backstage;
-      const clips = await readyClips();
-      const fill = (): Promise<void> =>
+      const work = (): Promise<void> =>
         fillBoard(
-          { database, dates, desk, pace: writePace(), lanes: LANES, say },
+          { database, dates, desk, pace, lanes: LANES, say },
           { threads, span, clips, clipsFolder: CLIPS_FOLDER }
         );
-      if (films) await filmBoard({ desk, database, dress, signal, say }, fill);
-      else await fill();
+      if (films) await filmBoard({ desk, database, dress, signal, say }, work);
+      else await work();
     } finally {
-      await backstage.close();
+      await close();
     }
   } finally {
     await endRun(database);
-    await dates.settle([...(await readBoard(database)).ids.values()]);
+    await dates.settle(await readBotIds(database));
   }
-  await report(database, options.threads);
+};
+
+/** Runs until the board is full or something ends it, and says which. */
+const run = async (parts: Omit<Run, 'signal' | 'clips'>): Promise<void> => {
+  const startedAt = Date.now();
+  const clips = await readyClips();
+  const { signal, ignore } = hearInterruptions(say);
+  try {
+    await checkStorage(parts.place.storage);
+    await fill({ ...parts, clips, signal });
+  } catch (error) {
+    // What fails once the browser is shut is not why the run ended.
+    signal.throwIfAborted();
+    throw error;
+  } finally {
+    ignore();
+  }
+  signal.throwIfAborted();
+
+  const { database, options } = parts;
+  const { summary, problems } = await reportOn(database, {
+    threads: options.threads,
+    clips: clips.length,
+  });
+  say(summary);
+  if (problems.length === 0) say('Nothing is missing, and every date holds.');
+  else process.exitCode = 1;
+  for (const problem of problems) console.error(problem);
   say(`Done in ${Math.round((Date.now() - startedAt) / 60_000)} minutes.`);
 };
 
@@ -122,7 +141,7 @@ const main = async (): Promise<void> => {
       say('Nothing was written.');
       return;
     }
-    await run(database, place, options);
+    await run({ database, place, options });
   } finally {
     await database.close();
   }

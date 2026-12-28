@@ -32,6 +32,12 @@ export const accountsBy = ({ from }: Span): Date =>
 /** The moment every topic is started by. */
 const topicsBy = (span: Span): Date => new Date(accountsBy(span).getTime() + TOPIC_DAYS * DAY_MS);
 
+/** The year the dates are in, and what draws them. */
+interface Dating {
+  span: Span;
+  random: SeededRandom;
+}
+
 /**
  * New dates for the topics that carry the date they were really started
  * on: a run that stopped between the two left them so, and every message
@@ -39,7 +45,7 @@ const topicsBy = (span: Span): Date => new Date(accountsBy(span).getTime() + TOP
  */
 export const redateTopics = <T extends { at: Date }>(
   topics: readonly T[],
-  { span, random }: { span: Span; random: SeededRandom }
+  { span, random }: Dating
 ): T[] => {
   const from = accountsBy(span).getTime();
   const length = topicsBy(span).getTime() - from;

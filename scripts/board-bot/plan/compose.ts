@@ -79,8 +79,15 @@ export const composeThread = ({ words, at, others, random }: ThreadInput): Body 
   return random.chance(ODDS.emoji) ? [...body, said(` ${random.pick(EMOJI)}`)] : body;
 };
 
+/** What a reply is made of. */
+interface ReplyInput {
+  /** The username of whoever it answers. */
+  to: string;
+  random: SeededRandom;
+}
+
 /** An answer to a message `to` wrote. */
-export const composeReply = ({ to, random }: { to: string; random: SeededRandom }): Body => {
+export const composeReply = ({ to, random }: ReplyInput): Body => {
   const [first = '', second = ''] = random.shuffled(REPLIES);
   const sentences = [first, ...(random.chance(REPLY_ODDS.second) ? [second] : [])].map((phrase) =>
     expandPhrase(phrase, {}, random)
@@ -106,14 +113,14 @@ const phrasesAbout = (kind: LinkSubject['kind']): readonly string[] => {
   return kind === 'record' ? ABOUT_A_RECORD : ABOUT_A_VIDEO;
 };
 
-/** A message about one thing on the site, which ends with its address. */
-export const composeWithLink = ({
-  subject: { kind, name, by, link },
-  random,
-}: {
+/** What a message with a link is made of. */
+interface LinkInput {
   subject: LinkSubject;
   random: SeededRandom;
-}): Body => [
+}
+
+/** A message about one thing on the site, which ends with its address. */
+export const composeWithLink = ({ subject: { kind, name, by, link }, random }: LinkInput): Body => [
   said(
     `${expandPhrase(random.pick(phrasesAbout(kind)), { [kind]: [name], artist: [by] }, random)} `
   ),

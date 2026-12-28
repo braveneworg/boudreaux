@@ -33,7 +33,7 @@ const sound: AuditedRows = {
       text: 'Hi',
     },
   ],
-  votes: [{ messageId: 'm1', userId: 'u1', at: at(4) }],
+  votes: [{ messageId: 'm1', userId: 'u1', at: at(4, 1) }],
 };
 
 /** The first and second of two. */
@@ -63,12 +63,17 @@ describe('auditBoard', () => {
     ],
     ['1 replies are older than what they answer', { messages: [first, { ...second, at: at(3) }] }],
     [
+      '1 replies are older than what they answer',
+      // Posted before it, but nobody could see it until a moderator let it through.
+      { messages: [{ ...first, decidedAt: at(6) }, second], votes: [] },
+    ],
+    [
       '1 messages were decided on before they were posted',
       { messages: [{ ...first, decidedAt: at(2) }] },
     ],
     [
       '1 votes are older than their message',
-      { votes: [{ messageId: 'm1', userId: 'u1', at: at(3) }] },
+      { votes: [{ messageId: 'm1', userId: 'u1', at: at(3, 1) }] },
     ],
     ['1 rows are dated in the future', { votes: [{ messageId: 'm1', userId: 'u1', at: at(31) }] }],
     ['1 usernames do not end in -bot', { accounts: [lowEnd, { ...sideB, username: 'side-b' }] }],

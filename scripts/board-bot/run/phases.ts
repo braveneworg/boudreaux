@@ -99,10 +99,16 @@ type Answer =
   | (PlannedReply & { username: string; kind: 'reply' })
   | (PlannedVote & { username: string; kind: 'vote' });
 
+/** What is said and voted about messages that are there. */
+interface Answers {
+  replies: readonly PlannedReply[];
+  votes: readonly PlannedVote[];
+}
+
 /** Has the bots answer and vote: both are done to messages that are there, so one visit serves. */
 export const answerAndVote = (
   shift: Shift,
-  { replies, votes }: { replies: readonly PlannedReply[]; votes: readonly PlannedVote[] },
+  { replies, votes }: Answers,
   names: Names
 ): Promise<void> =>
   doDeeds<Answer>(shift, {
@@ -123,6 +129,6 @@ export const answerAndVote = (
       }
       await topic.vote(deed.messageId, deed.value);
       const { messageId, at } = deed;
-      await shift.dates.votes([{ messageId, userId: idOf(names, deed.voter), at }]);
+      await shift.dates.vote({ messageId, userId: idOf(names, deed.voter) }, at);
     },
   });

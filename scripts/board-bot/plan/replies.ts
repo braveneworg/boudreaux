@@ -17,6 +17,7 @@ export interface ThreadState {
   id: string;
   topicId: string;
   author: string;
+  /** When every reader could first see it: once it was let through, if it had to wait. */
   at: Date;
   replies: number;
 }

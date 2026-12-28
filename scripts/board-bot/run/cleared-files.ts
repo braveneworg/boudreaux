@@ -1,7 +1,9 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { DeleteObjectsCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectsCommand } from '@aws-sdk/client-s3';
+
+import { s3Of } from './s3';
 
 import type { FileShelf } from './file-shelf';
 import type { Storage } from './place';
@@ -24,14 +26,9 @@ export const filesOnShelf = (shelf: FileShelf, storage: Storage): ClearedFiles =
 });
 
 /** The files of a live run, in S3. @throws When S3 refuses to delete any of them. */
-export const filesInS3 = ({
-  region,
-  accessKeyId,
-  secretAccessKey,
-  uploadsBucket,
-  mediaBucket,
-}: Storage): ClearedFiles => {
-  const client = new S3Client({ region, credentials: { accessKeyId, secretAccessKey } });
+export const filesInS3 = (storage: Storage): ClearedFiles => {
+  const { uploadsBucket, mediaBucket } = storage;
+  const client = s3Of(storage);
   return {
     remove: async (bucket, keys) => {
       for (let start = 0; start < keys.length; start += S3_BATCH) {

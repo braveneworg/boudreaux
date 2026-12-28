@@ -47,7 +47,7 @@ beforeAll(async () => {
   await dates.topic(topicId, AT);
   posted = await dates.posted({ authorId: userId, topicId, parentId: null, since: START }, AT);
   await dates.decision(messageId, LATER);
-  await dates.votes([{ messageId, userId, at: LATER }]);
+  await dates.vote({ messageId, userId }, LATER);
 });
 
 afterAll(() => dropOwnDatabase(database));
@@ -99,10 +99,6 @@ describe('boardDates (Docker Mongo contract)', () => {
       null,
     ]);
     expect(await database.get('boardMember', { userId: other.id })).toEqual(otherMember);
-  });
-
-  it('takes no votes to date', async () => {
-    await expect((await boardDates(database)).votes([])).resolves.toBeUndefined();
   });
 
   it('says so when nothing was posted since the bot began to write', async () => {

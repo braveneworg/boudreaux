@@ -55,7 +55,13 @@ export const auditBoard = (
 ): string[] => {
   const accountAt = datesOf(accounts);
   const topicAt = datesOf(topics);
-  const messageAt = datesOf(messages);
+  // One that waited is on the board for everyone from when it was let through.
+  const messageAt = datesOf(
+    messages.map(({ id, at, decidedAt }) => ({
+      id,
+      at: decidedAt && decidedAt > at ? decidedAt : at,
+    }))
+  );
   /** Whether a row is older than what it needs. What is not the bots' own is not judged. */
   const isBefore = (at: Date, needed: number | undefined): boolean =>
     needed !== undefined && at.getTime() <= needed;

@@ -26,6 +26,8 @@ interface BackstageInput {
   keepsBuild: boolean;
   /** Signs the bots in and gives them their roles, for a run in which they do something. */
   hasCast: boolean;
+  /** Says when the run was interrupted, and nothing more should be started. */
+  signal: AbortSignal;
   say: (line: string) => void;
 }
 
@@ -35,8 +37,6 @@ export interface Backstage {
   desk: Desk;
   /** Prepares a browser context somebody will look at. */
   dress: (context: BrowserContext) => Promise<void>;
-  /** Says when the run was interrupted, and nothing more should be started. */
-  signal: AbortSignal;
   close: () => Promise<void>;
 }
 
@@ -53,7 +53,7 @@ const signEveryoneIn = async (desk: Desk): Promise<void> => {
  * opens the browser, and brings every bot in with the role it plays.
  */
 export const openBackstage = async (input: BackstageInput): Promise<Backstage> => {
-  const { place, database, keepsBuild, hasCast, say } = input;
+  const { place, database, keepsBuild, hasCast, signal, say } = input;
   const { storage } = place;
   const closing: Array<() => Promise<void> | void> = [];
   const close = async (): Promise<void> => {
@@ -63,7 +63,7 @@ export const openBackstage = async (input: BackstageInput): Promise<Backstage> =
   try {
     if (!keepsBuild || !isBuilt()) {
       say('Building the site');
-      await buildSite();
+      await buildSite(signal);
     }
     const shelf = fileShelf(SHELF_FOLDER);
     const reencoder = localReencoder(storage, () => standIn.url);
@@ -76,17 +76,14 @@ export const openBackstage = async (input: BackstageInput): Promise<Backstage> =
     const site = await startSite(place, standIn.url);
     closing.push(site.stop);
 
-    const browser = await chromium.launch({ channel: 'chrome' });
+    signal.throwIfAborted();
+    // Left to itself, Playwright ends the process on Ctrl-C, before anybody is signed out.
+    const leavesSignals = { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false };
+    const browser = await chromium.launch({ channel: 'chrome', ...leavesSignals });
     closing.push(() => browser.close());
-    // Ctrl-C shuts the browser, every visit fails, and the run ends as any other does.
-    // It stays listening: with nobody left to hear it, a second one ends the run half cleaned up.
-    const interrupted = new AbortController();
-    const interrupt = (): void => {
-      interrupted.abort(new Error('The run was interrupted'));
-      void browser.close();
-    };
-    process.on('SIGINT', interrupt);
-    closing.push(() => void process.off('SIGINT', interrupt));
+    // Shut at once, so that every visit fails and the run comes to its end.
+    signal.addEventListener('abort', () => void browser.close(), { once: true });
+    signal.throwIfAborted();
 
     const desk = openDesk({
       browser,
@@ -103,7 +100,7 @@ export const openBackstage = async (input: BackstageInput): Promise<Backstage> =
     const dress = async (context: BrowserContext): Promise<void> => {
       if (storage.isLocal) await showPublished(context, { shelf, bucket: storage.mediaBucket });
     };
-    return { desk, dress, signal: interrupted.signal, close };
+    return { desk, dress, close };
   } catch (error) {
     await close();
     throw error;

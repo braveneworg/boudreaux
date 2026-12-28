@@ -23,7 +23,8 @@ export interface FileShelf {
   remove: (name: string) => Promise<void>;
 }
 
-const isMissing = (error: unknown): boolean =>
+/** Whether an error says that there is no such file or folder. */
+export const isMissing = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT';
 
 export const fileShelf = (folder: string): FileShelf => {

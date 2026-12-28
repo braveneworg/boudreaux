@@ -39,13 +39,19 @@ Both work on a database in Docker. Only `--live` takes them to the live one.
 2. Back the live database up, to a file outside the repository:
    `pnpm run mongo:dump <file>`.
 3. `pnpm run board:bot --live`. It compares the database with the board
-   the live site shows and stops when they are not the same. Then it asks
-   you to type `fill the live board`.
-4. It ends with a count and a check of every date. Anything wrong is named.
+   the live site shows and stops when they are not the same. It also stops
+   when one of the 33 clips has not been filmed. Then it asks you to type
+   `fill the live board`.
+4. It writes a file of one byte wherever a picture goes, and deletes it. The
+   site's key may not be allowed to write to `copies/`: see below.
+5. It ends with a count and a check of every date. Anything missing or wrong
+   is named.
 
-Ctrl-C ends a run cleanly: the bots are signed out and lose their roles, and
-what was posted is dated. The same command goes on from there. After a crash
-or a power cut run it again too, for a bot may still be a moderator.
+Ctrl-C ends a run cleanly, whenever it comes. Wait for `The board bot
+stopped`: until then the bots are being signed out and lose their roles. The
+message a bot was writing may keep the day it was posted. The same command
+goes on from there. After a crash or a power cut run it again too, for a bot
+may still be a moderator.
 
 To take everything back: `pnpm run board:bot:clear --live`. It asks you to
 type `delete them`.
@@ -67,8 +73,9 @@ a member's.
 
 ## What clearing leaves
 
-Only what a member built on: a thread they answered, the topic they wrote in,
-and the accounts of the bots whose words those are. Members' votes on a bot's
+Only what a member built on, up to the moment it would be deleted: a thread
+they answered, the topic they wrote in, and the accounts of the bots whose
+words those are. Members' votes on a bot's
 message go with the message. Files go from both buckets. The CDN may show a
 picture for as long as it keeps it.
 
@@ -77,8 +84,8 @@ picture for as long as it keeps it.
 `--film` makes the clips that are not in `~/Movies/boudreaux-board-bot` yet:
 31 scenes on the full board, and a time-lapse of the filling when the board
 was empty at the start. `board:bot:clear --film` makes the last one, of the
-clearing. To film a clip again, delete its file. What the bots post on film
-is deleted once the clip is made.
+clearing. To film a clip again, delete its file. What the bots do on film
+is undone once the clip is made.
 
 They are 20 to 60 seconds long, 3 MB at most, at 1280x720 for a computer and
 750x1334 for an iPhone SE. Cloudflare's box is hidden on the sign-in page,
@@ -95,4 +102,19 @@ The scenes are in `scripts/board-bot/film/scenes`.
 | `This is the live database`            | The database holds the live board. Leave it alone        |
 | `The database in the env file is not…` | `DATABASE_URL` is not the live site's                    |
 | `The live board could not be read`     | The live site did not answer. Try later                  |
+| `Film these on Docker first`           | Run it on Docker with `--film`, then try again           |
+| `The key in the env file may not…`     | See the next section                                     |
+| `Missing: …` at the end                | Run it again: it does the rest                           |
 | `Wrong: …` at the end                  | A date breaks a rule. Keep the output and look into it   |
+
+## When the key may not write the copies
+
+On AWS only the re-encode Lambda writes to `copies/` in the uploads bucket.
+The bot re-encodes on this machine, with the site's key, and the bucket's
+policy lets that key read and delete there but not write. Unless the key has
+a wider policy of its own, the bot stops before it writes anything.
+
+To let it, add `s3:PutObject` to the statement `AppCopies` of that bucket's
+policy in the AWS console for as long as the bot runs, and take it out
+afterwards. `submission-reencoder/template.yaml` has the policy as it should
+be, and stays as it is.

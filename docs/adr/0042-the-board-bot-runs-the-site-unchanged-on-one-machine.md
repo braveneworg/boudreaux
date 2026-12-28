@@ -49,7 +49,7 @@ puts something else in the place of what is around it.**
 - **Every run is planned from what the database holds.** One that stops is
   started again and does the rest.
 - **Nothing is left open.** After a run every bot is signed out, and none is
-  an admin or a moderator.
+  an admin or a moderator. That holds for one that fails or is interrupted.
 
 ## Alternatives considered
 
@@ -67,6 +67,10 @@ puts something else in the place of what is around it.**
   breaks an E2E test, but no CI job runs it.
 - The re-encoder's code runs from its own folder and needs its own
   dependencies installed.
+- In AWS the Lambda writes a copy with a role of its own, and the uploads
+  bucket's policy does not let the site do it. Here the site's key has to. A
+  live run tries that with a file of one byte before it writes anything, and
+  stops when it is refused.
 - What the bots post is told apart by their addresses, which end in
   `@board-bot.invalid`. `board:bot:clear` finds it by that alone, and leaves
   whatever a member has built on.

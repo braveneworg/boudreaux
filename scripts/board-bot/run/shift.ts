@@ -30,12 +30,12 @@ export const progressOf = (
   say: Shift['say'],
   what: string,
   total: number
-): { done: (count?: number) => void } => {
+): { done: () => void } => {
   let count = 0;
   let toldAt = Date.now();
   return {
-    done: (more = 1) => {
-      count += more;
+    done: () => {
+      count += 1;
       if (count < total && Date.now() - toldAt < TELL_EVERY_MS) return;
       toldAt = Date.now();
       say(`  ${count} of ${total} ${what}`);

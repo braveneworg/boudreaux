@@ -11,6 +11,7 @@ import type { ToolDatabase } from '../../database/open-database';
 // The spec has a database of its own, dropped after it.
 
 const AT = new Date('2026-03-01T10:00:00Z');
+const APPROVED_AT = new Date('2026-03-01T12:00:00Z');
 const HTML = '<p>words</p>';
 
 let database: ToolDatabase;
@@ -56,7 +57,11 @@ beforeAll(async () => {
   ids.held = await seedMessage({ bodyText: 'see https://x.test', hasLink: true, status: 'HELD' });
   await seedMessage({ parentId: ids.thread, bodyText: 'a reply' });
   await seedMessage({ isDescription: true, bodyText: 'About it.' });
-  await seedMessage({ bodyText: 'a link https://y.test', hasLink: true });
+  await seedMessage({
+    bodyText: 'a link https://y.test',
+    hasLink: true,
+    decidedAt: APPROVED_AT,
+  });
   await seedMessage({ bodyText: 'put away', archivedAt: AT });
   await seedMessage({ bodyText: 'gone', hiddenAt: AT });
   await seedMessage({
@@ -127,6 +132,10 @@ describe('readBoard (Docker Mongo contract)', () => {
       at: AT,
       replies: 1,
     });
+  });
+
+  it('dates a thread that waited from when it was let through: nobody could answer it before', () => {
+    expect(state.threads.find(({ text }) => text.startsWith('a link'))?.at).toEqual(APPROVED_AT);
   });
 
   it('counts what they carry, and what the moderators removed', () => {

@@ -44,9 +44,10 @@ const LISTED_WRITING_FILES = [
   'stripe-webhook/src/local-runner/main.ts',
 ];
 /**
- * A flag before the path of a listed entry. Its package script passes one,
- * and that flag is what loads `.env`, so the run with a flag needs an ask
- * rule of its own: a rule for the bare path does not match it.
+ * A flag before the path of a listed entry. It loads `.env`, and the package
+ * script of the webhook's local runner passes it. Anybody can pass it to the
+ * others, so each run with the flag needs an ask rule of its own: a rule for
+ * the bare path does not match it.
  */
 const FLAG_BEFORE_PATH = '--env-file-if-exists=.env';
 const TSX_RUNNERS = ['tsx', 'pnpm exec tsx'];

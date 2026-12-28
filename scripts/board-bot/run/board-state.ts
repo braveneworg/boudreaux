@@ -4,13 +4,14 @@
 import { Types } from 'mongoose';
 
 import type { BoardCategory } from '@/lib/constants/board-categories';
+import { boardMessageFilter } from '@/lib/repositories/_internal/board-message-filter';
 
-import { BOT_ADDRESS_ENDING } from '../plan/cast';
 import { UNWANTED_ADDRESS } from '../plan/compose';
+import { ALL_BOTS } from './accounts';
 
 import type { ToolDatabase } from '../../database/open-database';
 import type { Written } from '../plan/calendar';
-import type { HeldPost } from '../plan/decisions';
+import type { HeldMessage } from '../plan/decisions';
 import type { ThreadState } from '../plan/replies';
 import type { Targets } from '../plan/targets';
 import type { TopicState } from '../plan/threads';
@@ -23,7 +24,7 @@ export interface BoardState {
   topics: ReadonlyArray<TopicState & { title: string }>;
   /** Their threads that every reader can see. */
   threads: ReadonlyArray<ThreadState & { text: string }>;
-  held: readonly HeldPost[];
+  held: readonly HeldMessage[];
   have: Pick<Targets, 'links' | 'pictures' | 'unwanted'>;
   /** The file names of the clips on the board. */
   clips: readonly string[];
@@ -36,30 +37,16 @@ interface StoredMessage {
   _id: Types.ObjectId;
   topicId: Types.ObjectId;
   authorId: Types.ObjectId;
-  parentId?: Types.ObjectId | null;
   bodyText: string;
   hasLink?: boolean;
   status: string;
-  hiddenAt?: Date | null;
-  archivedAt?: Date | null;
-  threadArchivedAt?: Date | null;
-  topicArchivedAt?: Date | null;
+  decidedAt?: Date | null;
   replyCount?: number;
   isDescription?: boolean;
   createdAt: Date;
 }
 
-const isShown = (message: StoredMessage): boolean =>
-  message.status === 'APPROVED' &&
-  !message.hiddenAt &&
-  !message.archivedAt &&
-  !message.threadArchivedAt &&
-  !message.topicArchivedAt;
-
 const isUnwanted = ({ bodyText }: StoredMessage): boolean => bodyText.includes(UNWANTED_ADDRESS);
-
-const startsThread = ({ parentId, isDescription }: StoredMessage): boolean =>
-  !parentId && isDescription !== true;
 
 /**
  * Reads what the bots have on the board. It reads nothing of a member's but
@@ -68,13 +55,14 @@ const startsThread = ({ parentId, isDescription }: StoredMessage): boolean =>
 export const readBoard = async (database: ToolDatabase): Promise<BoardState> => {
   const { db } = await database.connection();
   if (!db) throw new Error('The database is not open');
-  const bots = (await database.find('user', { email: { $regex: `${BOT_ADDRESS_ENDING}$` } })).map(
-    ({ id, username }) => ({ id, username: username ?? '' })
-  );
+  const bots = (await database.find('user', ALL_BOTS)).map(({ id, username }) => ({
+    id,
+    username: username ?? '',
+  }));
   const own = { $in: bots.map(({ id }) => new Types.ObjectId(id)) };
   const nameOf = new Map(bots.map(({ id, username }) => [id, username]));
 
-  const [topics, messages, pictures, attachments, votes] = await Promise.all([
+  const [topics, messages, threadIds, pictures, attachments, votes] = await Promise.all([
     db
       .collection<{ _id: Types.ObjectId; category: BoardCategory; title: string; createdAt: Date }>(
         'boardTopics'
@@ -85,6 +73,9 @@ export const readBoard = async (database: ToolDatabase): Promise<BoardState> => 
       .collection<StoredMessage>('boardMessages')
       .find({ authorId: own }, { projection: { bodyHtml: 0 }, sort: { _id: 1 } })
       .toArray(),
+    db
+      .collection<{ _id: Types.ObjectId }>('boardMessages')
+      .distinct('_id', { authorId: own, parentId: null, ...boardMessageFilter.listed }),
     db
       .collection<{ messageId: Types.ObjectId }>('boardPictures')
       .find({ authorId: own, messageId: { $type: 'objectId' } })
@@ -99,8 +90,8 @@ export const readBoard = async (database: ToolDatabase): Promise<BoardState> => 
       .toArray(),
   ]);
 
-  const threads = messages.filter((message) => startsThread(message) && isShown(message));
-  const shown = new Set(threads.map(({ _id }) => _id.toHexString()));
+  const shown = new Set(threadIds.map((id) => id.toHexString()));
+  const threads = messages.filter(({ _id }) => shown.has(_id.toHexString()));
   const authorOf = (id: Types.ObjectId): string => nameOf.get(id.toHexString()) ?? '';
 
   return {
@@ -112,14 +103,16 @@ export const readBoard = async (database: ToolDatabase): Promise<BoardState> => 
       at: createdAt,
       have: threads.filter(({ topicId }) => topicId.equals(_id)).length,
     })),
-    threads: threads.map(({ _id, topicId, authorId, createdAt, replyCount, bodyText }) => ({
-      id: _id.toHexString(),
-      topicId: topicId.toHexString(),
-      author: authorOf(authorId),
-      at: createdAt,
-      replies: Number(replyCount ?? 0),
-      text: bodyText,
-    })),
+    threads: threads.map(
+      ({ _id, topicId, authorId, createdAt, decidedAt, replyCount, bodyText }) => ({
+        id: _id.toHexString(),
+        topicId: topicId.toHexString(),
+        author: authorOf(authorId),
+        at: decidedAt && decidedAt > createdAt ? decidedAt : createdAt,
+        replies: Number(replyCount ?? 0),
+        text: bodyText,
+      })
+    ),
     held: messages
       .filter(({ status, isDescription }) => status === 'HELD' && isDescription !== true)
       .map(({ _id, topicId, createdAt, bodyText }) => ({

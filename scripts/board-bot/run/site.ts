@@ -29,26 +29,30 @@ const ended = (program: ChildProcess): Promise<number | null> =>
     program.once('exit', resolve);
   });
 
-/** Copies in what a Docker image adds to the build, and takes out the env files Next.js copied. */
+/**
+ * Copies in what a Docker image adds to the build, and takes out the env
+ * files Next.js copied. The server comes last: a build that has it is whole.
+ */
 const completeBuild = async (): Promise<void> => {
-  await copyFile(path.join(STANDALONE, 'server.js'), SERVER);
   await cp('public', path.join(STANDALONE, 'public'), { recursive: true });
   await cp(path.join(BUILD_FOLDER, 'static'), path.join(STANDALONE, BUILD_FOLDER, 'static'), {
     recursive: true,
   });
   await Promise.all(ENV_FILES.map((name) => rm(path.join(STANDALONE, name), { force: true })));
+  await copyFile(path.join(STANDALONE, 'server.js'), SERVER);
 };
 
 /** Whether a build is there to run. */
 export const isBuilt = (): boolean => existsSync(SERVER);
 
-/** Builds the site as it is in this checkout: about a minute. */
-export const buildSite = async (): Promise<void> => {
+/** Builds the site as it is in this checkout: about a minute. `signal` ends it. */
+export const buildSite = async (signal: AbortSignal): Promise<void> => {
   await mkdir(path.dirname(LOG), { recursive: true });
   const log = createWriteStream(LOG);
   const build = spawn('pnpm', ['exec', 'next', 'build', '--webpack'], {
     env: { ...shellBasics(), ...buildSettings({ appUrl: APP_URL }), NODE_ENV: 'production' },
     stdio: ['ignore', 'pipe', 'pipe'],
+    signal,
   });
   build.stdout.pipe(log);
   build.stderr.pipe(log);

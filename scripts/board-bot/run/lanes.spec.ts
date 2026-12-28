@@ -70,6 +70,27 @@ describe('inLanes', () => {
     ).rejects.toThrow('8 in a row failed');
     expect(run).toHaveBeenCalledTimes(8);
   });
+
+  it('stops only once nobody is at work any more', async () => {
+    let atWork = 0;
+    const run = async (job: number): Promise<void> => {
+      atWork += 1;
+      // The last lane is still at it when the others have given up.
+      for (let turn = 0; turn < (job === 0 ? 50 : 1); turn += 1) await Promise.resolve();
+      atWork -= 1;
+      throw new Error('no answer');
+    };
+
+    await expect(
+      inLanes(
+        Array.from({ length: 50 }, (_, index) => index),
+        3,
+        run
+      )
+    ).rejects.toThrow('in a row failed');
+
+    expect(atWork).toBe(0);
+  });
 });
 
 describe('withTries', () => {

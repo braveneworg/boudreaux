@@ -16,10 +16,11 @@ export interface BoardDates {
    * @returns The message's id.
    * @throws When none was stored since `since`: the post did not arrive.
    */
-  posted: (post: JustPosted, at: Date) => Promise<string>;
+  posted: (post: NewMessage, at: Date) => Promise<string>;
   /** Dates a moderator's decision on a message. */
   decision: (messageId: string, at: Date) => Promise<void>;
-  votes: (cast: ReadonlyArray<{ messageId: string; userId: string; at: Date }>) => Promise<void>;
+  /** Dates the vote somebody has on a message. */
+  vote: (vote: { messageId: string; userId: string }, at: Date) => Promise<void>;
   /**
    * Leaves no trace of the day of the run: what a later vote, reply or role
    * stamped with it gets the date of the row it belongs to.
@@ -27,7 +28,7 @@ export interface BoardDates {
   settle: (userIds: readonly string[]) => Promise<void>;
 }
 
-export interface JustPosted {
+export interface NewMessage {
   authorId: string;
   topicId: string;
   /** The message it answers, or null when it starts a thread. */
@@ -79,16 +80,13 @@ export const boardDates = async (database: ToolDatabase): Promise<BoardDates> =>
         { $set: { decidedAt: at, updatedAt: at } }
       );
     },
-    votes: async (cast) => {
-      if (cast.length === 0) return;
-      await db.collection('boardVotes').bulkWrite(
-        cast.map(({ messageId, userId, at }) => ({
-          updateOne: {
-            filter: { messageId: idOf(messageId), userId: idOf(userId) },
-            update: { $set: { createdAt: at } },
-          },
-        }))
-      );
+    vote: async ({ messageId, userId }, at) => {
+      await db
+        .collection('boardVotes')
+        .updateOne(
+          { messageId: idOf(messageId), userId: idOf(userId) },
+          { $set: { createdAt: at } }
+        );
     },
     settle: async (userIds) => {
       const own = { $in: userIds.map(idOf) };

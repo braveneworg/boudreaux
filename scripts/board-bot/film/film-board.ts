@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { ALL_BOTS } from '../run/accounts';
+import { readBotIds } from '../run/accounts';
 import { filmClips } from './filming';
 import { filmLapse, filmWhile } from './time-lapse';
 
@@ -18,7 +18,7 @@ const counted = (count: number): string => count.toLocaleString('en-US');
  */
 export const filmBoard = async (studio: Studio, fill: () => Promise<void>): Promise<void> => {
   const { database } = studio;
-  const bots = (await database.find('user', ALL_BOTS)).map(({ id }) => id);
+  const bots = await readBotIds(database);
   const isEmpty = (await database.count('boardTopic', { creatorId: { $in: bots } })) === 0;
   if (isEmpty) {
     const caption = (threads: number): string =>
@@ -30,14 +30,14 @@ export const filmBoard = async (studio: Studio, fill: () => Promise<void>): Prom
   await filmClips(studio);
 };
 
-/** Films the board while what the bots made is deleted, a picture after each topic. */
+/** Films the board while what the bots made is deleted, a frame after each topic. */
 export const filmClearing = (
   studio: Studio,
   clear: (afterTopic: () => Promise<void>) => Promise<void>
 ): Promise<void> => {
   const caption = (threads: number): string =>
     threads === 0
-      ? 'Every bot’s post is gone.'
-      : `Clearing the bots’ posts: ${counted(threads)} left`;
+      ? 'Every bot’s message is gone.'
+      : `Clearing the bots’ messages: ${counted(threads)} left`;
   return filmLapse(studio, { file: CLEAR_CLIP, caption }, clear);
 };

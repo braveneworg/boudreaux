@@ -42,13 +42,25 @@ export const reencoderSettings = (
 export const localReencoder = (storage: Storage, storageUrl: () => string): Reencoder => {
   let worker: ChildProcess | undefined;
 
+  const start = (): ChildProcess => {
+    const started = spawn(process.execPath, ['--import', 'tsx', WORKER], {
+      env: reencoderSettings(storage, storageUrl()),
+      // Its own log is the Lambda's, for CloudWatch; what fails comes on the error output.
+      stdio: ['pipe', 'ignore', 'inherit'],
+    });
+    // The next job starts another. The files it was at are not posted, and are tried again.
+    const forget = (): void => {
+      if (worker === started) worker = undefined;
+    };
+    started.once('exit', forget);
+    started.once('error', forget);
+    started.stdin?.on('error', forget);
+    return started;
+  };
+
   return {
     run: async (job) => {
-      worker ??= spawn(process.execPath, ['--import', 'tsx', WORKER], {
-        env: reencoderSettings(storage, storageUrl()),
-        // Its own log is the Lambda's, for CloudWatch; what fails comes on the error output.
-        stdio: ['pipe', 'ignore', 'inherit'],
-      });
+      worker ??= start();
       worker.stdin?.write(`${JSON.stringify(job)}\n`);
     },
     stop: () => {
