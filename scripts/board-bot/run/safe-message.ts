@@ -1,6 +1,8 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+import { stripVTControlCharacters } from 'node:util';
+
 /** Addresses that carry a password, a sign-in token or a signature. */
 const DATABASE_ADDRESS = /mongodb(?:\+srv)?:\/\/\S+/g;
 const QUERY = /\?[^\s"']+/g;
@@ -16,8 +18,10 @@ const ID = /[0-9a-f]{24}/g;
 export const safeMessage = (error: unknown): string => {
   const isError = typeof error === 'object' && error !== null && 'message' in error;
   if (!isError || typeof error.message !== 'string') return 'unknown';
-  const [firstLine = ''] = error.message.split('\n');
-  const waitedFor = WAITED_FOR.exec(error.message)?.at(1);
+  // The browser's log comes in colours, as for a terminal.
+  const message = stripVTControlCharacters(error.message);
+  const [firstLine = ''] = message.split('\n');
+  const waitedFor = WAITED_FOR.exec(message)?.at(1);
   const told = waitedFor
     ? `${firstLine.replace(/\.$/, '')}, ${waitedFor.replaceAll(ID, '…')}`
     : firstLine;

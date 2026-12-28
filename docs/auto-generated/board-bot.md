@@ -97,17 +97,18 @@ The scenes are in `scripts/board-bot/film/scenes`.
 
 ## When it stops
 
-| It says                                | Do this                                                  |
-| -------------------------------------- | -------------------------------------------------------- |
-| `Not every bot could sign in`          | Cloudflare did not answer. Run it again                  |
-| `8 in a row failed`                    | Read the reason under it, and `.next/board-bot-site.log` |
-| `This is the live database`            | The database holds the live board. Leave it alone        |
-| `The database in the env file is not…` | `DATABASE_URL` is not the live site's                    |
-| `The live board could not be read`     | The live site did not answer. Try later                  |
-| `Film these on Docker first`           | Run it on Docker with `--film`, then try again           |
-| `The key in the env file may not…`     | See the next section                                     |
-| `Missing: …` at the end                | Run it again: it does the rest                           |
-| `Wrong: …` at the end                  | A date breaks a rule. Keep the output and look into it   |
+| It says                                | Do this                                                   |
+| -------------------------------------- | --------------------------------------------------------- |
+| `Not every bot could sign in`          | Cloudflare did not answer. Run it again                   |
+| `already running on this machine`      | Another run is going. Wait for it, or stop it with Ctrl-C |
+| `8 in a row failed`                    | Read the reason under it, and `.next/board-bot-site.log`  |
+| `This is the live database`            | The database holds the live board. Leave it alone         |
+| `The database in the env file is not…` | `DATABASE_URL` is not the live site's                     |
+| `The live board could not be read`     | The live site did not answer. Try later                   |
+| `Film these on Docker first`           | Run it on Docker with `--film`, then try again            |
+| `The key in the env file may not…`     | See the next section                                      |
+| `Missing: …` at the end                | Run it again: it does the rest                            |
+| `Wrong: …` at the end                  | A date breaks a rule. Keep the output and look into it    |
 
 ## When the key may not write the copies
 

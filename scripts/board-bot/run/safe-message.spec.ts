@@ -48,4 +48,15 @@ describe('safeMessage', () => {
       'locator.click: Timeout 20000ms exceeded, waiting for locator(\'[data-board-message="…"]\')'
     );
   });
+
+  it('reads the browser’s log through the colours it is printed in', () => {
+    const error = new Error(
+      'locator.waitFor: Timeout 20000ms exceeded.\nCall log:\n' +
+        "\u001B[2m  - waiting for getByRole('button') to be visible\u001B[22m\n"
+    );
+
+    expect(safeMessage(error)).toBe(
+      "locator.waitFor: Timeout 20000ms exceeded, waiting for getByRole('button') to be visible"
+    );
+  });
 });

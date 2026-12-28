@@ -12,6 +12,7 @@ import { readEnvFiles } from './run/env-files';
 import { SHELF_FOLDER, fileShelf } from './run/file-shelf';
 import { hearInterruptions } from './run/interruptions';
 import { checkPlace, readLiveTopicIds } from './run/live-check';
+import { oneRunAtATime } from './run/one-run';
 import { readOptions, type Options } from './run/options';
 import { dockerPlace, livePlace, type Place } from './run/place';
 import { safeMessage } from './run/safe-message';
@@ -109,6 +110,7 @@ const clear = async (database: ToolDatabase, place: Place, options: Options): Pr
 
 const main = async (): Promise<void> => {
   const options = readOptions(process.argv.slice(2));
+  const letGo = await oneRunAtATime();
   const place = options.isLive ? livePlace(readEnvFiles()) : dockerPlace;
   const database = openDatabase(place.databaseUrl);
   try {
@@ -116,6 +118,7 @@ const main = async (): Promise<void> => {
     await clear(database, place, options);
   } finally {
     await database.close();
+    await letGo();
   }
 };
 

@@ -19,6 +19,7 @@ import { readEnvFiles } from './run/env-files';
 import { fillBoard } from './run/fill';
 import { hearInterruptions } from './run/interruptions';
 import { checkPlace, readLiveTopicIds } from './run/live-check';
+import { oneRunAtATime } from './run/one-run';
 import { readOptions, type Options } from './run/options';
 import { boardPace } from './run/pace';
 import { dockerPlace, livePlace, type Place } from './run/place';
@@ -133,6 +134,7 @@ const run = async (parts: Omit<Run, 'signal' | 'clips'>): Promise<void> => {
 
 const main = async (): Promise<void> => {
   const options = readOptions(process.argv.slice(2));
+  const letGo = await oneRunAtATime();
   const place = options.isLive ? livePlace(readEnvFiles()) : dockerPlace;
   const database = openDatabase(place.databaseUrl);
   try {
@@ -145,6 +147,7 @@ const main = async (): Promise<void> => {
     await run({ database, place, options });
   } finally {
     await database.close();
+    await letGo();
   }
 };
 
