@@ -129,8 +129,8 @@ export const grantBoardModeratorAction = async (
         fallback: ROLE_FAILED,
         signalsChange: false,
       },
-      async ({ emailOrUsername }) => {
-        const username = await BoardStandingService.grantModerator(emailOrUsername);
+      async ({ emailOrUsername: key }) => {
+        const username = await BoardStandingService.grantModerator(key);
         revalidatePath(BOARD_MODERATORS_PATH);
 
         return { username };

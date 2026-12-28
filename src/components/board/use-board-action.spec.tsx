@@ -89,7 +89,7 @@ const USERNAME_REFUSED = {
 
 const EMAIL_OR_USERNAME_REFUSED = {
   ...USERNAME_REFUSED,
-  fieldErrors: { emailOrUsername: ['Enter an email address or a username.'] },
+  fieldErrors: { emailOrUsername: ['Enter an email or a username.'] },
 };
 
 /** What the Server Action does with the next call. */
@@ -155,7 +155,7 @@ describe('useBoardAction: what a run answers', () => {
     async (row) => {
       expect(await runWhenIt(namesTheEmailOrUsername, row)).toEqual({
         ...EMAIL_OR_USERNAME_REFUSED,
-        error: 'Enter an email address or a username.',
+        error: 'Enter an email or a username.',
       });
     }
   );

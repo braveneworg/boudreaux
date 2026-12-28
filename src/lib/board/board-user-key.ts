@@ -14,8 +14,8 @@ export const isBoardUserEmail = (typed: string): boolean => typed.includes('@');
 
 /**
  * Name a user by what an admin typed, already trimmed and validated: by
- * their email when it holds an `@`, by their username when not. An email is
- * lower-cased, which is how sign-in stores it; a username is left as typed.
+ * their email when it holds an `@`, by their username when not. Both are
+ * left as typed: the lookup reads an email whatever its case.
  */
 export const boardUserKeyOf = (typed: string): BoardUserKey =>
-  isBoardUserEmail(typed) ? { email: typed.toLowerCase() } : { username: typed };
+  isBoardUserEmail(typed) ? { email: typed } : { username: typed };

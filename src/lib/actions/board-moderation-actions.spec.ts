@@ -140,7 +140,7 @@ describe('grantBoardModeratorAction', () => {
 
   it.each([
     ['their username', ' fan ', { username: 'fan' }],
-    ['their email', ' Fan@Example.com ', { email: 'fan@example.com' }],
+    ['their email', ' Fan@Example.com ', { email: 'Fan@Example.com' }],
   ])(
     'makes the user named by %s a moderator, answers their username and refreshes the list',
     async (_name, emailOrUsername, key) => {
@@ -173,7 +173,7 @@ describe('grantBoardModeratorAction', () => {
     await expect(
       grantBoardModeratorAction({ emailOrUsername: 'tape hiss' })
     ).resolves.toMatchObject({
-      fieldErrors: { emailOrUsername: ['Enter an email address or a username.'] },
+      fieldErrors: { emailOrUsername: ['Enter an email or a username.'] },
     });
     expect(grant).not.toHaveBeenCalled();
   });

@@ -14,7 +14,7 @@ const NO_USERNAME_MESSAGE = 'That user has no username yet. Ask them to choose o
 const SUSPENDED_MESSAGE = 'That account is suspended, so it cannot be made a moderator.';
 
 /** A user whose account lets them be made a moderator, with the username they are listed under. */
-export interface ModeratorCandidate extends NamedBoardUser {
+export interface NewModerator extends NamedBoardUser {
   username: string;
 }
 
@@ -25,7 +25,7 @@ export interface ModeratorCandidate extends NamedBoardUser {
  * and a suspended account. What their standing on the board admits is the
  * standing service's to decide.
  */
-export const requireModeratorCandidate = async (key: BoardUserKey): Promise<ModeratorCandidate> => {
+export const requireNewModerator = async (key: BoardUserKey): Promise<NewModerator> => {
   const { user, member } = await requireBoardUserBy(key);
   if (user.username === null) {
     throw new BoardRuleError('INVALID_INPUT', NO_USERNAME_MESSAGE);

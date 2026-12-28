@@ -201,7 +201,7 @@ export const boardModeratorGrantInputSchema = z.object({
   emailOrUsername: z
     .string()
     .trim()
-    .pipe(z.union([emailAddress, username], 'Enter an email address or a username.'))
+    .pipe(z.union([emailAddress, username], 'Enter an email or a username.'))
     .transform(boardUserKeyOf),
 });
 

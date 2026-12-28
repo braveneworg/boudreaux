@@ -44,7 +44,7 @@ const NAMES_THE_USERNAME = {
 /** The same of the one field a user is made a moderator by. */
 const NAMES_THE_FIELD = {
   ...NAMES_THE_USERNAME,
-  fieldErrors: { emailOrUsername: ['Enter an email address or a username.'] },
+  fieldErrors: { emailOrUsername: ['Enter an email or a username.'] },
 };
 
 /** Show the page with one moderator and one removed member. */
@@ -74,7 +74,7 @@ beforeEach(() => {
 describe('BoardModeratorControls, a change as it runs', () => {
   it('holds every button while a change is on its way, and frees them after', async () => {
     const { running, settle } = pendingAction();
-    grant.mockReturnValueOnce(running.then(() => NAMES_THE_USERNAME));
+    grant.mockReturnValueOnce(running.then(() => NAMES_THE_FIELD));
     renderControls();
 
     await userEvent.type(screen.getByLabelText('Email or username'), 'tapehiss');
@@ -93,9 +93,7 @@ describe('BoardModeratorControls, a change as it runs', () => {
     await userEvent.type(screen.getByLabelText('Email or username'), 'tapehiss');
     await userEvent.click(screen.getByRole('button', { name: 'Make moderator' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Enter an email address or a username.'
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email or a username.');
   });
 
   it('says in the toast what the refusal said of the username, for a moderator not removed', async () => {

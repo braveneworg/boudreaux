@@ -47,9 +47,9 @@ const emailOrUsernameFaults = (value: string): string[] => {
 
 /**
  * How the admin names the user they make a moderator: by their email or by
- * their username, in one field. What holds an `@` past a pasted username's
- * own is read as an email and must be a full one; anything else is a
- * username, forgiven what {@link boardUsernameFormSchema} forgives.
+ * their username, in one field. A leading `@` is a pasted username's and
+ * is dropped. What still holds an `@` is an email, and must be a full one;
+ * anything else is a username, as {@link boardUsernameFormSchema} reads it.
  */
 export const boardModeratorFormSchema = z.object({
   emailOrUsername: z

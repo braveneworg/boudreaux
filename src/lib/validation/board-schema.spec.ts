@@ -171,9 +171,9 @@ describe('boardModeratorGrantInputSchema', () => {
   const read = (emailOrUsername: unknown) =>
     boardModeratorGrantInputSchema.safeParse({ emailOrUsername });
 
-  it('names the user by their email, lower-cased, when it is given one', () => {
+  it('names the user by their email, as typed, when it is given one', () => {
     expect(read(' Fan@Example.com ').data).toEqual({
-      emailOrUsername: { email: 'fan@example.com' },
+      emailOrUsername: { email: 'Fan@Example.com' },
     });
   });
 
@@ -193,7 +193,7 @@ describe('boardModeratorGrantInputSchema', () => {
 
   it('says what to enter of what is neither', () => {
     expect(read('tape hiss').error?.issues.map(({ message }) => message)).toEqual([
-      'Enter an email address or a username.',
+      'Enter an email or a username.',
     ]);
   });
 });

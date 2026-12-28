@@ -16,7 +16,7 @@ vi.mock('@/lib/repositories/board-member-repository', () => ({
   BoardMemberRepository: { findByUserId: vi.fn() },
 }));
 vi.mock('@/lib/repositories/user-repository', () => ({
-  UserRepository: { findById: vi.fn(), findRoleByEmail: vi.fn(), findRoleByUsername: vi.fn() },
+  UserRepository: { findById: vi.fn(), findRolesByEmail: vi.fn(), findRoleByUsername: vi.fn() },
 }));
 
 const USER_ID = 'a'.repeat(24);
@@ -24,7 +24,7 @@ const AT = new Date('2026-12-10T00:00:00.000Z');
 
 const findUser = vi.mocked(UserRepository.findById);
 const findNamed = vi.mocked(UserRepository.findRoleByUsername);
-const findByEmail = vi.mocked(UserRepository.findRoleByEmail);
+const findByEmail = vi.mocked(UserRepository.findRolesByEmail);
 const findMember = vi.mocked(BoardMemberRepository.findByUserId);
 
 describe('storedBoardStandingOf', () => {
@@ -74,7 +74,7 @@ describe('requireBoardUserBy', () => {
   const fan = { id: USER_ID, username: null, role: 'user', banned: false };
 
   it('answers the user an email names, with their member row', async () => {
-    findByEmail.mockResolvedValueOnce(fan);
+    findByEmail.mockResolvedValueOnce([fan]);
     findMember.mockResolvedValueOnce(null);
 
     await expect(requireBoardUserBy({ email: 'fan@example.com' })).resolves.toEqual({
@@ -100,11 +100,20 @@ describe('requireBoardUserBy', () => {
   });
 
   it('refuses an email nobody has, in words for whoever typed it', async () => {
-    findByEmail.mockResolvedValueOnce(null);
+    findByEmail.mockResolvedValueOnce([]);
 
     await expect(
       boardRefusalOf(requireBoardUserBy({ email: 'ghost@example.com' }))
     ).resolves.toEqual(boardRuleRefusal('No user has that email.', 'NOT_FOUND'));
+    expect(findMember).not.toHaveBeenCalled();
+  });
+
+  it('refuses an email two accounts have in different capitals, and picks neither', async () => {
+    findByEmail.mockResolvedValueOnce([fan, { ...fan, id: 'b'.repeat(24) }]);
+
+    await expect(boardRefusalOf(requireBoardUserBy({ email: 'fan@example.com' }))).resolves.toEqual(
+      boardRuleRefusal('More than one account has that email. Name the user by their username.')
+    );
     expect(findMember).not.toHaveBeenCalled();
   });
 });

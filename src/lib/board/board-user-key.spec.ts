@@ -14,8 +14,8 @@ describe('isBoardUserEmail', () => {
 });
 
 describe('boardUserKeyOf', () => {
-  it('names a user by their email, in the lower case an account stores it in', () => {
-    expect(boardUserKeyOf('Fan@Example.COM')).toEqual({ email: 'fan@example.com' });
+  it('names a user by their email, as it was typed', () => {
+    expect(boardUserKeyOf('Fan@Example.COM')).toEqual({ email: 'Fan@Example.COM' });
   });
 
   it('names a user by their username, as it was typed', () => {

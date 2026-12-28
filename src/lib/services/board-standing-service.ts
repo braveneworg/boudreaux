@@ -20,7 +20,7 @@ import type { BoardViewer } from '@/lib/types/domain/board';
 
 import { BoardAttachmentFiles } from './board-attachment-files';
 import { BoardAttachmentService } from './board-attachment-service';
-import { requireModeratorCandidate } from './board-moderator-candidate';
+import { requireNewModerator } from './board-new-moderator';
 import { assertModerator, BoardForbiddenError, BoardRuleError } from './board-rules';
 import { requireBoardUser, storedBoardStandingOf, storedBoardUserOf } from './board-user-lookup';
 
@@ -172,11 +172,11 @@ export class BoardStandingService {
 
   /**
    * Make the user an email or a username names a moderator, and answer their
-   * username. Refuses whom `requireModeratorCandidate` refuses, a removed
+   * username. Refuses whom `requireNewModerator` refuses, a removed
    * member, an admin and a moderator.
    */
   static async grantModerator(key: BoardUserKey): Promise<string> {
-    const { user, member, username } = await requireModeratorCandidate(key);
+    const { user, member, username } = await requireNewModerator(key);
 
     refuseByStanding('grant-moderator', boardStandingOf(user, member));
     await BoardMemberRepository.setRole(user.id, 'MODERATOR');

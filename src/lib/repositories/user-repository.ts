@@ -19,6 +19,7 @@ import type {
   UserUsernameRecord,
 } from '@/lib/types/domain/user';
 
+import { equalsText } from './_internal/filter-kit';
 import { givenFields } from './_internal/given-fields';
 import { repository } from './_internal/repository';
 import { userFilter } from './_internal/user-filter';
@@ -34,6 +35,9 @@ type _UserDrift = AssertExact<
 const _userDrift: _UserDrift = true;
 
 type UserField = keyof Row<'user'>;
+
+/** What a role is granted or refused by. */
+const ROLE_FIELDS = ['id', 'username', 'role', 'banned'] as const;
 
 /** What names one user: each is unique. */
 type UserKey = { _id: string } | { email: string } | { username: string };
@@ -168,11 +172,21 @@ export const UserRepository = repository({
 
   /** The role and ban flag of the user with a username, or `null` when none has it. */
   findRoleByUsername: async (username: string): Promise<UserRoleRecord | null> =>
-    findFields({ username }, ['id', 'username', 'role', 'banned']),
+    findFields({ username }, ROLE_FIELDS),
 
-  /** The role and ban flag of the user with an email, or `null` when none has it. */
-  findRoleByEmail: async (email: string): Promise<UserRoleRecord | null> =>
-    findFields({ email }, ['id', 'username', 'role', 'banned']),
+  /**
+   * The role and ban flag of the users with an email, whatever its case:
+   * an account keeps its email as it was typed. At most two, the oldest
+   * first, which is enough to tell one from several.
+   */
+  findRolesByEmail: async (email: string): Promise<UserRoleRecord[]> => {
+    const stored = await dataModel('user')
+      .find({ email: equalsText(email) }, projectionOf(ROLE_FIELDS))
+      .sort({ _id: 1 })
+      .limit(2)
+      .lean();
+    return stored.map((user) => toPartialRow('user', user, ROLE_FIELDS));
+  },
 
   /** The version of the upload agreement a user accepted; `null` for none, or no such user. */
   findUploadAgreementVersion: async (id: string): Promise<number | null> => {
