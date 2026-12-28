@@ -4,6 +4,7 @@
 import { BOARD_DESCRIPTION_MAX, BOARD_TITLE_MAX, normalizeBoardTag } from '@/lib/constants/board';
 import { BOARD_CATEGORIES } from '@/lib/constants/board-categories';
 import { findBlockedWord } from '@/lib/language-filter/language-filter';
+import { SLUR } from '@/test-utils/blocked-words';
 
 import { ARTISTS } from './catalogue';
 import { countVariants } from './expand';
@@ -58,13 +59,23 @@ describe('the words of the 44 topics', () => {
     expect([...new Set(slots)].sort()).toEqual(['<artist>', '<record>', '<video>']);
   });
 
-  it('says nothing the board’s language filter refuses, whichever way it is read', () => {
-    const written = TOPIC_WORDS.flatMap(({ title, description }) => [title, description]);
-    const refused = [...written, ...everyPhrase.flatMap(readingsOf)].filter(
-      (text) => findBlockedWord(text, LABEL_NAMES) !== null
+  describe('the board’s language filter', () => {
+    /** All a topic can say, in one text: read one by one, the phrases take a slow machine 5 seconds. */
+    const everythingSaid = TOPIC_WORDS.map(({ title, description, lines, asks }) =>
+      [title, description, ...[...lines, ...asks].flatMap(readingsOf)].join('\n')
     );
+    const refusedIn = (texts: string[]) =>
+      texts.map((text) => findBlockedWord(text, LABEL_NAMES)).filter((word) => word !== null);
 
-    expect(refused).toEqual([]);
+    it('refuses nothing in any topic, whichever way it is read', () => {
+      expect(refusedIn(everythingSaid)).toEqual([]);
+    });
+
+    it('would refuse one bad phrase among all the others of a topic', () => {
+      const [first = ''] = everythingSaid;
+
+      expect(refusedIn([`${first}\n${SLUR}\n${first}`])).toHaveLength(1);
+    });
   });
 
   it('reads as one sentence each way: no doubled or missing space, no brace left over', () => {

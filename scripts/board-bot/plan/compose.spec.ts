@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { BOARD_MESSAGE_MAX } from '@/lib/constants/board';
 import { findBlockedWord } from '@/lib/language-filter/language-filter';
+import { SLUR } from '@/test-utils/blocked-words';
 
 import { ARTISTS } from '../phrases/catalogue';
 import { TOPIC_WORDS } from '../phrases/words';
@@ -121,6 +122,10 @@ describe('every kind of message', () => {
       bodyText(composeUnwanted(random)),
     ]).flat();
 
-    expect(texts.filter((text) => findBlockedWord(text, names) !== null)).toEqual([]);
+    // Each text once, all in one: read one by one they take a slow machine seconds.
+    const everythingSaid = [...new Set(texts)].join('\n');
+
+    expect(findBlockedWord(everythingSaid, names)).toBeNull();
+    expect(findBlockedWord(`${everythingSaid}\n${SLUR}`, names)).not.toBeNull();
   });
 });
