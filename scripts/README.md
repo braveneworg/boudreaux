@@ -7,6 +7,7 @@ Utility scripts for managing data, infrastructure, and deployment for the Fake F
 | Script                         | pnpm command                                                  | Description                                                |
 | ------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------- |
 | `mongo-backup.ts`              | `pnpm run mongo:dump` / `mongo:restore`                       | Backup and restore MongoDB databases                       |
+| `board-bot/board-bot.ts`       | `pnpm run board:bot` / `board:bot:clear`                      | Fill the message board with bots' posts, or clear them     |
 | `ensure-indexes.ts`            | `pnpm run db:indexes`                                         | Create the schemas' missing indexes; never drop one        |
 | `s3-backup.ts`                 | `pnpm run s3:backup` / `s3:restore` / `s3:list` / `s3:upload` | Backup and restore S3 bucket contents                      |
 | `s3-apply-cache-headers.ts`    | `pnpm run s3:cache-headers`                                   | Apply Cache-Control headers to existing S3 media files     |

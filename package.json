@@ -56,6 +56,8 @@
     "e2e:merge": "playwright merge-reports --reporter=html ./blob-report",
     "typecheck": "tsc --noEmit",
     "check:query-plans": "pnpm exec tsx scripts/check-query-plans.ts",
+    "board:bot": "node --import tsx scripts/board-bot/board-bot.ts",
+    "board:bot:clear": "node --import tsx scripts/board-bot/board-bot-clear.ts",
     "db:indexes": "pnpm exec tsx scripts/ensure-indexes.ts",
     "switch:count": "pnpm exec tsx scripts/switch/count.ts",
     "switch:rename": "pnpm exec tsx scripts/switch/rename.ts",

@@ -50,6 +50,12 @@ never preload everything.
    so deny it. When you add a script or `package.json` script that writes to
    the database, add matching ask rules —
    `scripts/check-database-ask-rules.spec.ts` fails the gate until you do.
+   One exception, made by the owner: `pnpm run board:bot` and
+   `pnpm run board:bot:clear` write to the live database when they are given
+   `--live`. An agent runs them so only when the owner has asked for that very
+   run. Without `--live` they name the database on `localhost:27018`
+   themselves, so approve that form without a prefix
+   ([ADR-0042](docs/adr/0042-the-board-bot-runs-the-site-unchanged-on-one-machine.md)).
    Before touching E2E, the DB, builds, dev servers, seed scripts, or anything
    that reads the environment, read [`e2e/AGENTS.md`](e2e/AGENTS.md) in full.
    When in doubt, stop and ask.
@@ -146,6 +152,7 @@ pnpm run typecheck            # tsc on tracked types
 pnpm run lint                 # oxlint check + auto-fix (--max-warnings 0)
 pnpm run format               # Prettier write (format:check = no write)
 pnpm run db:indexes           # Create the indexes the schemas declare
+pnpm run board:bot            # Fill the board with bots' posts on Docker (board:bot:clear undoes it)
 pnpm run seed                 # Seed dev DB (tsx scripts/seed/seed.ts)
 pnpm run stripe               # Forward Stripe webhooks to localhost:3000
 ```

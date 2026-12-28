@@ -667,6 +667,11 @@ thread. Threads are one level deep: a reply is answered by another reply in
 the same thread, which holds at most 100.
 _Avoid_: comment, sub-thread.
 
+**thread** — a **message** that starts one, which is any message that is not
+a **reply**, together with the replies under it. One nobody has answered is a
+thread too.
+_Avoid_: **topic** (it holds many threads), conversation, post.
+
 **held message** — a **message** that carries a link, or an **attachment** or
 a **picture** from a member who is not a **super user**, from the moment it is written until a **board moderator** approves or removes it. Its
 author and the moderators see it, labelled "Awaiting approval"; to everyone
