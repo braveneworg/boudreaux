@@ -11,6 +11,7 @@ the way it does is in
 | `pnpm run board:bot:clear` | Counts what the bots made, asks, and deletes it                |
 
 Both work on a database in Docker. Only `--live` takes them to the live one.
+A full run on Docker takes about an hour, and clearing a full board a minute.
 
 ## What you need
 
@@ -85,7 +86,8 @@ picture for as long as it keeps it.
 31 scenes on the full board, and a time-lapse of the filling when the board
 was empty at the start. `board:bot:clear --film` makes the last one, of the
 clearing. To film a clip again, delete its file. What the bots do on film
-is undone once the clip is made.
+is taken off the board once the clip is made. The pictures of three scenes
+stay behind in `.next/board-bot-files`, on this machine only.
 
 They are 20 to 60 seconds long, 3 MB at most, at 1280x720 for a computer and
 750x1334 for an iPhone SE. Cloudflare's box is hidden on the sign-in page,
