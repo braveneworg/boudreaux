@@ -11,6 +11,7 @@ import {
   ScrollText,
   Settings,
   Star,
+  UserCog,
   Users,
 } from 'lucide-react';
 
@@ -71,6 +72,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     href: '/admin/community',
     icon: Inbox,
     help: "Choose the message board's moderators, and see who members have reported.",
+  },
+  {
+    label: 'Users',
+    href: '/admin/users',
+    icon: UserCog,
+    help: 'Find a user by username or email, and make them an admin.',
   },
   {
     label: 'Tours',

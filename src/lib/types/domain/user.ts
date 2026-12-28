@@ -122,6 +122,24 @@ export interface UserRoleRecord {
   banned: boolean | null;
 }
 
+/** A user as the admins' list of users reads them. */
+export interface UserListRecord {
+  id: string;
+  username: string | null;
+  email: string;
+  role: string | null;
+  banned: boolean | null;
+  createdAt: Date;
+}
+
+/** Which users a page of the admins' list holds. */
+export interface UserPageQuery {
+  /** Part of a username or an email; blank for everyone. */
+  search?: string;
+  skip: number;
+  take: number;
+}
+
 /** Admin notification fan-out projection. */
 export interface UserAdminRecord {
   id: string;

@@ -9,9 +9,9 @@ import type { RowMatch } from '@/test-utils/contract-db/documents';
 
 import { userFilter } from './user-filter';
 
-// Contract: `userFilter.hasPhone` matches exactly the rows the rule says on a
-// real MongoDB, for every way `phone` can be stored. Runs only under
-// `pnpm run test:db`.
+// Contract: `userFilter.hasPhone` and `userFilter.notBanned` match exactly
+// the rows the rule says on a real MongoDB, for every way `phone` and
+// `banned` can be stored. Runs only under `pnpm run test:db`.
 
 type Storage = 'absent' | 'null' | 'empty' | 'set';
 
@@ -29,13 +29,22 @@ const phoneFor = (storage: Storage): string | null | undefined =>
 const prefix = `__contract:${randomUUID()}:`;
 const emailOf = (storage: Storage): string => `${prefix}phone=${storage}@example.com`;
 
-const scope = (): RowMatch<'user'> => ({ email: { startsWith: prefix } });
+/** How `banned` can be stored. Each row has an email the phone rows' scope cannot match. */
+const BANS: Array<[storage: string, banned: boolean | null | undefined]> = [
+  ['absent', undefined],
+  ['null', null],
+  ['false', false],
+  ['true', true],
+];
+const banPrefix = `${prefix}banned=`;
+
+const scope = (): RowMatch<'user'> => ({ email: { startsWith: `${prefix}phone=` } });
 
 const expectEmails = (predicate: (storage: Storage) => boolean): string[] =>
   STORAGES.filter(predicate).map(emailOf).sort();
 
-const findEmails = async (filter: object): Promise<string[]> => {
-  const ids = await findRowIds('user', scope());
+const findEmails = async (filter: object, within = scope()): Promise<string[]> => {
+  const ids = await findRowIds('user', within);
   const rows = await dataModel('user')
     .find({ _id: { $in: ids }, ...filter }, { email: 1 })
     .lean();
@@ -51,10 +60,13 @@ beforeAll(async () => {
       phone: phoneFor(storage),
     });
   }
+  for (const [storage, banned] of BANS) {
+    await insertRow('user', { email: `${banPrefix}${storage}@example.com`, banned });
+  }
 });
 
 afterAll(async () => {
-  await deleteRows('user', scope());
+  await deleteRows('user', { email: { startsWith: prefix } });
 });
 
 describe('userFilter (Docker Mongo contract)', () => {
@@ -71,6 +83,12 @@ describe('userFilter (Docker Mongo contract)', () => {
   it('not-null alone already excludes the absent row', async () => {
     expect(await findEmails({ phone: { $ne: null } })).toEqual(
       expectEmails((storage) => storage === 'set' || storage === 'empty')
+    );
+  });
+
+  it('notBanned matches a ban flag that is off, null or was never stored', async () => {
+    expect(await findEmails(userFilter.notBanned, { email: { startsWith: banPrefix } })).toEqual(
+      ['absent', 'false', 'null'].map((storage) => `${banPrefix}${storage}@example.com`)
     );
   });
 });

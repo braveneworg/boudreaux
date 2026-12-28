@@ -69,6 +69,11 @@ const buildTiles = (stats: AdminStats): Record<string, StatTile> => ({
     primary: '—',
     secondary: 'moderators and reported members',
   },
+  '/admin/users': {
+    href: '/admin/users',
+    primary: '—',
+    secondary: 'find a user and make them an admin',
+  },
   '/admin/tours': {
     href: '/admin/tours',
     primary: `${stats.tours.total}`,

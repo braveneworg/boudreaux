@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { adminUserQueryKeys } from './admin-user-query-keys';
 import { boardQueryKeys } from './board/board-query-keys';
 
 /**
@@ -214,6 +215,8 @@ export const queryKeys = {
     reportedUsers: (search = '') =>
       [...queryKeys.abuseReports.all, 'reportedUsers', search.trim().toLowerCase()] as const,
   },
+  /** The admin area's users list: see `admin-user-query-keys.ts`. */
+  adminUsers: adminUserQueryKeys,
   /** The message board's keys: see `board-query-keys.ts`. */
   board: boardQueryKeys,
   playlists: {

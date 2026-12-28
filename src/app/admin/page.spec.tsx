@@ -57,6 +57,13 @@ describe('AdminDashboardPage', () => {
     expect(tile).toHaveTextContent('moderators and reported members');
   });
 
+  it('leads the Users tile to where a user is made an admin', async () => {
+    render(await AdminDashboardPage());
+
+    const tile = screen.getByRole('link', { name: 'Users' }).closest('li');
+    expect(tile).toHaveTextContent('find a user and make them an admin');
+  });
+
   it('renders a tile link for every admin section', async () => {
     render(await AdminDashboardPage());
 
