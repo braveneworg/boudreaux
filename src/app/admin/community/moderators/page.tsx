@@ -36,7 +36,7 @@ export default async function ModeratorsPage() {
       <SectionHeader
         icon={ShieldCheck}
         title="Board moderators"
-        helpText="A moderator approves the messages held for a link, and can remove a member from the message board, which hides everything that member wrote. Admins can do both without the role. Name a user by their email or their username to make them one. Granting or removing it takes effect on that person's next page load."
+        helpText="A moderator approves the messages held for a link, and can remove a member from the message board, which hides everything that member wrote, and let them back. Admins can do all of it without the role. Name a user by their email or their username to make them one. Granting or removing it takes effect on that person's next page load."
       />
       <Link href={BOARD_PATH} className="inline-block underline underline-offset-4">
         Open the message board

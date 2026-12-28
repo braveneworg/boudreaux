@@ -118,7 +118,7 @@ describe('disallowBoardAttachingAction', () => {
 });
 
 describe('exemptBoardAttachingAction', () => {
-  it('exempts the named user, as the admin who asked', async () => {
+  it('exempts the named user, as the moderator who asked', async () => {
     await exemptBoardAttachingAction({ username: 'fan', exempt: true });
 
     expect(vi.mocked(BoardStandingService.setAttachExempt).mock.calls).toEqual([
@@ -134,7 +134,7 @@ describe('exemptBoardAttachingAction', () => {
     ]);
   });
 
-  it('answers forbidden to a moderator who is not an admin', async () => {
+  it('answers forbidden to a member who is not a moderator', async () => {
     vi.mocked(BoardStandingService.setAttachExempt).mockRejectedValueOnce(
       new BoardForbiddenError()
     );

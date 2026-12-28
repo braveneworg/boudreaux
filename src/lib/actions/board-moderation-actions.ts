@@ -8,10 +8,11 @@ import 'server-only';
 import { revalidatePath } from 'next/cache';
 
 import { gateAction } from '@/lib/auth/action-gate';
-import { BOARD_MODERATORS_PATH } from '@/lib/board/board-paths';
+import { BOARD_MODERATORS_PATH, BOARD_REMOVED_MEMBERS_PATH } from '@/lib/board/board-paths';
 import { BoardModerationService } from '@/lib/services/board-moderation-service';
 import { BoardStandingService } from '@/lib/services/board-standing-service';
 import type { BoardActionResult, BoardMessageView } from '@/lib/types/domain/board';
+import { logSecurityEvent } from '@/lib/utils/audit-log';
 import {
   boardDecisionInputSchema,
   boardMemberInputSchema,
@@ -35,8 +36,7 @@ import {
  *   role, which the site's gate does not know. The service the action
  *   calls refuses everyone who is neither a moderator nor an admin, and the
  *   action answers `FORBIDDEN`.
- * - Granting or removing the moderator role, and letting a removed member
- *   back, cross as `'admin'`.
+ * - Granting or removing the moderator role crosses as `'admin'`.
  */
 
 const DECISION_FAILED = 'We could not record that decision. Please try again.';
@@ -44,6 +44,12 @@ const SUPER_USER_FAILED = 'We could not make that member a super user. Please tr
 const KICK_FAILED = 'We could not remove that member. Please try again.';
 const ROLE_FAILED = 'We could not change that role. Please try again.';
 const RESTORE_FAILED = 'We could not let that member back. Please try again.';
+
+/** Have the two pages that list who is removed read again: the admin's, and the moderators'. */
+const revalidateRemovedLists = (): void => {
+  revalidatePath(BOARD_MODERATORS_PATH);
+  revalidatePath(BOARD_REMOVED_MEMBERS_PATH);
+};
 
 /**
  * Approve a held message, so everyone can read it, or remove it, so only
@@ -91,7 +97,8 @@ export const makeBoardSuperUserAction = async (
 
 /**
  * Remove a member from the board: they can read it and no more, and every
- * message they posted is hidden. Moderators only; an admin can let them back.
+ * message they posted is hidden. Moderators only; any of them can let them
+ * back.
  */
 export const kickBoardMemberAction = async (
   input: unknown
@@ -104,7 +111,7 @@ export const kickBoardMemberAction = async (
     { schema: boardMemberInputSchema, input, fallback: KICK_FAILED, signalsChange: true },
     async (viewer, { userId }) => {
       await BoardStandingService.removeMember(viewer, userId);
-      revalidatePath(BOARD_MODERATORS_PATH);
+      revalidateRemovedLists();
 
       return { userId };
     }
@@ -162,19 +169,22 @@ export const removeBoardModeratorAction = async (
 
 /**
  * Let a removed member back on the board: their messages and topics show
- * again. Admins only.
+ * again. Moderators only. Who did it goes in the audit log: letting back
+ * leaves no stamp on the member's row.
  */
 export const restoreBoardMemberAction = async (
   input: unknown
 ): Promise<BoardActionResult<{ userId: string }>> => {
-  const gate = await gateAction('admin');
+  const gate = await gateAction('signed-in');
   if (!gate.success) return gate;
 
-  return runValidatedBoardAction(
+  return runBoardAction(
+    gate.session,
     { schema: boardMemberInputSchema, input, fallback: RESTORE_FAILED, signalsChange: true },
-    async ({ userId }) => {
-      await BoardStandingService.restoreMember(userId);
-      revalidatePath(BOARD_MODERATORS_PATH);
+    async (viewer, { userId }) => {
+      await BoardStandingService.restoreMember(viewer, userId);
+      logSecurityEvent({ event: 'board.member.restored', userId: viewer.id, metadata: { userId } });
+      revalidateRemovedLists();
 
       return { userId };
     }

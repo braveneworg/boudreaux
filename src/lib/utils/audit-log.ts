@@ -58,6 +58,7 @@ export type AuditEvent =
   | 'board.content.archived'
   | 'board.content.restored'
   | 'board.content.deleted'
+  | 'board.member.restored'
   | 'tour.created'
   | 'tour.updated'
   | 'tour.deleted'

@@ -16,7 +16,7 @@ export interface BoardArchiveTarget {
   id: string;
 }
 
-/** What a moderator archives and restores, and an admin deletes for good. */
+/** What a moderator archives, restores and deletes for good. */
 export type BoardArchiveSubject = BoardArchiveTarget | BoardTopicPick;
 
 /** What messages deleted for good were posted with, whose files are still to delete. */
@@ -37,7 +37,7 @@ export interface BoardArchivedPickRecord {
   value: string;
   archivedAt: Date;
   archivedBy: string;
-  /** When an admin deleted it for good, after which it cannot be restored. */
+  /** When a moderator deleted it for good, after which it cannot be restored. */
   deletedAt: Date | null;
 }
 

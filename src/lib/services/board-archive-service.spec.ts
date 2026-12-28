@@ -42,7 +42,6 @@ vi.mock('./board-archive-files', () => ({
 const NOW = BOARD_FIXTURE_NOW;
 const member = BOARD_MEMBER_VIEWER;
 const moderator = { ...member, id: 'mod', isModerator: true };
-const admin = { ...moderator, id: 'admin', isAdmin: true };
 const TOPIC = { kind: 'topic', id: 't1' } as const;
 const MESSAGE = { kind: 'message', id: 'm1' } as const;
 const TAG = { kind: 'tag', value: 'flexi' } as const;
@@ -133,23 +132,23 @@ describe('BoardArchiveService.deleteForGood', () => {
   it.each([
     ['a topic', TOPIC, deletion.deleteTopic, ['t1']],
     ['a message', MESSAGE, deletion.deleteMessage, ['m1']],
-    ['a tag', TAG, deletion.deletePick, [TAG, 'admin', NOW]],
+    ['a tag', TAG, deletion.deletePick, [TAG, 'mod', NOW]],
   ])('deletes %s', async (_what, subject, write, given) => {
-    await BoardArchiveService.deleteForGood(admin, subject, NOW);
+    await BoardArchiveService.deleteForGood(moderator, subject, NOW);
 
     expect(write.mock.calls).toEqual([given]);
   });
 
-  it('refuses a moderator who is not an admin', async () => {
+  it('refuses a member who is not a moderator', async () => {
     await expect(
-      boardRefusalOf(BoardArchiveService.deleteForGood(moderator, TOPIC, NOW))
+      boardRefusalOf(BoardArchiveService.deleteForGood(member, TOPIC, NOW))
     ).resolves.toEqual(FORBIDDEN);
     expect(deletion.deleteTopic).not.toHaveBeenCalled();
   });
 
   it('refuses General', async () => {
     await expect(
-      boardRefusalOf(BoardArchiveService.deleteForGood(admin, GENERAL, NOW))
+      boardRefusalOf(BoardArchiveService.deleteForGood(moderator, GENERAL, NOW))
     ).resolves.toEqual(GENERAL_STAYS);
   });
 
@@ -157,7 +156,7 @@ describe('BoardArchiveService.deleteForGood', () => {
     deletion.deleteMessage.mockResolvedValueOnce(null);
 
     await expect(
-      boardRefusalOf(BoardArchiveService.deleteForGood(admin, MESSAGE, NOW))
+      boardRefusalOf(BoardArchiveService.deleteForGood(moderator, MESSAGE, NOW))
     ).resolves.toEqual(GONE);
   });
 });

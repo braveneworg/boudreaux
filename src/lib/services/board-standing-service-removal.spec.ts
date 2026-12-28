@@ -16,10 +16,11 @@ import {
   boardRuleRefusal,
 } from '@/test-utils/board-record-fixtures';
 
+import { BoardForbiddenError } from './board-rules';
 import { BoardStandingService } from './board-standing-service';
 
-// Who is removed from the board, as a moderator removes them and an admin
-// lets them back. Who can attach is in `board-standing-service.spec.ts`,
+// Who is removed from the board, as a moderator removes them and lets
+// them back. Who can attach is in `board-standing-service.spec.ts`,
 // who moderates in `board-standing-service-moderators.spec.ts`.
 
 vi.mock('server-only', () => ({}));
@@ -93,10 +94,27 @@ const stored = (
 };
 
 describe('BoardStandingService.restoreMember', () => {
+  it.each([
+    ['a member who is not a moderator', BOARD_MEMBER_VIEWER],
+    // Removed outranks the rest: a removed member moderates nothing, admin or not.
+    [
+      'an admin who was removed from the board',
+      { ...BOARD_MEMBER_VIEWER, isAdmin: true, isRemoved: true },
+    ],
+  ])('refuses %s', async (_who, viewer) => {
+    await expect(BoardStandingService.restoreMember(viewer, USER_ID)).rejects.toBeInstanceOf(
+      BoardForbiddenError
+    );
+    expect([members.findByUserId.mock.calls, moderation.restoreMember.mock.calls]).toEqual([
+      [],
+      [],
+    ]);
+  });
+
   it('lets a removed member back', async () => {
     members.findByUserId.mockResolvedValueOnce(boardMemberRecord({ removedAt: AT }));
 
-    await BoardStandingService.restoreMember(USER_ID);
+    await BoardStandingService.restoreMember(MODERATOR, USER_ID);
 
     expect(moderation.restoreMember.mock.calls).toEqual([[USER_ID]]);
   });
@@ -105,7 +123,7 @@ describe('BoardStandingService.restoreMember', () => {
     members.findByUserId.mockResolvedValueOnce(boardMemberRecord({ removedAt: AT }));
     findApprovedByAuthor.mockResolvedValueOnce([posted]);
 
-    await BoardStandingService.restoreMember(USER_ID);
+    await BoardStandingService.restoreMember(MODERATOR, USER_ID);
 
     expect([
       findApprovedByAuthor.mock.calls,
@@ -119,7 +137,9 @@ describe('BoardStandingService.restoreMember', () => {
     findApprovedByAuthor.mockResolvedValueOnce([posted]);
     store.publish.mockRejectedValueOnce(new Error('S3 is down'));
 
-    await expect(BoardStandingService.restoreMember(USER_ID)).rejects.toThrow('S3 is down');
+    await expect(BoardStandingService.restoreMember(MODERATOR, USER_ID)).rejects.toThrow(
+      'S3 is down'
+    );
     expect(moderation.restoreMember.mock.calls).toEqual([]);
   });
 
@@ -129,9 +149,9 @@ describe('BoardStandingService.restoreMember', () => {
   ])('refuses %s', async (_name, member) => {
     members.findByUserId.mockResolvedValueOnce(member);
 
-    await expect(boardRefusalOf(BoardStandingService.restoreMember(USER_ID))).resolves.toEqual(
-      boardRuleRefusal('That member is not removed from the board.')
-    );
+    await expect(
+      boardRefusalOf(BoardStandingService.restoreMember(MODERATOR, USER_ID))
+    ).resolves.toEqual(boardRuleRefusal('That member is not removed from the board.'));
     expect(moderation.restoreMember).not.toHaveBeenCalled();
   });
 });

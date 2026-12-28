@@ -16,7 +16,7 @@ import {
 import { BoardForbiddenError } from './board-rules';
 import { BoardStandingService } from './board-standing-service';
 
-// Who can attach, as a moderator and an admin change it. Who moderates is
+// Who can attach, as a moderator changes it. Who moderates is
 // in `board-standing-service-moderators.spec.ts`, who is removed in
 // `board-standing-service-removal.spec.ts`.
 
@@ -56,7 +56,6 @@ const AT = new Date('2026-12-10T00:00:00.000Z');
 const NOW = new Date('2026-12-19T08:00:00.000Z');
 
 const MODERATOR: BoardViewer = { ...BOARD_MEMBER_VIEWER, isModerator: true, attaches: 'freely' };
-const ADMIN: BoardViewer = { ...MODERATOR, isAdmin: true };
 
 const found = (over: { role?: string | null; banned?: boolean | null } = {}) => ({
   id: USER_ID,
@@ -128,7 +127,7 @@ describe('BoardStandingService.allowAttaching', () => {
       'a member removed from the board',
       found(),
       boardMemberRecord({ removedAt: AT }),
-      'That user was removed from the board. An admin has to let them back first.',
+      'That user was removed from the board. A moderator has to let them back first.',
     ],
     [
       'a moderator',
@@ -148,7 +147,7 @@ describe('BoardStandingService.allowAttaching', () => {
       'a removed member as removed, though an admin by their site role',
       found({ role: 'admin' }),
       boardMemberRecord({ removedAt: AT }),
-      'That user was removed from the board. An admin has to let them back first.',
+      'That user was removed from the board. A moderator has to let them back first.',
     ],
   ])('refuses %s', async (_name, user, member, message) => {
     named(user, member);
@@ -208,28 +207,28 @@ describe('BoardStandingService.disallowAttaching', () => {
 });
 
 describe('BoardStandingService.setAttachExempt', () => {
-  it('exempts a member’s attachments from approval, recording which admin and when', async () => {
+  it('exempts a member’s attachments from approval, recording which moderator and when', async () => {
     named(found(), allowed);
 
-    await BoardStandingService.setAttachExempt(ADMIN, 'fan', true, NOW);
+    await BoardStandingService.setAttachExempt(MODERATOR, 'fan', true, NOW);
 
-    expect(members.setAttachExempt.mock.calls).toEqual([[USER_ID, { by: ADMIN.id, at: NOW }]]);
+    expect(members.setAttachExempt.mock.calls).toEqual([[USER_ID, { by: MODERATOR.id, at: NOW }]]);
   });
 
   it('stops exempting a member', async () => {
     named(found(), { ...allowed, attachExemptAt: AT });
 
-    await BoardStandingService.setAttachExempt(ADMIN, 'fan', false, NOW);
+    await BoardStandingService.setAttachExempt(MODERATOR, 'fan', false, NOW);
 
     expect(members.setAttachExempt.mock.calls).toEqual([[USER_ID, null]]);
   });
 
   it.each([
-    ['a moderator who is not an admin', MODERATOR],
+    ['a member who is not a moderator', BOARD_MEMBER_VIEWER],
     // Removed outranks the rest: a removed member moderates nothing, admin or not.
     [
       'an admin who was removed from the board',
-      { ...ADMIN, isModerator: false, isRemoved: true, attaches: 'never' as const },
+      { ...BOARD_MEMBER_VIEWER, isAdmin: true, isRemoved: true },
     ],
   ])('refuses %s', async (_who, viewer) => {
     await expect(
@@ -242,7 +241,7 @@ describe('BoardStandingService.setAttachExempt', () => {
     named(found(), boardMemberRecord());
 
     await expect(
-      boardRefusalOf(BoardStandingService.setAttachExempt(ADMIN, 'fan', true, NOW))
+      boardRefusalOf(BoardStandingService.setAttachExempt(MODERATOR, 'fan', true, NOW))
     ).resolves.toEqual(boardRuleRefusal('Let that user attach first.'));
     expect(members.setAttachExempt).not.toHaveBeenCalled();
   });

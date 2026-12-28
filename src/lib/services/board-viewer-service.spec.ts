@@ -106,7 +106,7 @@ describe('BoardViewerService.resolve', () => {
     await expect(BoardViewerService.resolve(user)).resolves.toMatchObject({ attaches: 'held' });
   });
 
-  it('lets a member an admin exempted from approval attach freely', async () => {
+  it('lets a member a moderator exempted from approval attach freely', async () => {
     vi.mocked(BoardMemberRepository.findByUserId).mockResolvedValueOnce(
       boardMemberRecord({ attachAllowedAt: READ_AT, attachExemptAt: READ_AT })
     );

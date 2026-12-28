@@ -47,7 +47,7 @@ export default async function BoardArchivePage() {
           <SectionHeader
             icon={Archive}
             title="Archive"
-            helpText="What moderators deleted from the message board. Nobody else sees it, except that whoever wrote a deleted message still sees that one. Restore puts it back where it was. What an admin deleted for good is not here."
+            helpText="What moderators deleted from the message board. Nobody else sees it, except that whoever wrote a deleted message still sees that one. Restore puts it back where it was. What was deleted for good is not here."
           />
           <BoardArchive />
         </ZinePanel>

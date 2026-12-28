@@ -31,24 +31,17 @@ interface BoardDeleteButtonProps {
   onDeleted?: () => void;
 }
 
-/** What the checkbox says it does, by who is asked and how it stands. */
-const helpOf = (isSoft: boolean, isAdmin: boolean): string => {
-  if (!isSoft) {
-    return 'Nobody will be able to restore it, admins included.';
-  }
-
-  const kept = 'Kept in the archive, where any moderator can restore it.';
-
-  return isAdmin
-    ? `${kept} Uncheck it to delete for good.`
-    : `${kept} Only an admin can delete for good.`;
-};
+/** What the checkbox says it does, as it stands. */
+const helpOf = (isSoft: boolean): string =>
+  isSoft
+    ? 'Kept in the archive, where any moderator can restore it. Uncheck it to delete for good.'
+    : 'Nobody will be able to restore it.';
 
 /**
  * A moderator's button that takes a topic, a message with its replies, a
  * tag or a category off the board, whoever it is by. It asks first. The
  * question is set to a soft delete, which archives, each time it is opened:
- * an admin alone can uncheck that and delete for good. It is a checkbox,
+ * unchecking that deletes for good. It is a checkbox,
  * which the app does without elsewhere, because the owner asked for one
  * (ADR-0040). The outcome, a refusal included, is said in a toast.
  *
@@ -129,7 +122,6 @@ export const BoardDeleteButton = ({
           <Checkbox
             id={checkboxId}
             checked={isSoft}
-            disabled={!viewer.isAdmin}
             onCheckedChange={(checked) => setIsSoft(checked === true)}
             aria-describedby={`${checkboxId}-help`}
             className="border-2 border-black"
@@ -139,7 +131,7 @@ export const BoardDeleteButton = ({
               Soft delete
             </label>
             <p id={`${checkboxId}-help`} className="m-0 mt-0.5 text-zinc-700">
-              {helpOf(isSoft, viewer.isAdmin)}
+              {helpOf(isSoft)}
             </p>
           </div>
         </div>

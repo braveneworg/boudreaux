@@ -29,7 +29,6 @@ const deleteForGood = vi.mocked(deleteBoardContentAction);
 
 const member = boardViewerFixture();
 const moderator = boardViewerFixture({ isModerator: true });
-const admin = boardViewerFixture({ isModerator: true, isAdmin: true });
 
 const TOPIC: BoardDeletable = { kind: 'topic', id: TOPIC_ID };
 const THREAD: BoardDeletable = {
@@ -140,32 +139,31 @@ describe('BoardDeleteButton, what it asks', () => {
     expect(question).toHaveAccessibleDescription(description);
   });
 
-  it('is a soft delete already, which a moderator cannot change', async () => {
+  it('is a soft delete already, and says how to delete for good', async () => {
     show(TOPIC);
 
     const box = within(await open()).getByRole('checkbox', SOFT);
 
     expect(box).toBeChecked();
-    expect(box).toBeDisabled();
+    expect(box).toBeEnabled();
     expect(box).toHaveAccessibleDescription(
-      'Kept in the archive, where any moderator can restore it. Only an admin can delete for good.'
+      'Kept in the archive, where any moderator can restore it. Uncheck it to delete for good.'
     );
   });
 
-  it('lets an admin delete for good, and says that nobody can undo it', async () => {
-    show(TOPIC, admin);
+  it('lets a moderator delete for good, and says that nobody can undo it', async () => {
+    show(TOPIC);
     const box = within(await open()).getByRole('checkbox', SOFT);
-    expect(box).toBeChecked();
 
     await userEvent.click(box);
 
     expect(box).not.toBeChecked();
-    expect(box).toHaveAccessibleDescription('Nobody will be able to restore it, admins included.');
+    expect(box).toHaveAccessibleDescription('Nobody will be able to restore it.');
     expect(screen.getByRole('button', { name: 'Delete for good' })).toBeInTheDocument();
   });
 
   it('is a soft delete again each time it is opened', async () => {
-    show(TOPIC, admin);
+    show(TOPIC);
     await userEvent.click(within(await open()).getByRole('checkbox', SOFT));
     await press('Cancel');
 
@@ -198,9 +196,9 @@ describe('BoardDeleteButton, what a yes does', () => {
     expect(vi.mocked(toast.success).mock.calls).toEqual([['Moved to the archive.']]);
   });
 
-  it('deletes for good only when an admin has unchecked it', async () => {
+  it('deletes for good only when the moderator has unchecked it', async () => {
     deleteForGood.mockResolvedValueOnce({ success: true, data: TAG });
-    const { onDeleted } = show(TAG, admin);
+    const { onDeleted } = show(TAG);
     await userEvent.click(within(await open()).getByRole('checkbox', SOFT));
 
     await press('Delete for good');
