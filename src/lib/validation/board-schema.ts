@@ -4,6 +4,7 @@
 import { z } from 'zod';
 
 import type { BoardTopicPick } from '@/lib/board/board-pick';
+import { boardUserKeyOf } from '@/lib/board/board-user-key';
 import {
   BOARD_DESCRIPTION_TOO_LONG,
   BOARD_SEARCH_MAX,
@@ -22,6 +23,7 @@ import {
 } from '@/lib/constants/board-categories';
 import type { BoardCategory } from '@/lib/constants/board-categories';
 
+import { emailAddress } from './email-address';
 import { objectId, username } from './primitives';
 
 /**
@@ -189,6 +191,18 @@ export const boardMemberInputSchema = z.object({ userId: objectId });
  */
 export const boardUsernameInputSchema = z.object({
   username: z.string().trim().pipe(username),
+});
+
+/**
+ * Name the user an admin makes a moderator, by their email or their
+ * username, as one text. It is read into the key that names them.
+ */
+export const boardModeratorGrantInputSchema = z.object({
+  emailOrUsername: z
+    .string()
+    .trim()
+    .pipe(z.union([emailAddress, username], 'Enter an email or a username.'))
+    .transform(boardUserKeyOf),
 });
 
 /** Name the member whose attachments a moderator exempts from approval, or stops exempting. */

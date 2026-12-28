@@ -15,6 +15,7 @@ import { ProducerRepository } from './producer-repository';
 import { ReleaseRepository } from './release-repository';
 import { TourRepository } from './tours/tour-repository';
 import { VenueRepository } from './tours/venue-repository';
+import { UserRepository } from './user-repository';
 import { VideoRepository } from './video-repository';
 
 // Contract: on a real MongoDB, the site's searches read what was typed as
@@ -136,6 +137,18 @@ describe('the site’s searches read a term as text (Docker Mongo contract)', ()
           BoardMemberRepository.findAuthorsByUsernames([`${prefix}A.C`, `${prefix}(X`])
         )
       ).toEqual(['(x', 'a.c']);
+    });
+  });
+
+  describe('the email lookup', () => {
+    it('finds the one user with an email, whatever the case, and nobody a pattern would', async () => {
+      const found = (email: string) => usernames(UserRepository.findRolesByEmail(email));
+
+      expect([
+        await found(`${prefix.toUpperCase()}A.C@Example.COM`),
+        await found(`${prefix}a.c@example.co`),
+        await found(`${prefix}.*@example.com`),
+      ]).toEqual([['a.c'], [], []]);
     });
   });
 });

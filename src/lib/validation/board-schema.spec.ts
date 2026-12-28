@@ -5,6 +5,7 @@ import {
   boardDecisionInputSchema,
   boardMessagePageQuerySchema,
   boardMessageSearchQuerySchema,
+  boardModeratorGrantInputSchema,
   boardTopicFormSchema,
   boardTopicListQuerySchema,
   boardVoteInputSchema,
@@ -163,6 +164,37 @@ describe('boardDecisionInputSchema', () => {
     expect(boardDecisionInputSchema.safeParse({ messageId: ID, status: 'HELD' }).success).toBe(
       false
     );
+  });
+});
+
+describe('boardModeratorGrantInputSchema', () => {
+  const read = (emailOrUsername: unknown) =>
+    boardModeratorGrantInputSchema.safeParse({ emailOrUsername });
+
+  it('names the user by their email, as typed, when it is given one', () => {
+    expect(read(' Fan@Example.com ').data).toEqual({
+      emailOrUsername: { email: 'Fan@Example.com' },
+    });
+  });
+
+  it('names the user by their username when it is given one', () => {
+    expect(read(' fan ').data).toEqual({ emailOrUsername: { username: 'fan' } });
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['an email with no domain', 'fan@'],
+    ['what no username can hold', 'tape hiss'],
+    ['a username of one character', 'a'],
+    ['no text', 7],
+  ])('refuses %s', (_name, typed) => {
+    expect(read(typed).success).toBe(false);
+  });
+
+  it('says what to enter of what is neither', () => {
+    expect(read('tape hiss').error?.issues.map(({ message }) => message)).toEqual([
+      'Enter an email or a username.',
+    ]);
   });
 });
 

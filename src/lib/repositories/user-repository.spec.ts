@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { fakeModel, fakeQuery, useFakeModels } from '@/test-utils/fake-data-model';
 
+import { equalsText } from './_internal/filter-kit';
 import { userFilter } from './_internal/user-filter';
 import { UserRepository } from './user-repository';
 
@@ -112,6 +113,21 @@ describe('UserRepository reads', () => {
       users.findOne.mockReturnValueOnce(fakeQuery(null));
 
       expect(await read()).toBeNull();
+    });
+  });
+
+  describe('findRolesByEmail', () => {
+    it('reads the role fields of the first two users with the email, whatever its case', async () => {
+      const reading = fakeQuery([{ _id: USER_ID, username: null, role: 'user', banned: false }]);
+      users.find.mockReturnValueOnce(reading);
+
+      expect(await UserRepository.findRolesByEmail('Fan@Example.com')).toEqual([
+        { id: USER_ID, username: null, role: 'user', banned: false },
+      ]);
+      expect(users.find.mock.calls).toEqual([
+        [{ email: equalsText('Fan@Example.com') }, { _id: 1, username: 1, role: 1, banned: 1 }],
+      ]);
+      expect(reading.chain).toEqual([['sort', { _id: 1 }], ['limit', 2], ['lean']]);
     });
   });
 

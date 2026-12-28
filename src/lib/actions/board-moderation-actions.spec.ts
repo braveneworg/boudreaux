@@ -77,7 +77,7 @@ describe.each([
   ],
   ['kickBoardMemberAction', kickBoardMemberAction, { userId: ID }, 'signed-in'],
   ['makeBoardSuperUserAction', makeBoardSuperUserAction, { messageId: ID }, 'signed-in'],
-  ['grantBoardModeratorAction', grantBoardModeratorAction, { username: 'fan' }, 'admin'],
+  ['grantBoardModeratorAction', grantBoardModeratorAction, { emailOrUsername: 'fan' }, 'admin'],
   ['removeBoardModeratorAction', removeBoardModeratorAction, { username: 'fan' }, 'admin'],
   ['restoreBoardMemberAction', restoreBoardMemberAction, { userId: ID }, 'signed-in'],
 ] as const)('%s', (_name, action, input, access) => {
@@ -139,25 +139,66 @@ describe('kickBoardMemberAction', () => {
   });
 });
 
-describe.each([
-  ['grantBoardModeratorAction', grantBoardModeratorAction, BoardStandingService.grantModerator],
-  ['removeBoardModeratorAction', removeBoardModeratorAction, BoardStandingService.removeModerator],
-] as const)('%s', (_name, action, change) => {
-  it('changes the role of the named user and refreshes the admin’s list', async () => {
-    await expect(action({ username: ' fan ' })).resolves.toEqual({
+describe('grantBoardModeratorAction', () => {
+  const grant = vi.mocked(BoardStandingService.grantModerator);
+
+  it.each([
+    ['their username', ' fan ', { username: 'fan' }],
+    ['their email', ' Fan@Example.com ', { email: 'Fan@Example.com' }],
+  ])(
+    'makes the user named by %s a moderator, answers their username and refreshes the list',
+    async (_name, emailOrUsername, key) => {
+      grant.mockResolvedValueOnce('tapehiss');
+
+      await expect(grantBoardModeratorAction({ emailOrUsername })).resolves.toEqual({
+        success: true,
+        data: { username: 'tapehiss' },
+      });
+      expect(grant.mock.calls).toEqual([[key]]);
+      expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
+    }
+  );
+
+  it('puts the service’s refusal on the field the user is named in', async () => {
+    grant.mockRejectedValueOnce(new BoardRuleError('NOT_FOUND', 'No user has that email.'));
+
+    await expect(
+      grantBoardModeratorAction({ emailOrUsername: 'ghost@example.com' })
+    ).resolves.toEqual({
+      success: false,
+      error: 'No user has that email.',
+      code: 'NOT_FOUND',
+      fieldErrors: { emailOrUsername: ['No user has that email.'] },
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('says on that field what to enter, of what is neither an email nor a username', async () => {
+    await expect(
+      grantBoardModeratorAction({ emailOrUsername: 'tape hiss' })
+    ).resolves.toMatchObject({
+      fieldErrors: { emailOrUsername: ['Enter an email or a username.'] },
+    });
+    expect(grant).not.toHaveBeenCalled();
+  });
+});
+
+describe('removeBoardModeratorAction', () => {
+  const remove = vi.mocked(BoardStandingService.removeModerator);
+
+  it('returns the named moderator to a member and refreshes the admin’s list', async () => {
+    await expect(removeBoardModeratorAction({ username: ' fan ' })).resolves.toEqual({
       success: true,
       data: { username: 'fan' },
     });
-    expect(vi.mocked(change).mock.calls).toEqual([['fan']]);
+    expect(remove.mock.calls).toEqual([['fan']]);
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
   });
 
   it('puts the service’s refusal on the username field', async () => {
-    vi.mocked(change).mockRejectedValueOnce(
-      new BoardRuleError('NOT_FOUND', 'No user has that username.')
-    );
+    remove.mockRejectedValueOnce(new BoardRuleError('NOT_FOUND', 'No user has that username.'));
 
-    await expect(action({ username: 'ghost' })).resolves.toEqual({
+    await expect(removeBoardModeratorAction({ username: 'ghost' })).resolves.toEqual({
       success: false,
       error: 'No user has that username.',
       code: 'NOT_FOUND',
