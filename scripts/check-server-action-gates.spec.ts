@@ -46,8 +46,8 @@ describe('this repository', () => {
     expect(signedIn).toEqual(
       [
         'addPlaylistItemAction',
-        // Who may attach is the moderators' to say, and the exemption an
-        // admin's: the attaching service refuses everyone else.
+        // Who may attach, and whose uploads are exempt, is the moderators' to
+        // say: the attaching service refuses everyone else.
         'allowBoardAttachingAction',
         'disallowBoardAttachingAction',
         'exemptBoardAttachingAction',
@@ -68,8 +68,10 @@ describe('this repository', () => {
         // cross as signed-in and the board's services refuse everyone else.
         'archiveBoardContentAction',
         'restoreBoardContentAction',
+        'deleteBoardContentAction',
         'decideBoardMessageAction',
         'kickBoardMemberAction',
+        'restoreBoardMemberAction',
         'makeBoardSuperUserAction',
         'deletePlaylistAction',
         'generatePlaylistCoverUploadUrlsAction',

@@ -180,7 +180,7 @@ export const boardDecisionInputSchema = z.object({
 /** The approved message whose author a moderator makes a super user. */
 export const boardSuperUserInputSchema = z.object({ messageId: objectId });
 
-/** The member a moderator removes from the board, or an admin lets back. */
+/** The member a moderator removes from the board, or lets back. */
 export const boardMemberInputSchema = z.object({ userId: objectId });
 
 /**
@@ -191,7 +191,7 @@ export const boardUsernameInputSchema = z.object({
   username: z.string().trim().pipe(username),
 });
 
-/** Name the member whose attachments an admin exempts from approval, or stops exempting. */
+/** Name the member whose attachments a moderator exempts from approval, or stops exempting. */
 export const boardAttachExemptInputSchema = boardUsernameInputSchema.extend({
   exempt: z.boolean(),
 });

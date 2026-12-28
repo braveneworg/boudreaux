@@ -4,10 +4,11 @@
 import { BoardMemberRepository } from '@/lib/repositories/board-member-repository';
 import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
 import type { BoardViewer } from '@/lib/types/domain/board';
-import { boardMemberRecord } from '@/test-utils/board-record-fixtures';
+import { BOARD_MEMBER_VIEWER, boardMemberRecord } from '@/test-utils/board-record-fixtures';
 
 import { BoardAnnouncementService } from './board-announcement-service';
 import { BoardMemberService } from './board-member-service';
+import { BoardForbiddenError } from './board-rules';
 
 vi.mock('server-only', () => ({}));
 // The changes to who moderates and who is removed are
@@ -37,6 +38,28 @@ describe('BoardMemberService.list', () => {
       { userId: USER_ID, username: 'fan', role: 'MODERATOR', removedAt: null },
       { userId: USER_ID, username: null, role: 'MEMBER', removedAt: '2026-12-10T00:00:00.000Z' },
     ]);
+  });
+});
+
+describe('BoardMemberService.removed', () => {
+  const moderator: BoardViewer = { ...BOARD_MEMBER_VIEWER, isModerator: true };
+
+  it('lists a moderator the removed members alone, without their email', async () => {
+    vi.mocked(BoardMemberRepository.findModeratorsAndRemoved).mockResolvedValueOnce([
+      { ...boardMemberRecord({ removedAt: AT }), user: { username: 'rowdy' } },
+      { ...boardMemberRecord({ role: 'MODERATOR' }), user: { username: 'fan' } },
+    ]);
+
+    await expect(BoardMemberService.removed(moderator)).resolves.toEqual([
+      { userId: USER_ID, username: 'rowdy', role: 'MEMBER', removedAt: '2026-12-10T00:00:00.000Z' },
+    ]);
+  });
+
+  it('refuses a member who is not a moderator, and reads nothing', async () => {
+    await expect(BoardMemberService.removed(BOARD_MEMBER_VIEWER)).rejects.toBeInstanceOf(
+      BoardForbiddenError
+    );
+    expect(BoardMemberRepository.findModeratorsAndRemoved).not.toHaveBeenCalled();
   });
 });
 

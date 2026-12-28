@@ -16,9 +16,8 @@ import { runBoardAction } from './board-action-helpers';
 
 /**
  * Server Actions for what a moderator takes off the message board and puts
- * back. Each one crosses the action gate in its own body: a moderator's as
- * `'signed-in'`, as in `board-moderation-actions.ts`, and deleting for good
- * as `'admin'`. Who did it, and to what, goes in the audit log: restoring and
+ * back. Each one crosses the action gate in its own body as `'signed-in'`,
+ * as a moderator's does in `board-moderation-actions.ts`. Who did it, and to what, goes in the audit log: restoring and
  * deleting for good leave no stamp on a row. The result is what the action was given, as it was read.
  */
 
@@ -77,11 +76,11 @@ export const restoreBoardContentAction = async (
   );
 };
 
-/** Delete something from the board so that nobody can restore it. Admins only. */
+/** Delete something from the board so that nobody can restore it. Moderators only. */
 export const deleteBoardContentAction = async (
   input: unknown
 ): Promise<BoardActionResult<BoardArchiveSubject>> => {
-  const gate = await gateAction('admin');
+  const gate = await gateAction('signed-in');
   if (!gate.success) return gate;
 
   return runBoardAction(

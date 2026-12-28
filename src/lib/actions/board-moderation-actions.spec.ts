@@ -58,6 +58,8 @@ const viewer: BoardViewer = {
 };
 const REFUSAL = { success: false as const, error: 'Unauthorized', code: 'FORBIDDEN' as const };
 const MODERATORS_PATH = '/admin/community/moderators';
+/** The two pages that list who is removed: the admin's, and the moderators'. */
+const REMOVED_LISTS = [[MODERATORS_PATH], ['/community/removed-members']];
 
 beforeEach(() => {
   vi.mocked(gateAction).mockResolvedValue({ success: true, session: { user } as never });
@@ -75,7 +77,7 @@ describe.each([
   ['makeBoardSuperUserAction', makeBoardSuperUserAction, { messageId: ID }, 'signed-in'],
   ['grantBoardModeratorAction', grantBoardModeratorAction, { username: 'fan' }, 'admin'],
   ['removeBoardModeratorAction', removeBoardModeratorAction, { username: 'fan' }, 'admin'],
-  ['restoreBoardMemberAction', restoreBoardMemberAction, { userId: ID }, 'admin'],
+  ['restoreBoardMemberAction', restoreBoardMemberAction, { userId: ID }, 'signed-in'],
 ] as const)('%s', (_name, action, input, access) => {
   it(`crosses the gate as ${access}`, async () => {
     await action(input);
@@ -131,7 +133,7 @@ describe('kickBoardMemberAction', () => {
       data: { userId: ID },
     });
     expect(vi.mocked(BoardStandingService.removeMember).mock.calls).toEqual([[viewer, ID]]);
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual(REMOVED_LISTS);
   });
 });
 
@@ -164,13 +166,20 @@ describe.each([
 });
 
 describe('restoreBoardMemberAction', () => {
-  it('lets the member back and refreshes the admin’s list', async () => {
+  it('lets the member back, as the moderator who asked, and refreshes both lists', async () => {
     await expect(restoreBoardMemberAction({ userId: ID })).resolves.toEqual({
       success: true,
       data: { userId: ID },
     });
-    expect(vi.mocked(BoardStandingService.restoreMember).mock.calls).toEqual([[ID]]);
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([[MODERATORS_PATH]]);
+    expect(vi.mocked(BoardStandingService.restoreMember).mock.calls).toEqual([[viewer, ID]]);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual(REMOVED_LISTS);
+  });
+
+  it('answers forbidden to a member who is not a moderator', async () => {
+    vi.mocked(BoardStandingService.restoreMember).mockRejectedValueOnce(new BoardForbiddenError());
+
+    await expect(restoreBoardMemberAction({ userId: ID })).resolves.toEqual(REFUSAL);
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 

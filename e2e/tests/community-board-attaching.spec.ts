@@ -18,11 +18,10 @@ import type { Locator, Page } from '@playwright/test';
 
 /**
  * Who can attach video and audio on the board: a moderator lets a member
- * attach and takes that back, and an admin, and only an admin, exempts what
- * the member attaches from approval.
+ * attach, exempts what the member attaches from approval, and takes it all
+ * back. The moderator is not an admin.
  *
- * The moderator and the member are stamped users of this run. The admin is
- * the seeded one: nothing here changes their own state.
+ * The moderator and the member are stamped users of this run.
  */
 
 const STAMP = randomUUID().slice(0, 8);
@@ -56,8 +55,7 @@ test.afterAll(async () => {
   await deleteBoardUsers([moderator, member]);
 });
 
-test('a moderator lets a member attach, an admin makes them a super user, and it is taken back', async ({
-  adminPage,
+test('a moderator lets a member attach, makes them a super user, and takes it back', async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -93,25 +91,17 @@ test('a moderator lets a member attach, an admin makes them a super user, and it
     expect(await attachesOf(memberPage)).toBe('held');
   });
 
-  await test.step('a moderator who is not an admin has no way to do that from the list', async () => {
-    await expect(
-      rowOf(moderatorPage, name).getByRole('button', { name: `Stop letting ${name} attach` })
-    ).toBeVisible();
-    await expect(rowOf(moderatorPage, name).getByRole('switch')).toHaveCount(0);
-  });
-
-  await test.step('the admin makes the member a super user', async () => {
-    await gotoBoard(adminPage, ATTACHING_PATH);
-    const exemption = rowOf(adminPage, name).getByRole('switch', {
+  await test.step('the moderator makes the member a super user', async () => {
+    const exemption = rowOf(moderatorPage, name).getByRole('switch', {
       name: `Make ${name} a super user`,
     });
     await exemption.click();
 
     await expect(
-      adminPage.getByText(`${name} is now a super user. What they upload no longer waits.`)
+      moderatorPage.getByText(`${name} is now a super user. What they upload no longer waits.`)
     ).toBeVisible();
     await expect(exemption).toBeChecked();
-    await expect(rowOf(adminPage, name)).toContainText('Super user: nothing they upload waits');
+    await expect(rowOf(moderatorPage, name)).toContainText('Super user: nothing they upload waits');
     expect(await attachesOf(memberPage)).toBe('freely');
   });
 

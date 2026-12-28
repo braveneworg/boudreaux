@@ -126,8 +126,8 @@ const MODERATES: ReadonlySet<BoardStanding> = new Set(['admin', 'moderator']);
  * page and the services read. No site role but admin moderates here.
  *
  * `isAdmin` is the account's site role and not a standing: it links the
- * site's admin pages, which the site gates. What the board lets an admin do
- * is asked with {@link isBoardAdmin}.
+ * site's admin pages, which the site gates. The board gives an admin
+ * nothing a moderator lacks.
  */
 export const boardViewerOf = (
   { id, username, role }: BoardSessionUser,
@@ -144,14 +144,6 @@ export const boardViewerOf = (
     attaches: boardAttachesOf(standing),
   };
 };
-
-/**
- * Whether a viewer's standing is `admin`: an admin by their site role whom
- * no moderator removed. Only they set the exemption of a member by name; a
- * moderator grants one with `make-super-user`.
- */
-export const isBoardAdmin = ({ isAdmin, isModerator }: BoardViewer): boolean =>
-  isAdmin && isModerator;
 
 /**
  * A change that gives a member something, or removes them, which their
@@ -172,7 +164,7 @@ const REFUSALS: ReadonlyMap<BoardStandingChange, ReadonlyMap<BoardStanding, stri
   [
     'allow-attaching',
     new Map<BoardStanding, string>([
-      ['removed', 'That user was removed from the board. An admin has to let them back first.'],
+      ['removed', 'That user was removed from the board. A moderator has to let them back first.'],
       ['admin', 'That user is an admin, who can already attach.'],
       ['moderator', 'That user is a moderator, who can already attach.'],
       ['exempt', ALREADY_ATTACHES],
@@ -182,7 +174,10 @@ const REFUSALS: ReadonlyMap<BoardStandingChange, ReadonlyMap<BoardStanding, stri
   [
     'make-super-user',
     new Map<BoardStanding, string>([
-      ['removed', 'That member was removed from the board. An admin has to let them back first.'],
+      [
+        'removed',
+        'That member was removed from the board. A moderator has to let them back first.',
+      ],
     ]),
   ],
   [

@@ -23,8 +23,8 @@ import type { Page } from '@playwright/test';
 
 /**
  * What a moderator deletes from the message board: it leaves for everyone,
- * its author is told why, and the archive finds it and puts it back. What an
- * admin deletes for good is in no archive.
+ * its author is told why, and the archive finds it and puts it back. What a
+ * moderator deletes for good is in no archive. The moderator is not an admin.
  *
  * Every user, topic and tag is this run's own. No category is deleted here:
  * that would move the topics of every other spec.
@@ -42,16 +42,13 @@ const WHOLE_LINE = `Said in the whole topic, run ${STAMP}.`;
 
 let author: StampedUser | undefined;
 let moderator: StampedUser | undefined;
-let admin: StampedUser | undefined;
 let topicId = '';
 let wholeId = '';
 
 test.beforeAll(async () => {
   author = await createStampedUser({ handle: `e2ewrote${STAMP}`, name: 'E2E Author' });
   moderator = await createStampedUser({ handle: `e2earch${STAMP}`, name: 'E2E Archivist' });
-  admin = await createStampedUser({ handle: `e2eadm${STAMP}`, name: 'E2E Admin' });
   await database.create('boardMember', { userId: moderator.id, role: 'MODERATOR' });
-  await database.update('user', { _id: admin.id }, { role: 'admin' });
   const authorId = author.id;
   topicId = await seedBoardTopic({
     creatorId: moderator.id,
@@ -76,7 +73,7 @@ test.afterAll(async () => {
   if (moderator) {
     await database.purge('boardArchivedPick', { archivedBy: moderator.id });
   }
-  await deleteBoardUsers([author, moderator, admin]);
+  await deleteBoardUsers([author, moderator]);
 });
 
 /** Go from the board to the archive by its own link, and search it. */
@@ -201,23 +198,23 @@ test('a deleted tag comes off its topics until it is restored', async ({ browser
   await moderatorPage.context().close();
 });
 
-test('what an admin deletes for good is not in the archive', async ({ browser }) => {
+test('what a moderator deletes for good is not in the archive', async ({ browser }) => {
   test.setTimeout(120_000);
-  const adminPage = await openBoardPageAs(browser, admin);
+  const moderatorPage = await openBoardPageAs(browser, moderator);
 
-  await gotoBoard(adminPage, boardTopicPath(topicId));
-  await boardMessageRow(adminPage, GONE_LINE)
+  await gotoBoard(moderatorPage, boardTopicPath(topicId));
+  await boardMessageRow(moderatorPage, GONE_LINE)
     .getByRole('button', { name: /^Delete the message by/ })
     .click();
-  await adminPage.getByRole('checkbox', { name: 'Soft delete' }).click();
-  await confirmBoardQuestion(adminPage, 'Delete for good');
-  await expect(adminPage.getByText('Deleted for good.')).toBeVisible();
+  await moderatorPage.getByRole('checkbox', { name: 'Soft delete' }).click();
+  await confirmBoardQuestion(moderatorPage, 'Delete for good');
+  await expect(moderatorPage.getByText('Deleted for good.')).toBeVisible();
 
-  await searchArchive(adminPage, GONE_LINE);
-  await expect(adminPage.getByText(/^No topics or messages match/)).toBeVisible();
+  await searchArchive(moderatorPage, GONE_LINE);
+  await expect(moderatorPage.getByText(/^No topics or messages match/)).toBeVisible();
   expect(await database.count('boardMessage', { bodyText: GONE_LINE })).toBe(0);
 
-  await adminPage.context().close();
+  await moderatorPage.context().close();
 });
 
 test('the archive fits a phone, and is not there for a member', async ({ browser }) => {

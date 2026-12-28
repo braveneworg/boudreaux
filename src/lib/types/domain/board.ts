@@ -184,7 +184,7 @@ export interface BoardAnnouncement {
   unread: boolean;
 }
 
-/** A moderator or a removed member, as the admin's screen lists them. */
+/** A moderator or a removed member, as a list of them shows one. */
 export interface BoardMemberRow {
   userId: string;
   username: string | null;
@@ -196,7 +196,7 @@ export interface BoardMemberRow {
 export interface BoardAttachingRow {
   userId: string;
   username: string | null;
-  /** An admin exempted their attachments from approval. */
+  /** A moderator exempted their attachments from approval. */
   exempt: boolean;
 }
 

@@ -11,7 +11,6 @@ import {
   boardViewerOf,
   holdsLeaveToAttach,
   holdsModeratorRole,
-  isBoardAdmin,
   isRemovedFromBoard,
 } from './board-standing';
 
@@ -134,7 +133,7 @@ describe('boardViewerOf', () => {
 
   // The admin pages are the site's, gated by the site role: the board still
   // links a removed admin to them, and lets them do nothing of its own.
-  it('keeps a removed admin’s site role, and nothing the board gives an admin', () => {
+  it('keeps a removed admin’s site role, and nothing the board gives a moderator', () => {
     expect(boardViewerOf({ ...user, role: 'admin' }, boardMemberRecord(REMOVED))).toEqual(
       viewer({ isAdmin: true, isRemoved: true })
     );
@@ -145,23 +144,9 @@ describe('boardViewerOf', () => {
   });
 });
 
-describe('isBoardAdmin', () => {
-  it('finds an admin who moderates the board', () => {
-    expect(isBoardAdmin({ ...BOARD_MEMBER_VIEWER, isAdmin: true, isModerator: true })).toBe(true);
-  });
-
-  it.each([
-    ['a board moderator who is no admin', { isModerator: true }],
-    ['an admin who was removed from the board', { isAdmin: true, isRemoved: true }],
-    ['a plain member', {}],
-  ])('does not find %s', (_who, over) => {
-    expect(isBoardAdmin({ ...BOARD_MEMBER_VIEWER, ...over })).toBe(false);
-  });
-});
-
 describe('boardStandingRefusal', () => {
   const REMOVED_ATTACH =
-    'That user was removed from the board. An admin has to let them back first.';
+    'That user was removed from the board. A moderator has to let them back first.';
   const MODERATOR_REMOVE =
     'A moderator can’t be removed from the board. An admin has to take the role away first.';
 

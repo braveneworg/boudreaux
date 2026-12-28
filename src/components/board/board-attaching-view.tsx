@@ -27,8 +27,8 @@ interface BoardAttachingViewProps {
 
 /**
  * Where a moderator says which members can attach video and audio to a
- * message, and an admin makes a member a super user, whose uploads are not
- * held for approval.
+ * message, and makes a member a super user, whose uploads are not held for
+ * approval.
  * Moderators and admins always can, and are not listed. Anyone else is
  * told it is not theirs to see, and nothing is read for them.
  */
@@ -86,7 +86,6 @@ export const BoardAttachingView = ({ viewerState, topicId }: BoardAttachingViewP
       ) : (
         <BoardAttachingList
           members={members}
-          isAdmin={viewer?.isAdmin === true}
           isWorking={isWorking}
           onStop={(username) =>
             sayOnceRead(disallowAttaching.run({ username }), `${username} can no longer attach.`)

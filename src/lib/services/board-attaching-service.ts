@@ -20,9 +20,8 @@ const ATTACHES_BY_LEAVE: ReadonlySet<BoardStanding> = new Set(['attaching', 'exe
 
 /**
  * Who may attach video and audio to a message (ADR-0034), as a moderator
- * reads it. A moderator lets a member attach and takes that back, and an
- * admin exempts them from approval: `BoardStandingService` makes each of
- * those changes.
+ * reads it. A moderator lets a member attach, takes that back, and exempts
+ * them from approval: `BoardStandingService` makes each of those changes.
  */
 export class BoardAttachingService {
   /**

@@ -49,9 +49,6 @@ const state = (overrides: object): never =>
 const moderator = boardViewerStateFixture({
   viewer: boardViewerFixture({ isModerator: true, attaches: 'freely' }),
 });
-const admin = boardViewerStateFixture({
-  viewer: boardViewerFixture({ isAdmin: true, isModerator: true, attaches: 'freely' }),
-});
 
 const renderView = (viewerState = moderator) =>
   render(<BoardAttachingView viewerState={viewerState} topicId={TOPIC_ID} />, {
@@ -122,17 +119,9 @@ describe('BoardAttachingView, the members who can attach', () => {
     expect(vi.mocked(toast.error).mock.calls).toEqual([['No moderator has let that user attach.']]);
   });
 
-  it('gives a moderator who is not an admin no way to exempt a member', () => {
+  it('lets a moderator make a member a super user, and says so', async () => {
     lists([row('fan')]);
-
     renderView();
-
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-  });
-
-  it('lets an admin make a member a super user, and says so', async () => {
-    lists([row('fan')]);
-    renderView(admin);
 
     await userEvent.click(screen.getByRole('switch', { name: 'Make fan a super user' }));
 
@@ -142,9 +131,9 @@ describe('BoardAttachingView, the members who can attach', () => {
     ]);
   });
 
-  it('lets an admin stop a member being a super user, and says so', async () => {
+  it('lets a moderator stop a member being a super user, and says so', async () => {
     lists([row('dj', true)]);
-    renderView(admin);
+    renderView();
 
     await userEvent.click(screen.getByRole('switch', { name: 'Make dj a super user' }));
 
@@ -154,10 +143,10 @@ describe('BoardAttachingView, the members who can attach', () => {
     ]);
   });
 
-  it('shows an admin which member is a super user', () => {
+  it('shows which member is a super user', () => {
     lists([row('dj', true)]);
 
-    renderView(admin);
+    renderView();
 
     expect(screen.getByRole('switch', { name: 'Make dj a super user' })).toBeChecked();
   });
@@ -165,7 +154,7 @@ describe('BoardAttachingView, the members who can attach', () => {
   it('gives a member whose account has no username no controls: both act by username', () => {
     lists([row(null)]);
 
-    renderView(admin);
+    renderView();
 
     const item = screen.getByRole('listitem');
     expect(item).toHaveTextContent('No username');

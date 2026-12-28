@@ -25,6 +25,9 @@ export const BOARD_ARCHIVE_PATH = `${BOARD_PATH}/archive`;
  */
 export const BOARD_REPORTED_MEMBERS_PATH = '/admin/community/reported-members';
 
+/** Where a moderator sees who was removed from the board, and lets them back. */
+export const BOARD_REMOVED_MEMBERS_PATH = `${BOARD_PATH}/removed-members`;
+
 /** The admin screen that lists the board's moderators and removed members. */
 export const BOARD_MODERATORS_PATH = '/admin/community/moderators';
 

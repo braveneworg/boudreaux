@@ -13,11 +13,13 @@ import {
   Paperclip,
   ShieldAlert,
   ShieldCheck,
+  UserX,
 } from 'lucide-react';
 
 import {
   BOARD_ARCHIVE_PATH,
   BOARD_MODERATORS_PATH,
+  BOARD_REMOVED_MEMBERS_PATH,
   BOARD_REPORTED_MEMBERS_PATH,
 } from '@/lib/board/board-paths';
 import type { BoardView } from '@/lib/board/board-paths';
@@ -52,20 +54,26 @@ interface PanelPage {
   Icon: LucideIcon;
 }
 
-/** A moderator's page off the board: what was deleted, to restore it. */
-const ARCHIVE_PAGE: PanelPage = { href: BOARD_ARCHIVE_PATH, label: 'Archive', Icon: Archive };
+/**
+ * A moderator's pages off the board: what was deleted, to restore it, and
+ * who was removed, to let them back.
+ */
+const MODERATOR_PAGES: PanelPage[] = [
+  { href: BOARD_ARCHIVE_PATH, label: 'Archive', Icon: Archive },
+  { href: BOARD_REMOVED_MEMBERS_PATH, label: 'Removed members', Icon: UserX },
+];
 
-/** The board's admin pages: where moderators are named and a removed member is let back. */
+/** The board's admin pages: where moderators are named, and where the reported are listed. */
 const ADMIN_PAGES: PanelPage[] = [
-  { href: BOARD_MODERATORS_PATH, label: 'Moderators and removed members', Icon: ShieldCheck },
+  { href: BOARD_MODERATORS_PATH, label: 'Moderators', Icon: ShieldCheck },
   { href: BOARD_REPORTED_MEMBERS_PATH, label: 'Reported members', Icon: Flag },
 ];
 
 /**
  * The rows above the topics: the announcements with a count of the unread
  * ones, for a moderator the messages awaiting approval, who can attach
- * video and audio and the archive, and for an admin the pages where moderators are named
- * and a removed member is let back.
+ * video and audio, the archive and the removed members, and for an admin the pages where
+ * moderators are named and the reported are listed.
  */
 export const BoardPanelLinks = ({ topicId, view, unread, held, isAdmin }: BoardPanelLinksProps) => (
   <>
@@ -105,7 +113,7 @@ export const BoardPanelLinks = ({ topicId, view, unread, held, isAdmin }: BoardP
         <span className="flex-1">Who can attach</span>
       </BoardLink>
     )}
-    {[...(held === null ? [] : [ARCHIVE_PAGE]), ...(isAdmin ? ADMIN_PAGES : [])].map(
+    {[...(held === null ? [] : MODERATOR_PAGES), ...(isAdmin ? ADMIN_PAGES : [])].map(
       ({ href, label, Icon }) => (
         <Link key={href} href={href} className={cn(ROW_CLASS, 'bg-white')}>
           <Icon aria-hidden="true" className="size-5 shrink-0" />
