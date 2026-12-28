@@ -20,7 +20,7 @@ import { fillBoard } from './run/fill';
 import { hearInterruptions } from './run/interruptions';
 import { checkPlace, readLiveTopicIds } from './run/live-check';
 import { readOptions, type Options } from './run/options';
-import { writePace } from './run/pace';
+import { boardPace } from './run/pace';
 import { dockerPlace, livePlace, type Place } from './run/place';
 import { reportOn } from './run/report';
 import { safeMessage } from './run/safe-message';
@@ -79,11 +79,11 @@ const fill = async ({ database, place, options, clips, signal }: Run): Promise<v
   await createAccounts(database, { span, random: seededRandom('accounts') });
   const dates = await boardDates(database);
   // A bot that waits for its turn stops waiting when the run is interrupted.
-  const pace = writePace({ sleep: (ms) => delay(ms, undefined, { signal }) });
+  const pace = boardPace({ sleep: (ms) => delay(ms, undefined, { signal }) });
 
   try {
     await makeAdmin(database);
-    const parts = { place, database, keepsBuild, hasCast: true, signal, say };
+    const parts = { place, database, keepsBuild, hasCast: true, signal, say, onRead: pace.read };
     const { desk, dress, close } = await openBackstage(parts);
     try {
       const work = (): Promise<void> =>

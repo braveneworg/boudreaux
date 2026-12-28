@@ -55,16 +55,19 @@ const fillTopics = async (shift: Shift, { span }: FillInput): Promise<void> => {
 
 /** Decides whatever waits, and answers with the board as it is then. */
 const settleHeld = async (shift: Shift, { span }: FillInput): Promise<BoardState> => {
-  const state = await readBoard(shift.database);
-  if (state.held.length === 0) return state;
-  shift.say(`Deciding on ${state.held.length} messages that wait`);
-  const decisions = planDecisions({ held: state.held, span, random: randomFor('held', state) });
-  await decideHeld(shift, decisions, namesIn(state));
-  return readBoard(shift.database);
+  let state = await readBoard(shift.database);
+  for (let pass = 0; pass < PASSES && state.held.length > 0; pass += 1) {
+    shift.say(`Deciding on ${state.held.length} messages that wait`);
+    const random = randomFor(`held ${pass}`, state);
+    await decideHeld(shift, planDecisions({ held: state.held, span, random }), namesIn(state));
+    state = await readBoard(shift.database);
+  }
+  return state;
 };
 
 const fillThreads = async (shift: Shift, input: FillInput): Promise<void> => {
-  const { threads, span, clips, clipsFolder } = input;
+  const { threads, span, clipsFolder } = input;
+  const clips = input.clips.slice(0, threads);
   for (let pass = 0; pass < PASSES; pass += 1) {
     const state = await settleHeld(shift, input);
     const random = randomFor(`threads ${pass}`, state);

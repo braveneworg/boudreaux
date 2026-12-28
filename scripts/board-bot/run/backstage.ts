@@ -19,6 +19,8 @@ import type { Place } from './place';
 /** Signing in asks Cloudflare each time, which is not made for crowds. */
 const DOORS = 4;
 const SIGN_IN_TRIES = 3;
+/** Tall: in a low window a topic's header covers half of its messages, and what is to be clicked. */
+const UNSEEN = { width: 1280, height: 1600 };
 
 interface BackstageInput {
   place: Place;
@@ -29,6 +31,8 @@ interface BackstageInput {
   /** Says when the run was interrupted, and nothing more should be started. */
   signal: AbortSignal;
   say: (line: string) => void;
+  /** Told each time a page of a bot's reads the board. */
+  onRead?: (username: string) => void;
 }
 
 /** All that stands between the bots and the board, up and running. */
@@ -53,7 +57,7 @@ const signEveryoneIn = async (desk: Desk): Promise<void> => {
  * opens the browser, and brings every bot in with the role it plays.
  */
 export const openBackstage = async (input: BackstageInput): Promise<Backstage> => {
-  const { place, database, keepsBuild, hasCast, signal, say } = input;
+  const { place, database, keepsBuild, hasCast, signal, say, onRead } = input;
   const { storage } = place;
   const closing: Array<() => Promise<void> | void> = [];
   const close = async (): Promise<void> => {
@@ -89,7 +93,8 @@ export const openBackstage = async (input: BackstageInput): Promise<Backstage> =
       browser,
       siteUrl: site.url,
       database,
-      look: { prepare: withoutDecoration },
+      look: { options: { viewport: UNSEEN }, prepare: withoutDecoration },
+      onRead,
     });
     if (hasCast) {
       say(`Signing in ${BOTS.length} bots`);

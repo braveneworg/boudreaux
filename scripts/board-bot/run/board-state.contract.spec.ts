@@ -113,9 +113,9 @@ describe('readBoard (Docker Mongo contract)', () => {
     expect([...state.ids]).toEqual([['side-b-bot', ids.bot]]);
   });
 
-  it('knows the topics the bots started', () => {
+  it('knows the topics the bots started, with the threads that wait for a moderator', () => {
     expect(state.topics).toEqual([
-      { id: ids.topic, category: 'VINYL', at: AT, title: 'VINYL', have: 4 },
+      { id: ids.topic, category: 'VINYL', at: AT, title: 'VINYL', have: 5 },
     ]);
   });
 
@@ -138,8 +138,8 @@ describe('readBoard (Docker Mongo contract)', () => {
     expect(state.threads.find(({ text }) => text.startsWith('a link'))?.at).toEqual(APPROVED_AT);
   });
 
-  it('counts what they carry, and what the moderators removed', () => {
-    expect(state.have).toEqual({ links: 1, pictures: 1, unwanted: 1 });
+  it('counts what they carry, waiting or not, and what the moderators removed', () => {
+    expect(state.have).toEqual({ links: 2, pictures: 1, unwanted: 1 });
     expect(state.clips).toEqual(['desktop-reply.mp4']);
   });
 

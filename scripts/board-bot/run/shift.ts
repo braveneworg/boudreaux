@@ -9,14 +9,14 @@ import { toVisits, type Deed, type Visit } from './visits';
 import type { ToolDatabase } from '../../database/open-database';
 import type { Desk } from '../browser/desk';
 import type { BoardDates } from './board-dates';
-import type { WritePace } from './pace';
+import type { BoardPace } from './pace';
 
 /** What the bots work with during a run. */
 export interface Shift {
   database: ToolDatabase;
   dates: BoardDates;
   desk: Desk;
-  pace: WritePace;
+  pace: BoardPace;
   /** How many of them are at work at once. */
   lanes: number;
   /** Tells whoever started the run how it goes. */
@@ -74,9 +74,12 @@ export const doDeeds = async <D extends Deed>(
     const page = await desk.open(username, `/community?topic=${topicId}`);
     try {
       const topic = topicPage(page, titles.get(topicId) ?? '');
-      await topic.reach(deeds.map(target).filter((id) => id !== null));
-      for (const deed of deeds) {
+      // The newest first: each asks for no more of a long topic to be loaded than it needs.
+      const newestFirst = deeds.toSorted((left, right) => right.at.getTime() - left.at.getTime());
+      for (const deed of newestFirst) {
         await pace.turn(username);
+        const id = target(deed);
+        if (id !== null) await topic.reach([id]);
         await perform(topic, deed);
         progress.done();
       }

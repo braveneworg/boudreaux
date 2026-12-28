@@ -3,13 +3,15 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { toVisits } from './visits';
 
+const AT = new Date(0);
+
 describe('toVisits', () => {
   it('gathers what one bot does in one topic into one visit, in the order planned', () => {
     const deeds = [
-      { topicId: 't1', username: 'a', name: 1 },
-      { topicId: 't2', username: 'a', name: 2 },
-      { topicId: 't1', username: 'b', name: 3 },
-      { topicId: 't1', username: 'a', name: 4 },
+      { topicId: 't1', username: 'a', name: 1, at: AT },
+      { topicId: 't2', username: 'a', name: 2, at: AT },
+      { topicId: 't1', username: 'b', name: 3, at: AT },
+      { topicId: 't1', username: 'a', name: 4, at: AT },
     ];
 
     expect(toVisits(deeds)).toEqual([

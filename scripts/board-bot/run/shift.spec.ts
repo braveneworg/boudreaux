@@ -5,7 +5,12 @@ import { doDeeds, type Shift } from './shift';
 
 import type { Desk } from '../browser/desk';
 
-const deedOf = (username: string, topicId: string, name: string) => ({ username, topicId, name });
+const deedOf = (username: string, topicId: string, name: string) => ({
+  username,
+  topicId,
+  name,
+  at: new Date(0),
+});
 
 /** A desk whose pages do nothing but remember who opened them and whether they were closed. */
 const desk = () => {
@@ -60,6 +65,30 @@ describe('doDeeds', () => {
     expect(visits.sort()).toEqual(['a-bot /community?topic=t1', 'a-bot /community?topic=t2']);
     expect(done.sort()).toEqual(['1', '2', '3']);
     expect(open).toEqual([]);
+  });
+
+  it('does what is asked for in the topic with the newest first, to load no more than it needs', async () => {
+    const { desk: at } = desk();
+    const done: string[] = [];
+    const reached: string[] = [];
+
+    await doDeeds(shiftWith(at, []), {
+      what: 'things',
+      deeds: [
+        { ...deedOf('a-bot', 't1', 'old'), at: new Date(1) },
+        { ...deedOf('a-bot', 't1', 'new'), at: new Date(2) },
+      ],
+      titles: new Map(),
+      target: ({ name }) => {
+        reached.push(name);
+        return name;
+      },
+      perform: async (_topic, { name }) => {
+        done.push(`${name} after ${reached.join(' and ')}`);
+      },
+    });
+
+    expect(done).toEqual(['new after new', 'old after new and old']);
   });
 
   it('closes the page of a visit that failed, and tells why', async () => {

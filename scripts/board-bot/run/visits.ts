@@ -5,10 +5,14 @@
 export interface Deed {
   topicId: string;
   username: string;
+  /** The day it is dated, soon after what it is done to. */
+  at: Date;
 }
 
 /** One bot in one topic, and all it does there before it leaves. */
-export interface Visit<D extends Deed> extends Deed {
+export interface Visit<D extends Deed> {
+  topicId: string;
+  username: string;
   deeds: D[];
 }
 

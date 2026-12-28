@@ -36,4 +36,16 @@ describe('safeMessage', () => {
   it('knows nothing of what is no error', () => {
     expect(safeMessage('text')).toBe('unknown');
   });
+
+  it('says what a page was waited on for, and whose id it was does not matter', () => {
+    const error = new Error(
+      'locator.click: Timeout 20000ms exceeded.\nCall log:\n' +
+        '  - waiting for locator(\'[data-board-message="6b31ab15616e653aa4646642"]\')\n' +
+        '    - locator resolved to <button>…</button>'
+    );
+
+    expect(safeMessage(error)).toBe(
+      'locator.click: Timeout 20000ms exceeded, waiting for locator(\'[data-board-message="…"]\')'
+    );
+  });
 });

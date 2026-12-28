@@ -22,9 +22,10 @@ export interface BoardState {
   /** Each bot's user id, by its username. */
   ids: ReadonlyMap<string, string>;
   topics: ReadonlyArray<TopicState & { title: string }>;
-  /** Their threads that every reader can see. */
+  /** Their threads that every reader can see. The topics count those that wait as well. */
   threads: ReadonlyArray<ThreadState & { text: string }>;
   held: readonly HeldMessage[];
+  /** What is there already, waiting for a moderator or not: none of it is to be written again. */
   have: Pick<Targets, 'links' | 'pictures' | 'unwanted'>;
   /** The file names of the clips on the board. */
   clips: readonly string[];
@@ -92,6 +93,11 @@ export const readBoard = async (database: ToolDatabase): Promise<BoardState> => 
 
   const shown = new Set(threadIds.map((id) => id.toHexString()));
   const threads = messages.filter(({ _id }) => shown.has(_id.toHexString()));
+  const waiting = messages.filter(
+    ({ status, isDescription }) => status === 'HELD' && isDescription !== true
+  );
+  const written = [...threads, ...waiting.filter((message) => !isUnwanted(message))];
+  const writtenIds = new Set(written.map(({ _id }) => _id.toHexString()));
   const authorOf = (id: Types.ObjectId): string => nameOf.get(id.toHexString()) ?? '';
 
   return {
@@ -101,7 +107,7 @@ export const readBoard = async (database: ToolDatabase): Promise<BoardState> => 
       category,
       title,
       at: createdAt,
-      have: threads.filter(({ topicId }) => topicId.equals(_id)).length,
+      have: written.filter(({ topicId }) => topicId.equals(_id)).length,
     })),
     threads: threads.map(
       ({ _id, topicId, authorId, createdAt, decidedAt, replyCount, bodyText }) => ({
@@ -113,20 +119,18 @@ export const readBoard = async (database: ToolDatabase): Promise<BoardState> => 
         text: bodyText,
       })
     ),
-    held: messages
-      .filter(({ status, isDescription }) => status === 'HELD' && isDescription !== true)
-      .map(({ _id, topicId, createdAt, bodyText }) => ({
-        id: _id.toHexString(),
-        topicId: topicId.toHexString(),
-        at: createdAt,
-        text: bodyText,
-      })),
+    held: waiting.map(({ _id, topicId, createdAt, bodyText }) => ({
+      id: _id.toHexString(),
+      topicId: topicId.toHexString(),
+      at: createdAt,
+      text: bodyText,
+    })),
     have: {
-      links: threads.filter((message) => message.hasLink === true && !isUnwanted(message)).length,
+      links: written.filter((message) => message.hasLink === true && !isUnwanted(message)).length,
       pictures: new Set(
         pictures
           .map(({ messageId }) => messageId.toHexString())
-          .filter((messageId) => shown.has(messageId))
+          .filter((messageId) => writtenIds.has(messageId))
       ).size,
       unwanted: messages.filter((message) => message.status === 'REMOVED' && isUnwanted(message))
         .length,

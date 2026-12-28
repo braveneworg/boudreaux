@@ -36,7 +36,11 @@ interface DeskParts {
   database: ToolDatabase;
   /** How the pages look that nobody watches. */
   look: Look;
+  /** Told each time a page of a bot's reads the board, which allows so many reads a minute. */
+  onRead?: (username: string) => void;
 }
+
+const isBoardRead = ({ pathname }: URL): boolean => pathname.startsWith('/api/board/');
 
 type SignedIn = Awaited<ReturnType<BrowserContext['storageState']>>;
 
@@ -67,7 +71,7 @@ const newestToken = async (database: ToolDatabase, email: string): Promise<strin
   return token;
 };
 
-export const openDesk = ({ browser, siteUrl, database, look }: DeskParts): Desk => {
+export const openDesk = ({ browser, siteUrl, database, look, onRead }: DeskParts): Desk => {
   const signedIn = new Map<string, SignedIn>();
 
   const seat: Desk['seat'] = async (username, { options, prepare }) => {
@@ -83,6 +87,9 @@ export const openDesk = ({ browser, siteUrl, database, look }: DeskParts): Desk 
       ...options,
     });
     context.setDefaultTimeout(PATIENCE_MS);
+    context.on('request', (request) => {
+      if (username && isBoardRead(new URL(request.url()))) onRead?.(username);
+    });
     await relayUploads(context, siteUrl);
     await prepare?.(context);
     return context;

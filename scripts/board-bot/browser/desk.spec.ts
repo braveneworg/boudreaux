@@ -20,6 +20,7 @@ const browserWhere = (goto: () => Promise<void>) => {
     open += 1;
     return {
       setDefaultTimeout: () => undefined,
+      on: () => undefined,
       route: async () => undefined,
       storageState: async () => ({ cookies: [], origins: [] }),
       newPage: async () => page,
