@@ -26,10 +26,18 @@ export const boardReplyCountLabel = (count: number): string =>
  * and an offset shadow; every other is a flush strip in its own accent's
  * lighter tone. A press anywhere on it opens the topic, but for its category
  * and its tags, which lead to the topics that share them: the title's link
- * is stretched over the strip, and those lie over it.
+ * is stretched over the strip, and those lie over it. The reply count ends
+ * the strip, in its bottom right corner: on the line of the tags, or after
+ * the date when the topic has none.
  */
 export const BoardTopicListItem = ({ topic, open }: BoardTopicListItemProps) => {
   const { id, title, category, tags, accent, creator, replyCount, createdAt } = topic;
+  const hasTags = tags.length > 0;
+  const replies = (
+    <span className={cn('whitespace-nowrap text-zinc-800', hasTags && 'ml-auto')}>
+      {boardReplyCountLabel(replyCount)}
+    </span>
+  );
 
   return (
     <li
@@ -58,15 +66,18 @@ export const BoardTopicListItem = ({ topic, open }: BoardTopicListItemProps) => 
             className="aria-[current=true]:bg-menu-item-yellow-200 relative z-10 border border-black bg-zinc-50 px-1.5 hover:bg-zinc-200 aria-[current=true]:font-bold"
           />
           {creator?.username && <span>@{creator.username}</span>}
-          <span className="ml-auto whitespace-nowrap">{boardReplyCountLabel(replyCount)}</span>
-          <BoardTime
-            iso={createdAt}
-            as="age"
-            className="font-semibold whitespace-nowrap text-zinc-950"
-          />
+          {/* One box, so the date and a count beside it go to a new line together. */}
+          <span className="ml-auto flex items-baseline gap-x-2">
+            <BoardTime
+              iso={createdAt}
+              as="age"
+              className="font-semibold whitespace-nowrap text-zinc-950"
+            />
+            {!hasTags && replies}
+          </span>
         </div>
-        {tags.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1 text-[13px]">
+        {hasTags && (
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[13px]">
             {tags.map((tag) => (
               <BoardPickLink
                 key={tag}
@@ -74,6 +85,7 @@ export const BoardTopicListItem = ({ topic, open }: BoardTopicListItemProps) => 
                 className="aria-[current=true]:bg-menu-item-yellow-200 relative z-10 underline underline-offset-3 hover:decoration-2 aria-[current=true]:font-bold"
               />
             ))}
+            {replies}
           </div>
         )}
       </div>
