@@ -34,6 +34,7 @@ vi.mock('@/lib/actions/submit-abuse-report-action', () => ({}));
 
 const createTopic = fakeAction(createBoardTopicAction);
 const REFUSED = { success: false, error: 'No.', code: 'UNKNOWN' };
+const LIMITS = 'Video up to 500 MB. Audio up to 50 MB.';
 
 const renderDialog = async (attaches: BoardAttaches = 'freely'): Promise<HTMLElement> => {
   const viewerState = memberWhoAttaches(attaches);
@@ -199,6 +200,17 @@ describe('the video or audio of a new topic', () => {
     const attach = await screen.findByRole('button', { name: 'Attach video or audio' });
 
     expect(screen.getByRole('toolbar', { name: 'Formatting' })).not.toContainElement(attach);
+  });
+
+  it('says how large a file can be in the dialog itself, and nothing more when that button is pointed at', async () => {
+    await renderDialog();
+    const attach = await screen.findByRole('button', { name: 'Attach video or audio' });
+    await waitFor(() => expect(attach).toBeEnabled());
+
+    await userEvent.hover(attach);
+
+    expect(within(screen.getByRole('dialog')).getByText(LIMITS)).toBeInTheDocument();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
   it('has no row for a member no moderator let attach', async () => {

@@ -48,7 +48,7 @@ export const attachmentLimitMessage = (kind: BoardAttachmentKind): string =>
     ? `An audio file can be up to ${megabytesOf(kind)} MB.`
     : `A video can be up to ${megabytesOf(kind)} MB.`;
 
-/** Both upload limits in one short line, for beside the button that attaches. */
+/** Both upload limits in one short line, said beside the button that attaches or by it. */
 export const ATTACHMENT_LIMITS_NOTE = `Video up to ${megabytesOf('VIDEO')} MB. Audio up to ${megabytesOf('AUDIO')} MB.`;
 
 /**

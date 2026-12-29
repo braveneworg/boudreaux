@@ -44,8 +44,6 @@ const SMALL_BUTTON_HEIGHT = 34;
 const ROW_GAP = 8;
 /** The least space between Send and what shares its row. */
 const BUTTON_GAP = 12;
-/** The height of a line of the composer's small text. */
-const SMALL_LINE_HEIGHT = 20;
 /** The space the toolbar leaves between two of its tools. */
 const TOOL_GAP = 2;
 /** From the toolbar's last tool to the field box's right edge: its border and the toolbar's padding. */
@@ -55,6 +53,8 @@ const TOOLBAR_END_INSET = 8;
  * of its own and the limits on two, it took 262.
  */
 const COMPOSER_MAX_HEIGHT = 200;
+/** The room the composer's bar leaves under what it holds. */
+const BAR_BOTTOM_PADDING = 14;
 /** How far rounding may put two edges apart. */
 const ROUNDING = 1;
 
@@ -124,20 +124,19 @@ test.afterAll(async () => {
   await deleteBoardUsers([attaching, holding, writing]);
 });
 
-test('on a phone, the button that attaches ends the toolbar, and Send has the limits beside it', async ({
+test('on a phone, the button that attaches ends the toolbar, and Send is alone in the row under the field', async ({
   browser,
 }) => {
   const page = await openBoardPageAs(browser, attaching);
   await openComposer(page);
   await expect(attachButton(page)).toBeEnabled();
 
-  const [field, textbox, send, attach, mention, limits, whole] = await edgesOfAll([
+  const [field, textbox, send, attach, mention, whole] = await edgesOfAll([
     fieldBox(page),
     page.getByRole('textbox', { name: `Message ${TOPIC_TITLE}` }),
     sendButton(page),
     attachButton(page),
     page.getByRole('button', { name: 'Mention someone' }),
-    page.getByText(LIMITS),
     composer(page),
   ]);
 
@@ -146,13 +145,10 @@ test('on a phone, the button that attaches ends the toolbar, and Send has the li
   expect(Math.abs(field.right - attach.right - TOOLBAR_END_INSET)).toBeLessThanOrEqual(ROUNDING);
   expect(attach.left - mention.right).toBeGreaterThanOrEqual(TOOL_GAP);
   expect(Math.abs(attach.top - mention.top)).toBeLessThanOrEqual(ROUNDING);
-  // One row under the field: the limits from the left edge, clear of Send.
+  // One row under the field, and Send is all of it: how large a file can be is not said there.
   expectSendInPlace(field, send);
-  expect(limits.top).toBeGreaterThanOrEqual(field.bottom);
-  expect(Math.abs(limits.left - field.left)).toBeLessThanOrEqual(ROUNDING);
-  expect(send.left - limits.right).toBeGreaterThanOrEqual(BUTTON_GAP);
-  // Beside Send they have no room for one line at this width: two, and no more.
-  expect(limits.bottom - limits.top).toBeLessThanOrEqual(2 * SMALL_LINE_HEIGHT + ROUNDING);
+  await expect(page.getByText(LIMITS)).toHaveCount(0);
+  expect(whole.bottom - send.bottom).toBeCloseTo(BAR_BOTTOM_PADDING, 0);
   expect(whole.bottom - whole.top).toBeLessThan(COMPOSER_MAX_HEIGHT);
   await expectNoSidewaysScroll(page);
 
