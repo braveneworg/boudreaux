@@ -20,3 +20,12 @@ of it. The code review caught it, after it was in ten files.
 - An established phrase in the specs is not licence for the adjective.
   "holds every button while…" was already a test name here; `held` as a
   value two lines from a held message was new.
+
+It happened again on 2026-12-29, in the list of categories a new topic is
+offered: "the limit held back categories" in a doc comment, "nothing is
+held back" in a spec, and a test named "holds back what is past the
+limit". The glossary had been searched for the new names (`pick` was
+avoided), and the diff had not been searched for its words. The code
+review found the three. They now say "past the limit" and "leaves out".
+Search the diff, comments and test names included, before the first
+commit: `git diff origin/main | grep -inE '^\+.*\b(held|pick)'`.
