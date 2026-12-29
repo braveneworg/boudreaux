@@ -14,6 +14,18 @@ import { logSlowOperations } from './slow-operation-log';
 // `pnpm run test:db`.
 
 const NOTHING_THERE = 'mongodb://localhost:1/none?serverSelectionTimeoutMS=100';
+/** The threshold of the log under test: no call is faster, so it warns of every one. */
+const EVERY_CALL_MS = 0;
+/**
+ * The threshold of a second log, which stands in for the application's own:
+ * that one starts with the connection and warns through the same logger, of
+ * the calls a slow machine makes it wait 200 ms for. Under 0, so this one
+ * warns of every call on any machine, and no other log has its threshold.
+ */
+const SECOND_LOG_MS = -1;
+const EACH_KIND = ['find', 'updateOne', 'aggregate', 'bulkWrite', 'save', 'insertMany'].map(
+  (operation) => ['Slow query', operation]
+);
 
 afterEach(async () => {
   vi.unstubAllEnvs();
@@ -37,15 +49,21 @@ describe('the database health check (Docker Mongo contract)', () => {
 });
 
 describe('the slow-operation log (Docker Mongo contract)', () => {
-  it('hears each kind of call the repositories make', async () => {
+  it('hears each kind of call the repositories make', async ({ onTestFinished }) => {
     const warned = vi.spyOn(loggers.database, 'warn').mockImplementation(() => {});
     await dataConnection().asPromise();
     const missing = { name: '__contract: nobody has this name' };
     const producers = dataModel('producer');
     const session = await dataConnection().startSession();
 
-    // The threshold is 0, so every call is a slow one.
-    const stop = logSlowOperations(0);
+    /** What one log warned of, in order: each warning carries the threshold of the log it is from. */
+    const warnedBy = (thresholdMs: number): unknown[][] =>
+      warned.mock.calls
+        .filter(([, fields]) => Reflect.get(Object(fields), 'thresholdMs') === thresholdMs)
+        .map(([message, fields]) => [message, Reflect.get(Object(fields), 'operation')]);
+
+    onTestFinished(logSlowOperations(SECOND_LOG_MS));
+    const stop = logSlowOperations(EVERY_CALL_MS);
     try {
       await producers.find(missing).lean();
       await producers.updateOne(missing, { $set: { createdBy: null } });
@@ -64,16 +82,8 @@ describe('the slow-operation log (Docker Mongo contract)', () => {
     }
     await producers.find(missing).lean();
 
-    expect(
-      warned.mock.calls.map(([message, fields]) => [
-        message,
-        Reflect.get(Object(fields), 'operation'),
-      ])
-    ).toEqual(
-      ['find', 'updateOne', 'aggregate', 'bulkWrite', 'save', 'insertMany'].map((operation) => [
-        'Slow query',
-        operation,
-      ])
-    );
+    expect(warnedBy(EVERY_CALL_MS)).toEqual(EACH_KIND);
+    // The second log warned of each of them too, and of the call after the first stopped.
+    expect(warnedBy(SECOND_LOG_MS)).toEqual([...EACH_KIND, ['Slow query', 'find']]);
   });
 });
