@@ -108,8 +108,8 @@ describe('BoardTopicList', () => {
 
   // Where the count is drawn is the browser's: `community-board-topic-strip.spec.ts`.
   it.each([
-    ['after its tags', ['flexi', '7-inch']],
-    ['after its age, when it has no tags', []],
+    ['after its topic tags', ['flexi', '7-inch']],
+    ['after its age, when it has no topic tag', []],
   ])('ends a topic with its reply count, %s', (_name, tags) => {
     answer(pages(topic({ tags })));
 

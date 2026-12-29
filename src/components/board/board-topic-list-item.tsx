@@ -27,14 +27,14 @@ export const boardReplyCountLabel = (count: number): string =>
  * lighter tone. A press anywhere on it opens the topic, but for its category
  * and its tags, which lead to the topics that share them: the title's link
  * is stretched over the strip, and those lie over it. The reply count ends
- * the strip, in its bottom right corner: on the line of the tags, or after
- * the date when the topic has none.
+ * the strip, in its bottom right corner: on the line of the topic tags, or
+ * after the topic's age when it has none.
  */
 export const BoardTopicListItem = ({ topic, open }: BoardTopicListItemProps) => {
   const { id, title, category, tags, accent, creator, replyCount, createdAt } = topic;
   const hasTags = tags.length > 0;
-  const replies = (
-    <span className={cn('whitespace-nowrap text-zinc-800', hasTags && 'ml-auto')}>
+  const replyCountElement = (
+    <span className="ml-auto whitespace-nowrap text-zinc-800">
       {boardReplyCountLabel(replyCount)}
     </span>
   );
@@ -66,14 +66,14 @@ export const BoardTopicListItem = ({ topic, open }: BoardTopicListItemProps) => 
             className="aria-[current=true]:bg-menu-item-yellow-200 relative z-10 border border-black bg-zinc-50 px-1.5 hover:bg-zinc-200 aria-[current=true]:font-bold"
           />
           {creator?.username && <span>@{creator.username}</span>}
-          {/* One box, so the date and a count beside it go to a new line together. */}
+          {/* One box, so the age and a count beside it go to a new line together. */}
           <span className="ml-auto flex items-baseline gap-x-2">
             <BoardTime
               iso={createdAt}
               as="age"
               className="font-semibold whitespace-nowrap text-zinc-950"
             />
-            {!hasTags && replies}
+            {!hasTags && replyCountElement}
           </span>
         </div>
         {hasTags && (
@@ -85,7 +85,7 @@ export const BoardTopicListItem = ({ topic, open }: BoardTopicListItemProps) => 
                 className="aria-[current=true]:bg-menu-item-yellow-200 relative z-10 underline underline-offset-3 hover:decoration-2 aria-[current=true]:font-bold"
               />
             ))}
-            {replies}
+            {replyCountElement}
           </div>
         )}
       </div>
