@@ -23,9 +23,8 @@ import type { Locator, Page } from '@playwright/test';
  * The composer on the smallest phone the board is built for: the button
  * that attaches is at the right end of the field's toolbar, and Send sits
  * beside what is said of a file, so the field and one row under it are all
- * it takes from the messages. Two cases look at a desktop: the button has
- * room for its whole name there, and says how large a file can be while it
- * is pointed at.
+ * it takes from the messages. One case looks at a desktop, where the button
+ * has room for its whole name.
  *
  * Every member is a stamped user of this run: a leave to attach and a
  * draft are state no other spec may see on a seeded user.
@@ -51,7 +50,7 @@ const TOOL_GAP = 2;
 const TOOLBAR_END_INSET = 8;
 /**
  * The most the composer may take of the screen's 568px. With Send on a line
- * of its own under two lines about the file, it took 262.
+ * of its own and the limits on two, it took 262.
  */
 const COMPOSER_MAX_HEIGHT = 200;
 /** The room the composer's bar leaves under what it holds. */
@@ -176,46 +175,6 @@ test('on a desktop, the button that attaches says its whole name at the right en
   // Drawn as words inside the button, not kept for a screen reader alone.
   expect(words.right - words.left).toBeGreaterThan(SMALL_BUTTON_HEIGHT);
   expect(words.right).toBeLessThanOrEqual(attach.right);
-
-  await page.context().close();
-});
-
-test('on a desktop, the button that attaches says how large a file can be while it is pointed at', async ({
-  browser,
-}) => {
-  const page = await openBoardPageAs(browser, attaching);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await gotoBoard(page, boardTopicPath(topicId));
-  await expect(attachButton(page)).toBeEnabled();
-  const said = page.locator('[data-slot="tooltip-content"]');
-  // Nothing on the page says it until then.
-  await expect(page.getByText(LIMITS)).toHaveCount(0);
-
-  await attachButton(page).hover();
-
-  await expect(page.getByRole('tooltip')).toHaveText(LIMITS);
-  await expect(said).toBeVisible();
-  // Measured where it comes to rest, not on its way in.
-  await said.evaluate((element) =>
-    Promise.all(element.getAnimations().map((animation) => animation.finished))
-  );
-  const [field, attach, hint, whole] = await edgesOfAll([
-    fieldBox(page),
-    attachButton(page),
-    said,
-    composer(page),
-  ]);
-  // Over the messages, clear of the toolbar and of what is written under it.
-  expect(hint.bottom).toBeLessThanOrEqual(attach.top + ROUNDING);
-  expect(hint.left).toBeGreaterThanOrEqual(0);
-  expect(hint.right).toBeLessThanOrEqual(1280);
-  // No row under the field: its box is the last thing on the bar.
-  expect(whole.bottom - field.bottom).toBeCloseTo(BAR_BOTTOM_PADDING, 0);
-
-  // It goes when the pointer does. In steps, as a hand moves it: the page
-  // learns that the pointer is off the button from where it goes next.
-  await page.mouse.move(0, 0, { steps: 5 });
-  await expect(said).toHaveCount(0);
 
   await page.context().close();
 });

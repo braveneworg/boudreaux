@@ -1,7 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import {
@@ -33,7 +33,7 @@ installBoardComposerServer();
 const LIMITS = 'Video up to 500 MB. Audio up to 50 MB.';
 const toolbar = (): HTMLElement => screen.getByRole('toolbar', { name: 'Formatting' });
 
-/** The button that attaches, once the bar knows that no file is waiting. */
+/** The button that attaches, once the bar knows that no file is waiting: the scene's own may be none. */
 const attachWhenReady = async (): Promise<HTMLElement> => {
   const attach = await screen.findByRole('button', { name: 'Attach video or audio' });
   await waitFor(() => expect(attach).toBeEnabled());
@@ -69,12 +69,15 @@ describe('BoardComposerBar', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(LIMITS);
   });
 
-  it('says how large a file can be when the button that attaches takes focus', async () => {
+  it('says how large a file can be when the keyboard reaches the button that attaches', async () => {
     renderBoardComposer({ viewerState: memberWhoAttaches('freely') });
     const attach = await attachWhenReady();
+    await userEvent.click(await composerField(FLEXI));
 
-    act(() => attach.focus());
+    // Back from the field to the last tool of its toolbar.
+    await userEvent.tab({ shift: true });
 
+    expect(attach).toHaveFocus();
     expect(await screen.findByRole('tooltip')).toHaveTextContent(LIMITS);
   });
 

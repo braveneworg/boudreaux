@@ -202,14 +202,14 @@ describe('the video or audio of a new topic', () => {
     expect(screen.getByRole('toolbar', { name: 'Formatting' })).not.toContainElement(attach);
   });
 
-  it('says how large a file can be beside that button, which says nothing more when pointed at', async () => {
+  it('says how large a file can be in the dialog itself, and nothing more when that button is pointed at', async () => {
     await renderDialog();
     const attach = await screen.findByRole('button', { name: 'Attach video or audio' });
     await waitFor(() => expect(attach).toBeEnabled());
 
     await userEvent.hover(attach);
 
-    expect(screen.getByText(LIMITS)).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByText(LIMITS)).toBeInTheDocument();
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
