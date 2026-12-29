@@ -24,37 +24,30 @@ const MENU_SLIDE_CLASS =
   'overflow-hidden motion-safe:data-[state=closed]:animate-collapsible-up motion-safe:data-[state=open]:animate-collapsible-down';
 
 /** What the button is called, with what waits inside a menu that is shut. */
-const menuLabel = (held: number, unread: number): string =>
-  [
-    MENU_NAME,
-    ...(held > 0 ? [`${held} awaiting approval`] : []),
-    ...(unread > 0 ? [`${unread} unread ${unread === 1 ? 'announcement' : 'announcements'}`] : []),
-  ].join(', ');
+const menuLabel = (held: number): string =>
+  held > 0 ? `${MENU_NAME}, ${held} awaiting approval` : MENU_NAME;
 
 interface BoardModeratorMenuButtonProps {
   /** The menu the button opens and shuts (`useBoardModeratorMenu`). */
   menu: BoardModeratorMenuState;
   /** How many messages await approval. */
   held: number;
-  /** How many announcements the reader has not opened. */
-  unread: number;
 }
 
 /**
  * The button at the top of the topics that opens a moderator's menu and
  * shuts it: three bars that cross while the menu is open, when the button
- * also stays pressed in. It carries a count of what waits in the menu,
- * which a shut menu would otherwise hide.
+ * also stays pressed in. It carries a count of the messages awaiting
+ * approval, which a shut menu would otherwise hide.
  */
-export const BoardModeratorMenuButton = ({ menu, held, unread }: BoardModeratorMenuButtonProps) => {
+export const BoardModeratorMenuButton = ({ menu, held }: BoardModeratorMenuButtonProps) => {
   const { id, isOpen, buttonRef, toggle } = menu;
-  const waiting = held + unread;
 
   return (
     <button
       ref={buttonRef}
       type="button"
-      aria-label={menuLabel(held, unread)}
+      aria-label={menuLabel(held)}
       aria-expanded={isOpen}
       aria-controls={isOpen ? id : undefined}
       onClick={toggle}
@@ -70,12 +63,12 @@ export const BoardModeratorMenuButton = ({ menu, held, unread }: BoardModeratorM
         <span className={cn(BAR_CLASS, 'top-1.75', isOpen && 'scale-x-0')} />
         <span className={cn(BAR_CLASS, 'top-3.5', isOpen && '-translate-y-1.75 -rotate-45')} />
       </span>
-      {waiting > 0 && (
+      {held > 0 && (
         <span
           aria-hidden="true"
           className="bg-menu-item-yellow-300 absolute -top-2.5 -right-2.5 grid h-5.5 min-w-5.5 rotate-6 place-items-center border-2 border-black px-1 text-xs leading-none font-bold text-zinc-950"
         >
-          {waiting}
+          {held}
         </span>
       )}
     </button>

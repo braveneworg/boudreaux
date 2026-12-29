@@ -44,9 +44,8 @@ const NARROW_PHONE = { width: 320, height: 640 };
 /** A window too short for every row of the menu. */
 const SHORT = { width: 1024, height: 600 };
 
-/** What each row starts with: two of them end in a count. */
+/** What each row starts with: the first ends in a count. */
 const EVERY_ROW = [
-  /^Announcements/,
   /^Awaiting approval/,
   /^Who can attach/,
   /^Archive/,
@@ -111,20 +110,20 @@ const wholeTopicsShown = (page: Page): Promise<number> =>
       .filter((strip) => strip.top >= top - 0.5 && strip.bottom <= bottom + 0.5).length;
   });
 
-test('a member has no menu, and the announcements are a row above the topics', async ({
-  userPage,
-}) => {
+test('a member has no menu, and no link to the announcements', async ({ userPage }) => {
   await openBoard(userPage, ROOMY);
 
-  await expect(userPage.getByRole('link', { name: /^Announcements/ })).toBeVisible();
+  // The head of the column is drawn, where the menu's button would be.
+  await expect(userPage.getByRole('button', { name: 'Create' })).toBeVisible();
   await expect(boardModeratorMenuButton(userPage)).toHaveCount(0);
+  await expect(userPage.getByRole('link', { name: /Announcements/ })).toHaveCount(0);
 });
 
 test('an admin’s rows wait in a menu that is shut, and four topics show', async ({ adminPage }) => {
   await openBoard(adminPage, ROOMY);
 
   await expect(boardModeratorMenuButton(adminPage)).toHaveAttribute('aria-expanded', 'false');
-  await expect(adminPage.getByRole('link', { name: /^Announcements/ })).toHaveCount(0);
+  await expect(adminPage.getByRole('link', { name: /^Awaiting approval/ })).toHaveCount(0);
   expect(await wholeTopicsShown(adminPage)).toBeGreaterThanOrEqual(4);
 });
 
@@ -223,7 +222,7 @@ for (const [how, open] of [
     await open(adminPage);
     await expect(menu).toBeVisible();
     await adminPage.keyboard.press('Tab');
-    await expect(menu.getByRole('link', { name: /^Announcements/ })).toBeFocused();
+    await expect(menu.getByRole('link', { name: /^Awaiting approval/ })).toBeFocused();
 
     await adminPage.keyboard.press('Escape');
 

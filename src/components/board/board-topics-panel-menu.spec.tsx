@@ -32,11 +32,11 @@ beforeEach(() => {
 
 // What shuts the menu is in `board-topics-panel-menu-shuts.spec.tsx`.
 describe('BoardTopicsPanel, the moderator menu', () => {
-  it('gives a member no menu: the announcements are a row of their own', () => {
+  it('gives a member no menu beside Create', () => {
     renderBoardTopicsPanel(boardViewerStateFixture());
 
+    expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Moderator menu/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Announcements' })).toBeInTheDocument();
   });
 
   it('gives no menu to a reader the board has not been told of yet', () => {
@@ -50,7 +50,7 @@ describe('BoardTopicsPanel, the moderator menu', () => {
 
     expect(boardModeratorMenuButton()).toHaveAttribute('aria-expanded', 'false');
     expect(
-      screen.queryByRole('link', { name: /Announcements|Awaiting approval|Who can attach/ })
+      screen.queryByRole('link', { name: /Awaiting approval|Who can attach/ })
     ).not.toBeInTheDocument();
   });
 
@@ -81,7 +81,7 @@ describe('BoardTopicsPanel, the moderator menu', () => {
     expect(screen.queryByRole('navigation', { name: 'Moderator menu' })).not.toBeInTheDocument();
   });
 
-  it('holds every row for an admin, from the announcements to the reported members', async () => {
+  it('holds every row for an admin, from the approval queue to the reported members', async () => {
     renderBoardTopicsPanel(adminOnBoard());
 
     const opened = await openBoardModeratorMenu();
@@ -91,7 +91,6 @@ describe('BoardTopicsPanel, the moderator menu', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href'))
     ).toEqual([
-      `/community?topic=${TOPIC_ID}&view=announcements`,
       `/community?topic=${TOPIC_ID}&view=held`,
       `/community?topic=${TOPIC_ID}&view=attaching`,
       '/community/archive',
@@ -111,7 +110,6 @@ describe('BoardTopicsPanel, the moderator menu', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href'))
     ).toEqual([
-      `/community?topic=${TOPIC_ID}&view=announcements`,
       `/community?topic=${TOPIC_ID}&view=held`,
       `/community?topic=${TOPIC_ID}&view=attaching`,
       '/community/archive',
@@ -140,25 +138,17 @@ describe('BoardTopicsPanel, the moderator menu', () => {
     );
   });
 
-  it('says on its button what waits inside, which a shut menu would hide', () => {
-    renderBoardTopicsPanel(moderatorOnBoard({ heldMessages: 2, unreadAnnouncements: 3 }));
+  it('says on its button how many messages wait inside, which a shut menu would hide', () => {
+    renderBoardTopicsPanel(moderatorOnBoard({ heldMessages: 2 }));
 
-    const button = screen.getByRole('button', {
-      name: 'Moderator menu, 2 awaiting approval, 3 unread announcements',
-    });
-    expect(within(button).getByText('5')).toHaveAttribute('aria-hidden', 'true');
+    const button = screen.getByRole('button', { name: 'Moderator menu, 2 awaiting approval' });
+    expect(within(button).getByText('2')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('counts one unread announcement as one', () => {
-    renderBoardTopicsPanel(moderatorOnBoard({ unreadAnnouncements: 1 }));
-
-    expect(
-      screen.getByRole('button', { name: 'Moderator menu, 1 unread announcement' })
-    ).toBeInTheDocument();
-  });
-
-  it('counts nothing on its button when nothing waits', () => {
-    renderBoardTopicsPanel(moderatorOnBoard());
+  // The panel reads no count of the announcements: the three here are what a
+  // button that counted them would show.
+  it('counts nothing on its button when no message waits, unread announcements or not', () => {
+    renderBoardTopicsPanel(moderatorOnBoard({ unreadAnnouncements: 3 }));
 
     expect(screen.getByRole('button', { name: 'Moderator menu' })).toHaveTextContent('');
   });

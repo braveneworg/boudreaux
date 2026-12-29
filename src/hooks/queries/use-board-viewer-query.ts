@@ -12,7 +12,7 @@ import { fetchAndParse } from '@/utils/fetch-and-parse';
 
 /**
  * React Query hook for who is looking at the message board and the counts
- * their page shows: whether they may post and moderate, their unread
+ * their page goes by: whether they may post and moderate, their unread
  * announcements and, for a moderator, the messages awaiting approval. A
  * guest is answered with `viewer: null`.
  *

@@ -238,9 +238,9 @@ test('an announcement is new until its reader opens the announcements', async ({
   const readerId = reader?.id ?? '';
   const announcement = page.getByRole('listitem').filter({ hasText: ANNOUNCEMENT });
 
-  await test.step('it is counted unread, and marked new once opened', async () => {
-    await gotoBoard(page);
-    await page.getByRole('link', { name: /^Announcements, \d+ unread$/ }).click();
+  // The topics column has no link to the announcements: they open by their address.
+  await test.step('it is marked new when the announcements are first opened', async () => {
+    await gotoBoard(page, '/community?view=announcements');
 
     await expect(page.getByRole('heading', { level: 2, name: 'Announcements' })).toBeVisible();
     await expect(announcement.getByText('New', { exact: true })).toBeVisible();
