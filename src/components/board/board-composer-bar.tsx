@@ -10,6 +10,7 @@ import { boardTakePartRefusal } from '@/lib/board/board-take-part';
 import type { BoardViewerState } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
+import { BoardAttachButton, boardAttachIsOffered } from './board-attach-button';
 import { BoardAttachmentRow } from './board-attachment-row';
 import { useBoardComposerAttachment, useBoardComposerField } from './board-composer';
 import { BoardComposerLifted } from './board-composer-lift';
@@ -34,9 +35,10 @@ interface BoardComposerBarProps {
 type TopicFieldProps = Pick<BoardComposerBarProps, 'mentionNames'> & { topic: OpenTopic };
 
 /**
- * The field for a message of the open topic's own, with the attachment row
- * under it for a member who can attach video and audio (ADR-0034). Both
- * show what the composer holds: the words written for this topic, and the
+ * The field for a message of the open topic's own. A member who can attach
+ * video and audio (ADR-0034) has the button that picks a file at the right
+ * end of its toolbar, and the attachment row under it. All of them show
+ * what the composer holds: the words written for this topic, and the
  * member's draft attachment or the file on its way to becoming one. On a
  * desktop the whole of it lifts over the messages while it is written in.
  */
@@ -44,6 +46,16 @@ const TopicField = ({ topic, mentionNames }: TopicFieldProps) => {
   const field = useBoardComposerField({ topicId: topic.id, parentId: null });
   const attachment = useBoardComposerAttachment();
   const label = `Message ${topic.title}`;
+  // A member holds one draft at a time: the button gives way to whatever is attached.
+  const attachButton =
+    attachment !== null && boardAttachIsOffered(attachment) ? (
+      <BoardAttachButton
+        place="toolbar"
+        needsAgreement={attachment.state?.agreed === false}
+        disabled={attachment.state === undefined}
+        onAttach={attachment.attach}
+      />
+    ) : undefined;
 
   return (
     <BoardComposerLifted field={field}>
@@ -54,6 +66,7 @@ const TopicField = ({ topic, mentionNames }: TopicFieldProps) => {
         sendLabel="Send"
         mentionNames={mentionNames}
         field={field}
+        toolbarEnd={attachButton}
         below={attachment === null ? undefined : <BoardAttachmentRow attachment={attachment} />}
       />
     </BoardComposerLifted>

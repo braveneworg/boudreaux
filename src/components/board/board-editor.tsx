@@ -35,6 +35,8 @@ export interface BoardEditorProps {
    * way to send it.
    */
   field: BoardComposerField;
+  /** What stands at the right end of the toolbar: the composer's button that attaches. */
+  toolbarEnd?: ReactNode;
   /**
    * What sits under the field: the composer's attachment row. While one
    * column fits, its parts are cells of the composer's grid, placed with
@@ -141,6 +143,7 @@ export const BoardEditor = ({
   sendLabel,
   mentionNames,
   field,
+  toolbarEnd,
   below,
 }: BoardEditorProps) => {
   const isComposer = variant === 'composer';
@@ -204,6 +207,7 @@ export const BoardEditor = ({
               variant={variant}
               mentionNames={mentionNames}
               picturesWait={field.picturesWait}
+              end={toolbarEnd}
             />
           ) : (
             <div aria-hidden="true" className="h-9 border-b border-black" />
