@@ -33,8 +33,11 @@ interface BoardMessageListProps {
    * header. It scrolls with them unless it makes itself stick.
    */
   header?: ReactNode;
-  /** What floats over the list and does not scroll with it. */
-  over?: ReactNode;
+  /**
+   * What floats over the list and does not scroll with it. It is before the
+   * list in the page, so a keyboard and a screen reader meet it first.
+   */
+  before?: ReactNode;
   className?: string;
 }
 
@@ -111,7 +114,7 @@ export const BoardMessageList = ({
   viewer,
   mentionNames,
   header,
-  over,
+  before,
   className,
 }: BoardMessageListProps) => {
   const sentinel = useRef<HTMLDivElement>(null);
@@ -176,16 +179,14 @@ export const BoardMessageList = ({
         className={className}
         // The browser's own scroll anchoring is off: the hook places the list itself.
         viewportClassName="[overflow-anchor:none]"
+        before={before}
         over={
-          <>
-            {over}
-            {missed && (
-              <BoardNewMessageButton
-                username={missed.author?.username ?? null}
-                onPress={goToNewest}
-              />
-            )}
-          </>
+          missed && (
+            <BoardNewMessageButton
+              username={missed.author?.username ?? null}
+              onPress={goToNewest}
+            />
+          )
         }
       >
         {/* No box of its own, so what stays at the top of the list still does. */}

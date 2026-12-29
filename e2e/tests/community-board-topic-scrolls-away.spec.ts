@@ -12,11 +12,17 @@ import {
   seedBoardTopic,
 } from '../helpers/board';
 import {
+  BOARD_PHONE as PHONE,
+  BOARD_ROOMY as ROOMY,
   boardMessageScroller,
   boardMessagesScrolledTo,
   boardShowTopicButton,
+  boardShownTopic,
+  boardTopicFades,
   boardTopicHeader,
+  hideBoardTopic,
   openBoardTopicAtNewest,
+  recordBoardTopicFades,
 } from '../helpers/board-topic-pane';
 import { edgesOfAll } from '../helpers/layout-edges';
 import { createStampedUser } from '../helpers/stamped-user';
@@ -25,11 +31,12 @@ import type { StampedUser } from '../helpers/stamped-user';
 import type { Locator, Page } from '@playwright/test';
 
 /**
- * An open topic scrolls away with its messages, so they have the pane, and
- * Show topic stays behind at the top of the list. What scrolls, what stays
- * and what is drawn over what are the browser's, so they are proved here
- * and not in a unit spec, whose page lays nothing out. What Show topic does
- * is in `community-board-show-topic.spec.ts`.
+ * The topic that heads its messages scrolls away with them, so they have
+ * the pane, and Show topic stays behind at the top of the list once the
+ * reader has hidden the topic that opens over them. What scrolls, what
+ * stays and what is drawn over what are the browser's, so they are proved
+ * here and not in a unit spec, whose page lays nothing out. What Show topic
+ * does is in `community-board-show-topic.spec.ts`.
  *
  * Every test only reads the seeded topics, so they may share them.
  */
@@ -39,11 +46,6 @@ const TITLE = `E2E scrolling topic ${STAMP}`;
 const BRIEF_TITLE = `E2E brief topic ${STAMP}`;
 const MESSAGE_COUNT = 16;
 const NEWEST = `Line ${MESSAGE_COUNT}, run ${STAMP}.`;
-
-/** A window in which the topic once stayed over its messages: two columns, and tall. */
-const ROOMY = { width: 1440, height: 900 };
-/** A window with one column. */
-const PHONE = { width: 390, height: 844 };
 
 let starter: StampedUser | undefined;
 let topicId = '';
@@ -86,14 +88,18 @@ for (const [where, size, pixels] of [
   }) => {
     await openBoardTopicAtNewest(userPage, { size, topicId, newest: NEWEST });
 
+    // Where its reader sees it as it opens: over the messages.
     await expect(
-      boardMessageScroller(userPage).getByRole('heading', { level: 2, name: TITLE })
+      boardShownTopic(userPage).getByRole('heading', { level: 2, name: TITLE })
     ).toHaveCSS('font-size', `${pixels}px`);
   });
 }
 
-test('the topic scrolls away with its messages, behind the search bar', async ({ userPage }) => {
+test('the topic in the list scrolls away with its messages, behind the search bar', async ({
+  userPage,
+}) => {
   await openBoardTopicAtNewest(userPage, { size: ROOMY, topicId, newest: NEWEST });
+  await hideBoardTopic(userPage);
   const list = boardMessageScroller(userPage);
   const topic = boardTopicHeader(userPage, TITLE);
 
@@ -133,6 +139,7 @@ test('Show topic stays at the top right of the list as the messages scroll under
   userPage,
 }) => {
   await openBoardTopicAtNewest(userPage, { size: ROOMY, topicId, newest: NEWEST });
+  await hideBoardTopic(userPage);
   const list = boardMessageScroller(userPage);
   const button = boardShowTopicButton(userPage);
   const newest = boardMessageRow(userPage, NEWEST);
@@ -149,16 +156,25 @@ test('Show topic stays at the top right of the list as the messages scroll under
   expect(messages.right - atRest.right).toBe(16);
 });
 
-test('under a topic that is in sight, Show topic sits below it and covers none of it', async ({
+test('a topic that is in sight in the list as it opens has nothing over it, and no Show topic', async ({
   userPage,
 }) => {
+  await recordBoardTopicFades(userPage);
   await userPage.setViewportSize(ROOMY);
   await gotoBoard(userPage, boardTopicPath(briefTopicId));
+  // The list has been placed: its only message is on screen.
+  await expect(boardMessageRow(userPage, `The only line, run ${STAMP}.`)).toBeInViewport();
 
-  const [head, button] = await edgesOfAll([
+  const [messages, head] = await edgesOfAll([
+    boardMessageScroller(userPage),
     boardTopicHeader(userPage, BRIEF_TITLE),
-    boardShowTopicButton(userPage),
   ]);
 
-  expect(button.top).toBeGreaterThanOrEqual(head.bottom);
+  expect(head.top).toBe(messages.top);
+  await expect(boardMessageScroller(userPage).locator('[data-board-topic-head]')).toHaveCount(1);
+  await expect(boardMessageScroller(userPage).locator('[inert]')).toHaveCount(0);
+  await expect(boardShownTopic(userPage)).toHaveCount(0);
+  await expect(boardShowTopicButton(userPage)).toHaveCount(0);
+  // Nor was one there for a moment as the page opened.
+  expect(await boardTopicFades(userPage)).toEqual([]);
 });

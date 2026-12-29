@@ -1,20 +1,27 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-
-import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
-import type { BoardTopicView } from '@/lib/types/domain/board';
-import { createBoardComposerWrapper } from '@/test-utils/board-composer-scene';
+import { act, screen, waitFor, within } from '@testing-library/react';
 
 import {
-  boardMessageFixture,
-  boardPictureFixture,
-  boardTopicFixture,
-  boardViewerFixture,
-} from './board-fixtures';
-import { BoardTopicPane } from './board-topic-pane';
+  BOARD_TOPIC_AT,
+  boardShowTopic,
+  boardShownTopic,
+  boardTopicInList,
+  boardTopicPane,
+  boardTopicPlace,
+  boardTopicScroller,
+  hideBoardTopicByScrolling,
+  pageScrollsBoardTopic,
+  readerScrollsBoardTopic,
+  renderBoardTopicPane,
+  setBoardTopicPaneScene,
+} from '@/test-utils/board-topic-pane-scene';
+
+import { boardTopicFixture } from './board-fixtures';
+import { fadeInQuickly } from './board-motion';
+
+import type * as BoardMotion from './board-motion';
 
 // The board runs its actions with `useBoardAction`, which holds the router for the entries that read the page again.
 vi.mock('next/navigation', () => ({
@@ -29,191 +36,215 @@ vi.mock('@/hooks/queries/use-board-replies-query', () => ({
   useBoardRepliesQuery: () => ({ data: undefined, isPending: true }),
 }));
 vi.mock('./use-board-now', () => ({ useBoardNow: () => null }));
+// Counted: a topic drawn over the messages fades in, however briefly it is there.
+vi.mock('./board-motion', async (original) => ({
+  ...(await original<typeof BoardMotion>()),
+  fadeInQuickly: vi.fn(),
+}));
 
-/** The pane with this topic open. */
-const pane = (topic: BoardTopicView) => (
-  <BoardTopicPane
-    topicQuery={{ data: topic, isError: false, isFetching: false, refetch: vi.fn() }}
-    viewer={boardViewerFixture()}
-    mentionNames={[]}
-  />
-);
-
-// The messages read from the composer what the reader posted, and their threads write in it.
-const renderPane = (topic = boardTopicFixture()) =>
-  render(pane(topic), { wrapper: createBoardComposerWrapper() });
-
-/** A topic whose description has a picture, so it is under the header and not in it. */
-const picturedTopic = (): BoardTopicView =>
-  boardTopicFixture({
-    description: '',
-    descriptionMessage: boardMessageFixture({
-      isDescription: true,
-      bodyHtml: '<p>One of a kind.</p>',
-      pictures: [boardPictureFixture()],
-    }),
-  });
-
-/** The list the topic and its messages scroll in. */
-const scroller = (): HTMLElement | null =>
-  screen.getByRole('list', { name: 'Messages' }).parentElement;
-
-/** Press Show topic, and answer the topic it shows. */
-const show = async (): Promise<HTMLElement> => {
-  await userEvent.click(screen.getByRole('button', { name: 'Show topic' }));
-
-  return screen.getByRole('dialog', { name: 'Topic' });
-};
+const ANOTHER = boardTopicFixture({ id: 'e'.repeat(24), title: 'Lathe cuts' });
 
 beforeEach(() => {
-  vi.mocked(useInfiniteBoardMessagesQuery).mockReturnValue({
-    data: { pages: [{ rows: [boardMessageFixture()], before: null }] },
-    isError: false,
-    hasNextPage: false,
-    isFetchingNextPage: false,
-    fetchNextPage: vi.fn(),
-    refetch: vi.fn(),
-  } as never);
+  setBoardTopicPaneScene();
 });
 
-describe('BoardTopicPane, its topic shown over the messages when asked for', () => {
-  it('offers Show topic in the list, after the topic it brings back', () => {
-    renderPane();
+describe('BoardTopicPane, its topic in sight as it opens', () => {
+  it('shows the topic over the messages when the one in the list is out of sight', () => {
+    renderBoardTopicPane(boardTopicFixture({ description: 'Thin, bendy, loud.' }));
 
-    const button = screen.getByRole('button', { name: 'Show topic' });
-    expect(scroller()).toContainElement(button);
+    const shown = screen.getByRole('dialog', { name: 'Topic' });
+    expect(within(shown).getByRole('heading', { level: 2, name: 'Flexi discs' })).toBeVisible();
+    expect(within(shown).getByText('Thin, bendy, loud.')).toBeVisible();
+  });
+
+  it('shows it over a topic in the list whose top has scrolled away', () => {
+    boardTopicPlace.at = BOARD_TOPIC_AT.cut;
+
+    renderBoardTopicPane();
+
+    expect(boardShownTopic()).toBeInTheDocument();
+  });
+
+  it('shows nothing over a topic that is in sight in the list from its top', () => {
+    boardTopicPlace.at = BOARD_TOPIC_AT.inSight;
+
+    renderBoardTopicPane();
+
+    expect(boardTopicInList()).toBeVisible();
+    expect(boardTopicInList().closest('[inert]')).toBeNull();
+    expect(boardShownTopic()).not.toBeInTheDocument();
+    expect(boardShowTopic()).not.toBeInTheDocument();
+  });
+
+  it('leaves the focus where it is, as the reader did not ask for the topic', () => {
+    renderBoardTopicPane();
+
+    expect(screen.getByRole('dialog', { name: 'Topic' })).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('offers no Show topic while the topic is shown', () => {
+    renderBoardTopicPane();
+
+    expect(boardShownTopic()).toBeInTheDocument();
+    expect(boardShowTopic()).not.toBeInTheDocument();
+  });
+
+  it('puts the shown topic before the list, so it is read before the messages', () => {
+    renderBoardTopicPane();
+
     expect(
-      screen.getByRole('heading', { level: 2 }).compareDocumentPosition(button) &
+      screen.getByRole('dialog', { name: 'Topic' }).compareDocumentPosition(boardTopicScroller()) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+    expect(boardTopicScroller()).not.toContainElement(boardShownTopic());
   });
 
-  it('shows no topic over the messages until it is asked for', () => {
-    renderPane();
+  it('puts the topic in the list out of reach while it is shown over it, so a reader meets it once', () => {
+    renderBoardTopicPane();
 
-    expect(screen.queryByRole('dialog', { name: 'Topic' })).not.toBeInTheDocument();
+    expect(boardShownTopic()).toBeInTheDocument();
+    expect(boardTopicInList().closest('[inert]')).not.toBeNull();
   });
 
-  it('shows the topic over the messages, outside the list that scrolls, so the list stays where it is', async () => {
-    renderPane(boardTopicFixture({ description: 'Thin, bendy, loud.' }));
+  it('has one topic for a screen reader while it is shown, in a browser that does not know inert too', () => {
+    renderBoardTopicPane();
 
-    const shown = await show();
+    const titles = screen.getAllByRole('heading', { level: 2, name: 'Flexi discs' });
 
-    expect(scroller()).not.toContainElement(shown);
-    expect(
-      within(shown).getByRole('heading', { level: 2, name: 'Flexi discs' })
-    ).toBeInTheDocument();
-    expect(within(shown).getByText('Thin, bendy, loud.')).toBeInTheDocument();
+    expect(titles).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Topic' })).toContainElement(titles[0] ?? null);
   });
 
-  it('shows with it a description that is under the header', async () => {
-    renderPane(picturedTopic());
+  it('takes the shown topic away when the reader scrolls the messages, and offers Show topic', async () => {
+    renderBoardTopicPane();
 
-    const shown = await show();
+    readerScrollsBoardTopic();
 
-    expect(within(shown).getByText('One of a kind.')).toBeInTheDocument();
+    await waitFor(() => expect(boardShownTopic()).not.toBeInTheDocument());
+    expect(boardShowTopic()).toBeInTheDocument();
+    expect(boardTopicInList().closest('[inert]')).toBeNull();
   });
 
-  it('gives the shown topic the focus, so a keyboard is in it', async () => {
-    renderPane();
+  it('leaves the focus where it is when the reader scrolls the topic away', async () => {
+    renderBoardTopicPane();
 
-    const shown = await show();
+    const showTopic = await hideBoardTopicByScrolling();
 
-    expect(shown).toHaveFocus();
+    expect(showTopic).not.toHaveFocus();
   });
 
-  it('offers Show topic no more while the topic is shown', async () => {
-    renderPane();
+  it('keeps the topic shown at a scroll the page made itself', async () => {
+    renderBoardTopicPane();
 
-    await show();
+    pageScrollsBoardTopic(BOARD_TOPIC_AT.gone);
+    // Long enough for a topic that had begun to go to be gone.
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
 
-    expect(screen.queryByRole('button', { name: 'Show topic' })).not.toBeInTheDocument();
+    expect(boardShownTopic()).toBeInTheDocument();
+    expect(boardShowTopic()).not.toBeInTheDocument();
   });
 
-  it('has Close topic at the foot of the shown topic', async () => {
-    renderPane();
+  it('shows the topic once the page has scrolled the one in the list out of sight', () => {
+    boardTopicPlace.at = BOARD_TOPIC_AT.inSight;
+    renderBoardTopicPane();
 
-    const shown = await show();
+    pageScrollsBoardTopic(BOARD_TOPIC_AT.gone);
 
-    expect(shown.lastElementChild).toContainElement(
-      within(shown).getByRole('button', { name: 'Close topic' })
-    );
+    expect(boardShownTopic()).toBeInTheDocument();
   });
 
-  it('takes the topic away at Close topic and gives the focus back to Show topic', async () => {
-    renderPane();
-    const shown = await show();
+  it('offers Show topic for a topic the reader scrolled away, though some of the one in the list is left', async () => {
+    boardTopicPlace.at = BOARD_TOPIC_AT.cut;
+    renderBoardTopicPane();
 
-    await userEvent.click(within(shown).getByRole('button', { name: 'Close topic' }));
+    readerScrollsBoardTopic(BOARD_TOPIC_AT.cut);
 
-    await waitFor(() => expect(shown).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Show topic' })).toHaveFocus();
+    await waitFor(() => expect(boardShownTopic()).not.toBeInTheDocument());
+    expect(boardShowTopic()).toBeInTheDocument();
   });
 
-  it('takes the topic away on Escape and gives the focus back to Show topic', async () => {
-    renderPane();
-    const shown = await show();
+  it('offers nothing for a topic the reader scrolled while it was in sight, until it is out of sight', () => {
+    boardTopicPlace.at = BOARD_TOPIC_AT.inSight;
+    renderBoardTopicPane();
 
-    await userEvent.keyboard('{Escape}');
+    readerScrollsBoardTopic(BOARD_TOPIC_AT.inSight);
+    expect(boardShowTopic()).not.toBeInTheDocument();
+    pageScrollsBoardTopic(BOARD_TOPIC_AT.gone);
 
-    await waitFor(() => expect(shown).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Show topic' })).toHaveFocus();
+    expect(boardShowTopic()).toBeInTheDocument();
+    expect(boardShownTopic()).not.toBeInTheDocument();
   });
 
-  it('puts the topic in the list out of reach while it is shown over it, so a reader meets it once', async () => {
-    renderPane();
-    const inTheList = screen.getByRole('heading', { level: 2, name: 'Flexi discs' });
+  it('has the topic in sight again, with nothing over it, once the reader is back at the top', async () => {
+    renderBoardTopicPane();
+    await hideBoardTopicByScrolling();
 
-    await show();
+    readerScrollsBoardTopic(BOARD_TOPIC_AT.inSight);
 
-    expect(inTheList.closest('[inert]')).not.toBeNull();
+    expect(boardTopicInList().closest('[inert]')).toBeNull();
+    expect(boardShownTopic()).not.toBeInTheDocument();
+    expect(boardShowTopic()).not.toBeInTheDocument();
   });
 
-  it('has the topic in the list in reach until it is shown over it', () => {
-    renderPane();
+  it('offers Show topic again once the reader has scrolled back down from the top', async () => {
+    renderBoardTopicPane();
+    await hideBoardTopicByScrolling();
+    readerScrollsBoardTopic(BOARD_TOPIC_AT.inSight);
 
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Flexi discs' }).closest('[inert]')
-    ).toBeNull();
-  });
+    readerScrollsBoardTopic(BOARD_TOPIC_AT.gone);
 
-  it('puts the topic in the list back in reach once the shown one is closed', async () => {
-    renderPane();
-    const inTheList = screen.getByRole('heading', { level: 2, name: 'Flexi discs' });
-    const shown = await show();
-
-    await userEvent.click(within(shown).getByRole('button', { name: 'Close topic' }));
-
-    await waitFor(() => expect(inTheList.closest('[inert]')).toBeNull());
+    expect(boardShowTopic()).toBeInTheDocument();
+    expect(boardShownTopic()).not.toBeInTheDocument();
   });
 
   it('keeps the list of messages it has when another topic is opened', () => {
-    const { rerender } = renderPane();
-    const list = scroller();
+    const { rerender } = renderBoardTopicPane();
+    const list = boardTopicScroller();
 
-    rerender(pane(boardTopicFixture({ id: 'e'.repeat(24), title: 'Lathe cuts' })));
+    rerender(boardTopicPane(ANOTHER));
 
-    expect(scroller()).toBe(list);
+    expect(boardTopicScroller()).toBe(list);
   });
 
-  it('does not show the topic again when the reader comes back to it from another', async () => {
-    const { rerender } = renderPane();
-    await show();
-    rerender(pane(boardTopicFixture({ id: 'e'.repeat(24), title: 'Lathe cuts' })));
+  it('shows another topic that is opened, though the reader scrolled the last one away', async () => {
+    const { rerender } = renderBoardTopicPane();
+    await hideBoardTopicByScrolling();
 
-    rerender(pane(boardTopicFixture()));
+    rerender(boardTopicPane(ANOTHER));
 
-    expect(screen.queryByRole('dialog', { name: 'Topic' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show topic' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('dialog', { name: 'Topic' })).getByRole('heading', {
+        level: 2,
+        name: 'Lathe cuts',
+      })
+    ).toBeVisible();
   });
 
-  it('shows no topic over the messages of another one that is opened', async () => {
-    const { rerender } = renderPane();
-    await show();
+  it('draws nothing over another topic that opens in sight, not even until it is measured', () => {
+    const { rerender } = renderBoardTopicPane();
+    expect(vi.mocked(fadeInQuickly).mock.calls).toHaveLength(1);
 
-    rerender(pane(boardTopicFixture({ id: 'e'.repeat(24), title: 'Lathe cuts' })));
+    // Where one column fits the pane is not on screen then, and nothing in it can be faded.
+    boardTopicPlace.at = BOARD_TOPIC_AT.inSight;
+    rerender(boardTopicPane(ANOTHER));
 
-    expect(screen.queryByRole('dialog', { name: 'Topic' })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Lathe cuts' })).toBeInTheDocument();
+    expect(boardShownTopic()).not.toBeInTheDocument();
+    expect(vi.mocked(fadeInQuickly).mock.calls).toHaveLength(1);
+  });
+
+  it('shows a topic again when the reader comes back to it from another', async () => {
+    const { rerender } = renderBoardTopicPane();
+    await hideBoardTopicByScrolling();
+    rerender(boardTopicPane(ANOTHER));
+
+    rerender(boardTopicPane(boardTopicFixture()));
+
+    expect(
+      within(screen.getByRole('dialog', { name: 'Topic' })).getByRole('heading', {
+        level: 2,
+        name: 'Flexi discs',
+      })
+    ).toBeVisible();
   });
 });

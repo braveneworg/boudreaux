@@ -78,7 +78,14 @@ author is a moderator, an admin or a super user.**
   empty, and holds up to 600 characters. Amended 2026-12-28: the header
   stays in no window. The whole topic scrolls away with its messages, so
   they have the pane, and Show topic brings it back over them. A longer
-  description is still under the header, at its full width.
+  description is still under the header, at its full width. Amended
+  2026-12-29: the topic is in front of its reader as it opens. The list
+  still opens at its newest message, so the topic is drawn over the
+  messages wherever the one that heads the list is not in sight from its
+  top. It goes when the reader scrolls the messages themselves or presses
+  Hide topic, and not when the page scrolls them to a message that
+  arrived. Show topic brings it back, and at the top of the list the topic
+  heads it as before, with nothing over it.
 - **The topic is listed at once; only its description waits.** The title and
   tags carry no files. Holding the whole topic would hide a conversation
   that others could already join.
