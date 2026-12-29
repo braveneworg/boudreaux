@@ -3,14 +3,14 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { BoardTopicView } from '@/lib/types/domain/board';
 
-/** As many lines of words as fit in a header that stays over the messages. */
+/** As many lines of words as a topic's header holds between who started it and its tags. */
 const BRIEF_LINES = 4;
 
 /**
- * Whether what a topic is for is brief enough to be read in its header,
- * which stays over the messages in a roomy window: public words alone, in a
- * few paragraphs. One with pictures, with video or audio, or that waits for a
- * moderator goes under the header, or it would cover them.
+ * Whether what a topic is for is brief enough to be read in its header:
+ * public words alone, in a few paragraphs. One with pictures, with video or
+ * audio, or that waits for a moderator goes under the header, at its full
+ * width.
  */
 export const isBriefBoardDescription = ({
   descriptionMessage,

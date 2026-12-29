@@ -4,7 +4,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { animate } from 'motion/mini';
 
-import { enterFromAbove, enterFromTheRight } from './board-motion';
+import { enterFromAbove, enterFromTheRight, fadeInQuickly, fadeOutQuickly } from './board-motion';
 
 vi.mock('motion/mini', () => ({ animate: vi.fn(async () => undefined) }));
 
@@ -105,6 +105,77 @@ describe('enterFromAbove', () => {
     box(rows[0] as HTMLElement, -70, 0);
 
     enterFromAbove(rows[0] as HTMLElement, list);
+
+    expect(animated).not.toHaveBeenCalled();
+  });
+});
+
+describe('fadeInQuickly', () => {
+  it('brings what the reader asked for into view in a fraction of the time a new message takes', () => {
+    const [shown] = listOf(1).rows as [HTMLElement];
+    const [arrived] = listOf(1).rows as [HTMLElement];
+
+    fadeInQuickly(shown);
+    enterFromTheRight(arrived);
+
+    const [quick, , unhurried] = animations();
+    expect(quick?.[1]).toEqual({ opacity: [0, 1] });
+    expect(quick?.[2]).toBeLessThan((unhurried?.[2] ?? 0) / 2);
+  });
+
+  it('leaves nothing of the animation on it', async () => {
+    const [shown] = listOf(1).rows as [HTMLElement];
+    shown.style.opacity = '1';
+
+    fadeInQuickly(shown);
+    await Promise.resolve();
+
+    expect(shown.getAttribute('style') ?? '').toBe('');
+  });
+
+  it('moves nothing for a reader who asked for less motion', () => {
+    vi.mocked(globalThis.matchMedia).mockReturnValue({ matches: true } as MediaQueryList);
+    const [shown] = listOf(1).rows as [HTMLElement];
+
+    fadeInQuickly(shown);
+
+    expect(animated).not.toHaveBeenCalled();
+  });
+});
+
+describe('fadeOutQuickly', () => {
+  it('takes it out of view as quickly as it came, and settles once it is gone', async () => {
+    const [shown] = listOf(1).rows as [HTMLElement];
+    const faded = Promise.withResolvers<undefined>();
+    animated.mockReturnValueOnce(faded.promise as never);
+    const settled = vi.fn();
+
+    const gone = fadeOutQuickly(shown).then(settled);
+    await Promise.resolve();
+    const [[, keyframes, seconds]] = animations() as [[Element, object, number]];
+    fadeInQuickly(shown);
+
+    expect(keyframes).toEqual({ opacity: [1, 0] });
+    expect(seconds).toBe(animations()[1]?.[2]);
+    expect(settled).not.toHaveBeenCalled();
+
+    faded.resolve(undefined);
+    await gone;
+
+    expect(settled).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles at once, moving nothing, for a reader who asked for less motion', async () => {
+    vi.mocked(globalThis.matchMedia).mockReturnValue({ matches: true } as MediaQueryList);
+    const [shown] = listOf(1).rows as [HTMLElement];
+
+    await fadeOutQuickly(shown);
+
+    expect(animated).not.toHaveBeenCalled();
+  });
+
+  it('settles at once in a browser that cannot animate', async () => {
+    await fadeOutQuickly(document.createElement('div'));
 
     expect(animated).not.toHaveBeenCalled();
   });

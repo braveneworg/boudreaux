@@ -17,7 +17,6 @@ interface BoardTopicHeaderProps {
   about?: ReactNode;
   /** What a moderator can do to the topic, beside who started it. */
   action?: ReactNode;
-  className?: string;
 }
 
 type ParticipantsProps = Pick<BoardTopicView, 'participants' | 'participantCount'>;
@@ -48,7 +47,7 @@ const Participants = ({ participants, participantCount }: ParticipantsProps) => 
  * category and tags, each a way to the topics that share it, and the people who have posted in it. What it is for
  * goes over the tags when it is brief (`isBriefBoardDescription`).
  */
-export const BoardTopicHeader = ({ topic, about, action, className }: BoardTopicHeaderProps) => {
+export const BoardTopicHeader = ({ topic, about, action }: BoardTopicHeaderProps) => {
   const { title, creator, createdAt, category, tags, accent } = topic;
 
   return (
@@ -57,14 +56,12 @@ export const BoardTopicHeader = ({ topic, about, action, className }: BoardTopic
     // up. The scroll hook watches its size (`data-board-scroll-watch`).
     <div
       data-board-scroll-watch=""
-      data-board-heads=""
       className={cn(
         'grid grid-cols-[minmax(0,1fr)_auto] border-b-2 border-black bg-zinc-50 px-5 pt-3.5 pb-3',
-        getZineAccentClass(accent),
-        className
+        getZineAccentClass(accent)
       )}
     >
-      <h2 className="font-fake-four-cutout col-span-2 m-0 text-[1.75rem] leading-none tracking-[0.02em] text-balance text-zinc-950 uppercase md:col-span-1 md:text-[2.375rem]">
+      <h2 className="font-fake-four-cutout col-span-2 m-0 text-[1.1875rem] leading-none tracking-[0.02em] text-balance text-zinc-950 uppercase md:col-span-1 md:text-[1.5625rem]">
         {title}
       </h2>
       <div className="col-span-2 row-start-2 mt-2 flex items-center gap-x-2 text-sm text-zinc-800">
