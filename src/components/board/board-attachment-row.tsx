@@ -30,12 +30,10 @@ interface RowWords {
 
 /** What the row says, and the classes of its parts. */
 interface RowKind extends RowWords {
-  /** Whether the button that attaches is in the row; a message's is in its editor's toolbar. */
+  /** Whether the row has the button that attaches; a message's is in its editor's toolbar. */
   hasButton: boolean;
   row: string;
   controls: string;
-  /** How large a file can be, said while one can be picked. */
-  limits: string;
   line: string;
 }
 
@@ -49,8 +47,6 @@ const WITH_A_MESSAGE: RowKind = {
   row: 'contents text-sm text-zinc-950 md:flex md:basis-full md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1.5',
   hasButton: false,
   controls: cn(COMPOSER_CELL.besideSend, CONTROLS),
-  // With the button in the toolbar, the limits take its place beside Send.
-  limits: cn(COMPOSER_CELL.besideSend, 'self-center'),
   line: COMPOSER_CELL.ownRow,
 };
 
@@ -62,7 +58,6 @@ const WITH_A_TOPIC: RowKind = {
   hasButton: true,
   row: 'grid gap-y-1.5 text-sm text-zinc-950',
   controls: CONTROLS,
-  limits: '',
   line: '',
 };
 
@@ -184,19 +179,49 @@ const AttachStandIn = ({
   );
 };
 
+interface RowControlsProps {
+  kind: RowKind;
+  attachment: BoardComposerAttachment;
+}
+
+/** The button that picks a file, with how large one can be, or what stands in for it. */
+const RowControls = ({ kind, attachment }: RowControlsProps) => {
+  if (!boardAttachIsOffered(attachment)) {
+    return (
+      <div className={kind.controls}>
+        <AttachStandIn attachment={attachment} words={kind} />
+      </div>
+    );
+  }
+
+  return kind.hasButton ? (
+    <>
+      <div className={kind.controls}>
+        <BoardAttachButton
+          needsAgreement={attachment.state?.agreed === false}
+          disabled={attachment.state === undefined}
+          onAttach={attachment.attach}
+        />
+      </div>
+      <span className="text-zinc-800">{ATTACHMENT_LIMITS_NOTE}</span>
+    </>
+  ) : null;
+};
+
 /**
  * The row under the composer of a member who can attach (ADR-0034), and
  * under the description of a topic they start: the file on its way, or the
- * draft that goes with what they post next. While there is neither it says
- * how large a file can be, and under a description it has the button that
- * picks one; a message's is in its editor's toolbar. A member holds one
- * draft at a time, so the button gives way to whatever is attached.
+ * draft that goes with what they post next. With neither, a description's
+ * row has the button that picks one and says how large a file can be. A
+ * message's button is in its editor's toolbar and says that itself, so its
+ * row is then drawn only for an error. A member holds one draft at a time,
+ * so the button gives way to whatever is attached.
  *
  * A file goes with a message only once it is ready, and the row says so
  * while it is not. A draft can be removed at any time, while it is still
- * being re-encoded too.
- * A draft that could not be read is said to be, with a way to read it again:
- * nothing can be attached until the row knows whether one is waiting.
+ * being re-encoded too. One that could not be read is said to be, with a
+ * way to read it again: nothing can be attached until the row knows whether
+ * one is waiting.
  *
  * It holds nothing of its own. The file on its way is the member's and not
  * the open topic's, so the composer hands it to whichever bar is on screen.
@@ -205,28 +230,16 @@ export const BoardAttachmentRow = ({
   writing = 'message',
   attachment,
 }: BoardAttachmentRowProps) => {
-  const { state, error, attach } = attachment;
+  const { error } = attachment;
   const kind = writing === 'description' ? WITH_A_TOPIC : WITH_A_MESSAGE;
-  const isOffered = boardAttachIsOffered(attachment);
+  // Beside the topics an empty row would still take a line, and the gap over it.
+  if (boardAttachIsOffered(attachment) && !kind.hasButton && error === null) {
+    return null;
+  }
 
   return (
     <div data-board-flip="move" className={kind.row}>
-      {(!isOffered || kind.hasButton) && (
-        <div className={kind.controls}>
-          {isOffered ? (
-            <BoardAttachButton
-              needsAgreement={state?.agreed === false}
-              disabled={state === undefined}
-              onAttach={attach}
-            />
-          ) : (
-            <AttachStandIn attachment={attachment} words={kind} />
-          )}
-        </div>
-      )}
-      {isOffered && (
-        <span className={cn(kind.limits, 'text-zinc-800')}>{ATTACHMENT_LIMITS_NOTE}</span>
-      )}
+      <RowControls kind={kind} attachment={attachment} />
       {error !== null && (
         <p role="alert" className={cn(kind.line, 'm-0 basis-full font-semibold')}>
           {error}

@@ -9,7 +9,11 @@ import type { ChangeEvent } from 'react';
 import { Paperclip } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { UPLOAD_AGREEMENT_WORDING } from '@/lib/constants/board-attachments';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  ATTACHMENT_LIMITS_NOTE,
+  UPLOAD_AGREEMENT_WORDING,
+} from '@/lib/constants/board-attachments';
 import { cn } from '@/lib/utils';
 
 import { BoardConfirm } from './board-confirm';
@@ -29,22 +33,29 @@ export const boardAttachIsOffered = ({
 
 /** How the button is set in each place it is drawn. */
 const PLACES = {
-  /** A box of its own, in the row under a topic's description. */
+  /**
+   * A box of its own, in the row under a topic's description, which says
+   * beside it how large a file can be.
+   */
   row: {
     button:
       'h-8.5 border-2 border-black bg-zinc-50 px-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200',
     label: '',
     rest: '',
+    hint: null,
   },
   /**
    * A tool of the editor's toolbar, which is the container: it says all of
    * its name where that fits beside the other tools, its first word in less
-   * room, and on the narrowest phones is the paperclip alone.
+   * room, and on the narrowest phones is the paperclip alone. Nothing under
+   * the field says how large a file can be, so the button does, while it is
+   * pointed at or has focus.
    */
   toolbar: {
     button: 'h-7.5 px-3 py-0 text-sm font-semibold text-zinc-950 hover:bg-black/10',
     label: '@max-[20rem]:sr-only',
     rest: '@max-[28rem]:sr-only',
+    hint: ATTACHMENT_LIMITS_NOTE,
   },
 } as const;
 
@@ -92,6 +103,22 @@ export const BoardAttachButton = ({
     }
   };
 
+  const attach = (
+    <Button
+      ref={button}
+      type="button"
+      variant="ghost"
+      disabled={disabled}
+      className={cn('gap-1.5', style.button)}
+      onClick={() => input.current?.click()}
+    >
+      <Paperclip aria-hidden="true" className="size-4" />
+      <span className={style.label}>
+        Attach<span className={style.rest}> video or audio</span>
+      </span>
+    </Button>
+  );
+
   return (
     <>
       <input
@@ -103,19 +130,14 @@ export const BoardAttachButton = ({
         aria-label="File to attach"
         onChange={choose}
       />
-      <Button
-        ref={button}
-        type="button"
-        variant="ghost"
-        disabled={disabled}
-        className={cn('gap-1.5', style.button)}
-        onClick={() => input.current?.click()}
-      >
-        <Paperclip aria-hidden="true" className="size-4" />
-        <span className={style.label}>
-          Attach<span className={style.rest}> video or audio</span>
-        </span>
-      </Button>
+      {style.hint === null ? (
+        attach
+      ) : (
+        <Tooltip>
+          <TooltipTrigger asChild>{attach}</TooltipTrigger>
+          <TooltipContent>{style.hint}</TooltipContent>
+        </Tooltip>
+      )}
       <BoardConfirm
         open={asked !== null}
         onOpenChange={(open) => {
