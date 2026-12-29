@@ -151,6 +151,15 @@ describe('the categories a new topic may have', () => {
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Radio & Charts');
   });
 
+  it('are all listed when the command key is pressed with the down arrow, as for End', async () => {
+    await openTheList();
+
+    await userEvent.keyboard('{Meta>}{ArrowDown}{/Meta}');
+
+    expect(listed()).toHaveLength(BOARD_CATEGORIES.length);
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Radio & Charts');
+  });
+
   it('stand under headings', async () => {
     await openTheList();
     listThemAll();
