@@ -5,9 +5,11 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, test } from '../fixtures/base.fixture';
 import {
+  boardModeratorMenuButton,
   confirmBoardQuestion,
   deleteBoardUsers,
   gotoBoard,
+  openBoardModeratorMenu,
   openBoardPageAs,
 } from '../helpers/board';
 import { database } from '../helpers/e2e-database';
@@ -67,15 +69,17 @@ test('a moderator lets a member attach, makes them a super user, and takes it ba
     await gotoBoard(memberPage, ATTACHING_PATH);
 
     await expect(memberPage.getByText('Only moderators can see who can attach.')).toBeVisible();
+    // Its row is in the moderator's menu, and a member has no menu.
     await expect(memberPage.getByRole('link', { name: 'Announcements' })).toBeVisible();
-    await expect(memberPage.getByRole('link', { name: 'Who can attach' })).toHaveCount(0);
+    await expect(boardModeratorMenuButton(memberPage)).toHaveCount(0);
     expect((await memberPage.request.get('/api/board/attaching')).status()).toBe(403);
     expect(await attachesOf(memberPage)).toBe('never');
   });
 
-  await test.step('the moderator reaches who can attach from the side panel', async () => {
+  await test.step('the moderator reaches who can attach from their menu', async () => {
     await gotoBoard(moderatorPage);
-    await moderatorPage.getByRole('link', { name: 'Who can attach' }).click();
+    const menu = await openBoardModeratorMenu(moderatorPage);
+    await menu.getByRole('link', { name: 'Who can attach' }).click();
 
     await expect(
       moderatorPage.getByRole('heading', { level: 2, name: 'Who can attach' })

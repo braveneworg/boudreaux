@@ -49,6 +49,39 @@ export const gotoBoard = async (page: Page, path = '/community'): Promise<void> 
   await expectBoardReady(page);
 };
 
+/** The button over the topics that opens a moderator's menu and shuts it. A member has none. */
+export const boardModeratorMenuButton = (page: Page): Locator =>
+  page.getByRole('button', { name: /^Moderator menu/ });
+
+/** A moderator's menu: the announcements, the approval queue and the pages off the board. */
+export const boardModeratorMenu = (page: Page): Locator =>
+  page.getByRole('navigation', { name: 'Moderator menu' });
+
+/**
+ * Open a moderator's menu, which is shut until asked for.
+ *
+ * @returns The menu, to find a row in.
+ */
+export const openBoardModeratorMenu = async (page: Page): Promise<Locator> => {
+  await boardModeratorMenuButton(page).click();
+  const menu = boardModeratorMenu(page);
+  await expect(menu).toBeVisible();
+
+  return menu;
+};
+
+/** The box a moderator's menu slides open and shut in. */
+export const boardModeratorMenuBox = (page: Page): Locator =>
+  page.locator('[data-board-panel="topics"] [data-slot="collapsible-content"]');
+
+/** The names of the slides running on a moderator's menu: none once it is open or shut. */
+export const boardModeratorMenuSlides = (page: Page): Promise<string[]> =>
+  boardModeratorMenuBox(page).evaluate((box) =>
+    box
+      .getAnimations()
+      .map((animation) => (animation instanceof CSSAnimation ? animation.animationName : ''))
+  );
+
 /** The open topic's messages. */
 export const boardMessages = (page: Page): Locator => page.getByRole('list', { name: 'Messages' });
 

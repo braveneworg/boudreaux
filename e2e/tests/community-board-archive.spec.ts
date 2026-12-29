@@ -7,10 +7,12 @@ import { expect, test } from '../fixtures/base.fixture';
 import {
   boardMessageRow,
   boardMessages,
+  boardModeratorMenuButton,
   boardTopicPath,
   confirmBoardQuestion,
   deleteBoardUsers,
   gotoBoard,
+  openBoardModeratorMenu,
   openBoardPageAs,
   seedBoardReply,
   seedBoardTopic,
@@ -76,10 +78,11 @@ test.afterAll(async () => {
   await deleteBoardUsers([author, moderator]);
 });
 
-/** Go from the board to the archive by its own link, and search it. */
+/** Go from the board to the archive by its row in the moderator's menu, and search it. */
 const searchArchive = async (page: Page, term: string): Promise<void> => {
   await gotoBoard(page);
-  await page.getByRole('link', { name: 'Archive', exact: true }).click();
+  const menu = await openBoardModeratorMenu(page);
+  await menu.getByRole('link', { name: 'Archive', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Archive' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search the archive' }).fill(term);
 };
@@ -228,8 +231,9 @@ test('the archive fits a phone, and is not there for a member', async ({ browser
   );
   expect(overflow).toBe(0);
 
+  // The archive's row is in the moderator's menu, and a member has no menu.
   await gotoBoard(memberPage);
-  await expect(memberPage.getByRole('link', { name: 'Archive', exact: true })).toHaveCount(0);
+  await expect(boardModeratorMenuButton(memberPage)).toHaveCount(0);
   await memberPage.goto('/community/archive');
   await expect(memberPage.getByRole('img', { name: 'page not found' })).toBeVisible();
   await expect(memberPage.getByRole('searchbox', { name: 'Search the archive' })).toHaveCount(0);

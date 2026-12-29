@@ -5,10 +5,12 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, test } from '../fixtures/base.fixture';
 import {
+  boardModeratorMenuButton,
   boardTopicPath,
   confirmBoardQuestion,
   deleteBoardUsers,
   gotoBoard,
+  openBoardModeratorMenu,
   openBoardPageAs,
   seedBoardTopic,
 } from '../helpers/board';
@@ -64,18 +66,20 @@ test('an admin makes a member a moderator, and takes the role back', async ({
   test.setTimeout(120_000);
   const name = helper?.username ?? '';
   const helperPage = await openBoardPageAs(browser, helper);
-  const queueLink = helperPage.getByRole('link', { name: /^Awaiting approval, \d+ messages?$/ });
   const moderators = adminPage.getByRole('list', { name: 'Moderators' });
 
+  // The queue of held messages is a row of the moderator's menu, and a
+  // member has no menu.
   await test.step('a member has no queue of held messages', async () => {
     await gotoBoard(helperPage);
 
-    await expect(queueLink).toBeHidden();
+    await expect(boardModeratorMenuButton(helperPage)).toHaveCount(0);
   });
 
   await test.step('the admin reaches the moderators from the board', async () => {
     await gotoBoard(adminPage);
-    await adminPage.getByRole('link', { name: 'Moderators', exact: true }).click();
+    const menu = await openBoardModeratorMenu(adminPage);
+    await menu.getByRole('link', { name: 'Moderators', exact: true }).click();
 
     await expect(
       adminPage.getByRole('heading', { level: 1, name: 'Board moderators' })
@@ -93,8 +97,11 @@ test('an admin makes a member a moderator, and takes the role back', async ({
 
   await test.step('they now find the messages awaiting approval', async () => {
     await gotoBoard(helperPage);
+    const menu = await openBoardModeratorMenu(helperPage);
 
-    await expect(queueLink).toBeVisible();
+    await expect(
+      menu.getByRole('link', { name: /^Awaiting approval, \d+ messages?$/ })
+    ).toBeVisible();
   });
 
   await test.step('the admin takes the role back, and the queue is gone', async () => {
@@ -104,7 +111,7 @@ test('an admin makes a member a moderator, and takes the role back', async ({
     await expect(moderators.getByText(name, { exact: true })).toBeHidden();
 
     await gotoBoard(helperPage);
-    await expect(queueLink).toBeHidden();
+    await expect(boardModeratorMenuButton(helperPage)).toHaveCount(0);
   });
 
   await helperPage.context().close();
