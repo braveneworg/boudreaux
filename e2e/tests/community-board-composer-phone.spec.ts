@@ -20,9 +20,11 @@ import type { StampedUser } from '../helpers/stamped-user';
 import type { Locator, Page } from '@playwright/test';
 
 /**
- * The composer on the smallest phone the board is built for: Send sits
- * beside the button that attaches, so the field's own line and one line of
- * controls are all it takes from the messages.
+ * The composer on the smallest phone the board is built for: the button
+ * that attaches is at the right end of the field's toolbar, and Send sits
+ * beside what is said of a file, so the field and one row under it are all
+ * it takes from the messages. One case looks at a desktop, where the button
+ * has room for its whole name.
  *
  * Every member is a stamped user of this run: a leave to attach and a
  * draft are state no other spec may see on a seeded user.
@@ -42,6 +44,10 @@ const SMALL_BUTTON_HEIGHT = 34;
 const ROW_GAP = 8;
 /** The least space between Send and what shares its row. */
 const BUTTON_GAP = 12;
+/** The space the toolbar leaves between two of its tools. */
+const TOOL_GAP = 2;
+/** From the toolbar's last tool to the field box's right edge: its border and the toolbar's padding. */
+const TOOLBAR_END_INSET = 8;
 /**
  * The most the composer may take of the screen's 568px. With Send on a line
  * of its own and the limits on two, it took 262.
@@ -116,29 +122,59 @@ test.afterAll(async () => {
   await deleteBoardUsers([attaching, holding, writing]);
 });
 
-test('on a phone, Send sits to the right of the button that attaches', async ({ browser }) => {
+test('on a phone, the button that attaches ends the toolbar, and Send has the limits beside it', async ({
+  browser,
+}) => {
   const page = await openBoardPageAs(browser, attaching);
   await openComposer(page);
   await expect(attachButton(page)).toBeEnabled();
 
-  const [field, send, attach, limits, whole] = await edgesOfAll([
+  const [field, textbox, send, attach, mention, limits, whole] = await edgesOfAll([
     fieldBox(page),
+    page.getByRole('textbox', { name: `Message ${TOPIC_TITLE}` }),
     sendButton(page),
     attachButton(page),
+    page.getByRole('button', { name: 'Mention someone' }),
     page.getByText(LIMITS),
     composer(page),
   ]);
 
-  // One row of controls under the field: the two buttons start level.
+  // In the toolbar, over what is written: at its right end, clear of the tool before it.
+  expect(attach.bottom).toBeLessThanOrEqual(textbox.top);
+  expect(Math.abs(field.right - attach.right - TOOLBAR_END_INSET)).toBeLessThanOrEqual(ROUNDING);
+  expect(attach.left - mention.right).toBeGreaterThanOrEqual(TOOL_GAP);
+  expect(Math.abs(attach.top - mention.top)).toBeLessThanOrEqual(ROUNDING);
+  // One row under the field: the limits from the left edge, clear of Send.
   expectSendInPlace(field, send);
-  expect(Math.abs(send.top - attach.top)).toBeLessThanOrEqual(ROUNDING);
-  expect(send.left - attach.right).toBeGreaterThanOrEqual(BUTTON_GAP);
-  // The limits have one line of their own, under both buttons, from the left edge.
-  expect(limits.top).toBeGreaterThanOrEqual(Math.max(attach.bottom, send.bottom));
-  expect(Math.abs(limits.left - attach.left)).toBeLessThanOrEqual(ROUNDING);
-  expect(limits.bottom - limits.top).toBeLessThan(SMALL_BUTTON_HEIGHT);
+  expect(limits.top).toBeGreaterThanOrEqual(field.bottom);
+  expect(Math.abs(limits.left - field.left)).toBeLessThanOrEqual(ROUNDING);
+  expect(send.left - limits.right).toBeGreaterThanOrEqual(BUTTON_GAP);
   expect(whole.bottom - whole.top).toBeLessThan(COMPOSER_MAX_HEIGHT);
   await expectNoSidewaysScroll(page);
+
+  await page.context().close();
+});
+
+test('on a desktop, the button that attaches says its whole name at the right end of the toolbar', async ({
+  browser,
+}) => {
+  const page = await openBoardPageAs(browser, attaching);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await gotoBoard(page, boardTopicPath(topicId));
+  await expect(attachButton(page)).toBeEnabled();
+
+  const [field, attach, words, mention] = await edgesOfAll([
+    fieldBox(page),
+    attachButton(page),
+    attachButton(page).getByText('video or audio'),
+    page.getByRole('button', { name: 'Mention someone' }),
+  ]);
+
+  expect(Math.abs(field.right - attach.right - TOOLBAR_END_INSET)).toBeLessThanOrEqual(ROUNDING);
+  expect(attach.left - mention.right).toBeGreaterThan(SMALL_BUTTON_HEIGHT);
+  // Drawn as words inside the button, not kept for a screen reader alone.
+  expect(words.right - words.left).toBeGreaterThan(SMALL_BUTTON_HEIGHT);
+  expect(words.right).toBeLessThanOrEqual(attach.right);
 
   await page.context().close();
 });

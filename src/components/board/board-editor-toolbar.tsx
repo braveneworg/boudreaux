@@ -4,6 +4,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { useEditorState } from '@tiptap/react';
 import { AtSign, Bold, ImagePlus, Italic, Link2, Smile } from 'lucide-react';
@@ -31,6 +32,8 @@ interface BoardEditorToolbarProps {
   mentionNames: string[];
   /** Whether what is written waits for a moderator when it holds a picture. */
   picturesWait: boolean;
+  /** What stands at the right end, apart from the tools: the composer's button that attaches. */
+  end?: ReactNode;
 }
 
 interface ToolbarState {
@@ -61,13 +64,18 @@ const applyLink = (editor: Editor, url: string): void => {
   editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
 };
 
-/** The editor's buttons: bold, italic, an emoji, a link, a picture and a mention. */
+/**
+ * The editor's buttons: bold, italic, an emoji, a link, a picture and a
+ * mention, and `end` at the right. It is a container, so what is in it can
+ * be set by the room the toolbar has.
+ */
 export const BoardEditorToolbar = ({
   editor,
   writing = 'message',
   variant,
   mentionNames,
   picturesWait,
+  end,
 }: BoardEditorToolbarProps) => {
   const [linkOpen, setLinkOpen] = useState(false);
   const { isBold, isItalic, isLink, pictures } = useEditorState({
@@ -84,7 +92,7 @@ export const BoardEditorToolbar = ({
     <div
       role="toolbar"
       aria-label="Formatting"
-      className="flex gap-0.5 border-b border-black px-1.5 py-0.75"
+      className="@container flex gap-0.5 border-b border-black px-1.5 py-0.75"
     >
       <Button
         type="button"
@@ -150,6 +158,7 @@ export const BoardEditorToolbar = ({
         onOpenChange={setLinkOpen}
         onApply={(url) => applyLink(editor, url)}
       />
+      {end !== undefined && <div className="ml-auto flex">{end}</div>}
     </div>
   );
 };

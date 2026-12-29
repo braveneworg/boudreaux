@@ -84,7 +84,7 @@ beforeEach(() => {
 });
 
 describe('the composer of a member with nothing attached', () => {
-  it('offers to attach a file under the field, and says how large one can be', async () => {
+  it('offers to attach a file, and says how large one can be', async () => {
     await openWith(NO_DRAFT);
 
     await waitFor(() => expect(attachButton()).toBeEnabled());

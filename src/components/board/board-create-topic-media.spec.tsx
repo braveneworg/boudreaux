@@ -193,6 +193,14 @@ describe('the video or audio of a new topic', () => {
     await waitFor(() => expect(draftReads()).toBeGreaterThan(before));
   });
 
+  it('offers to attach under the description, outside its toolbar', async () => {
+    await renderDialog();
+
+    const attach = await screen.findByRole('button', { name: 'Attach video or audio' });
+
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).not.toContainElement(attach);
+  });
+
   it('has no row for a member no moderator let attach', async () => {
     await renderDialog('never');
 

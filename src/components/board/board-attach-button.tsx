@@ -10,10 +10,47 @@ import { Paperclip } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { UPLOAD_AGREEMENT_WORDING } from '@/lib/constants/board-attachments';
+import { cn } from '@/lib/utils';
 
 import { BoardConfirm } from './board-confirm';
 
+import type { BoardComposerAttachment } from './board-composer';
+
+/**
+ * Whether a file can be picked: the member has no draft attachment, none is
+ * on its way, and the read that says so has not failed.
+ */
+export const boardAttachIsOffered = ({
+  state,
+  readFailed,
+  onItsWay,
+}: Pick<BoardComposerAttachment, 'state' | 'readFailed' | 'onItsWay'>): boolean =>
+  onItsWay === null && (state?.draft ?? null) === null && !(state === undefined && readFailed);
+
+/** How the button is set in each place it is drawn. */
+const PLACES = {
+  /** A box of its own, in the row under a topic's description. */
+  row: {
+    button:
+      'h-8.5 border-2 border-black bg-zinc-50 px-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200',
+    label: '',
+    rest: '',
+  },
+  /**
+   * A tool of the editor's toolbar, which is the container: it says all of
+   * its name where that fits beside the other tools, its first word in less
+   * room, and on the narrowest phones is the paperclip alone.
+   */
+  toolbar: {
+    button: 'h-7.5 px-3 py-0 text-sm font-semibold text-zinc-950 hover:bg-black/10',
+    label: '@max-[20rem]:sr-only',
+    rest: '@max-[28rem]:sr-only',
+  },
+} as const;
+
 interface BoardAttachButtonProps {
+  /** Where it is drawn; the row under a description unless said. */
+  place?: keyof typeof PLACES;
   /** Whether the member has yet to accept the upload agreement. */
   needsAgreement: boolean;
   disabled: boolean;
@@ -30,6 +67,7 @@ interface BoardAttachButtonProps {
  * file, and nothing is uploaded unless they agree.
  */
 export const BoardAttachButton = ({
+  place = 'row',
   needsAgreement,
   disabled,
   onAttach,
@@ -37,6 +75,7 @@ export const BoardAttachButton = ({
   const input = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const [asked, setAsked] = useState<File | null>(null);
+  const style = place === 'toolbar' ? PLACES.toolbar : PLACES.row;
 
   const choose = ({ target }: ChangeEvent<HTMLInputElement>): void => {
     const file = target.files?.[0];
@@ -69,13 +108,12 @@ export const BoardAttachButton = ({
         type="button"
         variant="ghost"
         disabled={disabled}
-        className="h-8.5 gap-1.5 border-2 border-black bg-zinc-50 px-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200"
+        className={cn('gap-1.5', style.button)}
         onClick={() => input.current?.click()}
       >
         <Paperclip aria-hidden="true" className="size-4" />
-        {/* Beside Send on the narrowest phones, only the first word fits. */}
-        <span>
-          Attach<span className="max-[22rem]:sr-only"> video or audio</span>
+        <span className={style.label}>
+          Attach<span className={style.rest}> video or audio</span>
         </span>
       </Button>
       <BoardConfirm

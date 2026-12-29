@@ -1,16 +1,18 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 
 import {
   FLEXI,
   attachButton,
   composerField,
+  draftOf,
   draftReads,
   installBoardComposerServer,
   memberWhoAttaches,
   renderBoardComposer,
+  serveDraft,
 } from '@/test-utils/board-composer-scene';
 
 import { BoardComposerBar } from './board-composer-bar';
@@ -26,6 +28,9 @@ vi.mock('@/lib/actions/submit-abuse-report-action', () => ({}));
 
 installBoardComposerServer();
 
+const LIMITS = 'Video up to 500 MB. Audio up to 50 MB.';
+const toolbar = (): HTMLElement => screen.getByRole('toolbar', { name: 'Formatting' });
+
 describe('BoardComposerBar', () => {
   it('offers a member the field for a message in the open topic', async () => {
     renderBoardComposer({ viewerState: memberWhoAttaches('never') });
@@ -36,12 +41,32 @@ describe('BoardComposerBar', () => {
   it.each([
     ['a member whose attachments are held', 'held' as const],
     ['a member who attaches freely', 'freely' as const],
-  ])('gives %s the way to attach, under the field', async (_who, attaches) => {
+  ])('gives %s the way to attach, as the last tool of the toolbar', async (_who, attaches) => {
     renderBoardComposer({ viewerState: memberWhoAttaches(attaches) });
     await composerField(FLEXI);
 
     await waitFor(() => expect(attachButton()).toBeEnabled());
+    expect(within(toolbar()).getAllByRole('button').at(-1)).toBe(attachButton());
     expect(draftReads()).toBe(1);
+  });
+
+  it('says how large a file can be under the field, not in the toolbar', async () => {
+    renderBoardComposer({ viewerState: memberWhoAttaches('freely') });
+    await composerField(FLEXI);
+
+    expect(await screen.findByText(LIMITS)).toBeInTheDocument();
+    expect(within(toolbar()).queryByText(LIMITS)).not.toBeInTheDocument();
+  });
+
+  it('keeps a waiting file and its removal under the field, with nothing to attach in the toolbar', async () => {
+    serveDraft(draftOf());
+    renderBoardComposer({ viewerState: memberWhoAttaches('freely') });
+    await composerField(FLEXI);
+
+    const remove = await screen.findByRole('button', { name: 'Remove demo.mp3' });
+
+    expect(toolbar()).not.toContainElement(remove);
+    expect(within(toolbar()).queryByRole('button', { name: /^Attach/ })).not.toBeInTheDocument();
   });
 
   it('gives a member who cannot attach no way to, and reads no draft attachment for them', async () => {
