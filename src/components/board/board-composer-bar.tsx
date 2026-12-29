@@ -37,10 +37,11 @@ type TopicFieldProps = Pick<BoardComposerBarProps, 'mentionNames'> & { topic: Op
 /**
  * The field for a message of the open topic's own. A member who can attach
  * video and audio (ADR-0034) has the button that picks a file at the right
- * end of its toolbar, and the attachment row under it. All of them show
- * what the composer holds: the words written for this topic, and the
- * member's draft attachment or the file on its way to becoming one. On a
- * desktop the whole of it lifts over the messages while it is written in.
+ * end of its toolbar, and the attachment row under it once there is a file
+ * or an error to speak of. All of them show what the composer holds: the
+ * words written for this topic, and the member's draft attachment or the
+ * file on its way to becoming one. On a desktop the whole of it lifts over
+ * the messages while it is written in.
  */
 const TopicField = ({ topic, mentionNames }: TopicFieldProps) => {
   const field = useBoardComposerField({ topicId: topic.id, parentId: null });

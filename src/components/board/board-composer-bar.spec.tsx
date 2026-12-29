@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import {
   FLEXI,
@@ -32,6 +33,14 @@ installBoardComposerServer();
 const LIMITS = 'Video up to 500 MB. Audio up to 50 MB.';
 const toolbar = (): HTMLElement => screen.getByRole('toolbar', { name: 'Formatting' });
 
+/** The button that attaches, once the bar knows that no file is waiting: the scene's own may be none. */
+const attachWhenReady = async (): Promise<HTMLElement> => {
+  const attach = await screen.findByRole('button', { name: 'Attach video or audio' });
+  await waitFor(() => expect(attach).toBeEnabled());
+
+  return attach;
+};
+
 describe('BoardComposerBar', () => {
   it('offers a member the field for a message in the open topic', async () => {
     renderBoardComposer({ viewerState: memberWhoAttaches('never') });
@@ -51,12 +60,32 @@ describe('BoardComposerBar', () => {
     expect(draftReads()).toBe(1);
   });
 
-  it('says how large a file can be under the field, not in the toolbar', async () => {
+  it('says how large a file can be when the button that attaches is pointed at', async () => {
     renderBoardComposer({ viewerState: memberWhoAttaches('freely') });
-    await composerField(FLEXI);
+    const attach = await attachWhenReady();
 
-    expect(await screen.findByText(LIMITS)).toBeInTheDocument();
-    expect(within(toolbar()).queryByText(LIMITS)).not.toBeInTheDocument();
+    await userEvent.hover(attach);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(LIMITS);
+  });
+
+  it('says how large a file can be when the keyboard reaches the button that attaches', async () => {
+    renderBoardComposer({ viewerState: memberWhoAttaches('freely') });
+    const attach = await attachWhenReady();
+    await userEvent.click(await composerField(FLEXI));
+
+    // Back from the field to the last tool of its toolbar.
+    await userEvent.tab({ shift: true });
+
+    expect(attach).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(LIMITS);
+  });
+
+  it('says nothing of how large a file can be while the button is left alone', async () => {
+    renderBoardComposer({ viewerState: memberWhoAttaches('freely') });
+    await attachWhenReady();
+
+    expect(screen.queryByText(LIMITS)).not.toBeInTheDocument();
   });
 
   it('keeps a waiting file and its removal under the field, with nothing to attach in the toolbar', async () => {

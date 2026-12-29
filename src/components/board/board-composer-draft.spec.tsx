@@ -84,11 +84,10 @@ beforeEach(() => {
 });
 
 describe('the composer of a member with nothing attached', () => {
-  it('offers to attach a file, and says how large one can be', async () => {
+  it('offers to attach a file', async () => {
     await openWith(NO_DRAFT);
 
     await waitFor(() => expect(attachButton()).toBeEnabled());
-    expect(screen.getByText('Video up to 500 MB. Audio up to 50 MB.')).toBeInTheDocument();
   });
 
   it('removes nothing when asked to', async () => {
