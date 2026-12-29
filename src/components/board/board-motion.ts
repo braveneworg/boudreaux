@@ -13,6 +13,10 @@ import { animate } from 'motion/mini';
  * hard to read. The distances are short for the same reason: what arrives
  * is noticed, and nothing is thrown across the page.
  *
+ * What the reader asks for themselves, to see or to be rid of, fades and
+ * does not move, and takes a third of the time: it is no news to them, and
+ * they are waiting for it.
+ *
  * A reader who asked for less motion gets none of it, and neither does a
  * browser that cannot animate an element.
  */
@@ -24,6 +28,7 @@ const FADE_EASE = [0.33, 0, 0.2, 1] as const;
 
 const SLIDE_SECONDS = 0.28;
 const FADE_SECONDS = 0.46;
+const QUICK_FADE_SECONDS = 0.15;
 /** How far from the right a message starts: about the width of its avatar's gap and a letter. */
 const FROM_THE_RIGHT_PX = 28;
 /** The furthest up a topic starts. A row is taller, so it comes out from behind the one above. */
@@ -56,17 +61,33 @@ export const slideIntoPlace = (element: HTMLElement, from: string): void => {
   });
 };
 
-/** Fade an element in where it is. */
-const fadeIn = (element: HTMLElement): void => {
+/** Fade an element in where it is, and leave nothing of the animation on it. */
+const fadeIn = (element: HTMLElement, seconds = FADE_SECONDS): void => {
   if (!mayAnimate(element)) {
     return;
   }
 
-  void animate(element, { opacity: [0, 1] }, { duration: FADE_SECONDS, ease: FADE_EASE }).then(
-    () => {
-      element.style.removeProperty('opacity');
-    }
-  );
+  void animate(element, { opacity: [0, 1] }, { duration: seconds, ease: FADE_EASE }).then(() => {
+    element.style.removeProperty('opacity');
+  });
+};
+
+/** Bring into view, quickly, what the reader asked to see. */
+export const fadeInQuickly = (element: HTMLElement): void => fadeIn(element, QUICK_FADE_SECONDS);
+
+/**
+ * Take out of view, quickly, what the reader asked to be rid of. It stays
+ * out of view, for the caller to take away.
+ *
+ * @returns Settles once it is out of view: at once for a reader who asked
+ *   for less motion, and in a browser that cannot animate the element.
+ */
+export const fadeOutQuickly = async (element: HTMLElement): Promise<void> => {
+  if (!mayAnimate(element)) {
+    return;
+  }
+
+  await animate(element, { opacity: [1, 0] }, { duration: QUICK_FADE_SECONDS, ease: FADE_EASE });
 };
 
 /** A message or a reply that has just appeared: in from the right. */

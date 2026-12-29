@@ -3,8 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
+import { useRef, useState } from 'react';
+
 import { ArrowLeft } from 'lucide-react';
 
+import { getZineAccentClass } from '@/components/ui/zine-panel';
 import { isBriefBoardDescription } from '@/lib/board/board-description';
 import type { BoardTopicView, BoardViewer } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
@@ -15,6 +18,7 @@ import { boardReadOnScreen } from './board-read';
 import { BoardEmptyState } from './board-states';
 import { BoardTopicDescription } from './board-topic-description';
 import { BoardTopicHeader } from './board-topic-header';
+import { BoardShowTopicButton, BoardTopicOverlay } from './board-topic-overlay';
 import { BOARD_BACK_LINK_CLASS } from './board-view-frame';
 import { BoardLink, useBoardLocation } from './use-board-location';
 
@@ -36,23 +40,33 @@ const BackToTopics = () => (
   </BoardLink>
 );
 
-/**
- * The header stays put over the messages only in a window with room for
- * both: two columns wide and tall enough. Anywhere smaller it scrolls away
- * with them, or a short window would be all header.
- */
-const STAYS_WHEN_ROOMY =
-  'md:[@media(min-height:44rem)]:sticky md:[@media(min-height:44rem)]:top-0 md:[@media(min-height:44rem)]:z-10';
+interface TopicProps {
+  topic: BoardTopicView;
+  viewer: BoardViewer | null;
+}
+
+// The bar's measures, kept together: its height is in three of them, and
+// what goes in the bar or under it is placed by it.
+/** The bar is 2.3125rem tall, and leaves its right end free for Show topic. */
+const BAR_BOX_CLASS = 'h-9.25 pr-34 pl-5';
+/** Show topic: in the bar where there is one, at the top right of the messages from `md`. */
+const SHOW_TOPIC_PLACE_CLASS = 'top-1 h-7 md:top-2 md:h-8';
+/** The shown topic: under the bar where there is one, and no taller than the rest of the list. */
+const SHOWN_TOPIC_PLACE_CLASS = 'top-9.25 max-h-[calc(100%-2.3125rem)] md:top-0 md:max-h-full';
 
 /**
  * Where one column fits, the bar that stays over the messages: the way
  * back, and the topic's name for when its header has scrolled away. The
- * name is for the eye: the header's heading already says it.
+ * name is for the eye: the header's heading already says it. Show topic
+ * stays over its right end once the topic has gone, and covers no message.
  */
 const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
   <div
     data-board-heads=""
-    className="sticky top-0 z-10 flex items-center gap-3 border-b border-black bg-zinc-50 px-5 py-2 md:hidden"
+    className={cn(
+      'sticky top-0 z-10 flex items-center gap-3 border-b border-black bg-zinc-50 md:hidden',
+      BAR_BOX_CLASS
+    )}
   >
     <BackToTopics />
     <span aria-hidden="true" className="min-w-0 flex-1 truncate text-right text-sm text-zinc-800">
@@ -62,19 +76,17 @@ const TopicBar = ({ title }: Pick<BoardTopicView, 'title'>) => (
 );
 
 /**
- * What heads an open topic's messages. A few paragraphs of words are part
- * of the header, and stay over the messages with it; a longer description,
- * one with pictures, video or audio, or one that waits, goes under it and
- * scrolls away with them.
+ * What heads an open topic's messages: its header, and what it is for. A
+ * few paragraphs of words are part of the header; a longer description, one
+ * with pictures, video or audio, or one that waits, goes under it.
  */
-const TopicHeads = ({ topic, viewer }: { topic: BoardTopicView; viewer: BoardViewer | null }) => {
+const TopicHead = ({ topic, viewer }: TopicProps) => {
   const { go } = useBoardLocation();
   const about = <BoardTopicDescription topic={topic} viewer={viewer} />;
   const isBrief = isBriefBoardDescription(topic);
 
   return (
     <>
-      <TopicBar title={topic.title} />
       <BoardTopicHeader
         topic={topic}
         about={isBrief ? about : undefined}
@@ -89,13 +101,76 @@ const TopicHeads = ({ topic, viewer }: { topic: BoardTopicView; viewer: BoardVie
             Delete
           </BoardDeleteButton>
         }
-        className={STAYS_WHEN_ROOMY}
       />
       {/* Always there, so the list hears of a description that comes once it is approved. */}
       <div data-board-scroll-watch="">
         {!isBrief && <div className="border-b border-black bg-zinc-50 px-5 py-3.5">{about}</div>}
       </div>
     </>
+  );
+};
+
+/**
+ * An open topic with its messages, in one list that scrolls. The topic
+ * heads the messages and scrolls away with them, so they have the pane.
+ * Show topic stays, and brings the topic back over them without the list
+ * moving, until it is closed.
+ */
+const OpenTopic = ({ topic, viewer, mentionNames }: TopicProps & { mentionNames: string[] }) => {
+  const [shownTopicId, setShownTopicId] = useState<string | null>(null);
+  // Opening another topic closes the one that was shown: it does not come
+  // back shown when the reader returns to it.
+  if (shownTopicId !== null && shownTopicId !== topic.id) {
+    setShownTopicId(null);
+  }
+  const isShown = shownTopicId === topic.id;
+  const wasClosed = useRef(false);
+  // Show topic is not there while the topic is shown, and takes the focus
+  // as it comes back.
+  const focusOnceClosed = (button: HTMLButtonElement | null): void => {
+    if (button !== null && wasClosed.current) {
+      wasClosed.current = false;
+      button.focus({ preventScroll: true });
+    }
+  };
+  const head = <TopicHead topic={topic} viewer={viewer} />;
+
+  return (
+    <BoardMessageList
+      topicId={topic.id}
+      viewer={viewer}
+      mentionNames={mentionNames}
+      header={
+        <>
+          <TopicBar title={topic.title} />
+          {/* Out of reach while it is shown over the list, so a reader meets
+              the topic once. No box of its own, as the list's head has none. */}
+          <div className="contents" inert={isShown}>
+            {head}
+          </div>
+          {!isShown && (
+            <BoardShowTopicButton
+              ref={focusOnceClosed}
+              onPress={() => setShownTopicId(topic.id)}
+              className={SHOW_TOPIC_PLACE_CLASS}
+            />
+          )}
+        </>
+      }
+      over={
+        isShown && (
+          <BoardTopicOverlay
+            className={cn(getZineAccentClass(topic.accent), SHOWN_TOPIC_PLACE_CLASS)}
+            onClose={() => {
+              wasClosed.current = true;
+              setShownTopicId(null);
+            }}
+          >
+            {head}
+          </BoardTopicOverlay>
+        )
+      }
+    />
   );
 };
 
@@ -126,12 +201,7 @@ export const BoardTopicPane = ({ topicQuery, viewer, mentionNames }: BoardTopicP
           </div>
         </div>
       ) : (
-        <BoardMessageList
-          topicId={topic.id}
-          viewer={viewer}
-          mentionNames={mentionNames}
-          header={<TopicHeads topic={topic} viewer={viewer} />}
-        />
+        <OpenTopic topic={topic} viewer={viewer} mentionNames={mentionNames} />
       ),
   });
 

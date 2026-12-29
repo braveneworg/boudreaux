@@ -12,6 +12,7 @@ import {
   confirmBoardQuestion,
   deleteBoardUsers,
   gotoBoard,
+  openBoardModeratorMenu,
   openBoardPageAs,
   seedBoardReply,
   seedBoardTopic,
@@ -125,7 +126,8 @@ test('a message with a link waits for a moderator, and is public once approved',
 
   await test.step('a moderator finds it awaiting approval, and approves it', async () => {
     await gotoBoard(moderatorPage);
-    await moderatorPage.getByRole('link', { name: /^Awaiting approval, \d+ messages?$/ }).click();
+    const menu = await openBoardModeratorMenu(moderatorPage);
+    await menu.getByRole('link', { name: /^Awaiting approval, \d+ messages?$/ }).click();
     await expect(
       moderatorPage.getByRole('heading', { level: 2, name: 'Awaiting approval' })
     ).toBeVisible();
@@ -195,7 +197,8 @@ test('a moderator removes a member, whose messages are hidden, and lets them bac
 
   await test.step('the moderator finds them among the removed, and lets them back', async () => {
     await gotoBoard(moderatorPage);
-    await moderatorPage.getByRole('link', { name: 'Removed members' }).click();
+    const menu = await openBoardModeratorMenu(moderatorPage);
+    await menu.getByRole('link', { name: 'Removed members' }).click();
     await expect(
       moderatorPage.getByRole('heading', { level: 1, name: 'Removed members' })
     ).toBeVisible();

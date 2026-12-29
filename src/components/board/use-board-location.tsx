@@ -55,8 +55,13 @@ interface BoardLinkProps {
 }
 
 /** A click the browser should handle itself: a new tab, a new window, a download. */
-const isModifiedClick = ({ button, metaKey, ctrlKey, shiftKey, altKey }: MouseEvent): boolean =>
-  button !== 0 || metaKey || ctrlKey || shiftKey || altKey;
+export const isModifiedClick = ({
+  button,
+  metaKey,
+  ctrlKey,
+  shiftKey,
+  altKey,
+}: MouseEvent): boolean => button !== 0 || metaKey || ctrlKey || shiftKey || altKey;
 
 /**
  * A link to a place on the board. It is a real link, so it works before the

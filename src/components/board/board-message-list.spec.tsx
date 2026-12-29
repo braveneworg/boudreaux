@@ -48,13 +48,14 @@ const pages = (...rows: BoardMessageView[][]): object => ({
   data: { pages: rows.map((page) => ({ rows: page, before: null })) },
 });
 
-const renderList = (header?: ReactNode) =>
+const renderList = (header?: ReactNode, over?: ReactNode) =>
   render(
     <BoardMessageList
       topicId={TOPIC_ID}
       viewer={boardViewerFixture()}
       mentionNames={['ann']}
       header={header}
+      over={over}
     />,
     // The list reads from the composer what the reader posted, and its threads write in it.
     { wrapper: createBoardComposerWrapper() }
@@ -101,6 +102,15 @@ describe('BoardMessageList', () => {
 
     const scroller = screen.getByRole('list', { name: 'Messages' }).parentElement;
     expect(scroller).toContainElement(screen.getByRole('heading', { name: 'Flexi discs' }));
+  });
+
+  it('floats what it is handed over the list, outside what scrolls, so it stays as the messages go by', () => {
+    answer(pages([message(1)]));
+
+    renderList(undefined, <p>Over the messages</p>);
+
+    const scroller = screen.getByRole('list', { name: 'Messages' }).parentElement;
+    expect(scroller).not.toContainElement(screen.getByText('Over the messages'));
   });
 
   it('keeps what it is handed on screen while the messages load', () => {

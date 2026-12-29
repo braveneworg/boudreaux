@@ -51,7 +51,7 @@ interface BoardComposerSurroundings {
   frame: BoardBox;
   /** The part of the messages' panel that scrolls. */
   list: BoardBox;
-  /** How much of the top of the list is under the header that stays over it. */
+  /** How much of the top of the list is under what stays over it. */
   covered: number;
   /** `null` when there is none. */
   last: BoardLastMessage | null;

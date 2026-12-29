@@ -75,7 +75,10 @@ author is a moderator, an admin or a super user.**
   topic's header, which stays over the messages in a roomy window. A longer
   one, one with a picture, video or audio, and one that waits are shown under
   it and scroll away with the messages, or they would cover them. It may be
-  empty, and holds up to 600 characters.
+  empty, and holds up to 600 characters. Amended 2026-12-28: the header
+  stays in no window. The whole topic scrolls away with its messages, so
+  they have the pane, and Show topic brings it back over them. A longer
+  description is still under the header, at its full width.
 - **The topic is listed at once; only its description waits.** The title and
   tags carry no files. Holding the whole topic would hide a conversation
   that others could already join.

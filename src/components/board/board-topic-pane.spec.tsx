@@ -58,6 +58,7 @@ beforeEach(() => {
   } as never);
 });
 
+// The topic shown over its messages is in `board-topic-pane-shown.spec.tsx`.
 describe('BoardTopicPane', () => {
   it('shows the open topic’s header over its messages', () => {
     renderPane({ data: boardTopicFixture() });
@@ -73,14 +74,14 @@ describe('BoardTopicPane', () => {
     expect(scroller).toContainElement(screen.getByRole('heading', { level: 2 }));
   });
 
-  it('has a description of words alone in the header that stays over the messages', () => {
+  it('has a description of words alone in the header', () => {
     renderPane({ data: boardTopicFixture({ description: 'Thin, bendy, loud.' }) });
 
     const header = screen.getByRole('heading', { level: 2 }).parentElement;
     expect(header).toContainElement(screen.getByText('Thin, bendy, loud.'));
   });
 
-  it('has one with a picture under the header, so it covers no message', () => {
+  it('has one with a picture under the header', () => {
     const descriptionMessage = boardMessageFixture({
       isDescription: true,
       bodyHtml: '<p>One of a kind.</p>',
