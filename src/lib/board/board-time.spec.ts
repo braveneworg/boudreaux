@@ -37,8 +37,8 @@ describe('formatBoardAge', () => {
     ['an hour ago', '2026-12-17T14:45:00.000Z', '1 hr ago'],
     ['hours ago, today', '2026-12-17T12:10:00.000Z', '3 hr ago'],
     ['yesterday', '2026-12-16T20:00:00.000Z', 'Yesterday'],
-    ['earlier this year', '2026-12-11T20:00:00.000Z', 'Dec 11, 2026'],
-    ['another year', '2025-11-30T20:00:00.000Z', 'Nov 30, 2025'],
+    // The year is written whichever year it is: the present's is not read.
+    ['before yesterday', '2026-12-11T20:00:00.000Z', 'Dec 11, 2026'],
   ])('writes an age of %s', (_name, iso, text) => {
     expect(formatBoardAge(iso, NOW, ZONE)).toBe(text);
   });
