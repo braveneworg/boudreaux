@@ -103,7 +103,7 @@ export const BoardAttachButton = ({
     }
   };
 
-  const attach = (
+  const control = (
     <Button
       ref={button}
       type="button"
@@ -131,10 +131,10 @@ export const BoardAttachButton = ({
         onChange={choose}
       />
       {style.hint === null ? (
-        attach
+        control
       ) : (
         <Tooltip>
-          <TooltipTrigger asChild>{attach}</TooltipTrigger>
+          <TooltipTrigger asChild>{control}</TooltipTrigger>
           <TooltipContent>{style.hint}</TooltipContent>
         </Tooltip>
       )}

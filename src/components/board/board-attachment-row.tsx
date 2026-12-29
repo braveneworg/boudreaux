@@ -186,26 +186,25 @@ interface RowControlsProps {
 
 /** The button that picks a file, with how large one can be, or what stands in for it. */
 const RowControls = ({ kind, attachment }: RowControlsProps) => {
-  if (!boardAttachIsOffered(attachment)) {
-    return (
-      <div className={kind.controls}>
-        <AttachStandIn attachment={attachment} words={kind} />
-      </div>
-    );
-  }
+  const { state, attach } = attachment;
+  const isOffered = boardAttachIsOffered(attachment);
 
-  return kind.hasButton ? (
+  return (
     <>
       <div className={kind.controls}>
-        <BoardAttachButton
-          needsAgreement={attachment.state?.agreed === false}
-          disabled={attachment.state === undefined}
-          onAttach={attachment.attach}
-        />
+        {isOffered ? (
+          <BoardAttachButton
+            needsAgreement={state?.agreed === false}
+            disabled={state === undefined}
+            onAttach={attach}
+          />
+        ) : (
+          <AttachStandIn attachment={attachment} words={kind} />
+        )}
       </div>
-      <span className="text-zinc-800">{ATTACHMENT_LIMITS_NOTE}</span>
+      {isOffered && <span className="text-zinc-800">{ATTACHMENT_LIMITS_NOTE}</span>}
     </>
-  ) : null;
+  );
 };
 
 /**
@@ -232,14 +231,15 @@ export const BoardAttachmentRow = ({
 }: BoardAttachmentRowProps) => {
   const { error } = attachment;
   const kind = writing === 'description' ? WITH_A_TOPIC : WITH_A_MESSAGE;
-  // Beside the topics an empty row would still take a line, and the gap over it.
-  if (boardAttachIsOffered(attachment) && !kind.hasButton && error === null) {
+  const hasControls = kind.hasButton || !boardAttachIsOffered(attachment);
+  // From `md` up the row is a box, and an empty one would still take a line and the gap over it.
+  if (!hasControls && error === null) {
     return null;
   }
 
   return (
     <div data-board-flip="move" className={kind.row}>
-      <RowControls kind={kind} attachment={attachment} />
+      {hasControls && <RowControls kind={kind} attachment={attachment} />}
       {error !== null && (
         <p role="alert" className={cn(kind.line, 'm-0 basis-full font-semibold')}>
           {error}
