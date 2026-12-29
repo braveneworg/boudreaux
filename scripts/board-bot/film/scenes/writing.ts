@@ -22,6 +22,7 @@ export const topicWithPicture = (username: string): Scene => ({
     await tell('Add it where you describe the topic.');
     await addPicture(stage);
     await hand.press(form.getByRole('combobox', { name: 'Category' }));
+    await hand.write('Photography');
     await hand.press(page.getByRole('option', { name: 'Photography', exact: true }));
     await hand.press(form.getByLabel('Tags'));
     await hand.write('artwork, live');

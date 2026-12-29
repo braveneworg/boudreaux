@@ -12,13 +12,11 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BOARD_TAGS_MAX, BOARD_TITLE_MAX } from '@/lib/constants/board';
-import { boardCategoryLabel } from '@/lib/constants/board-categories';
 import type { BoardCategory } from '@/lib/constants/board-categories';
 import type { BoardTopicFormValues } from '@/lib/validation/board-schema';
 
-import { BoardCategoryOptions } from './board-category-options';
+import { BoardCategoryField } from './board-category-field';
 import { BoardDescriptionField } from './board-description-field';
 
 import type { BoardComposerAttachment } from './board-composer';
@@ -73,25 +71,10 @@ export const BoardTopicFields = ({
       picturesWait={picturesWait}
       attachment={attachment}
     />
-    <FormField
+    <BoardCategoryField
       control={control}
-      name="category"
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>Category</FormLabel>
-          <Select value={field.value} onValueChange={field.onChange} disabled={disabled}>
-            <FormControl>
-              <SelectTrigger className="w-full">
-                <SelectValue>{boardCategoryLabel(field.value)}</SelectValue>
-              </SelectTrigger>
-            </FormControl>
-            <SelectContent>
-              <BoardCategoryOptions archivedCategories={archivedCategories} />
-            </SelectContent>
-          </Select>
-          <FormMessage />
-        </FormItem>
-      )}
+      archivedCategories={archivedCategories}
+      disabled={disabled}
     />
     <FormField
       control={control}
