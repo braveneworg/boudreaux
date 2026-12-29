@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.22.0] - 2026-12-29
+
+### Added
+
+- feat(board): ✨ make room for topics and messages (#1061)
+
 ## [5.21.0] - 2026-12-29
 
 ### Changed
