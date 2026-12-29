@@ -44,6 +44,8 @@ const SMALL_BUTTON_HEIGHT = 34;
 const ROW_GAP = 8;
 /** The least space between Send and what shares its row. */
 const BUTTON_GAP = 12;
+/** The height of a line of the composer's small text. */
+const SMALL_LINE_HEIGHT = 20;
 /** The space the toolbar leaves between two of its tools. */
 const TOOL_GAP = 2;
 /** From the toolbar's last tool to the field box's right edge: its border and the toolbar's padding. */
@@ -149,6 +151,8 @@ test('on a phone, the button that attaches ends the toolbar, and Send has the li
   expect(limits.top).toBeGreaterThanOrEqual(field.bottom);
   expect(Math.abs(limits.left - field.left)).toBeLessThanOrEqual(ROUNDING);
   expect(send.left - limits.right).toBeGreaterThanOrEqual(BUTTON_GAP);
+  // Beside Send they have no room for one line at this width: two, and no more.
+  expect(limits.bottom - limits.top).toBeLessThanOrEqual(2 * SMALL_LINE_HEIGHT + ROUNDING);
   expect(whole.bottom - whole.top).toBeLessThan(COMPOSER_MAX_HEIGHT);
   await expectNoSidewaysScroll(page);
 

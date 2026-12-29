@@ -136,18 +136,21 @@ const DraftStatus = ({ draft, isHeld, words }: DraftStatusProps) => {
   );
 };
 
+interface AttachStandInProps {
+  /** One no file can be picked for: `boardAttachIsOffered` says no of it. */
+  attachment: BoardComposerAttachment;
+  words: RowWords;
+}
+
 /**
  * What stands in for the button that attaches, while no file can be picked:
  * the file on its way, the draft with the way to remove it, or that the
  * draft could not be read, with the way to read it again.
  */
-const Standing = ({
+const AttachStandIn = ({
   attachment: { state, readAgain, onItsWay, isHeld, removing, cancel, remove },
   words,
-}: {
-  attachment: BoardComposerAttachment;
-  words: RowWords;
-}) => {
+}: AttachStandInProps) => {
   const draft = state?.draft ?? null;
   if (onItsWay !== null) {
     return <Uploading words={words} upload={onItsWay} onCancel={cancel} />;
@@ -217,7 +220,7 @@ export const BoardAttachmentRow = ({
               onAttach={attach}
             />
           ) : (
-            <Standing attachment={attachment} words={kind} />
+            <AttachStandIn attachment={attachment} words={kind} />
           )}
         </div>
       )}

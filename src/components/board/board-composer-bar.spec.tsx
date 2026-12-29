@@ -5,6 +5,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 
 import {
   FLEXI,
+  READ_FAILS,
   attachButton,
   composerField,
   draftOf,
@@ -66,6 +67,17 @@ describe('BoardComposerBar', () => {
     const remove = await screen.findByRole('button', { name: 'Remove demo.mp3' });
 
     expect(toolbar()).not.toContainElement(remove);
+    expect(within(toolbar()).queryByRole('button', { name: /^Attach/ })).not.toBeInTheDocument();
+  });
+
+  it('has nothing to attach in the toolbar while the draft attachment could not be read', async () => {
+    serveDraft(READ_FAILS);
+    renderBoardComposer({ viewerState: memberWhoAttaches('freely') });
+    await composerField(FLEXI);
+
+    const again = await screen.findByRole('button', { name: 'Try again' });
+
+    expect(toolbar()).not.toContainElement(again);
     expect(within(toolbar()).queryByRole('button', { name: /^Attach/ })).not.toBeInTheDocument();
   });
 
