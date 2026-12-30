@@ -79,6 +79,13 @@ export const BOARD_TRENDING_CANDIDATES = 200;
 /** Topics in one page of the list. */
 export const BOARD_TOPIC_PAGE_SIZE = 20;
 
+/**
+ * Categories the list of a new topic shows at first, and adds each time its
+ * end is scrolled to. More than the list shows at once, so its end starts
+ * out of view.
+ */
+export const BOARD_CATEGORY_PAGE_SIZE = 12;
+
 /** Messages in one page of a topic. */
 export const BOARD_MESSAGE_PAGE_SIZE = 30;
 

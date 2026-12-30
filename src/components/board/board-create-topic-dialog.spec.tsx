@@ -118,6 +118,21 @@ describe('BoardCreateTopicDialog', () => {
     expect(onOpenChange.mock.calls).toEqual([[false]]);
   });
 
+  it('starts the topic in the category that was searched for and chosen', async () => {
+    createTopic.mockResolvedValueOnce({ success: true, data: { id: TOPIC_ID, title: 'Top 40' } });
+    renderDialog();
+
+    await fill('Top 40');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Category' }));
+    await userEvent.type(screen.getByRole('combobox', { name: 'Search categories' }), 'radio');
+    await userEvent.click(screen.getByRole('option', { name: 'Radio & Charts' }));
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    await submit();
+
+    await waitFor(() => expect(createTopic.mock.calls).toHaveLength(1));
+    expect(createTopic.mock.calls.at(0)?.at(0)).toMatchObject({ category: 'RADIO_AND_CHARTS' });
+  });
+
   // A browser submits the form a field belongs to when Enter is pressed in
   // it; that it does is in `community-board.spec.ts`.
   it('has its fields and its button belong to the one form', () => {

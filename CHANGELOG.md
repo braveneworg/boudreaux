@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.23.0] - 2026-12-30
+
+### Added
+
+- feat(board): ✨ search a new topic's categories (#1062)
+
 ## [5.22.0] - 2026-12-29
 
 ### Added
