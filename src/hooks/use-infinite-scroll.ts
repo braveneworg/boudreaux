@@ -21,7 +21,8 @@ export interface UseInfiniteScrollOptions {
 /**
  * Attaches an `IntersectionObserver` to a sentinel element and calls
  * `fetchNextPage` when it scrolls into view, implementing infinite scroll for a
- * TanStack `useInfiniteQuery`.
+ * TanStack `useInfiniteQuery`. A sentinel whose edge only touches the edge of
+ * what shows counts as in view.
  *
  * Centralizes the observer wiring previously duplicated across admin views. The
  * observer is recreated whenever paging state changes and is disconnected on
@@ -50,10 +51,12 @@ export const useInfiniteScroll = (
 
     const observer = new IntersectionObserver(
       (entries) => {
-        // Don't trigger if the sentinel is not visible (e.g., scrolled out of view).
-        if (entries[0]?.intersectionRatio <= 0) return;
-
-        if (entries[0]?.isIntersecting) {
+        // `isIntersecting` alone decides. A sentinel whose edge only touches
+        // the edge of what shows is reported as intersecting with a ratio of
+        // 0, and not again while the rest of it comes into view, so a report
+        // passed over for its ratio is a page that never loads. Reports that
+        // arrive together are oldest first: the newest says where it is now.
+        if (entries.at(-1)?.isIntersecting) {
           fetchNextPage();
         }
       },

@@ -45,10 +45,14 @@ const makeRef = () => {
   return ref;
 };
 
-const triggerIntersect = (isIntersecting: boolean) => {
+/** Reports the sentinel as a browser does. Unless a share is given, all of an intersecting one shows. */
+const triggerIntersect = (
+  isIntersecting: boolean,
+  intersectionRatio = isIntersecting ? 1 : 0
+): void => {
   const latest = observers.at(-1);
   latest?.callback(
-    [{ isIntersecting } as IntersectionObserverEntry],
+    [{ isIntersecting, intersectionRatio } as IntersectionObserverEntry],
     latest as unknown as IntersectionObserver
   );
 };
@@ -70,6 +74,40 @@ describe('useInfiniteScroll', () => {
     );
 
     triggerIntersect(true);
+
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls fetchNextPage when the sentinel only touches the edge of what shows', () => {
+    // A browser reports a sentinel whose edge meets the edge of what shows as
+    // intersecting with none of it in view, and reports nothing more while
+    // the rest of it comes into view: this one report is the only one.
+    const fetchNextPage = vi.fn();
+    renderHook(() =>
+      useInfiniteScroll(makeRef(), { hasNextPage: true, isFetchingNextPage: false, fetchNextPage })
+    );
+
+    triggerIntersect(true, 0);
+
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes by the newest report when several arrive at once', () => {
+    // Reports made before the callback ran come together, oldest first. The
+    // browser repeats none of them, so the newest is where the sentinel is.
+    const fetchNextPage = vi.fn();
+    renderHook(() =>
+      useInfiniteScroll(makeRef(), { hasNextPage: true, isFetchingNextPage: false, fetchNextPage })
+    );
+    const latest = observers.at(-1);
+
+    latest?.callback(
+      [
+        { isIntersecting: false, intersectionRatio: 0 } as IntersectionObserverEntry,
+        { isIntersecting: true, intersectionRatio: 1 } as IntersectionObserverEntry,
+      ],
+      latest as unknown as IntersectionObserver
+    );
 
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });

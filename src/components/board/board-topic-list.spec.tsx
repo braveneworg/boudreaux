@@ -106,6 +106,18 @@ describe('BoardTopicList', () => {
     expect(second).toHaveTextContent('1 reply');
   });
 
+  // Where the count is drawn is the browser's: `community-board-topic-strip.spec.ts`.
+  it.each([
+    ['after its topic tags', ['flexi', '7-inch']],
+    ['after its age, when it has no topic tag', []],
+  ])('ends a topic with its reply count, %s', (_name, tags) => {
+    answer(pages(topic({ tags })));
+
+    renderList();
+
+    expect(screen.getByRole('listitem').textContent).toMatch(/3 replies$/);
+  });
+
   it('marks the open topic', () => {
     answer(pages(topic(), topic({ id: SECOND, title: 'Zine swap' })));
 

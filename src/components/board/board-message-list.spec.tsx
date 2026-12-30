@@ -48,14 +48,14 @@ const pages = (...rows: BoardMessageView[][]): object => ({
   data: { pages: rows.map((page) => ({ rows: page, before: null })) },
 });
 
-const renderList = (header?: ReactNode, over?: ReactNode) =>
+const renderList = (header?: ReactNode, before?: ReactNode) =>
   render(
     <BoardMessageList
       topicId={TOPIC_ID}
       viewer={boardViewerFixture()}
       mentionNames={['ann']}
       header={header}
-      over={over}
+      before={before}
     />,
     // The list reads from the composer what the reader posted, and its threads write in it.
     { wrapper: createBoardComposerWrapper() }
@@ -102,6 +102,17 @@ describe('BoardMessageList', () => {
 
     const scroller = screen.getByRole('list', { name: 'Messages' }).parentElement;
     expect(scroller).toContainElement(screen.getByRole('heading', { name: 'Flexi discs' }));
+  });
+
+  it('lets a press on its words give the list the focus, with no place in the Tab order, so the keys that scroll it are heard on it', () => {
+    answer(pages([message(1)]));
+
+    renderList();
+
+    const scroller = screen
+      .getByRole('list', { name: 'Messages' })
+      .closest('[data-board-scroller]');
+    expect(scroller).toHaveAttribute('tabindex', '-1');
   });
 
   it('floats what it is handed over the list, outside what scrolls, so it stays as the messages go by', () => {

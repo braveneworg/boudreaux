@@ -7,14 +7,12 @@ import { expect, test } from '../fixtures/base.fixture';
 import {
   boardModeratorMenu,
   boardModeratorMenuButton,
-  boardModeratorMenuSlides,
   boardTopicPath,
-  boardTopicStrips,
   deleteBoardUsers,
-  gotoBoard,
   openBoardModeratorMenu,
   seedBoardTopic,
 } from '../helpers/board';
+import { openBoardSearchedFor } from '../helpers/board-topic-search';
 import { edgesOfAll } from '../helpers/layout-edges';
 import { createStampedUser } from '../helpers/stamped-user';
 
@@ -81,24 +79,13 @@ const topicList = (page: Page): Locator => topicsPanel(page).locator('[data-boar
  * another spec's topics do not change how many fit. It opens on one of the
  * topics, or at `path`: where one column fits, the list shows only at the
  * board's own address.
- *
- * It waits for the search's own answer: the list holds topics before the
- * search is asked for, and counting those would be no wait at all.
  */
-const openBoard = async (
+const openBoard = (
   page: Page,
   size: { width: number; height: number },
   path = boardTopicPath(topicId)
-): Promise<void> => {
-  await page.setViewportSize(size);
-  await gotoBoard(page, path);
-  const searched = page.waitForResponse(
-    (response) => response.url().includes(`search=${STAMP}`) && response.ok()
-  );
-  await page.getByRole('searchbox', { name: 'Search topics' }).fill(STAMP);
-  await searched;
-  await expect(boardTopicStrips(page)).toHaveCount(TOPIC_COUNT);
-};
+): Promise<void> =>
+  openBoardSearchedFor(page, { size, path, search: STAMP, topicCount: TOPIC_COUNT });
 
 /** How many topics show whole in the list, their boxes and the list's read in one frame. */
 const wholeTopicsShown = (page: Page): Promise<number> =>
@@ -134,8 +121,6 @@ test('the menu opens over the topics and takes no room from them', async ({ admi
   const menu = await openBoardModeratorMenu(adminPage);
 
   await expect(menu.getByRole('link')).toHaveText(EVERY_ROW);
-  // Once the slide has ended, so the menu is measured at its full height.
-  await expect.poll(() => boardModeratorMenuSlides(adminPage)).toEqual([]);
   const [open, over] = await edgesOfAll([topicList(adminPage), menu]);
   expect(open).toEqual(shut);
   expect(over.bottom).toBeGreaterThan(open.top);
@@ -169,7 +154,6 @@ test('in a window too short for every row, the menu stops at the column’s foot
   await openBoard(adminPage, SHORT);
 
   const menu = await openBoardModeratorMenu(adminPage);
-  await expect.poll(() => boardModeratorMenuSlides(adminPage)).toEqual([]);
 
   const [column, rows] = await edgesOfAll([topicsPanel(adminPage), menu]);
   expect(rows.bottom).toBeLessThanOrEqual(column.bottom);

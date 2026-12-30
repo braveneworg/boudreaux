@@ -38,3 +38,13 @@ Rules:
   is unset, and a list of `[name, undefined]` pairs equals the same list.
   Add the name without the behaviour, and watch each case fail on its own
   assertion before making any of them pass.
+- A browser spec for one branch of a fix can pass by another branch. On
+  2026-12-29 `community-board-topic-shown-first.spec.ts` gained a case for
+  a topic shown again when its reader opens it again from the list of
+  topics. It was written after the code and was green at once. Run with
+  the reset taken out it was green too: "Back to topics" leads to an
+  address that names no topic, the pane shows the default topic there, and
+  the wish was reset because the topic had changed. The case was rewritten
+  to go to the list by a tag pressed in the topic, which keeps the topic
+  in the address, and then failed without the reset. Take the one line out
+  and watch the new case fail before trusting it.

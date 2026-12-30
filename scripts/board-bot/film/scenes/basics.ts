@@ -74,8 +74,9 @@ export const startTopic = (username: string, words: TopicWords): Scene => ({
     await hand.write(words.title);
     await hand.press(form.getByRole('textbox', { name: /description/i }));
     await hand.write(words.description);
-    await tell('Pick one of 44 categories.');
+    await tell('Search the 44 categories for one.');
     await hand.press(form.getByRole('combobox', { name: 'Category' }));
+    await hand.write(words.category);
     await hand.rest(700);
     await hand.press(page.getByRole('option', { name: words.category, exact: true }));
     await tell('Up to five tags help others find it.');

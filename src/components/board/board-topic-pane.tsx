@@ -3,12 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useRef, useState } from 'react';
-
 import { ArrowLeft } from 'lucide-react';
 
 import { getZineAccentClass } from '@/components/ui/zine-panel';
 import { isBriefBoardDescription } from '@/lib/board/board-description';
+import { isBoardAtList } from '@/lib/board/board-paths';
 import type { BoardTopicView, BoardViewer } from '@/lib/types/domain/board';
 import { cn } from '@/lib/utils';
 
@@ -21,6 +20,7 @@ import { BoardTopicHeader } from './board-topic-header';
 import { BoardShowTopicButton, BoardTopicOverlay } from './board-topic-overlay';
 import { BOARD_BACK_LINK_CLASS } from './board-view-frame';
 import { BoardLink, useBoardLocation } from './use-board-location';
+import { useBoardTopicShown } from './use-board-topic-shown';
 
 import type { BoardReadResult } from './board-read';
 
@@ -112,27 +112,13 @@ const TopicHead = ({ topic, viewer }: TopicProps) => {
 
 /**
  * An open topic with its messages, in one list that scrolls. The topic
- * heads the messages and scrolls away with them, so they have the pane.
- * Show topic stays, and brings the topic back over them without the list
- * moving, until it is closed.
+ * heads the messages and scrolls away with them, so they have the pane. As
+ * it opens the topic is in sight all the same, drawn over the messages when
+ * the list opened further down; it goes when the reader scrolls, and Show
+ * topic brings it back (`useBoardTopicShown`).
  */
 const OpenTopic = ({ topic, viewer, mentionNames }: TopicProps & { mentionNames: string[] }) => {
-  const [shownTopicId, setShownTopicId] = useState<string | null>(null);
-  // Opening another topic closes the one that was shown: it does not come
-  // back shown when the reader returns to it.
-  if (shownTopicId !== null && shownTopicId !== topic.id) {
-    setShownTopicId(null);
-  }
-  const isShown = shownTopicId === topic.id;
-  const wasClosed = useRef(false);
-  // Show topic is not there while the topic is shown, and takes the focus
-  // as it comes back.
-  const focusOnceClosed = (button: HTMLButtonElement | null): void => {
-    if (button !== null && wasClosed.current) {
-      wasClosed.current = false;
-      button.focus({ preventScroll: true });
-    }
-  };
+  const shown = useBoardTopicShown(topic.id, isBoardAtList(useBoardLocation()));
   const head = <TopicHead topic={topic} viewer={viewer} />;
 
   return (
@@ -144,27 +130,37 @@ const OpenTopic = ({ topic, viewer, mentionNames }: TopicProps & { mentionNames:
         <>
           <TopicBar title={topic.title} />
           {/* Out of reach while it is shown over the list, so a reader meets
-              the topic once. No box of its own, as the list's head has none. */}
-          <div className="contents" inert={isShown}>
+              the topic once: of a pointer and the keyboard, and of a screen
+              reader in a browser that does not know `inert` too. It takes
+              the focus from a shown one that goes as this comes into sight. */}
+          <div
+            ref={shown.watchHead}
+            data-board-topic-head=""
+            tabIndex={-1}
+            className="outline-none"
+            inert={shown.isDrawnOver}
+            aria-hidden={shown.isDrawnOver || undefined}
+          >
             {head}
           </div>
-          {!isShown && (
+          {shown.isOffered && (
             <BoardShowTopicButton
-              ref={focusOnceClosed}
-              onPress={() => setShownTopicId(topic.id)}
+              ref={shown.showTopic}
+              onPress={shown.show}
               className={SHOW_TOPIC_PLACE_CLASS}
             />
           )}
         </>
       }
-      over={
-        isShown && (
+      before={
+        shown.isDrawnOver && (
           <BoardTopicOverlay
+            // Each topic's own: one on its way out says nothing of the next.
+            key={topic.id}
+            ref={shown.overlay}
+            takesFocus={shown.wasAsked}
+            onHidden={shown.onHidden}
             className={cn(getZineAccentClass(topic.accent), SHOWN_TOPIC_PLACE_CLASS)}
-            onClose={() => {
-              wasClosed.current = true;
-              setShownTopicId(null);
-            }}
           >
             {head}
           </BoardTopicOverlay>

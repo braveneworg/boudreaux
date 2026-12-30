@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import type { ReactNode, Ref } from 'react';
 
 import { ChevronDown, X } from 'lucide-react';
@@ -11,6 +11,7 @@ import { ChevronDown, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 import { fadeInQuickly, fadeOutQuickly } from './board-motion';
+import { hearWheelOrDrag } from './board-reader-scroll';
 
 const SMALL_BUTTON_CLASS =
   'hover:bg-menu-item-yellow-100 flex items-center gap-1 border-2 border-black bg-zinc-50 text-[13px] font-bold text-zinc-950 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-black';
@@ -24,9 +25,9 @@ interface BoardShowTopicButtonProps {
 
 /**
  * Goes after an open topic in the list its messages scroll in, and stays at
- * the top right of the list once the topic has scrolled away with them: it
- * brings the topic back over them. It has no height of its own in the list,
- * so it takes no room from the messages.
+ * the top right of the list while the topic is out of sight: it brings the
+ * topic back over the messages. It has no height of its own in the list, so
+ * it takes no room from them.
  */
 export const BoardShowTopicButton = ({ ref, onPress, className }: BoardShowTopicButtonProps) => (
   <div className="pointer-events-none sticky top-0 z-20 h-0">
@@ -46,9 +47,28 @@ export const BoardShowTopicButton = ({ ref, onPress, className }: BoardShowTopic
   </div>
 );
 
+/** What a caller can do to a topic that is shown over its messages. */
+export interface BoardTopicOverlayHandle {
+  /** Fade it out, and tell `onHidden` once it has gone. */
+  hide: () => void;
+  /** Whether the focus is in it: a caller that takes it away says where the focus goes. */
+  hasFocus: () => boolean;
+}
+
 interface BoardTopicOverlayProps {
-  /** Told once the topic has faded out, to take it away. */
-  onClose: () => void;
+  ref?: Ref<BoardTopicOverlayHandle>;
+  /**
+   * Whether it takes the focus as it shows, so a keyboard and a screen
+   * reader are in it: for a reader who asked for it, and not when it shows
+   * by itself. Read once, as it shows.
+   */
+  takesFocus: boolean;
+  /**
+   * Told once the topic has faded out, to take it away, and whether the
+   * focus was in it when it began to. One that was taken away while it
+   * faded tells nothing.
+   */
+  onHidden: (hadFocus: boolean) => void;
   /** Its accent, and where it starts when something stays at the top of the list. */
   className?: string;
   /** The topic: its header and what it is for. */
@@ -56,32 +76,51 @@ interface BoardTopicOverlayProps {
 }
 
 /**
- * An open topic, shown over its messages when asked for. The list does not
- * scroll to it: it fades in quickly at the top of the list, where it lies
- * over the messages, and fades out at Close topic, at its foot, or at
- * Escape, and they are behind it as they were. It is no taller than the
- * list, and a topic with more to it scrolls inside.
+ * An open topic, shown over its messages. The list does not scroll to it:
+ * it fades in quickly at the top of the list, where it lies over the
+ * messages, and fades out at Hide topic, at its foot, at Escape, or when
+ * its caller hides it, and they are behind it as they were. It is no taller
+ * than the list, and a topic with more to it scrolls inside.
  *
- * It takes the focus as it shows, so a keyboard and a screen reader are in
- * it.
+ * The messages under it cannot be scrolled through it. So the wheel, or a
+ * finger dragged over it, hides it when all of it fits; one with more to
+ * scroll to scrolls.
  */
-export const BoardTopicOverlay = ({ onClose, className, children }: BoardTopicOverlayProps) => {
+export const BoardTopicOverlay = ({
+  ref,
+  takesFocus,
+  onHidden,
+  className,
+  children,
+}: BoardTopicOverlayProps) => {
   const box = useRef<HTMLDivElement | null>(null);
-  const isClosing = useRef(false);
+  const inside = useRef<HTMLDivElement | null>(null);
+  const isHiding = useRef(false);
+  const focusAsItShows = useRef(takesFocus);
   // The latest one, so a caller's new function does not show the topic all over again.
-  const latestOnClose = useRef(onClose);
+  const latestOnHidden = useRef(onHidden);
   useEffect(() => {
-    latestOnClose.current = onClose;
-  }, [onClose]);
+    latestOnHidden.current = onHidden;
+  }, [onHidden]);
 
-  const close = useCallback((): void => {
+  const hide = useCallback((): void => {
     const shown = box.current;
-    if (isClosing.current || shown === null) {
+    if (isHiding.current || shown === null) {
       return;
     }
-    isClosing.current = true;
-    void fadeOutQuickly(shown).then(() => latestOnClose.current());
+    isHiding.current = true;
+    const hadFocus = shown.contains(document.activeElement);
+    void fadeOutQuickly(shown).then(() => {
+      if (box.current !== null) {
+        latestOnHidden.current(hadFocus);
+      }
+    });
   }, []);
+  useImperativeHandle(
+    ref,
+    () => ({ hide, hasFocus: () => box.current?.contains(document.activeElement) ?? false }),
+    [hide]
+  );
 
   // The same function at every render: React runs a new one again, and the
   // topic would fade in and take the focus each time its caller rendered.
@@ -89,19 +128,32 @@ export const BoardTopicOverlay = ({ onClose, className, children }: BoardTopicOv
     (shown: HTMLDivElement) => {
       box.current = shown;
       fadeInQuickly(shown);
-      shown.focus({ preventScroll: true });
+      if (focusAsItShows.current) {
+        shown.focus({ preventScroll: true });
+      }
 
+      const listening = new AbortController();
+      const { signal } = listening;
       // Heard on the box and not on the page: Escape pressed in a question
       // the topic asked, which is drawn outside the box, is that question's.
-      const listening = new AbortController();
       shown.addEventListener(
         'keydown',
         ({ key }) => {
           if (key === 'Escape') {
-            close();
+            hide();
           }
         },
-        { signal: listening.signal }
+        { signal }
+      );
+      hearWheelOrDrag(
+        shown,
+        () => {
+          const within = inside.current;
+          if (within !== null && within.scrollHeight <= within.clientHeight) {
+            hide();
+          }
+        },
+        signal
       );
 
       return () => {
@@ -109,7 +161,7 @@ export const BoardTopicOverlay = ({ onClose, className, children }: BoardTopicOv
         box.current = null;
       };
     },
-    [close]
+    [hide]
   );
 
   return (
@@ -123,11 +175,13 @@ export const BoardTopicOverlay = ({ onClose, className, children }: BoardTopicOv
         className
       )}
     >
-      <div className="min-h-0 overflow-y-auto">{children}</div>
+      <div ref={inside} className="min-h-0 overflow-y-auto">
+        {children}
+      </div>
       <div className="flex justify-end px-5 py-1.5">
-        <button type="button" onClick={close} className={cn(SMALL_BUTTON_CLASS, 'h-7 px-2')}>
+        <button type="button" onClick={hide} className={cn(SMALL_BUTTON_CLASS, 'h-7 px-2')}>
           <X aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
-          Close topic
+          Hide topic
         </button>
       </div>
     </div>
