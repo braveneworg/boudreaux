@@ -41,7 +41,6 @@ const state = (overrides: Partial<BoardViewerState> = {}): BoardViewerState => (
 
 const renderPanel = (
   viewerState: BoardViewerState | undefined = state(),
-  view: 'announcements' | 'held' | 'attaching' | null = null,
   shownInOneColumn = true
 ) =>
   render(
@@ -50,7 +49,7 @@ const renderPanel = (
         viewerState={viewerState}
         topicId={TOPIC_ID}
         openTopicId={TOPIC_ID}
-        view={view}
+        view={null}
         shownInOneColumn={shownInOneColumn}
       />
     </BoardComposerProvider>,
@@ -80,34 +79,17 @@ describe('BoardTopicsPanel', () => {
   });
 
   it('is not drawn where one column fits when the messages are the one to show', () => {
-    renderPanel(state(), null, false);
+    renderPanel(state(), false);
 
     expect(screen.getByRole('complementary', { name: 'Topics' })).toHaveClass('hidden', 'md:flex');
   });
 
-  it('links to the announcements, keeping the open topic to come back to', () => {
-    renderPanel();
-
-    expect(screen.getByRole('link', { name: 'Announcements' })).toHaveAttribute(
-      'href',
-      `/community?topic=${TOPIC_ID}&view=announcements`
-    );
-  });
-
-  it('counts the announcements the reader has not opened', () => {
+  // The announcements are still a view of the board, reached by its address.
+  // The panel reads no count of them: the three are what a link would count.
+  it('links a member to no announcements, unread ones or not', () => {
     renderPanel(state({ unreadAnnouncements: 3 }));
 
-    expect(screen.getByRole('link', { name: 'Announcements, 3 unread' })).toBeInTheDocument();
-    expect(screen.getByText('3 unread')).toBeInTheDocument();
-  });
-
-  it('marks the announcements while they are open', () => {
-    renderPanel(state(), 'announcements');
-
-    expect(screen.getByRole('link', { name: 'Announcements' })).toHaveAttribute(
-      'aria-current',
-      'true'
-    );
+    expect(screen.queryByRole('link', { name: /Announcements/ })).not.toBeInTheDocument();
   });
 
   it('shows a member no way to the archive', () => {

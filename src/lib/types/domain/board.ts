@@ -40,7 +40,7 @@ export interface BoardViewer {
   attaches: BoardAttaches;
 }
 
-/** What the page is told about its viewer, with the counts their rows show. */
+/** What the page is told about its viewer, with the counts it goes by. */
 export interface BoardViewerState {
   viewer: BoardViewer | null;
   /** Announcements sent since they last opened the announcements; 0 for a guest. */

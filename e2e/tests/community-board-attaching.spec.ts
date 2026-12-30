@@ -70,7 +70,6 @@ test('a moderator lets a member attach, makes them a super user, and takes it ba
 
     await expect(memberPage.getByText('Only moderators can see who can attach.')).toBeVisible();
     // Its row is in the moderator's menu, and a member has no menu.
-    await expect(memberPage.getByRole('link', { name: 'Announcements' })).toBeVisible();
     await expect(boardModeratorMenuButton(memberPage)).toHaveCount(0);
     expect((await memberPage.request.get('/api/board/attaching')).status()).toBe(403);
     expect(await attachesOf(memberPage)).toBe('never');

@@ -53,7 +53,7 @@ export const gotoBoard = async (page: Page, path = '/community'): Promise<void> 
 export const boardModeratorMenuButton = (page: Page): Locator =>
   page.getByRole('button', { name: /^Moderator menu/ });
 
-/** A moderator's menu: the announcements, the approval queue and the pages off the board. */
+/** A moderator's menu: the approval queue, who can attach and the pages off the board. */
 export const boardModeratorMenu = (page: Page): Locator =>
   page.getByRole('navigation', { name: 'Moderator menu' });
 

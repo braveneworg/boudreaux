@@ -83,8 +83,8 @@ test('a signed-out visitor reads a topic, and is shown the way to sign in', asyn
     await expect(boardTopicLink(page, TOPIC_TITLE)).toHaveAttribute('aria-current', 'true');
   });
 
-  await test.step('the announcements ask a visitor to sign in', async () => {
-    await page.getByRole('link', { name: 'Announcements', exact: true }).click();
+  await test.step('the announcements, opened by their address, ask a visitor to sign in', async () => {
+    await gotoBoard(page, '/community?view=announcements');
 
     await expect(page.getByRole('heading', { level: 2, name: 'Announcements' })).toBeVisible();
     await expect(page.getByText('Sign in to read the announcements.')).toBeVisible();

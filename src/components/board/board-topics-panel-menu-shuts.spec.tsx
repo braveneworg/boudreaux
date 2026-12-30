@@ -81,7 +81,7 @@ describe('BoardTopicsPanel, what shuts the moderator menu', () => {
     renderBoardTopicsPanel(moderatorOnBoard());
     const opened = await openBoardModeratorMenu();
     await userEvent.tab();
-    expect(within(opened).getByRole('link', { name: 'Announcements' })).toHaveFocus();
+    expect(within(opened).getByRole('link', { name: /^Awaiting approval/ })).toHaveFocus();
 
     await userEvent.keyboard('{Escape}');
 
@@ -108,7 +108,7 @@ describe('BoardTopicsPanel, what shuts the moderator menu', () => {
 
     await userEvent.tab();
 
-    expect(within(opened).getByRole('link', { name: 'Announcements' })).toHaveFocus();
+    expect(within(opened).getByRole('link', { name: /^Awaiting approval/ })).toHaveFocus();
     expect(boardModeratorMenuButton()).toHaveAttribute('aria-expanded', 'true');
   });
 

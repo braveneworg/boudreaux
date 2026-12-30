@@ -13,7 +13,7 @@ import { SmsBlastRepository } from '@/lib/repositories/sms-blast-repository';
 import type { BoardViewer, BoardViewerState } from '@/lib/types/domain/board';
 
 /**
- * Who is looking at the board (ADR-0032), and the counts their page shows.
+ * Who is looking at the board (ADR-0032), and the counts their page goes by.
  * The member row is read on every request, so a role or a removal holds from
  * the member's next request without their signing out. What the row and the
  * account make of them is their standing's to say (`boardViewerOf`).
@@ -27,8 +27,8 @@ export class BoardViewerService {
   /**
    * What the page is told about its viewer. A guest has no unread
    * announcements, and starts no topic, so is told of no archived category; only a moderator is told how many messages are held.
-   * The unread count stops at what the announcements view lists, so the
-   * badge never promises more than opening it shows.
+   * The unread count stops at what the announcements view lists. No page
+   * shows the number: the view asks only whether any is unread.
    */
   static async state(user: BoardSessionUser | null): Promise<BoardViewerState> {
     if (user === null) {
