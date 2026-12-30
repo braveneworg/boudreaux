@@ -45,10 +45,14 @@ const makeRef = () => {
   return ref;
 };
 
-const triggerIntersect = (isIntersecting: boolean) => {
+/** Reports the sentinel as a browser does: how much of it shows is none unless a share is given. */
+const triggerIntersect = (
+  isIntersecting: boolean,
+  intersectionRatio = isIntersecting ? 1 : 0
+): void => {
   const latest = observers.at(-1);
   latest?.callback(
-    [{ isIntersecting } as IntersectionObserverEntry],
+    [{ isIntersecting, intersectionRatio } as IntersectionObserverEntry],
     latest as unknown as IntersectionObserver
   );
 };
@@ -70,6 +74,20 @@ describe('useInfiniteScroll', () => {
     );
 
     triggerIntersect(true);
+
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls fetchNextPage when the sentinel only touches the edge of what shows', () => {
+    // A browser reports a sentinel whose edge meets the edge of what shows as
+    // intersecting with none of it in view, and reports nothing more while
+    // the rest of it comes into view: this one report is the only one.
+    const fetchNextPage = vi.fn();
+    renderHook(() =>
+      useInfiniteScroll(makeRef(), { hasNextPage: true, isFetchingNextPage: false, fetchNextPage })
+    );
+
+    triggerIntersect(true, 0);
 
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });

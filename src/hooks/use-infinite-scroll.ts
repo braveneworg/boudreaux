@@ -50,9 +50,10 @@ export const useInfiniteScroll = (
 
     const observer = new IntersectionObserver(
       (entries) => {
-        // Don't trigger if the sentinel is not visible (e.g., scrolled out of view).
-        if (entries[0]?.intersectionRatio <= 0) return;
-
+        // `isIntersecting` alone decides. A sentinel whose edge only touches
+        // the edge of what shows is reported as intersecting with a ratio of
+        // 0, and not again while the rest of it comes into view, so a report
+        // passed over for its ratio is a page that never loads.
         if (entries[0]?.isIntersecting) {
           fetchNextPage();
         }

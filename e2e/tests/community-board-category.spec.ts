@@ -61,6 +61,19 @@ const openTopicDialog = async (page: Page, title: string): Promise<Locator> => {
   return dialog;
 };
 
+/**
+ * Waits until the page has drawn a frame. A browser reads where a list's
+ * end is once a frame, so a key that is to be seen at rest is followed by
+ * one, as a hand's keys are by many.
+ */
+const aDrawnFrame = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      })
+  );
+
 /** Creates the topic, and waits for it to be open under the category it was given. */
 const createAndExpectUnder = async (page: Page, title: string, category: string): Promise<void> => {
   await page.getByRole('button', { name: 'Create topic' }).click();
@@ -130,9 +143,12 @@ test('a new topic takes the last category, which the keyboard reaches', async ({
   await button.click();
   await expect(options).toHaveCount(BOARD_CATEGORY_PAGE_SIZE);
   // The keys start on the first category. Walked down to the last one
-  // listed, they are at the list's end, which brings a page more.
+  // listed, they are at the list's end, which brings a page more. They rest
+  // on each category for a frame: on the way the list's end only touches
+  // the edge of what shows, which keys sent faster than frames never show.
   for (let pressed = 1; pressed < BOARD_CATEGORY_PAGE_SIZE; pressed += 1) {
     await page.keyboard.press('ArrowDown');
+    await aDrawnFrame(page);
   }
   await expect(options).toHaveCount(BOARD_CATEGORY_PAGE_SIZE * 2);
   // End goes to the last category there is, not the last one listed.
