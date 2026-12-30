@@ -16,3 +16,6 @@ Rules:
   `pointer-events-none`), so it is in view when the last option is.
 - A list that grows as it is scrolled gets an E2E case for the keys as
   well as for the wheel. They reach its end by different means.
+- A marker laid over whole rows has its edge on a row's edge, which the
+  keys rest on. The hook that watches it must take that report
+  ([an observer reports a touching edge once, with a ratio of zero](an-observer-reports-a-touching-edge-once-with-ratio-zero.md)).
