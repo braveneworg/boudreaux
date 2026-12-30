@@ -94,7 +94,7 @@ export const BOARD_CATEGORY_GROUPS = [
 export type BoardCategory =
   'GENERAL' | (typeof BOARD_CATEGORY_GROUPS)[number]['options'][number]['value'];
 
-/** Each category with the label its chip and its dropdown option show, in display order. */
+/** Each category with the label its chip and its option in a new topic's list show, in display order. */
 export const BOARD_CATEGORY_OPTIONS: ReadonlyArray<{ value: BoardCategory; label: string }> = [
   { value: 'GENERAL', label: 'General' },
   ...BOARD_CATEGORY_GROUPS.flatMap(({ options }) => [...options]),
