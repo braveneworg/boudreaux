@@ -61,6 +61,22 @@ export const hideBoardTopic = async (page: Page): Promise<void> => {
   await expect(boardShownTopic(page)).toHaveCount(0);
 };
 
+/**
+ * Scroll an open topic's list down as a reader with a mouse does, so the
+ * topic is not drawn over what a step reaches for under the fold: a scroll
+ * the page does not hear a reader make, as the one a click makes, draws it
+ * there. The page hears no scroll in a list that all fits, so this waits
+ * until there is more than fits, and then for Show topic, which says the
+ * topic is no longer wanted over the list.
+ */
+export const scrollBoardMessagesAsReader = async (page: Page): Promise<void> => {
+  const list = boardMessageScroller(page);
+  await expect.poll(() => list.evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true);
+  await list.hover();
+  await page.mouse.wheel(0, 400);
+  await expect(boardShowTopicButton(page)).toBeVisible();
+};
+
 /** How far the list of messages is scrolled from its top, in pixels. */
 export const boardMessagesScrolledTo = (page: Page): Promise<number> =>
   boardMessageScroller(page).evaluate((box) => box.scrollTop);
