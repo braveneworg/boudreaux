@@ -15,6 +15,18 @@ export interface BoardTopicFade {
   duration: number;
 }
 
+/** A window in which the board has two columns, and room. */
+export const BOARD_ROOMY = { width: 1440, height: 900 };
+/** A window in which the board has one column, and a bar with the way back over the messages. */
+export const BOARD_PHONE = { width: 390, height: 844 };
+
+/** How long a topic takes to fade in and out over its messages, in milliseconds. */
+const QUICK = 150;
+/** The fade that brings a topic in over its messages. */
+export const BOARD_TOPIC_FADE_IN: BoardTopicFade = { from: 0, to: 1, duration: QUICK };
+/** The fade that takes it away. */
+export const BOARD_TOPIC_FADE_OUT: BoardTopicFade = { from: 1, to: 0, duration: QUICK };
+
 declare global {
   // The page's own list of the fades it has started on a topic shown over its messages.
   var boardTopicFades: BoardTopicFade[] | undefined;
@@ -24,7 +36,11 @@ declare global {
 export const boardMessageScroller = (page: Page): Locator =>
   page.locator('[data-board-panel="messages"] [data-board-scroller]');
 
-/** An open topic's header, at the head of its messages. */
+/**
+ * An open topic's header, at the head of its messages. It is not found
+ * while the topic is shown over them: the one in the list is hidden from a
+ * role locator then, as it is from a screen reader.
+ */
 export const boardTopicHeader = (page: Page, title: string): Locator =>
   boardMessageScroller(page).getByRole('heading', { level: 2, name: title }).locator('..');
 
@@ -34,6 +50,32 @@ export const boardShowTopicButton = (page: Page): Locator =>
 
 /** An open topic, shown over its messages. */
 export const boardShownTopic = (page: Page): Locator => page.getByRole('dialog', { name: 'Topic' });
+
+/** The button at the foot of a topic shown over its messages, which hides it. */
+export const boardHideTopicButton = (page: Page): Locator =>
+  boardShownTopic(page).getByRole('button', { name: 'Hide topic' });
+
+/** Hide the topic that is over the messages, as a reader does with its button. */
+export const hideBoardTopic = async (page: Page): Promise<void> => {
+  await boardHideTopicButton(page).click();
+  await expect(boardShownTopic(page)).toHaveCount(0);
+};
+
+/**
+ * Scroll an open topic's list down as a reader with a mouse does, so the
+ * topic is not drawn over what a step reaches for under the fold: a scroll
+ * the page does not hear a reader make, as the one a click makes, draws it
+ * there. The page hears no scroll in a list that all fits, so this waits
+ * until there is more than fits, and then for Show topic, which says the
+ * topic is no longer wanted over the list.
+ */
+export const scrollBoardMessagesAsReader = async (page: Page): Promise<void> => {
+  const list = boardMessageScroller(page);
+  await expect.poll(() => list.evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true);
+  await list.hover();
+  await page.mouse.wheel(0, 400);
+  await expect(boardShowTopicButton(page)).toBeVisible();
+};
 
 /** How far the list of messages is scrolled from its top, in pixels. */
 export const boardMessagesScrolledTo = (page: Page): Promise<number> =>
@@ -48,7 +90,8 @@ interface TopicAtNewest {
 
 /**
  * Open a topic with more messages than fit, in a window of this size, and
- * wait until the list is at its newest one, where it opens.
+ * wait until the list is at its newest one, where it opens, and the topic
+ * is over the messages, as it is when the one in the list is out of sight.
  */
 export const openBoardTopicAtNewest = async (
   page: Page,
@@ -57,6 +100,7 @@ export const openBoardTopicAtNewest = async (
   await page.setViewportSize(size);
   await gotoBoard(page, boardTopicPath(topicId));
   await expect(boardMessageRow(page, newest)).toBeInViewport();
+  await expect(boardShownTopic(page)).toBeVisible();
 };
 
 /**

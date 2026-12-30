@@ -7,7 +7,6 @@ import { expect, test } from '../fixtures/base.fixture';
 import {
   boardModeratorMenu,
   boardModeratorMenuButton,
-  boardModeratorMenuSlides,
   boardTopicPath,
   deleteBoardUsers,
   openBoardModeratorMenu,
@@ -123,8 +122,6 @@ test('the menu opens over the topics and takes no room from them', async ({ admi
   const menu = await openBoardModeratorMenu(adminPage);
 
   await expect(menu.getByRole('link')).toHaveText(EVERY_ROW);
-  // Once the slide has ended, so the menu is measured at its full height.
-  await expect.poll(() => boardModeratorMenuSlides(adminPage)).toEqual([]);
   const [open, over] = await edgesOfAll([topicList(adminPage), menu]);
   expect(open).toEqual(shut);
   expect(over.bottom).toBeGreaterThan(open.top);
@@ -158,7 +155,6 @@ test('in a window too short for every row, the menu stops at the column’s foot
   await openBoard(adminPage, SHORT);
 
   const menu = await openBoardModeratorMenu(adminPage);
-  await expect.poll(() => boardModeratorMenuSlides(adminPage)).toEqual([]);
 
   const [column, rows] = await edgesOfAll([topicsPanel(adminPage), menu]);
   expect(rows.bottom).toBeLessThanOrEqual(column.bottom);

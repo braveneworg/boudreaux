@@ -8,7 +8,6 @@ import {
   boardModeratorMenuButton,
   boardModeratorMenuSlides,
   gotoBoard,
-  openBoardModeratorMenu,
 } from '../helpers/board';
 
 import type { Locator } from '@playwright/test';
@@ -92,8 +91,12 @@ test('a reader who asked for less motion gets no slide', async ({ adminPage }) =
   await adminPage.setViewportSize(ROOMY);
   await gotoBoard(adminPage);
 
-  const menu = await openBoardModeratorMenu(adminPage);
+  // Pressed here and not through the helper, which waits a slide out: one
+  // that ran would be over before it was looked for.
+  await boardModeratorMenuButton(adminPage).click();
 
-  await expect(menu.getByRole('link', { name: 'Reported members' })).toBeVisible();
+  await expect(
+    boardModeratorMenu(adminPage).getByRole('link', { name: 'Reported members' })
+  ).toBeVisible();
   expect(await boardModeratorMenuSlides(adminPage)).toEqual([]);
 });

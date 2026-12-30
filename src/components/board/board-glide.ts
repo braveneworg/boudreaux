@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import { cubicBezier } from 'motion';
 
+import { boardListBox } from './board-list-in-hand';
 import { prefersLessMotion } from './board-motion';
 
 /** Gathers way and brakes gently, so the eye can follow the messages as they pass. */
@@ -98,8 +99,7 @@ export const glideTo = (
     }
   };
 
-  // The scrollbar is beside the element, in the box around both.
-  const heardOn = element.parentElement ?? element;
+  const heardOn = boardListBox(element);
   TAKES_OVER.forEach((event) => {
     heardOn.addEventListener(event, end, { passive: true, signal: reader.signal });
   });

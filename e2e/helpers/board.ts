@@ -57,19 +57,6 @@ export const boardModeratorMenuButton = (page: Page): Locator =>
 export const boardModeratorMenu = (page: Page): Locator =>
   page.getByRole('navigation', { name: 'Moderator menu' });
 
-/**
- * Open a moderator's menu, which is shut until asked for.
- *
- * @returns The menu, to find a row in.
- */
-export const openBoardModeratorMenu = async (page: Page): Promise<Locator> => {
-  await boardModeratorMenuButton(page).click();
-  const menu = boardModeratorMenu(page);
-  await expect(menu).toBeVisible();
-
-  return menu;
-};
-
 /** The box a moderator's menu slides open and shut in. */
 export const boardModeratorMenuBox = (page: Page): Locator =>
   page.locator('[data-board-panel="topics"] [data-slot="collapsible-content"]');
@@ -81,6 +68,23 @@ export const boardModeratorMenuSlides = (page: Page): Promise<string[]> =>
       .getAnimations()
       .map((animation) => (animation instanceof CSSAnimation ? animation.animationName : ''))
   );
+
+/**
+ * Open a moderator's menu, which is shut until asked for, and wait until it
+ * has slid open. A click on a row the short box still hides scrolls the
+ * rows to show it, and the box growing undoes that scroll, so the row can
+ * be gone from under the click.
+ *
+ * @returns The menu, to find a row in.
+ */
+export const openBoardModeratorMenu = async (page: Page): Promise<Locator> => {
+  await boardModeratorMenuButton(page).click();
+  const menu = boardModeratorMenu(page);
+  await expect(menu).toBeVisible();
+  await expect.poll(() => boardModeratorMenuSlides(page)).toEqual([]);
+
+  return menu;
+};
 
 /** The open topic's messages. */
 export const boardMessages = (page: Page): Locator => page.getByRole('list', { name: 'Messages' });

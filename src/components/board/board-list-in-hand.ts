@@ -1,6 +1,12 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+/**
+ * The box around a list that scrolls. Its scrollbar is beside it in there,
+ * so what a reader does to the scrollbar is heard on the box.
+ */
+export const boardListBox = (list: HTMLElement): HTMLElement => list.parentElement ?? list;
+
 /** The lists a reader has hold of now. */
 const inHand = new WeakSet<HTMLElement>();
 
@@ -29,8 +35,7 @@ export const watchListInHand = (list: HTMLElement): (() => void) => {
       letGo();
     }
   };
-  // The scrollbar is beside the list, in the box around both.
-  const around = list.parentElement ?? list;
+  const around = boardListBox(list);
   around.addEventListener(
     'pointerdown',
     ({ pointerType, button }) => {

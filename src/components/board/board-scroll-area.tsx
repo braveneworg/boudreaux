@@ -15,7 +15,12 @@ interface BoardScrollAreaProps {
   onScroll?: () => void;
   /** Classes of the element that scrolls. */
   viewportClassName?: string;
-  /** What floats over the list and does not scroll with it. */
+  /**
+   * What floats over the list and does not scroll with it, and is before it
+   * in the page: a keyboard and a screen reader meet it before the list.
+   */
+  before?: ReactNode;
+  /** What floats over the list and does not scroll with it, met after the list. */
   over?: ReactNode;
   className?: string;
   children: ReactNode;
@@ -53,11 +58,16 @@ const ScrollIndicator = () => (
  * A list on the board that scrolls on its own, under a scrollbar that keeps
  * out of the way. It scrolls as any element does: the wheel, a finger and
  * the keyboard are the browser's.
+ *
+ * A press on the words in it gives the list the focus, with no place in
+ * the Tab order: the keys that scroll it after that are pressed on it, and
+ * not on the page, so what listens on the list hears them.
  */
 export const BoardScrollArea = ({
   viewportRef,
   onScroll,
   viewportClassName,
+  before,
   over,
   className,
   children,
@@ -67,13 +77,15 @@ export const BoardScrollArea = ({
     scrollHideDelay={900}
     className={cn('relative flex min-h-0 flex-1 flex-col', className)}
   >
+    {before}
     {/* Radix lays the content out as a table, which grows as wide as its longest
         word and lets it run out of the panel: it is a block here. */}
     <ScrollAreaPrimitive.Viewport
       ref={viewportRef}
       onScroll={onScroll}
       data-board-scroller=""
-      className={cn('min-h-0 flex-1 [&>div]:!block', viewportClassName)}
+      tabIndex={-1}
+      className={cn('min-h-0 flex-1 outline-none [&>div]:!block', viewportClassName)}
     >
       {children}
     </ScrollAreaPrimitive.Viewport>

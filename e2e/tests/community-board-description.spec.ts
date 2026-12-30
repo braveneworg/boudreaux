@@ -15,6 +15,7 @@ import {
   writeInBoardEditor,
 } from '../helpers/board';
 import { BOARD_PICTURE_ADDRESS, attachToBoard, insertBoardPicture } from '../helpers/board-media';
+import { scrollBoardMessagesAsReader } from '../helpers/board-topic-pane';
 import { database } from '../helpers/e2e-database';
 import { createStampedUser } from '../helpers/stamped-user';
 
@@ -115,6 +116,12 @@ test('a description with a picture and audio waits for a moderator; its topic do
 
   await test.step('a moderator approves it from the topic', async () => {
     await gotoBoard(moderatorPage, topicPath);
+    // Approve is under the fold of a list that opened at its top. A click
+    // scrolls it into view, and the page does not take that for a reader's
+    // scroll: it draws the topic over the list, with the button the click
+    // holds behind it. So the moderator turns the wheel first, as a reader
+    // with a mouse does, and the topic is not drawn over what they reach for.
+    await scrollBoardMessagesAsReader(moderatorPage);
     await about(moderatorPage).getByRole('button', { name: 'Approve' }).click();
     await expect(
       moderatorPage.getByRole('alertdialog', { name: 'Approve this description?' })
