@@ -38,22 +38,21 @@ const makeProps = (
     editor: { isEditable: overrides?.isEditable ?? true } as unknown as NodeViewProps['editor'],
   }) as unknown as NodeViewProps;
 
-// jsdom has no layout: stub the wrapper's parent bounding rect to a fixed
+// happy-dom has no layout: stub the wrapper's parent bounding rect to a fixed
 // 100px-wide box so pointer deltas map 1px == 1% during resize math.
+// `HTMLElement.prototype` is one object under every spec file a worker runs,
+// so the stand-in is a spy, and it is taken off after each test.
 const stubParentRect = (): void => {
-  Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
-    configurable: true,
-    value: () => ({
-      width: 100,
-      height: 100,
-      top: 0,
-      left: 0,
-      right: 100,
-      bottom: 100,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    }),
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    width: 100,
+    height: 100,
+    top: 0,
+    left: 0,
+    right: 100,
+    bottom: 100,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
   });
 };
 
@@ -79,6 +78,10 @@ describe('BioFigureNodeView', () => {
 
   beforeEach(() => {
     stubParentRect();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('renders the image and caption lines', () => {

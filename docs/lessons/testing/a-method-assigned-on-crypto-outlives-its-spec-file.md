@@ -83,7 +83,11 @@ uuidSpy.mockRestore();
 - A spec that fails in a full run and passes alone is order-dependent
   until shown otherwise. Find what another file left behind before
   suspecting timing, and prove it with the two files in one worker.
-- Only `crypto` is covered, because only it has failed a run. Under
+- Only `crypto` is netted. Under
   happy-dom each file's window has its own `URL` class, so a static
   method assigned on it (`URL.createObjectURL = …`) goes away with the
   file. That was not checked for specs in the node environment.
+  `HTMLElement.prototype` is not like `URL`: it is shared as `crypto`
+  is, and it has failed a run too
+  ([a stub on an element prototype outlives its spec file](a-stub-on-an-element-prototype-outlives-its-spec-file.md)).
+  Nothing nets it.

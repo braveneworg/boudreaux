@@ -28,13 +28,13 @@ const dayBefore = (day: string): string =>
 const clockOf = (moment: Date, timeZone?: string): string =>
   new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(moment);
 
-/** "Dec 12, 2026", or "Dec 12" when `year` is false. */
-const dateOf = (moment: Date, year: boolean, timeZone?: string): string =>
+/** "Dec 12, 2026". */
+const dateOf = (moment: Date, timeZone?: string): string =>
   new Intl.DateTimeFormat('en-US', {
     timeZone,
     month: 'short',
     day: 'numeric',
-    ...(year && { year: 'numeric' }),
+    year: 'numeric',
   }).format(moment);
 
 /** A moment's day beside the present's: today, yesterday, or neither. */
@@ -69,16 +69,14 @@ export const formatBoardMoment = (iso: string, now: Date, timeZone?: string): st
     return `Today at ${clock}`;
   }
 
-  return near === 'yesterday'
-    ? `Yesterday at ${clock}`
-    : `${dateOf(moment, true, timeZone)} at ${clock}`;
+  return near === 'yesterday' ? `Yesterday at ${clock}` : `${dateOf(moment, timeZone)} at ${clock}`;
 };
 
 /**
  * How long ago a topic was started, as its row in the list says it: "Just
- * now", "12 min ago", "3 hr ago", "Yesterday", "Dec 11", "Nov 30, 2025".
- * The last hour is counted in minutes whatever the day; after that the
- * calendar day decides.
+ * now", "12 min ago", "3 hr ago", "Yesterday", "Dec 11, 2026". The last
+ * hour is counted in minutes whatever the day; after that the calendar day
+ * decides, and a day before yesterday is written with its year.
  *
  * @returns The text, or `''` for a string that is no moment.
  */
@@ -106,7 +104,5 @@ export const formatBoardAge = (iso: string, now: Date, timeZone?: string): strin
     return 'Yesterday';
   }
 
-  const sameYear = dayOf(moment, timeZone).slice(0, 4) === dayOf(now, timeZone).slice(0, 4);
-
-  return dateOf(moment, !sameYear, timeZone);
+  return dateOf(moment, timeZone);
 };
