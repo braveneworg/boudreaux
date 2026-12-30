@@ -45,7 +45,7 @@ const makeRef = () => {
   return ref;
 };
 
-/** Reports the sentinel as a browser does: how much of it shows is none unless a share is given. */
+/** Reports the sentinel as a browser does. Unless a share is given, all of an intersecting one shows. */
 const triggerIntersect = (
   isIntersecting: boolean,
   intersectionRatio = isIntersecting ? 1 : 0
@@ -88,6 +88,26 @@ describe('useInfiniteScroll', () => {
     );
 
     triggerIntersect(true, 0);
+
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes by the newest report when several arrive at once', () => {
+    // Reports made before the callback ran come together, oldest first. The
+    // browser repeats none of them, so the newest is where the sentinel is.
+    const fetchNextPage = vi.fn();
+    renderHook(() =>
+      useInfiniteScroll(makeRef(), { hasNextPage: true, isFetchingNextPage: false, fetchNextPage })
+    );
+    const latest = observers.at(-1);
+
+    latest?.callback(
+      [
+        { isIntersecting: false, intersectionRatio: 0 } as IntersectionObserverEntry,
+        { isIntersecting: true, intersectionRatio: 1 } as IntersectionObserverEntry,
+      ],
+      latest as unknown as IntersectionObserver
+    );
 
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });

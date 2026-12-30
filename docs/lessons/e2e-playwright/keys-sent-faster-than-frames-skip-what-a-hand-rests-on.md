@@ -20,7 +20,7 @@ Rules:
 
 - A case that walks a list with the keys waits for a drawn frame after
   each key (two `requestAnimationFrame` in `page.evaluate`, as
-  `aDrawnFrame` in `community-board-category.spec.ts`), so every state a
+  `waitForDrawnFrame` in `community-board-category.spec.ts`), so every state a
   hand would rest on is shown to the page.
 - A case that fails once in CI on a count, with the keys where they
   should be, is first run with a frame between its keys. If it then fails
