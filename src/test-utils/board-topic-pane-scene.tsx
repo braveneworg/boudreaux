@@ -45,28 +45,42 @@ export const boardTopicPlace: { at: DOMRect; listFits: boolean } = {
 };
 
 /**
+ * Whether messages before the one read are still to be read, which a spec
+ * says before it draws the pane, or before it draws it again.
+ */
+export const boardTopicMessages: { hasEarlier: boolean } = { hasEarlier: false };
+
+/** Only what the pane and its list read of the query's answer: one message read. */
+const boardMessagesAnswer = () => {
+  const { hasEarlier } = boardTopicMessages;
+  const before = hasEarlier ? { at: '2026-01-01T00:00:00.000Z', id: 'f'.repeat(24) } : null;
+
+  return {
+    data: { pages: [{ rows: [boardMessageFixture()], before }] },
+    isError: false,
+    hasNextPage: hasEarlier,
+    isFetchingNextPage: false,
+    fetchNextPage: vi.fn(),
+    refetch: vi.fn(),
+  } as never;
+};
+
+/**
  * Give the spec file that calls it a pane with one message read, on a page
  * that answers where the topic in the list is: out of sight before each
- * test, as it is when the list opens at its newest message. Called in
- * `beforeEach`.
+ * test, as it is when the list opens at its newest message. No earlier
+ * message is left to read. Called in `beforeEach`.
  */
 export const setBoardTopicPaneScene = (): void => {
   boardTopicPlace.at = BOARD_TOPIC_AT.gone;
   boardTopicPlace.listFits = false;
+  boardTopicMessages.hasEarlier = false;
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(
     this: HTMLElement
   ) {
     return this.dataset.boardTopicHead === undefined ? new DOMRect() : boardTopicPlace.at;
   });
-  // Only what the list reads of the query's answer.
-  vi.mocked(useInfiniteBoardMessagesQuery).mockReturnValue({
-    data: { pages: [{ rows: [boardMessageFixture()], before: null }] },
-    isError: false,
-    hasNextPage: false,
-    isFetchingNextPage: false,
-    fetchNextPage: vi.fn(),
-    refetch: vi.fn(),
-  } as never);
+  vi.mocked(useInfiniteBoardMessagesQuery).mockImplementation(boardMessagesAnswer);
 };
 
 /** The pane with this topic open. */

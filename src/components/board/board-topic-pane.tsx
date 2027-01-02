@@ -6,6 +6,8 @@
 import { ArrowLeft } from 'lucide-react';
 
 import { getZineAccentClass } from '@/components/ui/zine-panel';
+import { useInfiniteBoardMessagesQuery } from '@/hooks/queries/use-infinite-board-messages-query';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { isBriefBoardDescription } from '@/lib/board/board-description';
 import { isBoardAtList } from '@/lib/board/board-paths';
 import type { BoardTopicView, BoardViewer } from '@/lib/types/domain/board';
@@ -51,6 +53,12 @@ interface TopicProps {
 const BAR_BOX_CLASS = 'h-9.25 pr-34 pl-5';
 /** Show topic: in the bar where there is one, at the top right of the messages from `md`. */
 const SHOW_TOPIC_PLACE_CLASS = 'top-1 h-7 md:top-2 md:h-8';
+/**
+ * Where Show topic is placed from while no topic is drawn between it and
+ * the bar: it starts under the bar then, so that is moved up by the bar's
+ * height, and the messages after it are left where they are.
+ */
+const SHOW_TOPIC_ANCHOR_CLASS = '-mt-9.25 mb-9.25 md:my-0';
 /** The shown topic: under the bar where there is one, and no taller than the rest of the list. */
 const SHOWN_TOPIC_PLACE_CLASS = 'top-9.25 max-h-[calc(100%-2.3125rem)] md:top-0 md:max-h-full';
 
@@ -115,10 +123,20 @@ const TopicHead = ({ topic, viewer }: TopicProps) => {
  * heads the messages and scrolls away with them, so they have the pane. As
  * it opens the topic is in sight all the same, drawn over the messages when
  * the list opened further down; it goes when the reader scrolls, and Show
- * topic brings it back (`useBoardTopicShown`).
+ * topic brings it back (`useBoardTopicShown`). The topic is in the list
+ * once its first message is: while earlier messages are still to be read,
+ * the top of the list is the line that says they are loading.
  */
 const OpenTopic = ({ topic, viewer, mentionNames }: TopicProps & { mentionNames: string[] }) => {
   const shown = useBoardTopicShown(topic.id, isBoardAtList(useBoardLocation()));
+  // The topic heads its first message. Until that one is read the list
+  // starts part way through the topic, and a reader who scrolls up faster
+  // than the messages come would meet the topic at the top of what is
+  // read, only for the messages to push it away as they came. In the page
+  // the server sends nothing has scrolled yet, and the topic is in sight
+  // at the top of the list until the list is placed.
+  const { hasNextPage: hasEarlierMessages } = useInfiniteBoardMessagesQuery(topic.id);
+  const isHeadOutOfList = useHydrated() && hasEarlierMessages;
   const head = <TopicHead topic={topic} viewer={viewer} />;
 
   return (
@@ -132,12 +150,15 @@ const OpenTopic = ({ topic, viewer, mentionNames }: TopicProps & { mentionNames:
           {/* Out of reach while it is shown over the list, so a reader meets
               the topic once: of a pointer and the keyboard, and of a screen
               reader in a browser that does not know `inert` too. It takes
-              the focus from a shown one that goes as this comes into sight. */}
+              the focus from a shown one that goes as this comes into sight.
+              Not drawn until its first message is read: the box stays,
+              for the watch on the list's scrolling starts from it. */}
           <div
             ref={shown.watchHead}
             data-board-topic-head=""
             tabIndex={-1}
             className="outline-none"
+            hidden={isHeadOutOfList}
             inert={shown.isDrawnOver}
             aria-hidden={shown.isDrawnOver || undefined}
           >
@@ -148,6 +169,7 @@ const OpenTopic = ({ topic, viewer, mentionNames }: TopicProps & { mentionNames:
               ref={shown.showTopic}
               onPress={shown.show}
               className={SHOW_TOPIC_PLACE_CLASS}
+              anchorClassName={isHeadOutOfList ? SHOW_TOPIC_ANCHOR_CLASS : undefined}
             />
           )}
         </>

@@ -44,6 +44,10 @@ export const boardMessageScroller = (page: Page): Locator =>
 export const boardTopicHeader = (page: Page, title: string): Locator =>
   boardMessageScroller(page).getByRole('heading', { level: 2, name: title }).locator('..');
 
+/** The box the open topic is in, inside the list it heads: there whether the topic is drawn or not. */
+export const boardTopicInList = (page: Page): Locator =>
+  boardMessageScroller(page).locator('[data-board-topic-head]');
+
 /** The button that brings an open topic back over its messages. */
 export const boardShowTopicButton = (page: Page): Locator =>
   page.getByRole('button', { name: 'Show topic' });

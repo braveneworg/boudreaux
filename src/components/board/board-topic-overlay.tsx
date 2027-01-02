@@ -21,6 +21,12 @@ interface BoardShowTopicButtonProps {
   onPress: () => void;
   /** How far under the top of the list the button is, and how tall. */
   className?: string;
+  /**
+   * Moves the point in the list the button is placed from. It comes after
+   * what stays at the top of the list, and with nothing drawn between the
+   * two it would start under that.
+   */
+  anchorClassName?: string;
 }
 
 /**
@@ -29,8 +35,13 @@ interface BoardShowTopicButtonProps {
  * topic back over the messages. It has no height of its own in the list, so
  * it takes no room from them.
  */
-export const BoardShowTopicButton = ({ ref, onPress, className }: BoardShowTopicButtonProps) => (
-  <div className="pointer-events-none sticky top-0 z-20 h-0">
+export const BoardShowTopicButton = ({
+  ref,
+  onPress,
+  className,
+  anchorClassName,
+}: BoardShowTopicButtonProps) => (
+  <div className={cn('pointer-events-none sticky top-0 z-20 h-0', anchorClassName)}>
     <button
       ref={ref}
       type="button"
