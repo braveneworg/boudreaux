@@ -85,7 +85,15 @@ author is a moderator, an admin or a super user.**
   top. It goes when the reader scrolls the messages themselves or presses
   Hide topic, and not when the page scrolls them to a message that
   arrived. Show topic brings it back, and at the top of the list the topic
-  heads it as before, with nothing over it.
+  heads it as before, with nothing over it. Amended 2027-01-01: the topic
+  heads the list once its first message is read. A long topic is read in
+  parts, the newest first, and the topic headed whichever part the list
+  had reached. A reader who scrolled up faster than the earlier messages
+  came met the topic there, and lost it again as they arrived. Until the
+  first message is read, the top of the list is the line that says earlier
+  messages are loading: the topic is left out of the list, and Show topic
+  stays offered. The page the server sends still has the topic at the top
+  of the list, where nothing has scrolled yet.
 - **The topic is listed at once; only its description waits.** The title and
   tags carry no files. Holding the whole topic would hide a conversation
   that others could already join.

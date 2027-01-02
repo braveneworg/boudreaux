@@ -53,6 +53,7 @@ class ResizeObserverStub {
 const scene = (topic: DOMRect, bar?: { height: number }) => {
   const list = document.createElement('div');
   list.getBoundingClientRect = () => box(LIST_TOP, 700);
+  Object.defineProperty(list, 'clientHeight', { configurable: true, value: 700 - LIST_TOP });
   if (bar !== undefined) {
     const stays = document.createElement('div');
     stays.dataset.boardHeads = '';
@@ -131,6 +132,40 @@ describe('watchBoardTopicInSight', () => {
     watchBoardTopicInSight(list, head, onSight);
 
     expect(onSight.mock.calls).toEqual([[true]]);
+  });
+
+  it('counts a topic that is not drawn in a list that is as out of sight, whatever its box says', () => {
+    const { list, head } = scene(box(100, 250));
+    head.hidden = true;
+    const onSight = vi.fn();
+
+    watchBoardTopicInSight(list, head, onSight);
+
+    expect(onSight.mock.calls).toEqual([[false]]);
+  });
+
+  it('counts a topic that is not drawn as in sight in a list that is not drawn either, in a pane off the screen', () => {
+    const { list, head } = scene(new DOMRect());
+    list.getBoundingClientRect = () => new DOMRect();
+    Object.defineProperty(list, 'clientHeight', { value: 0 });
+    head.hidden = true;
+    const onSight = vi.fn();
+
+    watchBoardTopicInSight(list, head, onSight);
+
+    expect(onSight.mock.calls).toEqual([[true]]);
+  });
+
+  it('says a topic is in sight once it is drawn where the list starts', () => {
+    const { list, head } = scene(box(100, 250));
+    head.hidden = true;
+    const onSight = vi.fn();
+    watchBoardTopicInSight(list, head, onSight);
+
+    head.hidden = false;
+    observers[0]?.report();
+
+    expect(onSight.mock.calls).toEqual([[false], [true]]);
   });
 
   it('measures from the list’s own top where the bar is not drawn', () => {

@@ -20,6 +20,7 @@ import {
   boardShownTopic,
   boardTopicFades,
   boardTopicHeader,
+  boardTopicInList,
   hideBoardTopic,
   openBoardTopicAtNewest,
   recordBoardTopicFades,
@@ -171,7 +172,7 @@ test('a topic that is in sight in the list as it opens has nothing over it, and 
   ]);
 
   expect(head.top).toBe(messages.top);
-  await expect(boardMessageScroller(userPage).locator('[data-board-topic-head]')).toHaveCount(1);
+  await expect(boardTopicInList(userPage)).toHaveCount(1);
   await expect(boardMessageScroller(userPage).locator('[inert]')).toHaveCount(0);
   await expect(boardShownTopic(userPage)).toHaveCount(0);
   await expect(boardShowTopicButton(userPage)).toHaveCount(0);

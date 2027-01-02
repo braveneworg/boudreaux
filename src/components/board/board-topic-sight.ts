@@ -27,6 +27,14 @@ export const isBoardTopicInSight = ({ top }: Pick<DOMRect, 'top'>, listTop: numb
  * list or the topic changes size. What stays over the top of the list,
  * where one column fits, hides what is behind it.
  *
+ * A topic that is `hidden` is left out of a list that is drawn, so it is
+ * out of sight there whatever its box says: a box that is not drawn is put
+ * at the top of the page, and that is under the top of a list the page has
+ * scrolled past. Hiding it and drawing it again change its size, so each
+ * is measured. In a list that is not drawn either, in a pane off the
+ * screen, it is in sight as every topic is there: nothing is to be shown
+ * over messages that nobody sees.
+ *
  * @param list - The element that scrolls.
  * @param head - The box the topic is in, inside the list.
  * @param onSight - Told each time it is measured, changed or not.
@@ -38,8 +46,9 @@ export const watchBoardTopicInSight = (
   onSight: (isInSight: boolean) => void
 ): (() => void) => {
   const measure = (): void => {
+    const isLeftOut = head.hidden && list.clientHeight > 0;
     const listTop = list.getBoundingClientRect().top + coveredAtTop(list);
-    onSight(isBoardTopicInSight(head.getBoundingClientRect(), listTop));
+    onSight(!isLeftOut && isBoardTopicInSight(head.getBoundingClientRect(), listTop));
   };
   const sizes = new ResizeObserver(measure);
   sizes.observe(list);
